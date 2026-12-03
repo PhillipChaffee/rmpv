@@ -21,13 +21,13 @@ deps=$formal/.deps
 out=$formal/.mpv-build
 
 die() {
-    echo "build-mpv: $*" >&2
-    exit 1
+	echo "build-mpv: $*" >&2
+	exit 1
 }
 
 # Read `key` from `[table]` in the lock file.
 lock_value() {
-    sed -n "/^\[$1\]/,/^\[/ s/^$2 = \"\(.*\)\"/\1/p" "$lock"
+	sed -n "/^\[$1\]/,/^\[/ s/^$2 = \"\(.*\)\"/\1/p" "$lock"
 }
 
 [[ -f $mpv_src/meson.build ]] || die "mpv source missing at $mpv_src; run 'make mpv' first"
@@ -37,35 +37,35 @@ lock_value() {
 mpv_commit=$(sed -n '/^\[/q; s/^commit = "\(.*\)"/\1/p' "$lock")
 mpv_head=$(git -C "$mpv_src" rev-parse HEAD)
 [[ $mpv_head == "$mpv_commit" ]] ||
-    die "$mpv_src is at $mpv_head but mpv.lock.toml pins $mpv_commit; run 'make mpv'"
+	die "$mpv_src is at $mpv_head but mpv.lock.toml pins $mpv_commit; run 'make mpv'"
 [[ -z $(git -C "$mpv_src" status --porcelain) ]] ||
-    die "$mpv_src has local changes; discard them with 'git -C $mpv_src checkout -- .' and run 'make mpv'"
+	die "$mpv_src has local changes; discard them with 'git -C $mpv_src checkout -- .' and run 'make mpv'"
 
 # --- Stage 1: system packages ------------------------------------------------
 
 packages=(
-    git gcc g++ ninja-build pkg-config python3 meson
-    libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev
-    libswresample-dev libswscale-dev libass-dev
+	git gcc g++ ninja-build pkg-config python3 meson
+	libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev
+	libswresample-dev libswscale-dev libass-dev
 )
 
 missing=()
 for p in "${packages[@]}"; do
-    status=$(dpkg-query -W -f='${Status}' "$p" 2>/dev/null || true)
-    [[ $status == "install ok installed" ]] || missing+=("$p")
+	status=$(dpkg-query -W -f='${Status}' "$p" 2>/dev/null || true)
+	[[ $status == "install ok installed" ]] || missing+=("$p")
 done
 if ((${#missing[@]})); then
-    if [[ $(id -u) == 0 ]] && command -v apt-get >/dev/null; then
-        echo "build-mpv: installing ${missing[*]}"
-        mkdir -p "$deps"
-        {
-            apt-get update -qq &&
-                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
-        } >"$deps/apt.log" 2>&1 || die "apt-get failed, see $deps/apt.log"
-    else
-        die "missing packages: ${missing[*]}
+	if [[ $(id -u) == 0 ]] && command -v apt-get >/dev/null; then
+		echo "build-mpv: installing ${missing[*]}"
+		mkdir -p "$deps"
+		{
+			apt-get update -qq &&
+				DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+		} >"$deps/apt.log" 2>&1 || die "apt-get failed, see $deps/apt.log"
+	else
+		die "missing packages: ${missing[*]}
 install them with: sudo apt-get install ${missing[*]}"
-    fi
+	fi
 fi
 
 # --- Stage 2: libplacebo -----------------------------------------------------
@@ -82,28 +82,28 @@ lp_stamp=$deps/libplacebo.stamp
 # GPU backends and every optional external library are off: mpv only needs
 # libplacebo's CPU-side code once its own GPU outputs are disabled.
 lp_options=(
-    --prefix="$lp_prefix" --libdir=lib --buildtype=release
-    -Ddefault_library=static -Dauto_features=disabled
-    -Ddemos=false -Dtests=false -Dbench=false -Dfuzz=false
+	--prefix="$lp_prefix" --libdir=lib --buildtype=release
+	-Ddefault_library=static -Dauto_features=disabled
+	-Ddemos=false -Dtests=false -Dbench=false -Dfuzz=false
 )
 lp_key="$lp_commit ${lp_options[*]}"
 
 if [[ ! -f $lp_stamp || $(cat "$lp_stamp") != "$lp_key" ]]; then
-    echo "build-mpv: building libplacebo $lp_commit"
-    rm -rf "$lp_src" "$lp_build" "$lp_prefix" "$lp_stamp"
-    git init -q "$lp_src"
-    git -C "$lp_src" fetch -q --depth 1 "$lp_repo" "$lp_commit"
-    git -C "$lp_src" checkout -q --detach FETCH_HEAD
-    # Without GPU backends only the code generators' Python libraries,
-    # fast_float and the Vulkan headers are used; the Vulkan stub functions
-    # are compiled even when the Vulkan backend is off.
-    git -C "$lp_src" submodule -q update --init --depth 1 \
-        3rdparty/jinja 3rdparty/markupsafe 3rdparty/fast_float 3rdparty/Vulkan-Headers
-    meson setup "$lp_build" "$lp_src" "${lp_options[@]}" >"$deps/libplacebo-setup.log" ||
-        die "libplacebo configure failed, see $deps/libplacebo-setup.log"
-    ninja -C "$lp_build" install >"$deps/libplacebo-build.log" ||
-        die "libplacebo build failed, see $deps/libplacebo-build.log"
-    echo "$lp_key" >"$lp_stamp"
+	echo "build-mpv: building libplacebo $lp_commit"
+	rm -rf "$lp_src" "$lp_build" "$lp_prefix" "$lp_stamp"
+	git init -q "$lp_src"
+	git -C "$lp_src" fetch -q --depth 1 "$lp_repo" "$lp_commit"
+	git -C "$lp_src" checkout -q --detach FETCH_HEAD
+	# Without GPU backends only the code generators' Python libraries,
+	# fast_float and the Vulkan headers are used; the Vulkan stub functions
+	# are compiled even when the Vulkan backend is off.
+	git -C "$lp_src" submodule -q update --init --depth 1 \
+		3rdparty/jinja 3rdparty/markupsafe 3rdparty/fast_float 3rdparty/Vulkan-Headers
+	meson setup "$lp_build" "$lp_src" "${lp_options[@]}" >"$deps/libplacebo-setup.log" ||
+		die "libplacebo configure failed, see $deps/libplacebo-setup.log"
+	ninja -C "$lp_build" install >"$deps/libplacebo-build.log" ||
+		die "libplacebo build failed, see $deps/libplacebo-build.log"
+	echo "$lp_key" >"$lp_stamp"
 fi
 
 export PKG_CONFIG_PATH=$lp_prefix/lib/pkgconfig
@@ -114,19 +114,19 @@ export PKG_CONFIG_PATH=$lp_prefix/lib/pkgconfig
 # requires unconditionally. gl defaults to enabled rather than auto, and the
 # build date would make the objects differ between runs.
 mpv_options=(
-    -Dlibmpv=true -Ddefault_library=static -Dcplayer=false
-    -Dauto_features=disabled -Dgl=disabled -Dbuild-date=false
+	-Dlibmpv=true -Ddefault_library=static -Dcplayer=false
+	-Dauto_features=disabled -Dgl=disabled -Dbuild-date=false
 )
 mpv_stamp=$out/.setup-options
 # A new libplacebo means a new configure: meson caches what it found.
 mpv_key="$lp_key ${mpv_options[*]}"
 
 if [[ ! -f $out/build.ninja || ! -f $mpv_stamp || $(cat "$mpv_stamp") != "$mpv_key" ]]; then
-    echo "build-mpv: configuring mpv"
-    rm -rf "$out"
-    meson setup "$out" "$mpv_src" "${mpv_options[@]}" >"$deps/mpv-setup.log" ||
-        die "mpv configure failed, see $deps/mpv-setup.log"
-    echo "$mpv_key" >"$mpv_stamp"
+	echo "build-mpv: configuring mpv"
+	rm -rf "$out"
+	meson setup "$out" "$mpv_src" "${mpv_options[@]}" >"$deps/mpv-setup.log" ||
+		die "mpv configure failed, see $deps/mpv-setup.log"
+	echo "$mpv_key" >"$mpv_stamp"
 fi
 
 ninja -C "$out" --quiet libmpv.a || die "mpv build failed"
@@ -208,5 +208,5 @@ int main(void)
 }
 EOF
 cc @"$out/harness.rsp" "$accept.c" @"$out/harness-link.rsp" -o "$accept" ||
-    die "acceptance harness failed to compile or link"
+	die "acceptance harness failed to compile or link"
 "$accept" || die "acceptance harness failed"

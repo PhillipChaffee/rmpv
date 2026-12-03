@@ -1,0 +1,14 @@
+# Overrides for full-lint's license-check gate (osv-scanner); the gate adds
+# this repository's own workspace crates itself.
+
+[[PackageOverrides]]
+name = "foldhash"
+ecosystem = "crates.io"
+license.ignore = true
+reason = "Zlib is permissive (attribution only); deny.toml's allow-list carries it and cargo-deny's license gate checks it there. foldhash is a build dependency of tree-sitter (through serde_json), which formal/cover uses."
+
+[[PackageOverrides]]
+name = "misc_c2rust"
+ecosystem = "crates.io"
+license.ignore = true
+reason = "pilot/misc-c2rust is this repository's machine translation of mpv's misc/, built from its own Cargo.lock; it is not a dependency and has no registry license record"

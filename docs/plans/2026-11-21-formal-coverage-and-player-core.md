@@ -49,10 +49,12 @@ Out of scope: the orchestration functions in the player core (`mp_seek`, `write_
 ### Task 1: Count `&&` and `||` as paths
 
 **Files:**
+
 - Modify: `formal/cover/src/source.rs` (`collect_arms`, tests module)
 - Modify: `formal/README.md` (definition of a path, blind-spot list)
 
 **Interfaces:**
+
 - Produces: `Arm.kind` gains the values `"&&"` and `"||"`. Path ids of existing functions shift where a condition has a short-circuit.
 
 - [ ] **Step 1: Write the failing test** in `source.rs`:
@@ -79,6 +81,7 @@ fn short_circuit_operands_are_paths() {
 ### Task 2: Real mpv build
 
 **Files:**
+
 - Create: `formal/build-mpv.sh`
 - Modify: `formal/mpv.lock.toml` (add a `[libplacebo]` table with `repo` and `commit`)
 - Modify: `Makefile` (`mpv-build` target; `proofs` and `cover` depend on it)
@@ -87,6 +90,7 @@ fn short_circuit_operands_are_paths() {
 - Modify: `formal/README.md` (setup section)
 
 **Interfaces:**
+
 - Produces, all under `formal/.mpv-build/`:
   - `compile_commands.json`, with one entry per compiled mpv C file.
   - `libmpv.a`, a static library of all mpv objects.
@@ -110,6 +114,7 @@ mpv at this commit needs libplacebo `>=7.387.0` and meson `>=1.3.0`. Ubuntu 24.0
 ### Task 3: Parse preprocessed source and add unobservable paths
 
 **Files:**
+
 - Create: `formal/cover/src/preprocess.rs` (compilation database, running `cc -E`, line mapping)
 - Modify: `formal/cover/src/source.rs` (build functions from preprocessed text, hash from original lines)
 - Modify: `formal/cover/src/claims.rs` (`unobservable=` field)
@@ -119,6 +124,7 @@ mpv at this commit needs libplacebo `>=7.387.0` and meson `>=1.3.0`. Ubuntu 24.0
 - Modify: `formal/README.md`
 
 **Interfaces:**
+
 - Consumes: `formal/.mpv-build/compile_commands.json` from Task 2.
 - Produces:
   - `preprocess::LineMap::parse(preprocessed: &str) -> LineMap` and `LineMap::origin(&self, row: usize) -> Option<(&str, usize)>`, giving the original file and zero-based line for a row of preprocessed text, from GCC linemarkers (`# 12 "file.c" 2`).
@@ -127,6 +133,7 @@ mpv at this commit needs libplacebo `>=7.387.0` and meson `>=1.3.0`. Ubuntu 24.0
   - A function's hash is the SHA-256, first 12 hex characters, of the whitespace-normalized original source lines from its first to its last line. This holds in both parsing modes.
 
 Rules:
+
 - A file with a compilation database entry is preprocessed with that entry's flags (`-E`, without `-c`, `-o` or dependency-file flags), and only functions whose definition starts in that file are kept. An arm that comes from a macro is attributed to the line of the macro invocation.
 - A file without an entry (headers, files not built on Linux) is parsed raw as today. The report states how many in-scope C files that is.
 - If `compile_commands.json` is missing, stop with an error that names `make mpv-build`.
@@ -161,6 +168,7 @@ In `source.rs`, using `cc -E` on a temp file: for `#define PICK(a, b) ((a) > (b)
 ### Task 4: Move the playlist fidelity target onto the real build
 
 **Files:**
+
 - Modify: `formal/fidelity/src/main.rs` (`Run::build`, `--build` flag)
 - Modify: `formal/fidelity/targets/playlist/harness.c` (delete the two stub function definitions)
 - Modify: `formal/fidelity/targets/playlist/target.toml` (delete `sources`)
@@ -169,6 +177,7 @@ In `source.rs`, using `cc -E` on a temp file: for `#define PICK(a, b) ((a) > (b)
 - Modify: `formal/README.md`
 
 **Interfaces:**
+
 - Consumes: `harness.rsp` and `harness-link.rsp` from Task 2.
 - Produces: `target.toml` has `oracle`, `file`, optional `link_args` (extra linker arguments such as `-Wl,--wrap=name`), and `[[mutation]]` entries. A harness is `harness.c` alone, compiled as `cc @harness.rsp [-I mutant dirs] harness.c @harness-link.rsp <link_args>`. `mpv-fidelity --build <dir>` defaults to `<formal>/.mpv-build`.
 
@@ -184,11 +193,13 @@ In `source.rs`, using `cc -E` on a temp file: for `#define PICK(a, b) ((a) > (b)
 Functions: `playlist_entry_new`, `playlist_entry_add_param`, `playlist_entry_add_params`, `playlist_set_params`, `playlist_entry_unref`, `playlist_clear`, `playlist_clear_except_current`, `playlist_move`, `playlist_append_file`, `playlist_populate_playlist_path`, `playlist_set_stream_flags`, `playlist_set_current`.
 
 **Files:**
+
 - Modify: `formal/Mpv/Common/Playlist.lean`, `formal/Oracle/Playlist.lean`
 - Modify: `formal/fidelity/targets/playlist/harness.c`, `target.toml`
 - Modify: `formal/fidelity/src/playlist.rs`
 
 **Interfaces:**
+
 - Consumes: the claim syntax from Task 3 and the target layout from Task 4.
 - Produces: `Entry` gains the fields these functions read or write (`filename`, `params`, `playlistPath`, `streamFlags`, `reserved`, and others as needed); `Playlist` gains `playlistDir`. The oracle and harness state line prints every modelled field of every entry. Task 6 builds on these definitions.
 
@@ -214,10 +225,12 @@ Functions: `playlist_shuffle`, `cmp_unshuffle`, `playlist_unshuffle`, `playlist_
 **Files:** as Task 5.
 
 **Interfaces:**
+
 - Consumes: the `Entry` and `Playlist` definitions from Task 5, and `link_args` from Task 4.
 - Produces: `common/playlist.c` at 100% covered or unobservable, and every function checked.
 
 Decisions:
+
 - **Randomness.** The Lean `shuffle` takes the random picks as an argument. The harness replaces the random function `playlist_shuffle` calls using `-Wl,--wrap=<that function>` in `link_args`, and feeds it the picks from the script.
 - **Two playlists.** The transfer functions take a source playlist. The harness and oracle hold a second playlist, with script operations to fill it.
 - **`playlist_parse_file`.** The demuxer is outside the model. The Lean function takes the demuxer's result (no demuxer, a demuxer without a playlist, or a demuxer with a playlist and a file type) as an argument. The harness wraps `demux_open_url` and `demux_free` with `--wrap` to return that result. Arms that only log are `unobservable`.
@@ -239,16 +252,19 @@ Decisions:
 Functions in `player/playloop.c`: `get_time_length`, `get_start_time`, `get_current_time`, `get_playback_time`, `get_current_pos_ratio`, `get_current_chapter`, `chapter_start_time`, `get_chapter_count`, `get_cache_buffering_percentage`.
 
 **Files:**
+
 - Create: `formal/Mpv/Player/Playloop.lean`, `formal/Oracle/Playloop.lean`
 - Create: `formal/fidelity/targets/playloop/harness.c`, `target.toml`
 - Create: `formal/fidelity/src/playloop.rs`
 - Modify: `formal/Mpv.lean`, `formal/lakefile.toml` (`playloop-oracle`), `formal/fidelity/src/main.rs` (`TARGETS`)
 
 **Interfaces:**
+
 - Consumes: the target layout from Task 4.
 - Produces: `Mpv.Player.Playloop.Ctx`, a structure with exactly the `MPContext`, option and demuxer fields these functions read. Task 8 may extend it.
 
 Decisions:
+
 - **Numbers.** C `double` is Lean `Float`, and the model performs the same operations in the same order as the C. The oracle prints floats as their IEEE-754 bit pattern (`Float.toBits`), and the harness prints the same bits. `MP_NOPTS_VALUE` is the same sentinel constant on both sides.
 - **Harness.** It includes `player/playloop.c`, builds a zero-initialized `MPContext` with fake demuxer, option and chapter data taken from the script, and calls the real functions. It does not start a player.
 - **Generator.** It favours boundary values: the sentinel, zero, negative times, a position equal to the length, zero chapters, a position before the first chapter and after the last.
@@ -267,12 +283,14 @@ Decisions:
 Functions in `player/video.c`: `calc_average_frame_duration`, `calc_best_speed`, `find_best_speed`, `adjust_sync`, `update_av_diff`, `calculate_frame_duration`, `using_spdif_passthrough`, `adjust_audio_drift_compensation`. In `player/audio.c`: `db_gain`, `compute_replaygain`, `audio_get_gain`, `written_audio_pts`, `playing_audio_pts`.
 
 **Files:**
+
 - Create: `formal/Mpv/Player/Video.lean`, `formal/Mpv/Player/Audio.lean`, `formal/Oracle/AvSync.lean`
 - Create: `formal/fidelity/targets/avsync/harness.c`, `target.toml`
 - Create: `formal/fidelity/src/avsync.rs`
 - Modify: `formal/Mpv.lean`, `formal/lakefile.toml`, `formal/fidelity/src/main.rs`
 
 **Interfaces:**
+
 - Consumes: the float convention and `Ctx` from Task 7. A target's `target.toml` names one `file`; if one harness cannot include both C files, make two targets, `video` and `audio`.
 
 Decisions: as Task 7. Where a function reads the audio or video output (for example a delay or a queued-sample count), that value is an input in the model, and the harness supplies it by wrapping the called function with `--wrap`.

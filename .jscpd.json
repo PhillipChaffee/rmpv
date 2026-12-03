@@ -1,0 +1,21 @@
+{
+  "//": "full-lint's bundled .jscpd.json plus the trees this repository did not write: pilot/misc-c2rust is c2rust's machine translation with its Charon and Aeneas logs, pilot/misc-lean holds Aeneas's Lean output, crates/misc/src/*_tables.rs are generated from mpv's C by crates/misc/tools/gen_tables.py, and formal/.mpv, .deps and .mpv-build are the pinned mpv and libplacebo checkouts and builds. The bundled entries keep their reasons there.",
+  "threshold": 5,
+  "ignore": [
+    "**/init-*-repo/templates/**",
+    "**/ci.yml",
+    "**/run-gates.sh",
+    "**/coverage/**",
+    "**/*.md",
+    "pilot/misc-c2rust/**",
+    "pilot/misc-lean/**",
+    "crates/misc/src/codepoint_width_tables.rs",
+    "crates/misc/src/language_tables.rs",
+    "formal/.mpv/**",
+    "formal/.deps/**",
+    "formal/.mpv-build/**",
+    "formal/.lake/**",
+    "formal/.fidelity/**",
+    "target/**"
+  ]
+}
