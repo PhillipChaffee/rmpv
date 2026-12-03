@@ -7,6 +7,13 @@
 //!
 //! The crate is empty unless the build script found mpv's static build.
 
+#![cfg_attr(
+    not(mpv_build),
+    expect(
+        unused_crate_dependencies,
+        reason = "without mpv's build the crate compiles empty"
+    )
+)]
 #![cfg(mpv_build)]
 
 pub mod ffi;

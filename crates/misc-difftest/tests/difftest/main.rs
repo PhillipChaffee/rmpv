@@ -4,6 +4,13 @@
 //! Each test prints `difftest <function>: <n> inputs agree`. A function is
 //! named for the C function, so the lines can be matched with mpv's source.
 
+#![cfg_attr(
+    not(mpv_build),
+    expect(
+        unused_crate_dependencies,
+        reason = "without mpv's build the tests compile empty"
+    )
+)]
 #![cfg(mpv_build)]
 
 mod bstr;
