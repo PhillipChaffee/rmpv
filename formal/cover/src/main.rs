@@ -7,7 +7,7 @@ mod source;
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
 use claims::{Claim, Paths};
 use clap::{Parser, Subcommand};
-use globset::Glob;
+use globset::{Glob, GlobMatcher};
 use preprocess::Database;
 use serde::Deserialize;
 use source::{Function, SourceFile};
@@ -181,19 +181,7 @@ impl Analysis {
     fn load(formal: &Path, mpv: &Path, build: &Path) -> Result<Self> {
         let lock: Lock = read_toml(&formal.join("mpv.lock.toml"))?;
         let scope: Scope = read_toml(&formal.join("scope.toml"))?;
-        let head = Command::new("git")
-            .arg("-C")
-            .arg(mpv)
-            .args(["rev-parse", "HEAD"])
-            .output();
-        let head = head.with_context(|| format!("running git in {}", mpv.display()))?;
-        let head = String::from_utf8_lossy(&head.stdout).trim().to_owned();
-        ensure!(
-            head == lock.commit,
-            "{} is at `{head}` but mpv.lock.toml pins {}",
-            mpv.display(),
-            lock.commit
-        );
+        check_commit(mpv, &lock.commit)?;
 
         let mut analysis = Self {
             commit: lock.commit,
@@ -209,7 +197,21 @@ impl Analysis {
                 .push((exclusion.glob, exclusion.reason, 0));
         }
         let database = Database::load(build, mpv)?;
+        let sources = analysis.walk(mpv, &matchers)?;
+        analysis.files = parse_sources(mpv, &sources, &database)?;
 
+        let bugs = checked_functions(formal, &analysis.files)?;
+        analysis.checked = bugs.checked;
+        let scan = claims::scan(formal)?;
+        analysis.problems = scan.problems;
+        analysis.problems.extend(bugs.problems);
+        analysis.apply_all(scan.claims);
+        Ok(analysis)
+    }
+
+    /// Walks the mpv checkout: counts the files each exclusion matches and the lines of
+    /// languages not parsed, and returns the C sources and headers to parse.
+    fn walk(&mut self, mpv: &Path, matchers: &[GlobMatcher]) -> Result<Vec<String>> {
         let mut sources = Vec::new();
         let entries = WalkDir::new(mpv)
             .sort_by_file_name()
@@ -223,47 +225,51 @@ impl Analysis {
                 .strip_prefix(mpv)?
                 .to_string_lossy()
                 .replace('\\', "/");
-            let extension = entry
-                .path()
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or_default();
-            if let Some(index) = matchers.iter().position(|matcher| matcher.is_match(&path)) {
-                if let Some(excluded) = analysis.excluded.get_mut(index) {
-                    excluded.2 += 1;
-                }
-            } else if extension == "c" || extension == "h" {
+            if self.visit(entry.path(), &path, matchers)? {
                 sources.push(path);
-            } else if let Some(language) = UNTRACKED_LANGUAGES.iter().find(|l| **l == extension) {
-                let lines = String::from_utf8_lossy(&fs::read(entry.path())?)
-                    .lines()
-                    .count();
-                *analysis.untracked_lines.entry(language).or_default() += lines;
             }
         }
+        Ok(sources)
+    }
 
-        analysis.files = parse_sources(mpv, &sources, &database)?;
+    /// Counts the file at `full` (`path` inside mpv) against an exclusion or as lines of a
+    /// language not parsed. Returns whether it is a C source or header to parse.
+    fn visit(&mut self, full: &Path, path: &str, matchers: &[GlobMatcher]) -> Result<bool> {
+        let extension = full
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or_default();
+        if let Some(index) = matchers.iter().position(|matcher| matcher.is_match(path)) {
+            if let Some(excluded) = self.excluded.get_mut(index) {
+                excluded.2 += 1;
+            }
+            return Ok(false);
+        }
+        if extension == "c" || extension == "h" {
+            return Ok(true);
+        }
+        if let Some(language) = UNTRACKED_LANGUAGES.iter().find(|l| **l == extension) {
+            let lines = String::from_utf8_lossy(&fs::read(full)?).lines().count();
+            *self.untracked_lines.entry(language).or_default() += lines;
+        }
+        Ok(false)
+    }
 
-        let bugs = checked_functions(formal, &analysis.files)?;
-        analysis.checked = bugs.checked;
-        let scan = claims::scan(formal)?;
-        analysis.problems = scan.problems;
-        analysis.problems.extend(bugs.problems);
-        for claim in scan.claims {
-            if let Err(problem) = analysis.apply(&claim) {
-                analysis
-                    .problems
-                    .push(format!("{}: {problem}", claim.origin));
+    /// Applies every claim, recording a problem for each that does not apply and for each
+    /// path that one declaration claims and another calls unobservable.
+    fn apply_all(&mut self, claims: Vec<Claim>) {
+        for claim in claims {
+            if let Err(problem) = self.apply(&claim) {
+                self.problems.push(format!("{}: {problem}", claim.origin));
             }
         }
-        for ((file, function), coverage) in &analysis.coverage {
+        for ((file, function), coverage) in &self.coverage {
             if let Some(id) = coverage.paths.intersection(&coverage.unobservable).next() {
-                analysis.problems.push(format!(
+                self.problems.push(format!(
                     "{file} {function}: path {id} is claimed by one declaration and unobservable in another"
                 ));
             }
         }
-        Ok(analysis)
     }
 
     fn apply(&mut self, claim: &Claim) -> Result<()> {
@@ -461,60 +467,19 @@ impl Analysis {
             .keys()
             .map(|(file, _)| file.as_str())
             .collect();
-        let selected = |file: &SourceFile| {
-            if paths.is_empty() {
-                return claimed.contains(file.path.as_str());
-            }
-            paths.iter().any(|path| {
-                let path = path.trim_end_matches('/');
-                file.path == path || file.path.starts_with(&format!("{path}/"))
-            })
-        };
-
         let mut out = String::new();
-        for file in self.files.iter().filter(|file| selected(file)) {
+        for file in self
+            .files
+            .iter()
+            .filter(|file| selected(file, paths, &claimed))
+        {
             let mut hunks = String::new();
             for function in &file.functions {
                 let accounted = self.accounted(&file.path, function);
                 if uncovered_only && accounted.len() == function.arms.len() {
                     continue;
                 }
-                let key = (file.path.clone(), function.name.clone());
-                let coverage = self.coverage.get(&key);
-                let status = match coverage {
-                    Some(coverage) if coverage.stale => "STALE claim".to_owned(),
-                    Some(coverage) => {
-                        let names: Vec<&str> =
-                            coverage.declarations.iter().map(String::as_str).collect();
-                        let checked = if self.is_checked(&file.path, function) {
-                            ", checked against mpv"
-                        } else {
-                            ""
-                        };
-                        format!("modelled by {}{checked}", names.join(", "))
-                    }
-                    None => "not modelled".to_owned(),
-                };
-                let mut extra = String::new();
-                for (count, label) in [
-                    (accounted.unobservable.len(), "unobservable"),
-                    (accounted.asserted.len(), "asserted"),
-                ] {
-                    if count > 0 {
-                        let _ = write!(extra, ", {count} {label}");
-                    }
-                }
-                let _ = writeln!(
-                    hunks,
-                    "@@ {} : {}/{} paths{extra}, {status} @@",
-                    function.name,
-                    accounted.covered.len(),
-                    function.arms.len()
-                );
-                for row in function.start_row..=function.end_row {
-                    let sign = accounted.sign(&file.row_paths(function, row));
-                    let _ = writeln!(hunks, "{sign}{}", file.line(row));
-                }
+                hunks.push_str(&self.hunk(file, function, &accounted));
             }
             if !hunks.is_empty() {
                 let _ = writeln!(out, "--- mpv/{}\n+++ model/{}", file.path, file.path);
@@ -522,6 +487,50 @@ impl Analysis {
             }
         }
         out
+    }
+
+    /// One function of [`Analysis::diff`]: a header with its counts and status, then its
+    /// lines, each with its sign.
+    fn hunk(&self, file: &SourceFile, function: &Function, accounted: &Accounted) -> String {
+        let mut extra = String::new();
+        for (count, label) in [
+            (accounted.unobservable.len(), "unobservable"),
+            (accounted.asserted.len(), "asserted"),
+        ] {
+            if count > 0 {
+                let _ = write!(extra, ", {count} {label}");
+            }
+        }
+        let mut hunk = format!(
+            "@@ {} : {}/{} paths{extra}, {} @@\n",
+            function.name,
+            accounted.covered.len(),
+            function.arms.len(),
+            self.status(file, function)
+        );
+        for row in function.start_row..=function.end_row {
+            let sign = accounted.sign(&file.row_paths(function, row));
+            let _ = writeln!(hunk, "{sign}{}", file.line(row));
+        }
+        hunk
+    }
+
+    /// What the claims say about a function, for its [`Analysis::diff`] header.
+    fn status(&self, file: &SourceFile, function: &Function) -> String {
+        let key = (file.path.clone(), function.name.clone());
+        match self.coverage.get(&key) {
+            Some(coverage) if coverage.stale => "STALE claim".to_owned(),
+            Some(coverage) => {
+                let names: Vec<&str> = coverage.declarations.iter().map(String::as_str).collect();
+                let checked = if self.is_checked(&file.path, function) {
+                    ", checked against mpv"
+                } else {
+                    ""
+                };
+                format!("modelled by {}{checked}", names.join(", "))
+            }
+            None => "not modelled".to_owned(),
+        }
     }
 
     fn show(&self, file: &str, name: &str) -> Result<String> {
@@ -567,6 +576,35 @@ impl Analysis {
         }
         Ok(out)
     }
+}
+
+/// Fails unless the mpv checkout is at the commit `mpv.lock.toml` pins.
+fn check_commit(mpv: &Path, commit: &str) -> Result<()> {
+    let head = Command::new("git")
+        .arg("-C")
+        .arg(mpv)
+        .args(["rev-parse", "HEAD"])
+        .output();
+    let head = head.with_context(|| format!("running git in {}", mpv.display()))?;
+    let head = String::from_utf8_lossy(&head.stdout).trim().to_owned();
+    ensure!(
+        head == commit,
+        "{} is at `{head}` but mpv.lock.toml pins {commit}",
+        mpv.display()
+    );
+    Ok(())
+}
+
+/// Whether [`Analysis::diff`] shows `file`: one of `paths` or under one, or, without
+/// paths, a file with at least one claim.
+fn selected(file: &SourceFile, paths: &[String], claimed: &BTreeSet<&str>) -> bool {
+    if paths.is_empty() {
+        return claimed.contains(file.path.as_str());
+    }
+    paths.iter().any(|path| {
+        let path = path.trim_end_matches('/');
+        file.path == path || file.path.starts_with(&format!("{path}/"))
+    })
 }
 
 /// A fidelity target: mpv-fidelity runs these functions against the model and

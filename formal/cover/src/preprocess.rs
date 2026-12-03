@@ -137,25 +137,8 @@ fn split_command(command: &str) -> Result<Vec<String>> {
                 continue;
             }
             '\\' => word.extend(chars.next()),
-            '\'' => loop {
-                match chars.next() {
-                    Some('\'') => break,
-                    Some(c) => word.push(c),
-                    None => bail!("unclosed ' in `{command}`"),
-                }
-            },
-            '"' => loop {
-                match chars.next() {
-                    Some('"') => break,
-                    Some('\\') => match chars.next() {
-                        Some(c @ ('"' | '\\' | '$' | '`')) => word.push(c),
-                        Some(c) => word.extend(['\\', c]),
-                        None => bail!("unclosed \" in `{command}`"),
-                    },
-                    Some(c) => word.push(c),
-                    None => bail!("unclosed \" in `{command}`"),
-                }
-            },
+            '\'' => single_quoted(&mut chars, &mut word, command)?,
+            '"' => double_quoted(&mut chars, &mut word, command)?,
             c => word.push(c),
         }
         in_word = true;
@@ -164,6 +147,34 @@ fn split_command(command: &str) -> Result<Vec<String>> {
         words.push(word);
     }
     Ok(words)
+}
+
+/// The rest of a `'…'` string, after its opening quote, appended to `word`.
+fn single_quoted(chars: &mut std::str::Chars<'_>, word: &mut String, command: &str) -> Result<()> {
+    loop {
+        match chars.next() {
+            Some('\'') => return Ok(()),
+            Some(c) => word.push(c),
+            None => bail!("unclosed ' in `{command}`"),
+        }
+    }
+}
+
+/// The rest of a `"…"` string, after its opening quote, appended to `word`: a backslash
+/// escapes only `"`, `\\`, `$` and `` ` ``.
+fn double_quoted(chars: &mut std::str::Chars<'_>, word: &mut String, command: &str) -> Result<()> {
+    loop {
+        match chars.next() {
+            Some('"') => return Ok(()),
+            Some('\\') => match chars.next() {
+                Some(c @ ('"' | '\\' | '$' | '`')) => word.push(c),
+                Some(c) => word.extend(['\\', c]),
+                None => bail!("unclosed \" in `{command}`"),
+            },
+            Some(c) => word.push(c),
+            None => bail!("unclosed \" in `{command}`"),
+        }
+    }
 }
 
 /// Maps rows of preprocessed text back to the original file and line, from GCC linemarkers.

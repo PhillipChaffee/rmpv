@@ -245,15 +245,7 @@ const fn is_identifier_byte(byte: u8) -> bool {
 fn blank_typeof_operands(bytes: &mut [u8]) {
     let mut at = 0;
     while at < bytes.len() {
-        let starts_word = at == 0 || !bytes.get(at - 1).copied().is_some_and(is_identifier_byte);
-        let keyword = [&b"__typeof__"[..], b"__typeof"]
-            .into_iter()
-            .find(|keyword| {
-                bytes
-                    .get(at..)
-                    .is_some_and(|rest| rest.starts_with(keyword))
-            });
-        let Some(keyword) = keyword.filter(|_| starts_word) else {
+        let Some(keyword) = typeof_keyword_at(bytes, at) else {
             at += 1;
             continue;
         };
@@ -272,14 +264,34 @@ fn blank_typeof_operands(bytes: &mut [u8]) {
         let Some(close) = matching_paren(bytes, open) else {
             return;
         };
-        let mut wrote_name = false;
-        for byte in bytes.get_mut(open + 1..close).into_iter().flatten() {
-            if *byte != b'\n' {
-                *byte = if wrote_name { b' ' } else { b'x' };
-                wrote_name = true;
-            }
-        }
+        blank_operand(bytes.get_mut(open + 1..close).unwrap_or_default());
         at = close + 1;
+    }
+}
+
+/// The `__typeof__` or `__typeof` that starts a word at `bytes[at]`, if one does.
+fn typeof_keyword_at(bytes: &[u8], at: usize) -> Option<&'static [u8]> {
+    let starts_word = at == 0 || !bytes.get(at - 1).copied().is_some_and(is_identifier_byte);
+    if !starts_word {
+        return None;
+    }
+    [&b"__typeof__"[..], b"__typeof"]
+        .into_iter()
+        .find(|keyword| {
+            bytes
+                .get(at..)
+                .is_some_and(|rest| rest.starts_with(keyword))
+        })
+}
+
+/// Replaces every byte but newlines with a space, the first with `x`.
+fn blank_operand(operand: &mut [u8]) {
+    let mut wrote_name = false;
+    for byte in operand {
+        if *byte != b'\n' {
+            *byte = if wrote_name { b' ' } else { b'x' };
+            wrote_name = true;
+        }
     }
 }
 
