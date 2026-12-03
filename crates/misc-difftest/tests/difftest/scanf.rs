@@ -315,30 +315,35 @@ fn set_spec(rng: &mut Rng) -> Vec<u8> {
 /// Appends one directive to the format and matching text to the input.
 fn directive(rng: &mut Rng, call: &mut Call) {
     match rng.below(10) {
-        0 => {
-            let lit = rng.pick(b":.,x- \t\n%\x80");
-            if lit == b'%' {
-                call.fmt.extend(b"%%");
-            } else {
-                call.fmt.push(lit);
-            }
-            if !rng.chance(5) {
-                if rng.chance(4) {
-                    call.input.push(b' ');
-                }
-                call.input.push(lit);
-            }
-            return;
-        }
+        0 => literal(rng, call),
         1 => {
             call.fmt.push(b' ');
             for _ in 0..rng.below(3) {
                 call.input.push(rng.pick(b" \t\n"));
             }
-            return;
         }
-        _ => {}
+        _ => conversion(rng, call),
     }
+}
+
+/// A literal byte of the format, and usually the same byte in the input.
+fn literal(rng: &mut Rng, call: &mut Call) {
+    let lit = rng.pick(b":.,x- \t\n%\x80");
+    if lit == b'%' {
+        call.fmt.extend(b"%%");
+    } else {
+        call.fmt.push(lit);
+    }
+    if !rng.chance(5) {
+        if rng.chance(4) {
+            call.input.push(b' ');
+        }
+        call.input.push(lit);
+    }
+}
+
+/// A conversion, with its argument and text for it to read.
+fn conversion(rng: &mut Rng, call: &mut Call) {
     let conv = rng.pick(b"diuoxXbfeEgGaAscn[%ddffuuxs");
     call.fmt.push(b'%');
     let suppress = rng.chance(6);
@@ -358,23 +363,12 @@ fn directive(rng: &mut Rng, call: &mut Call) {
     };
     let modifier = rng.pick(modifiers);
     call.fmt.extend(modifier);
-    let float = b"feEgGaA".contains(&conv);
     if conv == b'[' {
         call.fmt.extend(set_spec(rng));
     } else {
         call.fmt.push(conv);
     }
-    let kind = match conv {
-        b'%' => None,
-        b's' | b'c' | b'[' => Some(Kind::Bytes),
-        _ if float => Some(if modifier == b"l" || modifier == b"z" {
-            Kind::F64
-        } else {
-            Kind::F32
-        }),
-        _ => Some(int_kind(rng, modifier)),
-    };
-    if let Some(kind) = kind
+    if let Some(kind) = arg_kind(rng, conv, modifier)
         && !suppress
     {
         call.kinds.push((kind, conv));
@@ -382,16 +376,39 @@ fn directive(rng: &mut Rng, call: &mut Call) {
     if rng.chance(4) {
         call.input.push(rng.pick(b" \t"));
     }
+    call.input.extend(conversion_text(rng, conv));
+}
+
+/// The kind of argument the conversion `conv` with `modifier` writes.
+fn arg_kind(rng: &mut Rng, conv: u8, modifier: &[u8]) -> Option<Kind> {
     match conv {
-        b'%' => call.input.push(b'%'),
-        b'n' => {}
-        b's' | b'c' | b'[' => call.input.extend(input::text(rng, 6)),
-        b'x' | b'X' => call.input.extend(int_text(rng, 16)),
-        b'o' => call.input.extend(int_text(rng, 8)),
-        b'b' => call.input.extend(int_text(rng, 2)),
-        b'i' => call.input.extend(int_text(rng, 0)),
-        _ if float => call.input.extend(float_text(rng)),
-        _ => call.input.extend(int_text(rng, 10)),
+        b'%' => None,
+        b's' | b'c' | b'[' => Some(Kind::Bytes),
+        _ if is_float(conv) => Some(if modifier == b"l" || modifier == b"z" {
+            Kind::F64
+        } else {
+            Kind::F32
+        }),
+        _ => Some(int_kind(rng, modifier)),
+    }
+}
+
+fn is_float(conv: u8) -> bool {
+    b"feEgGaA".contains(&conv)
+}
+
+/// Input text for the conversion `conv` to read.
+fn conversion_text(rng: &mut Rng, conv: u8) -> Vec<u8> {
+    match conv {
+        b'%' => vec![b'%'],
+        b'n' => Vec::new(),
+        b's' | b'c' | b'[' => input::text(rng, 6),
+        b'x' | b'X' => int_text(rng, 16),
+        b'o' => int_text(rng, 8),
+        b'b' => int_text(rng, 2),
+        b'i' => int_text(rng, 0),
+        _ if is_float(conv) => float_text(rng),
+        _ => int_text(rng, 10),
     }
 }
 

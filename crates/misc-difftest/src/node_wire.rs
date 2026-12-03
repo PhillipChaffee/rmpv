@@ -55,28 +55,35 @@ pub fn random_node(rng: &mut Rng, depth: u32, byte_arrays: bool) -> MpvNode {
         0 => MpvNode::None,
         1 => MpvNode::String(input::text(rng, 8)),
         2 => MpvNode::Flag(rng.pick(&[0, 1, 1, 0, 2, -1])),
-        3 => MpvNode::Int64(match rng.below(4) {
-            0 => rng.pick(&[i64::MIN, i64::MAX, 0, -1, 1]),
-            1 => rng.next_u64() as i64,
-            _ => rng.below(2000) as i64 - 1000,
-        }),
+        3 => MpvNode::Int64(random_int64(rng)),
         4 => MpvNode::Double(random_double(rng)),
         5 if byte_arrays => MpvNode::ByteArray(input::bytes(rng, 6)),
-        k => {
-            let mut list = MpvNodeList::default();
-            let map = k % 2 == 0;
-            for _ in 0..rng.below(4) {
-                if map {
-                    list.keys.push(input::text(rng, 5));
-                }
-                list.values.push(random_node(rng, depth - 1, byte_arrays));
-            }
-            if map {
-                MpvNode::NodeMap(list)
-            } else {
-                MpvNode::NodeArray(list)
-            }
+        k => random_list(rng, depth, byte_arrays, k % 2 == 0),
+    }
+}
+
+/// An `int64` that is often at an edge.
+const fn random_int64(rng: &mut Rng) -> i64 {
+    match rng.below(4) {
+        0 => rng.pick(&[i64::MIN, i64::MAX, 0, -1, 1]),
+        1 => rng.next_u64() as i64,
+        _ => rng.below(2000) as i64 - 1000,
+    }
+}
+
+/// A random array, or a map if `map`, at `depth` levels deep (at least 1).
+fn random_list(rng: &mut Rng, depth: u32, byte_arrays: bool, map: bool) -> MpvNode {
+    let mut list = MpvNodeList::default();
+    for _ in 0..rng.below(4) {
+        if map {
+            list.keys.push(input::text(rng, 5));
         }
+        list.values.push(random_node(rng, depth - 1, byte_arrays));
+    }
+    if map {
+        MpvNode::NodeMap(list)
+    } else {
+        MpvNode::NodeArray(list)
     }
 }
 

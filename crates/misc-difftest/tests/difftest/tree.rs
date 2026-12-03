@@ -628,32 +628,45 @@ fn equal_mpv_node() {
     });
 }
 
+/// Two values for `equal_mpv_value`, often equal or nearly so. Byte
+/// arrays are compared directly but do not occur nested.
+fn value_pair(rng: &mut Rng) -> (MpvNode, MpvNode) {
+    let a = if rng.chance(8) {
+        MpvNode::ByteArray(input::bytes(rng, 5))
+    } else {
+        random_node(rng, 3, false)
+    };
+    let mut b = a.clone();
+    if rng.chance(3) {
+        return (a, b);
+    }
+    perturb(rng, &mut b, false);
+    if let (MpvNode::ByteArray(x), MpvNode::ByteArray(_)) = (&a, &b)
+        && rng.chance(2)
+    {
+        b = MpvNode::ByteArray(input::near(rng, x));
+    }
+    (a, b)
+}
+
+/// The format to compare `a` and `b` in: the one both values have, or
+/// `MPV_FORMAT_NODE`.
+fn value_format(rng: &mut Rng, a: &MpvNode, b: &MpvNode) -> i32 {
+    let format = node::node_format(a);
+    if node::node_format(b) != format || (rng.chance(4) && !matches!(a, MpvNode::ByteArray(_))) {
+        node::MPV_FORMAT_NODE
+    } else if format == node::MPV_FORMAT_STRING && rng.chance(2) {
+        node::MPV_FORMAT_OSD_STRING
+    } else {
+        format
+    }
+}
+
 #[test]
 fn equal_mpv_value() {
     run("equal_mpv_value", 231, N, |rng| {
-        // The format must be the one both values have, or MPV_FORMAT_NODE.
-        // Byte arrays are compared directly but do not occur nested.
-        let a = if rng.chance(8) {
-            MpvNode::ByteArray(input::bytes(rng, 5))
-        } else {
-            random_node(rng, 3, false)
-        };
-        let mut b = a.clone();
-        if !rng.chance(3) {
-            perturb(rng, &mut b, false);
-            if let (MpvNode::ByteArray(x), MpvNode::ByteArray(_)) = (&a, &b)
-                && rng.chance(2)
-            {
-                b = MpvNode::ByteArray(input::near(rng, x));
-            }
-        }
-        let mut format = node::node_format(&a);
-        if node::node_format(&b) != format || (rng.chance(4) && !matches!(a, MpvNode::ByteArray(_)))
-        {
-            format = node::MPV_FORMAT_NODE;
-        } else if format == node::MPV_FORMAT_STRING && rng.chance(2) {
-            format = node::MPV_FORMAT_OSD_STRING;
-        }
+        let (a, b) = value_pair(rng);
+        let format = value_format(rng, &a, &b);
         let (wa, wb) = (to_wire(&a), to_wire(&b));
         assert_eq!(
             c!(dt_node_equal(wa.as_ptr(), wb.as_ptr(), format)),

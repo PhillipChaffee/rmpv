@@ -277,27 +277,54 @@ fn exact_binary_fraction(m: u64, k: u32) -> Vec<u8> {
     text.into_bytes()
 }
 
-/// Text shaped like what `strtod` reads: decimal and hexadecimal numbers,
-/// infinities and NaNs, with values at the edges of the `double` range.
-pub fn float_text(rng: &mut Rng) -> Vec<u8> {
-    let mut out = Vec::new();
-    if rng.chance(6) {
-        out.push(rng.pick(b" \t\n"));
-    }
-    match rng.below(5) {
-        0 => out.push(b'-'),
-        1 => out.push(b'+'),
-        _ => {}
-    }
-    match rng.below(14) {
-        0 => out.extend_from_slice(rng.pick(&[
-            &b"inf"[..], b"INF", b"Infinity", b"infinit", b"infinityx", b"nan", b"NaN", b"nan()",
-            b"nan(123)", b"nan(0x7ff)", b"nan(abc_9)", b"nan(0b11)", b"nan(", b"nan(1", b"nan(1 )",
-            b"nan(99999999999999999999)", b"nan(99999999999999999999x)", b"nan(0x99999999999999999999)", b"nan(_)", b"nan(+5)", b"nan(0x8000000000001)", b"nan(-1)", b"nan(017)", b"nanx", b"in", b"na", b".", b".e5", b"e5",
-            b"0x", b"0x.", b"0xp1", b"0x.p1", b"0xg", b"0x1p", b"0x1p+", b"0x1.p1", b"0x.1p1", b"1e", b"1e+", b"1.e3",
-        ])),
-        1 => out.extend_from_slice(rng.pick(&[
-            &b"1.7976931348623157e308"[..],
+/// Words, NaN payloads and malformed numbers for [`float_text`].
+const FLOAT_WORDS: &[&[u8]] = &[
+    b"inf",
+    b"INF",
+    b"Infinity",
+    b"infinit",
+    b"infinityx",
+    b"nan",
+    b"NaN",
+    b"nan()",
+    b"nan(123)",
+    b"nan(0x7ff)",
+    b"nan(abc_9)",
+    b"nan(0b11)",
+    b"nan(",
+    b"nan(1",
+    b"nan(1 )",
+    b"nan(99999999999999999999)",
+    b"nan(99999999999999999999x)",
+    b"nan(0x99999999999999999999)",
+    b"nan(_)",
+    b"nan(+5)",
+    b"nan(0x8000000000001)",
+    b"nan(-1)",
+    b"nan(017)",
+    b"nanx",
+    b"in",
+    b"na",
+    b".",
+    b".e5",
+    b"e5",
+    b"0x",
+    b"0x.",
+    b"0xp1",
+    b"0x.p1",
+    b"0xg",
+    b"0x1p",
+    b"0x1p+",
+    b"0x1.p1",
+    b"0x.1p1",
+    b"1e",
+    b"1e+",
+    b"1.e3",
+];
+
+/// Values at the edges of the `double` range for [`float_text`].
+const FLOAT_EDGES: &[&[u8]] = &[
+            b"1.7976931348623157e308",
             b"1.7976931348623158e308",
             b"1.7976931348623159e308",
             b"179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497791",
@@ -343,33 +370,20 @@ pub fn float_text(rng: &mut Rng) -> Vec<u8> {
             b"0x0p99999999999999999999",
             b"4.4501477170144023e-308",
             b"8.98846567431158e307",
-        ])),
-        2 | 3 => {
-            out.extend_from_slice(b"0x");
-            for _ in 0..rng.below(20) {
-                out.push(rng.pick(b"0123456789abcdefABCDEF"));
-            }
-            if rng.chance(2) {
-                out.push(b'.');
-                for _ in 0..rng.below(20) {
-                    out.push(rng.pick(b"0123456789abcdef08f"));
-                }
-            }
-            if rng.chance(2) {
-                out.push(rng.pick(b"pP"));
-                match rng.below(4) {
-                    0 => out.push(b'-'),
-                    1 => out.push(b'+'),
-                    _ => {}
-                }
-                let exp = match rng.below(4) {
-                    0 => rng.below(10),
-                    1 => 1000 + rng.below(100),
-                    _ => rng.below(1200),
-                };
-                out.extend_from_slice(exp.to_string().as_bytes());
-            }
-        }
+        ];
+
+/// Text shaped like what `strtod` reads: decimal and hexadecimal numbers,
+/// infinities and NaNs, with values at the edges of the `double` range.
+pub fn float_text(rng: &mut Rng) -> Vec<u8> {
+    let mut out = Vec::new();
+    if rng.chance(6) {
+        out.push(rng.pick(b" \t\n"));
+    }
+    push_sign(rng, &mut out, 5);
+    match rng.below(14) {
+        0 => out.extend_from_slice(rng.pick(FLOAT_WORDS)),
+        1 => out.extend_from_slice(rng.pick(FLOAT_EDGES)),
+        2 | 3 => hex_float_text(rng, &mut out),
         4 => {
             // More than the 100 bytes bstrtod reads.
             let d = rng.pick(b"0159");
@@ -380,26 +394,7 @@ pub fn float_text(rng: &mut Rng) -> Vec<u8> {
                 out.extend_from_slice(b"e-5");
             }
         }
-        12 => {
-            // The exact decimal expansion of m * 2^-k for a subnormal or
-            // barely normal value, sometimes off by one in the last place:
-            // glibc reports ERANGE for a tiny result only if it is inexact.
-            let (m, k) = match rng.below(6) {
-                0 => (1 + rng.below(8) as u64, 1074),
-                1 => (rng.next_u64() >> 12, 1074),
-                2 => ((1 << 54) - 1, 1076),
-                3 => ((1 << 53) - 1, 1075),
-                4 => ((1 << 52) - rng.below(2) as u64, 1074),
-                _ => ((rng.next_u64() >> 11) | 1, 1074 + rng.below(4) as u32),
-            };
-            let mut digits = exact_binary_fraction(m, k);
-            if rng.chance(2) {
-                let last = digits.len() - 1;
-                digits[last] = if digits[last] == b'5' { rng.pick(b"46") } else { b'5' };
-            }
-            out.extend_from_slice(&digits);
-            out.extend_from_slice(format!("e-{k}").as_bytes());
-        }
+        12 => exact_tiny_text(rng, &mut out),
         5 => {
             // Around the smallest numbers, where glibc reports ERANGE.
             let digits = 1 + rng.below(18);
@@ -411,36 +406,92 @@ pub fn float_text(rng: &mut Rng) -> Vec<u8> {
             }
             out.extend_from_slice(format!("e-{}", 300 + rng.below(30)).as_bytes());
         }
-        _ => {
-            for _ in 0..rng.below(20) {
-                out.push(rng.pick(b"0123456789"));
-            }
-            if rng.chance(2) {
-                out.push(b'.');
-                for _ in 0..rng.below(20) {
-                    out.push(rng.pick(b"0123456789"));
-                }
-            }
-            if rng.chance(2) {
-                out.push(rng.pick(b"eE"));
-                match rng.below(4) {
-                    0 => out.push(b'-'),
-                    1 => out.push(b'+'),
-                    _ => {}
-                }
-                let exp = match rng.below(4) {
-                    0 => rng.below(10),
-                    1 => 290 + rng.below(40),
-                    _ => rng.below(400),
-                };
-                out.extend_from_slice(exp.to_string().as_bytes());
-            }
-        }
+        _ => decimal_float_text(rng, &mut out),
     }
     if rng.chance(3) {
         out.extend_from_slice(&bytes(rng, 3));
     }
     out
+}
+
+/// A `-` or `+`, each with chance one in `one_in`, or nothing.
+fn push_sign(rng: &mut Rng, out: &mut Vec<u8>, one_in: usize) {
+    match rng.below(one_in) {
+        0 => out.push(b'-'),
+        1 => out.push(b'+'),
+        _ => {}
+    }
+}
+
+/// Up to `max - 1` characters picked from `set`.
+fn push_some(rng: &mut Rng, out: &mut Vec<u8>, max: usize, set: &[u8]) {
+    for _ in 0..rng.below(max) {
+        out.push(rng.pick(set));
+    }
+}
+
+/// A hexadecimal number: `0x`, digits, maybe a fraction and an exponent.
+fn hex_float_text(rng: &mut Rng, out: &mut Vec<u8>) {
+    out.extend_from_slice(b"0x");
+    push_some(rng, out, 20, b"0123456789abcdefABCDEF");
+    if rng.chance(2) {
+        out.push(b'.');
+        push_some(rng, out, 20, b"0123456789abcdef08f");
+    }
+    if rng.chance(2) {
+        out.push(rng.pick(b"pP"));
+        push_sign(rng, out, 4);
+        let exp = match rng.below(4) {
+            0 => rng.below(10),
+            1 => 1000 + rng.below(100),
+            _ => rng.below(1200),
+        };
+        out.extend_from_slice(exp.to_string().as_bytes());
+    }
+}
+
+/// The exact decimal expansion of m * 2^-k for a subnormal or barely
+/// normal value, sometimes off by one in the last place: glibc reports
+/// ERANGE for a tiny result only if it is inexact.
+fn exact_tiny_text(rng: &mut Rng, out: &mut Vec<u8>) {
+    let (m, k) = match rng.below(6) {
+        0 => (1 + rng.below(8) as u64, 1074),
+        1 => (rng.next_u64() >> 12, 1074),
+        2 => ((1 << 54) - 1, 1076),
+        3 => ((1 << 53) - 1, 1075),
+        4 => ((1 << 52) - rng.below(2) as u64, 1074),
+        _ => ((rng.next_u64() >> 11) | 1, 1074 + rng.below(4) as u32),
+    };
+    let mut digits = exact_binary_fraction(m, k);
+    if rng.chance(2) {
+        let last = digits.len() - 1;
+        digits[last] = if digits[last] == b'5' {
+            rng.pick(b"46")
+        } else {
+            b'5'
+        };
+    }
+    out.extend_from_slice(&digits);
+    out.extend_from_slice(format!("e-{k}").as_bytes());
+}
+
+/// A decimal number: digits, maybe a fraction and an exponent.
+fn decimal_float_text(rng: &mut Rng, out: &mut Vec<u8>) {
+    push_some(rng, out, 20, b"0123456789");
+    if rng.chance(2) {
+        out.push(b'.');
+        push_some(rng, out, 20, b"0123456789");
+    }
+    if rng.chance(2) {
+        out.push(rng.pick(b"eE"));
+        push_sign(rng, out, 4);
+        let exp = match rng.below(4) {
+            0 => rng.below(10),
+            1 => 290 + rng.below(40),
+            _ => rng.below(400),
+        };
+        out.extend_from_slice(exp.to_string().as_bytes());
+    }
 }
 
 /// `a`, or something that shares a prefix with it.

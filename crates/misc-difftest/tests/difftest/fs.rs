@@ -431,6 +431,37 @@ fn mp_mkostemps() {
     // bytes are replaced by the bytes of a known state, which the port is
     // given directly, so both sides must pick the same names.
     run("mp_mkostemps", 340, 5000, |rng| {
+        let case = MkostempsCase::new(rng);
+        // Sometimes the first name is taken on both sides.
+        if rng.chance(4)
+            && case.name.ends_with(case.suffix)
+            && case.name.len() >= 6 + case.suffix.len()
+        {
+            case.take_first_name(&[&c_dir, &r_dir]);
+        }
+        case.compare(&c_dir, &r_dir);
+        for root in [&c_dir, &r_dir] {
+            for entry in std::fs::read_dir(root).unwrap() {
+                std::fs::remove_file(entry.unwrap().path()).unwrap();
+            }
+        }
+    });
+}
+
+/// One input of `mp_mkostemps`: the random state both sides start from and
+/// the template's parts.
+struct MkostempsCase {
+    v: [u64; 4],
+    seed_bytes: Vec<u8>,
+    suffix: &'static [u8],
+    name: Vec<u8>,
+    suffixlen: i32,
+    subdir: &'static str,
+    flags: i32,
+}
+
+impl MkostempsCase {
+    fn new(rng: &mut Rng) -> Self {
         let mut v = [
             rng.next_u64(),
             rng.next_u64(),
@@ -465,40 +496,58 @@ fn mp_mkostemps() {
         };
         let subdir = if rng.chance(10) { "missing/" } else { "" };
         let flags = rng.pick(&[0, 0o2_000_000, 0o2000]);
-        let template = |root: &Path| {
-            let mut p = root.as_os_str().as_bytes().to_vec();
-            p.push(b'/');
-            p.extend_from_slice(subdir.as_bytes());
-            p.extend_from_slice(&name);
-            p
-        };
-
-        // Sometimes the first name is taken on both sides.
-        if rng.chance(4) && name.ends_with(suffix) && name.len() >= 6 + suffix.len() {
-            let mut state = random::MpRandState { v };
-            let first = io_utils::mkostemps_name(random::mp_rand_next(&mut state));
-            for root in [&c_dir, &r_dir] {
-                let mut taken = template(root);
-                let at = taken.len() - suffix.len() - 6;
-                taken[at..at + 6].copy_from_slice(&first);
-                let _ = std::fs::write(OsStr::from_bytes(&taken), b"");
-            }
+        Self {
+            v,
+            seed_bytes,
+            suffix,
+            name,
+            suffixlen,
+            subdir,
+            flags,
         }
+    }
 
-        let mut c_template = cstring(&template(&c_dir));
-        c!(dt_fix_random_bytes(seed_bytes.as_ptr(), 1));
+    /// The template under `root`.
+    fn template(&self, root: &Path) -> Vec<u8> {
+        let mut p = root.as_os_str().as_bytes().to_vec();
+        p.push(b'/');
+        p.extend_from_slice(self.subdir.as_bytes());
+        p.extend_from_slice(&self.name);
+        p
+    }
+
+    /// Creates the file of the first name both sides will try, under each
+    /// of `roots`.
+    fn take_first_name(&self, roots: &[&PathBuf]) {
+        let mut state = random::MpRandState { v: self.v };
+        let first = io_utils::mkostemps_name(random::mp_rand_next(&mut state));
+        for root in roots {
+            let mut taken = self.template(root);
+            let at = taken.len() - self.suffix.len() - 6;
+            taken[at..at + 6].copy_from_slice(&first);
+            let _ = std::fs::write(OsStr::from_bytes(&taken), b"");
+        }
+    }
+
+    /// Runs both sides and compares the names, the results and the files'
+    /// modes.
+    fn compare(&self, c_dir: &Path, r_dir: &Path) {
+        let mut c_template = cstring(&self.template(c_dir));
+        c!(dt_fix_random_bytes(self.seed_bytes.as_ptr(), 1));
         let fd = c!(mp_mkostemps(
             c_template.as_mut_ptr().cast(),
-            suffixlen,
-            flags
+            self.suffixlen,
+            self.flags
         ));
         let c_errno = errno();
-        c!(dt_fix_random_bytes(seed_bytes.as_ptr(), 0));
-        let mut r_template = template(&r_dir);
-        let mut state = random::MpRandState { v };
-        let got = io_utils::mp_mkostemps_with(&mut r_template, suffixlen, flags, &mut state);
+        c!(dt_fix_random_bytes(self.seed_bytes.as_ptr(), 0));
+        let mut r_template = self.template(r_dir);
+        let mut state = random::MpRandState { v: self.v };
+        let got =
+            io_utils::mp_mkostemps_with(&mut r_template, self.suffixlen, self.flags, &mut state);
 
-        let shown = String::from_utf8_lossy(&name).into_owned();
+        let shown = String::from_utf8_lossy(&self.name).into_owned();
+        let suffixlen = self.suffixlen;
         let prefix = c_dir.as_os_str().len();
         assert_eq!(
             &c_template[prefix..c_template.len() - 1],
@@ -527,12 +576,7 @@ fn mp_mkostemps() {
                 assert_eq!(c_errno, r_errno, "{shown:?} {suffixlen}");
             }
         }
-        for root in [&c_dir, &r_dir] {
-            for entry in std::fs::read_dir(root).unwrap() {
-                std::fs::remove_file(entry.unwrap().path()).unwrap();
-            }
-        }
-    });
+    }
 }
 
 #[test]
@@ -579,22 +623,30 @@ fn mp_save_to_file() {
         // number of files with the same lengths of name.
         let target_dir = dir.join(sub);
         if target_dir.is_dir() {
-            let mut left: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
-            for entry in std::fs::read_dir(&target_dir).unwrap() {
-                let path = entry.unwrap().path();
-                let name = path.file_name().unwrap().to_string_lossy().into_owned();
-                for (who, list) in ["c-out", "r-out"].iter().zip(&mut left) {
-                    if name.starts_with(who) {
-                        list.push(name.len());
-                        if name.len() > who.len() {
-                            std::fs::remove_file(&path).unwrap();
-                        }
-                    }
-                }
-            }
-            left[0].sort_unstable();
-            left[1].sort_unstable();
+            let left = files_left(&target_dir);
             assert_eq!(left[0], left[1], "{sub:?}");
         }
     });
+}
+
+/// The lengths of the names, sorted, of the files in `dir` that start with
+/// `c-out` and with `r-out`. Removes the temporary files among them.
+fn files_left(dir: &Path) -> [Vec<usize>; 2] {
+    let mut left: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        for (who, list) in ["c-out", "r-out"].iter().zip(&mut left) {
+            if !name.starts_with(who) {
+                continue;
+            }
+            list.push(name.len());
+            if name.len() > who.len() {
+                std::fs::remove_file(&path).unwrap();
+            }
+        }
+    }
+    left[0].sort_unstable();
+    left[1].sort_unstable();
+    left
 }
