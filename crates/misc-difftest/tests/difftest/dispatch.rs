@@ -170,7 +170,7 @@ impl Drop for FreeLog {
     }
 }
 
-fn key(f: u8, id: usize) -> DispatchKey {
+const fn key(f: u8, id: usize) -> DispatchKey {
     DispatchKey {
         func: f as usize,
         data: id,
@@ -410,7 +410,7 @@ extern "C" fn c_adjust(data: *mut c_void) {
     c!(mp_dispatch_adjust_timeout(ctx.queue, until));
 }
 
-extern "C" fn nothing(_: *mut c_void) {}
+const extern "C" fn nothing(_: *mut c_void) {}
 
 fn c_adjust_case(timeout: f64, offset_ms: i64) -> Duration {
     let q = c!(mp_dispatch_create(std::ptr::null_mut()));
@@ -457,7 +457,7 @@ unsafe impl Send for Shared {}
 unsafe impl Sync for Shared {}
 
 impl Shared {
-    fn get(self) -> *mut c_void {
+    const fn get(self) -> *mut c_void {
         self.0
     }
 }

@@ -12,8 +12,14 @@ use crate::cprintf::{self, CArg, PrintfError};
 use crate::cscanf::{self, ScanArg, ScanfError};
 use crate::ctype::{mp_isspace, mp_tolower};
 
+/// `bstr_decode_partial_utf8` result: the first byte starts a five- or six-byte
+/// sequence, or the value is not a valid code point.
 pub const BSTR_DECODE_OUT_OF_RANGE: i32 = -1;
+/// `bstr_decode_partial_utf8` result: a sequence was cut by an invalid
+/// continuation byte or by the end of the string.
 pub const BSTR_DECODE_TRUNCATED_SEQUENCE: i32 = -2;
+/// `bstr_decode_partial_utf8` result: a complete sequence was not the
+/// shortest form of its value.
 pub const BSTR_DECODE_OVERLONG_ENCODING: i32 = -3;
 
 /// `WHITESPACE`.
@@ -321,7 +327,7 @@ pub fn bstr_lower(s: &mut [u8]) {
 /// # Errors
 ///
 /// The port's refusals of what it does not model; see
-/// [`cscanf`](crate::cscanf).
+/// [`cscanf`].
 pub fn bstr_sscanf(s: &[u8], fmt: &[u8], args: &mut [ScanArg<'_>]) -> Result<i32, ScanfError> {
     cscanf::vsscanf(s, fmt, args)
 }
@@ -529,7 +535,7 @@ pub fn bstr_xappend_asprintf(
 /// # Errors
 ///
 /// [`PrintfError::Failed`] where the C returns -1, and the port's
-/// refusals of what it does not model; see [`cprintf`](crate::cprintf).
+/// refusals of what it does not model; see [`cprintf`].
 pub fn bstr_xappend_vasprintf(
     s: &mut Vec<u8>,
     fmt: &[u8],

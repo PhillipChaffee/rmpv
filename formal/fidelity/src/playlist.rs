@@ -116,7 +116,7 @@ impl Shadow {
         i64::try_from(self.source.len()).unwrap_or(0)
     }
 
-    fn new_entry(&mut self, filename: &'static str) -> Entry {
+    const fn new_entry(&mut self, filename: &'static str) -> Entry {
         self.tokens += 1;
         Entry {
             token: self.tokens,
@@ -257,7 +257,7 @@ impl Shadow {
             .is_some_and(|held| held.reserved >= 1 || !held.listed)
     }
 
-    fn unref(&mut self) {
+    const fn unref(&mut self) {
         let Some(held) = self.held.as_mut() else {
             return;
         };

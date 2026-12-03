@@ -183,8 +183,11 @@ pub(crate) fn digit_value(c: u8) -> u32 {
 /// `ERANGE`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
 pub struct Strtoll {
+    /// The converted value, clamped to the type's range on overflow.
     pub value: i64,
+    /// Bytes of the string the number took; 0 when no number was read.
     pub consumed: usize,
+    /// Whether the C would have set `errno` to `ERANGE`.
     pub erange: bool,
 }
 
@@ -292,8 +295,11 @@ pub fn strtoll(s: &[u8], base: i32) -> Strtoll {
 /// the number took, and whether `errno` was set to `ERANGE`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
 pub struct Strtod {
+    /// The bit pattern of the converted `double`.
     pub bits: u64,
+    /// Bytes of the string the number took; 0 when no number was read.
     pub consumed: usize,
+    /// Whether the C would have set `errno` to `ERANGE`.
     pub erange: bool,
 }
 

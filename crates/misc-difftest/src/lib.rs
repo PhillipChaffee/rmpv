@@ -1,12 +1,20 @@
 //! Support for the differential tests of `rmpv-misc` against mpv's C.
 //!
-//! [`ffi`] declares mpv's functions as `libmpv.a` exports them, and the
-//! `dt_*` entry points of the C shims in `shim/`. [`input`] generates test
-//! inputs from fixed seeds. [`node_wire`] carries `mpv_node` trees across
-//! the boundary.
+//! `ffi` declares mpv's functions as `libmpv.a` exports them, and the
+//! `dt_*` entry points of the C shims in `shim/`. `input` generates test
+//! inputs from fixed seeds. `node_wire` carries `mpv_node` trees across
+//! the boundary. (Plain names, not links: without the build the modules do
+//! not exist and a link would not resolve.)
 //!
 //! The crate is empty unless the build script found mpv's static build.
 
+#![cfg_attr(
+    not(mpv_build),
+    expect(
+        unused_crate_dependencies,
+        reason = "without mpv's build the crate is empty, and only the tests it then lacks use the port"
+    )
+)]
 #![cfg(mpv_build)]
 
 pub mod ffi;
@@ -81,6 +89,7 @@ pub struct View {
     /// Offset of the first byte from the start of the buffer. `None` for a
     /// C view whose `start` is NULL.
     pub offset: Option<usize>,
+    /// The number of bytes.
     pub len: usize,
 }
 
@@ -114,7 +123,7 @@ pub fn same_view(c: View, r: View) -> bool {
 /// The sign of a comparison result: all that C defines for `memcmp` and its
 /// relatives.
 #[must_use]
-pub fn sign(v: i32) -> i32 {
+pub const fn sign(v: i32) -> i32 {
     v.signum()
 }
 

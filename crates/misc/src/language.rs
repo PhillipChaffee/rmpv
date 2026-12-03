@@ -10,16 +10,22 @@ use tables::LANGMAP;
 
 /// `enum track_flags` values that `mp_guess_lang_from_filename` sets.
 pub const TRACK_HEARING_IMPAIRED: u32 = 1 << 2;
+/// `TRACK_FORCED`: the file name marks a forced track.
 pub const TRACK_FORCED: u32 = 1 << 5;
+/// `TRACK_DEFAULT`: the file name marks a default track.
 pub const TRACK_DEFAULT: u32 = 1 << 6;
 
 /// `struct lang`: a language code and its canonical three-letter form, each
 /// as up to 3 bytes and a length.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy))]
 pub struct Lang {
+    /// The code to match, as up to 3 bytes.
     pub match_s: [u8; 3],
+    /// How many bytes of `match_s` are used.
     pub match_l: u8,
+    /// The canonical three-letter code, as up to 3 bytes.
     pub canonical_s: [u8; 3],
+    /// How many bytes of `canonical_s` are used.
     pub canonical_l: u8,
 }
 

@@ -117,10 +117,8 @@ pub fn random_state() -> Option<[u64; 4]> {
     let mut file = File::open("/dev/urandom").ok()?;
     file.read_exact(&mut buf).ok()?;
     let mut v = [0_u64; 4];
-    for (word, chunk) in v.iter_mut().zip(buf.chunks_exact(8)) {
-        let mut bytes = [0_u8; 8];
-        bytes.copy_from_slice(chunk);
-        *word = u64::from_ne_bytes(bytes);
+    for (word, chunk) in v.iter_mut().zip(buf.as_chunks::<8>().0) {
+        *word = u64::from_ne_bytes(*chunk);
     }
     Some(v)
 }

@@ -5,7 +5,7 @@
 pub(crate) struct Rng(pub(crate) u64);
 
 impl Rng {
-    pub(crate) fn next(&mut self) -> u64 {
+    pub(crate) const fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -19,7 +19,7 @@ impl Rng {
         low + i64::try_from(self.next() % span).unwrap_or(0)
     }
 
-    pub(crate) fn direction(&mut self) -> i64 {
+    pub(crate) const fn direction(&mut self) -> i64 {
         if self.next().is_multiple_of(2) { -1 } else { 1 }
     }
 

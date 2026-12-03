@@ -5,21 +5,32 @@ use crate::clib::{double_eq, memcmp, strcmp};
 
 /// `mpv_format` values.
 pub const MPV_FORMAT_NONE: i32 = 0;
+/// `MPV_FORMAT_STRING`.
 pub const MPV_FORMAT_STRING: i32 = 1;
+/// `MPV_FORMAT_OSD_STRING`.
 pub const MPV_FORMAT_OSD_STRING: i32 = 2;
+/// `MPV_FORMAT_FLAG`.
 pub const MPV_FORMAT_FLAG: i32 = 3;
+/// `MPV_FORMAT_INT64`.
 pub const MPV_FORMAT_INT64: i32 = 4;
+/// `MPV_FORMAT_DOUBLE`.
 pub const MPV_FORMAT_DOUBLE: i32 = 5;
+/// `MPV_FORMAT_NODE`.
 pub const MPV_FORMAT_NODE: i32 = 6;
+/// `MPV_FORMAT_NODE_ARRAY`.
 pub const MPV_FORMAT_NODE_ARRAY: i32 = 7;
+/// `MPV_FORMAT_NODE_MAP`.
 pub const MPV_FORMAT_NODE_MAP: i32 = 8;
+/// `MPV_FORMAT_BYTE_ARRAY`.
 pub const MPV_FORMAT_BYTE_ARRAY: i32 = 9;
 
 /// `mpv_node_list`: the values of an array or map, and for a map the key of
 /// each value. `num` in C is `values.len()`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq, Default))]
 pub struct MpvNodeList {
+    /// The values, in order.
     pub values: Vec<MpvNode>,
+    /// The key of each value of a map; empty for an array.
     pub keys: Vec<Vec<u8>>,
 }
 
@@ -30,14 +41,22 @@ pub struct MpvNodeList {
 /// strings and hold no NUL byte.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq, Default))]
 pub enum MpvNode {
+    /// `MPV_FORMAT_NONE`: no value.
     #[cfg_attr(not(aeneas), default)]
     None,
+    /// `MPV_FORMAT_STRING`: a C string.
     String(Vec<u8>),
+    /// `MPV_FORMAT_FLAG`: 0 or 1.
     Flag(i32),
+    /// `MPV_FORMAT_INT64`.
     Int64(i64),
+    /// `MPV_FORMAT_DOUBLE`, as the bit pattern of the `double`.
     Double(u64),
+    /// `MPV_FORMAT_NODE_ARRAY`.
     NodeArray(MpvNodeList),
+    /// `MPV_FORMAT_NODE_MAP`.
     NodeMap(MpvNodeList),
+    /// `MPV_FORMAT_BYTE_ARRAY`.
     ByteArray(Vec<u8>),
 }
 

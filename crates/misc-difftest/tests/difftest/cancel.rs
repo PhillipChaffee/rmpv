@@ -265,7 +265,7 @@ struct Shared(*mut c_void);
 unsafe impl Send for Shared {}
 
 impl Shared {
-    fn get(self) -> *mut c_void {
+    const fn get(self) -> *mut c_void {
         self.0
     }
 }

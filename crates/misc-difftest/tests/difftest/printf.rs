@@ -75,7 +75,7 @@ impl Call {
                 }
                 Arg::Int(v) => *v as c_long,
                 Arg::UInt(v) => *v as c_long,
-                Arg::Long(v) => *v as c_long,
+                Arg::Long(v) => *v,
                 Arg::ULong(v) => *v as c_long,
                 Arg::Ptr(v) => *v as c_long,
                 Arg::Str(None) => 0,
@@ -167,7 +167,7 @@ fn double_bits(rng: &mut Rng) -> u64 {
     v.to_bits()
 }
 
-fn int_arg(rng: &mut Rng) -> Arg {
+const fn int_arg(rng: &mut Rng) -> Arg {
     let v = rng.int();
     if rng.chance(3) {
         Arg::UInt(v as u32)
@@ -176,7 +176,7 @@ fn int_arg(rng: &mut Rng) -> Arg {
     }
 }
 
-fn long_arg(rng: &mut Rng) -> Arg {
+const fn long_arg(rng: &mut Rng) -> Arg {
     let v = match rng.below(6) {
         0 => rng.pick(&[i64::MIN, i64::MIN + 1, -1, 0, 1, i64::MAX, i32::MIN as i64]),
         1 => rng.int() as i64,
@@ -190,7 +190,7 @@ fn long_arg(rng: &mut Rng) -> Arg {
 }
 
 /// A width, precision or `*` value: mostly small, sometimes negative.
-fn star(rng: &mut Rng) -> i32 {
+const fn star(rng: &mut Rng) -> i32 {
     match rng.below(10) {
         0 => -(rng.below(30) as i32),
         1 => rng.below(300) as i32,

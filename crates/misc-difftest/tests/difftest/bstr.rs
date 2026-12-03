@@ -223,7 +223,7 @@ fn bstr_splice() {
     });
 }
 
-fn base(rng: &mut Rng) -> i32 {
+const fn base(rng: &mut Rng) -> i32 {
     match rng.below(4) {
         0 => rng.pick(&[0, 2, 8, 10, 16, 36]),
         1 => 2 + rng.below(35) as i32,

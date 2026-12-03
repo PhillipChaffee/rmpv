@@ -10,6 +10,7 @@ use crate::os;
 /// `mp_rand_state`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
 pub struct MpRandState {
+    /// The four 64-bit words of the xoshiro256** state.
     pub v: [u64; 4],
 }
 

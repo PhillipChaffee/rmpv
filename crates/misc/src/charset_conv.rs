@@ -7,8 +7,12 @@ use crate::bstr::{
 };
 use crate::clib::{cstr_at, strcasecmp};
 
+/// `MP_ICONV_VERBOSE`: the C prints errors instead of failing silently; the port
+/// does not log.
 pub const MP_ICONV_VERBOSE: i32 = 1;
+/// `MP_ICONV_ALLOW_CUTOFF`: a sequence cut at the end of the input is not an error.
 pub const MP_ICONV_ALLOW_CUTOFF: i32 = 2;
+/// `MP_NO_LATIN1_FALLBACK`: fall back to the input buffer instead of Latin-1.
 pub const MP_NO_LATIN1_FALLBACK: i32 = 8;
 
 /// `mp_charset_is_utf8` on a C string. NULL in C is the empty string here;

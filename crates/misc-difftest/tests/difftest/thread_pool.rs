@@ -93,7 +93,7 @@ impl Pool {
         }
     }
 
-    fn log(&self) -> &Arc<Log> {
+    const fn log(&self) -> &Arc<Log> {
         match self {
             Self::C(_, log) | Self::Port(_, log) => log,
         }
@@ -258,8 +258,9 @@ fn thread_pool_idle_timeout() {
     });
 }
 
-/// (new threads among the two late items with min 1, max 2; whether the
-/// late item with min 0, max 1 ran on a new thread)
+/// Returns how many of the two late items of a pool with min 1, max 2 ran
+/// on a new thread, and whether the late item of a pool with min 0, max 1
+/// did.
 fn idle_timeout(c_side: bool) -> (usize, bool) {
     let two = Pool::new(c_side, 0, 1, 2).unwrap();
     let one = Pool::new(c_side, 0, 0, 1).unwrap();

@@ -14,6 +14,7 @@ use rng::Rng;
 use serde::Deserialize;
 use std::{
     fs::{self, File},
+    io::Write as _,
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
     sync::atomic::{AtomicUsize, Ordering},
@@ -260,30 +261,33 @@ fn check(cli: &Cli, name: &str, generate: Generator) -> Result<bool> {
     }
 
     let real = run.output(&run.build(None)?)?;
+    let mut out = std::io::stdout().lock();
     let mut passed = true;
     if let Some(at) = first_divergence(&model, &real) {
         passed = false;
-        println!("{name}: model and mpv DIVERGE at operation {at}");
-        print!("{}", explain(&script, at, &model, &real));
+        writeln!(out, "{name}: model and mpv DIVERGE at operation {at}")?;
+        write!(out, "{}", explain(&script, at, &model, &real))?;
     } else {
-        println!("{name}: model and mpv agree on {expected} operations");
+        writeln!(out, "{name}: model and mpv agree on {expected} operations")?;
     }
 
     let mut survivors = 0;
     for (mutation, survived) in target.mutation.iter().zip(run.survivors(&model)?) {
         if survived {
             survivors += 1;
-            println!(
+            writeln!(
+                out,
                 "{name}: SURVIVED in {}: `{}` replaced by `{}`",
                 mutation.function, mutation.find, mutation.replace
-            );
+            )?;
         }
     }
     let total = target.mutation.len();
-    println!(
+    writeln!(
+        out,
         "{name}: caught {} of {total} planted bugs",
         total - survivors
-    );
+    )?;
     Ok(passed && survivors == 0)
 }
 
@@ -294,7 +298,7 @@ fn main() -> ExitCode {
         match check(&cli, name, generate) {
             Ok(result) => passed &= result,
             Err(error) => {
-                eprintln!("error: {name}: {error:#}");
+                let _ = writeln!(std::io::stderr(), "error: {name}: {error:#}");
                 return ExitCode::from(2);
             }
         }

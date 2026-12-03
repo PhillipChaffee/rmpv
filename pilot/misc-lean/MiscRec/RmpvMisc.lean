@@ -57,25 +57,25 @@ axiom alloc.vec.Vec.truncate
   alloc.vec.Vec T → Std.Usize → Result (alloc.vec.Vec T)
 
 /-- [rmpv_misc::bstr::BSTR_DECODE_OUT_OF_RANGE]
-    Source: 'crates/misc/src/bstr.rs', lines 15:0-15:45
+    Source: 'crates/misc/src/bstr.rs', lines 17:0-17:45
     Visibility: public -/
 @[global_simps, irreducible]
 def bstr.BSTR_DECODE_OUT_OF_RANGE : Std.I32 := (-1)#i32
 
 /-- [rmpv_misc::bstr::BSTR_DECODE_TRUNCATED_SEQUENCE]
-    Source: 'crates/misc/src/bstr.rs', lines 16:0-16:51
+    Source: 'crates/misc/src/bstr.rs', lines 20:0-20:51
     Visibility: public -/
 @[global_simps, irreducible]
 def bstr.BSTR_DECODE_TRUNCATED_SEQUENCE : Std.I32 := (-2)#i32
 
 /-- [rmpv_misc::bstr::BSTR_DECODE_OVERLONG_ENCODING]
-    Source: 'crates/misc/src/bstr.rs', lines 17:0-17:50
+    Source: 'crates/misc/src/bstr.rs', lines 23:0-23:50
     Visibility: public -/
 @[global_simps, irreducible]
 def bstr.BSTR_DECODE_OVERLONG_ENCODING : Std.I32 := (-3)#i32
 
 /-- [rmpv_misc::bstr::WHITESPACE]
-    Source: 'crates/misc/src/bstr.rs', lines 20:0-20:49
+    Source: 'crates/misc/src/bstr.rs', lines 26:0-26:49
     Visibility: public -/
 @[global_simps, irreducible]
 def bstr.WHITESPACE : Slice Std.U8 :=
@@ -114,20 +114,20 @@ def clib.strndup
   alloc.slice.Slice.to_vec core.clone.CloneU8 s1
 
 /-- [rmpv_misc::bstr::bstrdup0]:
-    Source: 'crates/misc/src/bstr.rs', lines 24:0-26:1
+    Source: 'crates/misc/src/bstr.rs', lines 30:0-32:1
     Visibility: public -/
 def bstr.bstrdup0 (s : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   let i := Slice.len s
   clib.strndup s i
 
 /-- [rmpv_misc::bstr::bstrto0]:
-    Source: 'crates/misc/src/bstr.rs', lines 30:0-32:1
+    Source: 'crates/misc/src/bstr.rs', lines 36:0-38:1
     Visibility: public -/
 def bstr.bstrto0 (s : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   bstr.bstrdup0 s
 
 /-- [rmpv_misc::bstr::bstrdup]:
-    Source: 'crates/misc/src/bstr.rs', lines 36:0-38:1
+    Source: 'crates/misc/src/bstr.rs', lines 42:0-44:1
     Visibility: public -/
 def bstr.bstrdup (s : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   alloc.slice.Slice.to_vec core.clone.CloneU8 s
@@ -165,7 +165,7 @@ def clib.cstr (s : Slice Std.U8) : Result (Slice Std.U8) := do
     Std.U8) s { «end» := i }
 
 /-- [rmpv_misc::bstr::bstr0]:
-    Source: 'crates/misc/src/bstr.rs', lines 42:0-44:1
+    Source: 'crates/misc/src/bstr.rs', lines 48:0-50:1
     Visibility: public -/
 def bstr.bstr0 (s : Slice Std.U8) : Result (Slice Std.U8) := do
   clib.cstr s
@@ -201,7 +201,7 @@ def clib.memcmp
   clib.memcmp_loop a b n 0#usize
 
 /-- [rmpv_misc::bstr::bstrcmp]:
-    Source: 'crates/misc/src/bstr.rs', lines 49:0-64:1
+    Source: 'crates/misc/src/bstr.rs', lines 55:0-70:1
     Visibility: public -/
 def bstr.bstrcmp
   (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Std.I32 := do
@@ -288,7 +288,7 @@ def clib.strncasecmp
   clib.strncasecmp_loop a b n 0#usize
 
 /-- [rmpv_misc::bstr::bstrcasecmp]:
-    Source: 'crates/misc/src/bstr.rs', lines 69:0-84:1
+    Source: 'crates/misc/src/bstr.rs', lines 75:0-90:1
     Visibility: public -/
 def bstr.bstrcasecmp
   (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Std.I32 := do
@@ -349,7 +349,7 @@ def clib.memchr
   clib.memchr_loop s c n 0#usize
 
 /-- [rmpv_misc::bstr::bstrchr]:
-    Source: 'crates/misc/src/bstr.rs', lines 88:0-96:1
+    Source: 'crates/misc/src/bstr.rs', lines 94:0-102:1
     Visibility: public -/
 def bstr.bstrchr (s : Slice Std.U8) (c : Std.I32) : Result Std.I32 := do
   let b ← core.slice.Slice.is_empty s
@@ -392,7 +392,7 @@ def clib.memrchr
   clib.memrchr_loop s c n
 
 /-- [rmpv_misc::bstr::bstrrchr]:
-    Source: 'crates/misc/src/bstr.rs', lines 100:0-108:1
+    Source: 'crates/misc/src/bstr.rs', lines 106:0-114:1
     Visibility: public -/
 def bstr.bstrrchr (s : Slice Std.U8) (c : Std.I32) : Result Std.I32 := do
   let b ← core.slice.Slice.is_empty s
@@ -433,7 +433,7 @@ def clib.strchr
   clib.strchr_loop s c 0#usize
 
 /-- [rmpv_misc::bstr::bstrcspn]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 115:4-120:5
+    Source: 'crates/misc/src/bstr.rs', lines 121:4-126:5
     Visibility: public -/
 @[rust_loop]
 def bstr.bstrcspn_loop
@@ -456,7 +456,7 @@ def bstr.bstrcspn_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstrcspn]:
-    Source: 'crates/misc/src/bstr.rs', lines 113:0-122:1
+    Source: 'crates/misc/src/bstr.rs', lines 119:0-128:1
     Visibility: public -/
 @[reducible]
 def bstr.bstrcspn
@@ -464,7 +464,7 @@ def bstr.bstrcspn
   bstr.bstrcspn_loop s reject 0#i32
 
 /-- [rmpv_misc::bstr::bstrspn]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 128:4-133:5
+    Source: 'crates/misc/src/bstr.rs', lines 134:4-139:5
     Visibility: public -/
 @[rust_loop]
 def bstr.bstrspn_loop
@@ -487,7 +487,7 @@ def bstr.bstrspn_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstrspn]:
-    Source: 'crates/misc/src/bstr.rs', lines 126:0-135:1
+    Source: 'crates/misc/src/bstr.rs', lines 132:0-141:1
     Visibility: public -/
 @[reducible]
 def bstr.bstrspn
@@ -495,7 +495,7 @@ def bstr.bstrspn
   bstr.bstrspn_loop s accept 0#i32
 
 /-- [rmpv_misc::bstr::bstr_startswith]:
-    Source: 'crates/misc/src/bstr.rs', lines 647:0-652:1
+    Source: 'crates/misc/src/bstr.rs', lines 653:0-658:1
     Visibility: public -/
 def bstr.bstr_startswith
   (s : Slice Std.U8) («prefix» : Slice Std.U8) : Result Bool := do
@@ -509,7 +509,7 @@ def bstr.bstr_startswith
     ok (i3 = 0#i32)
 
 /-- [rmpv_misc::bstr::bstr_splice]:
-    Source: 'crates/misc/src/bstr.rs', lines 206:0-232:1
+    Source: 'crates/misc/src/bstr.rs', lines 212:0-238:1
     Visibility: public -/
 def bstr.bstr_splice
   (s : Slice Std.U8) (start : Std.I32) («end» : Std.I32) :
@@ -565,7 +565,7 @@ def bstr.bstr_splice
         Std.U8) s { start := i4, «end» := i5 }
 
 /-- [rmpv_misc::bstr::bstr_find]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 141:4-148:1
+    Source: 'crates/misc/src/bstr.rs', lines 147:4-154:1
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_find_loop
@@ -588,7 +588,7 @@ def bstr.bstr_find_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_find]:
-    Source: 'crates/misc/src/bstr.rs', lines 139:0-148:1
+    Source: 'crates/misc/src/bstr.rs', lines 145:0-154:1
     Visibility: public -/
 @[reducible]
 def bstr.bstr_find
@@ -596,7 +596,7 @@ def bstr.bstr_find
   bstr.bstr_find_loop haystack needle 0#i32
 
 /-- [rmpv_misc::ctype::mp_isspace]:
-    Source: 'crates/misc/src/ctype.rs', lines 13:0-15:1
+    Source: 'crates/misc/src/ctype.rs', lines 15:0-17:1
     Visibility: public -/
 def ctype.mp_isspace (c : Std.U8) : Result Bool := do
   if c = 32#u8
@@ -615,7 +615,7 @@ def ctype.mp_isspace (c : Std.U8) : Result Bool := do
              else ok (c = 11#u8)
 
 /-- [rmpv_misc::bstr::bstr_lstrip]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 154:4-156:5
+    Source: 'crates/misc/src/bstr.rs', lines 160:4-162:5
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_lstrip_loop
@@ -633,7 +633,7 @@ def bstr.bstr_lstrip_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_lstrip]:
-    Source: 'crates/misc/src/bstr.rs', lines 152:0-158:1
+    Source: 'crates/misc/src/bstr.rs', lines 158:0-164:1
     Visibility: public -/
 def bstr.bstr_lstrip (s : Slice Std.U8) : Result (Slice Std.U8) := do
   let i ← bstr.bstr_lstrip_loop s 0#usize
@@ -641,7 +641,7 @@ def bstr.bstr_lstrip (s : Slice Std.U8) : Result (Slice Std.U8) := do
     Std.U8) s { start := i }
 
 /-- [rmpv_misc::bstr::bstr_strip]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 165:4-167:5
+    Source: 'crates/misc/src/bstr.rs', lines 171:4-173:5
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_strip_loop
@@ -658,7 +658,7 @@ def bstr.bstr_strip_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_strip]:
-    Source: 'crates/misc/src/bstr.rs', lines 162:0-169:1
+    Source: 'crates/misc/src/bstr.rs', lines 168:0-175:1
     Visibility: public -/
 def bstr.bstr_strip (s : Slice Std.U8) : Result (Slice Std.U8) := do
   let s1 ← bstr.bstr_lstrip s
@@ -668,7 +668,7 @@ def bstr.bstr_strip (s : Slice Std.U8) : Result (Slice Std.U8) := do
     Std.U8) s1 { «end» := len1 }
 
 /-- [rmpv_misc::bstr::bstr_cut]:
-    Source: 'crates/misc/src/bstr.rs', lines 631:0-643:1
+    Source: 'crates/misc/src/bstr.rs', lines 637:0-649:1
     Visibility: public -/
 def bstr.bstr_cut
   (s : Slice Std.U8) (n : Std.I32) : Result (Slice Std.U8) := do
@@ -696,7 +696,7 @@ def bstr.bstr_cut
     Std.U8) s { start := i2 }
 
 /-- [rmpv_misc::bstr::bstr_split]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 176:4-181:5
+    Source: 'crates/misc/src/bstr.rs', lines 182:4-187:5
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_split_loop
@@ -719,7 +719,7 @@ def bstr.bstr_split_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_split]:
-    Source: 'crates/misc/src/bstr.rs', lines 174:0-186:1
+    Source: 'crates/misc/src/bstr.rs', lines 180:0-192:1
     Visibility: public -/
 def bstr.bstr_split
   (s : Slice Std.U8) (sep : Slice Std.U8) :
@@ -733,7 +733,7 @@ def bstr.bstr_split
   ok (s2, rest)
 
 /-- [rmpv_misc::bstr::bstr_split_tok]:
-    Source: 'crates/misc/src/bstr.rs', lines 190:0-199:1
+    Source: 'crates/misc/src/bstr.rs', lines 196:0-205:1
     Visibility: public -/
 def bstr.bstr_split_tok
   (s : Slice Std.U8) (tok : Slice Std.U8) :
@@ -822,7 +822,7 @@ def clib.digit_value (c : Std.U8) : Result Std.U32 := do
       else ok 36#u32
 
 /-- [rmpv_misc::clib::scan_digits]: loop 0:
-    Source: 'crates/misc/src/clib.rs', lines 199:4-210:5 -/
+    Source: 'crates/misc/src/clib.rs', lines 202:4-213:5 -/
 @[rust_loop]
 def clib.scan_digits_loop
   (s : Slice Std.U8) (base : Std.U32) (cutoff : Std.U64) (cutlim : Std.U64)
@@ -862,7 +862,7 @@ def clib.scan_digits_loop
 partial_fixpoint
 
 /-- [rmpv_misc::clib::scan_digits]:
-    Source: 'crates/misc/src/clib.rs', lines 193:0-212:1 -/
+    Source: 'crates/misc/src/clib.rs', lines 196:0-215:1 -/
 def clib.scan_digits
   (s : Slice Std.U8) (start : Std.Usize) (base : Std.U32) :
   Result (Std.U64 × Std.Usize × Bool)
@@ -884,7 +884,7 @@ def clib.isspace (c : Std.U8) : Result Bool := do
        else ok false
 
 /-- [rmpv_misc::clib::scan_integer]: loop 0:
-    Source: 'crates/misc/src/clib.rs', lines 218:4-220:5 -/
+    Source: 'crates/misc/src/clib.rs', lines 221:4-223:5 -/
 @[rust_loop]
 def clib.scan_integer_loop
   (s : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
@@ -897,7 +897,7 @@ def clib.scan_integer_loop
 partial_fixpoint
 
 /-- [rmpv_misc::clib::scan_integer]:
-    Source: 'crates/misc/src/clib.rs', lines 216:0-254:1 -/
+    Source: 'crates/misc/src/clib.rs', lines 219:0-257:1 -/
 def clib.scan_integer
   (s : Slice Std.U8) (base : Std.I32) (binary_prefix : Bool) :
   Result (Bool × Std.U64 × Std.Usize × Bool)
@@ -1083,7 +1083,7 @@ def clib.scan_integer
   else ok (negative, acc, «end», overflow)
 
 /-- [rmpv_misc::clib::Strtoll]
-    Source: 'crates/misc/src/clib.rs', lines 185:0-189:1
+    Source: 'crates/misc/src/clib.rs', lines 185:0-192:1
     Visibility: public -/
 structure clib.Strtoll where
   value : Std.I64
@@ -1091,7 +1091,7 @@ structure clib.Strtoll where
   erange : Bool
 
 /-- [rmpv_misc::clib::strtoll]:
-    Source: 'crates/misc/src/clib.rs', lines 261:0-289:1
+    Source: 'crates/misc/src/clib.rs', lines 264:0-292:1
     Visibility: public -/
 def clib.strtoll
   (s : Slice Std.U8) (base : Std.I32) : Result clib.Strtoll := do
@@ -1134,7 +1134,7 @@ def clib.strtoll
               ok { value, consumed, erange := false }
 
 /-- [rmpv_misc::bstr::bstrtoll]:
-    Source: 'crates/misc/src/bstr.rs', lines 240:0-245:1
+    Source: 'crates/misc/src/bstr.rs', lines 246:0-251:1
     Visibility: public -/
 def bstr.bstrtoll
   (s : Slice Std.U8) (base : Std.I32) :
@@ -1152,7 +1152,7 @@ def bstr.bstrtoll
   ok (r.value, s3)
 
 /-- [rmpv_misc::bstr::bstr_splitchar]:
-    Source: 'crates/misc/src/bstr.rs', lines 261:0-270:1
+    Source: 'crates/misc/src/bstr.rs', lines 267:0-276:1
     Visibility: public -/
 def bstr.bstr_splitchar
   (s : Slice Std.U8) (c : Std.U8) :
@@ -1172,14 +1172,14 @@ def bstr.bstr_splitchar
   ok (s1, rest)
 
 /-- [rmpv_misc::bstr::bstr_getline]:
-    Source: 'crates/misc/src/bstr.rs', lines 274:0-276:1
+    Source: 'crates/misc/src/bstr.rs', lines 280:0-282:1
     Visibility: public -/
 def bstr.bstr_getline
   (s : Slice Std.U8) : Result ((Slice Std.U8) × (Slice Std.U8)) := do
   bstr.bstr_splitchar s 10#u8
 
 /-- [rmpv_misc::bstr::bstr_endswith]:
-    Source: 'crates/misc/src/bstr.rs', lines 662:0-667:1
+    Source: 'crates/misc/src/bstr.rs', lines 668:0-673:1
     Visibility: public -/
 def bstr.bstr_endswith
   (s : Slice Std.U8) (suffix : Slice Std.U8) : Result Bool := do
@@ -1200,7 +1200,7 @@ def bstr.bstr_endswith
     ok (i6 = 0#i32)
 
 /-- [rmpv_misc::bstr::bstr_endswith0]:
-    Source: 'crates/misc/src/bstr.rs', lines 671:0-673:1
+    Source: 'crates/misc/src/bstr.rs', lines 677:0-679:1
     Visibility: public -/
 def bstr.bstr_endswith0
   (s : Slice Std.U8) (suffix : Slice Std.U8) : Result Bool := do
@@ -1208,7 +1208,7 @@ def bstr.bstr_endswith0
   bstr.bstr_endswith s s1
 
 /-- [rmpv_misc::bstr::bstr_strip_linebreaks]:
-    Source: 'crates/misc/src/bstr.rs', lines 280:0-288:1
+    Source: 'crates/misc/src/bstr.rs', lines 286:0-294:1
     Visibility: public -/
 def bstr.bstr_strip_linebreaks (s : Slice Std.U8) : Result (Slice Std.U8) := do
   let s1 ← lift (Array.to_slice (Array.make 2#usize [ 13#u8, 10#u8 ]))
@@ -1231,7 +1231,7 @@ def bstr.bstr_strip_linebreaks (s : Slice Std.U8) : Result (Slice Std.U8) := do
     else ok s
 
 /-- [rmpv_misc::bstr::bstr_eatstart]:
-    Source: 'crates/misc/src/bstr.rs', lines 293:0-298:1
+    Source: 'crates/misc/src/bstr.rs', lines 299:0-304:1
     Visibility: public -/
 def bstr.bstr_eatstart
   (s : Slice Std.U8) («prefix» : Slice Std.U8) :
@@ -1247,7 +1247,7 @@ def bstr.bstr_eatstart
   else ok (false, s)
 
 /-- [rmpv_misc::bstr::bstr_eatend]:
-    Source: 'crates/misc/src/bstr.rs', lines 302:0-307:1
+    Source: 'crates/misc/src/bstr.rs', lines 308:0-313:1
     Visibility: public -/
 def bstr.bstr_eatend
   (s : Slice Std.U8) («prefix» : Slice Std.U8) :
@@ -1267,7 +1267,7 @@ def bstr.bstr_eatend
   else ok (false, s)
 
 /-- [rmpv_misc::ctype::mp_isupper]:
-    Source: 'crates/misc/src/ctype.rs', lines 18:0-20:1
+    Source: 'crates/misc/src/ctype.rs', lines 21:0-23:1
     Visibility: public -/
 def ctype.mp_isupper (c : Std.U8) : Result Bool := do
   if c >= 65#u8
@@ -1275,7 +1275,7 @@ def ctype.mp_isupper (c : Std.U8) : Result Bool := do
   else ok false
 
 /-- [rmpv_misc::ctype::mp_tolower]:
-    Source: 'crates/misc/src/ctype.rs', lines 43:0-45:1
+    Source: 'crates/misc/src/ctype.rs', lines 51:0-53:1
     Visibility: public -/
 def ctype.mp_tolower (c : Std.U8) : Result Std.U8 := do
   let b ← ctype.mp_isupper c
@@ -1285,7 +1285,7 @@ def ctype.mp_tolower (c : Std.U8) : Result Std.U8 := do
   else ok c
 
 /-- [rmpv_misc::bstr::bstr_lower]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 312:4-315:5
+    Source: 'crates/misc/src/bstr.rs', lines 318:4-321:5
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_lower_loop
@@ -1305,7 +1305,7 @@ def bstr.bstr_lower_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_lower]:
-    Source: 'crates/misc/src/bstr.rs', lines 310:0-316:1
+    Source: 'crates/misc/src/bstr.rs', lines 316:0-322:1
     Visibility: public -/
 @[reducible]
 def bstr.bstr_lower (s : Slice Std.U8) : Result (Slice Std.U8) := do
@@ -1321,7 +1321,7 @@ def common.mp_log2 (v : Std.U32) : Result Std.U32 := do
        31#u32 - i
 
 /-- [rmpv_misc::bstr::bstr_parse_utf8_code_length]:
-    Source: 'crates/misc/src/bstr.rs', lines 331:0-337:1
+    Source: 'crates/misc/src/bstr.rs', lines 337:0-343:1
     Visibility: public -/
 def bstr.bstr_parse_utf8_code_length (b : Std.U8) : Result Std.I32 := do
   if b < 128#u8
@@ -1339,7 +1339,7 @@ def bstr.bstr_parse_utf8_code_length (b : Std.U8) : Result Std.I32 := do
     else ok (-1)#i32
 
 /-- [rmpv_misc::bstr::bstr_decode_partial_utf8]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 356:8-382:1
+    Source: 'crates/misc/src/bstr.rs', lines 362:8-388:1
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_decode_partial_utf8_loop
@@ -1441,7 +1441,7 @@ def bstr.bstr_decode_partial_utf8_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_decode_partial_utf8]:
-    Source: 'crates/misc/src/bstr.rs', lines 343:0-382:1
+    Source: 'crates/misc/src/bstr.rs', lines 349:0-388:1
     Visibility: public -/
 def bstr.bstr_decode_partial_utf8
   (s : Slice Std.U8) : Result (Std.I32 × (Slice Std.U8)) := do
@@ -1475,7 +1475,7 @@ def bstr.bstr_decode_partial_utf8
       ok (i1, s1)
 
 /-- [rmpv_misc::bstr::bstr_decode_utf8]:
-    Source: 'crates/misc/src/bstr.rs', lines 391:0-397:1
+    Source: 'crates/misc/src/bstr.rs', lines 397:0-403:1
     Visibility: public -/
 def bstr.bstr_decode_utf8
   (s : Slice Std.U8) : Result (Std.I32 × (Slice Std.U8)) := do
@@ -1485,7 +1485,7 @@ def bstr.bstr_decode_utf8
   else ok (res, s)
 
 /-- [rmpv_misc::bstr::bstr_split_utf8]:
-    Source: 'crates/misc/src/bstr.rs', lines 403:0-409:1
+    Source: 'crates/misc/src/bstr.rs', lines 409:0-415:1
     Visibility: public -/
 def bstr.bstr_split_utf8
   (s : Slice Std.U8) : Result ((Slice Std.U8) × (Slice Std.U8)) := do
@@ -1506,7 +1506,7 @@ def bstr.bstr_split_utf8
     ok (s1, rest)
 
 /-- [rmpv_misc::bstr::validate_cutoff]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 415:4-426:1 -/
+    Source: 'crates/misc/src/bstr.rs', lines 421:4-432:1 -/
 @[rust_loop]
 def bstr.validate_cutoff_loop
   (s : Slice Std.U8) (bytes : Std.I32) (n : Std.I32) : Result Std.I32 := do
@@ -1534,14 +1534,14 @@ def bstr.validate_cutoff_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::validate_cutoff]:
-    Source: 'crates/misc/src/bstr.rs', lines 413:0-426:1 -/
+    Source: 'crates/misc/src/bstr.rs', lines 419:0-432:1 -/
 @[reducible]
 def bstr.validate_cutoff
   (s : Slice Std.U8) (bytes : Std.I32) : Result Std.I32 := do
   bstr.validate_cutoff_loop s bytes 1#i32
 
 /-- [rmpv_misc::bstr::bstr_validate_utf8]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 432:4-448:1
+    Source: 'crates/misc/src/bstr.rs', lines 438:4-454:1
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_validate_utf8_loop (s : Slice Std.U8) : Result Std.I32 := do
@@ -1571,14 +1571,14 @@ def bstr.bstr_validate_utf8_loop (s : Slice Std.U8) : Result Std.I32 := do
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_validate_utf8]:
-    Source: 'crates/misc/src/bstr.rs', lines 430:0-448:1
+    Source: 'crates/misc/src/bstr.rs', lines 436:0-454:1
     Visibility: public -/
 @[reducible]
 def bstr.bstr_validate_utf8 (s : Slice Std.U8) : Result Std.I32 := do
   bstr.bstr_validate_utf8_loop s
 
 /-- [rmpv_misc::bstr::resize_append]:
-    Source: 'crates/misc/src/bstr.rs', lines 482:0-494:1 -/
+    Source: 'crates/misc/src/bstr.rs', lines 488:0-500:1 -/
 def bstr.resize_append
   (s : alloc.vec.Vec Std.U8) (append_min : Std.Usize) :
   Result (alloc.vec.Vec Std.U8)
@@ -1603,7 +1603,7 @@ def bstr.resize_append
   else ok s
 
 /-- [rmpv_misc::bstr::bstr_xappend]:
-    Source: 'crates/misc/src/bstr.rs', lines 498:0-504:1
+    Source: 'crates/misc/src/bstr.rs', lines 504:0-510:1
     Visibility: public -/
 def bstr.bstr_xappend
   (s : alloc.vec.Vec Std.U8) (append : Slice Std.U8) :
@@ -1680,7 +1680,7 @@ def common.mp_append_utf8_bstr
     bstr.bstr_xappend buf s
 
 /-- [rmpv_misc::bstr::bstr_sanitize_utf8_latin1]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 458:4-469:5
+    Source: 'crates/misc/src/bstr.rs', lines 464:4-475:5
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_sanitize_utf8_latin1_loop
@@ -1716,7 +1716,7 @@ def bstr.bstr_sanitize_utf8_latin1_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_sanitize_utf8_latin1]:
-    Source: 'crates/misc/src/bstr.rs', lines 453:0-477:1
+    Source: 'crates/misc/src/bstr.rs', lines 459:0-483:1
     Visibility: public -/
 def bstr.bstr_sanitize_utf8_latin1
   (s : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
@@ -1738,7 +1738,7 @@ def bstr.bstr_sanitize_utf8_latin1
   else ok none
 
 /-- [rmpv_misc::bstr::bstr_xappend0]:
-    Source: 'crates/misc/src/bstr.rs', lines 507:0-509:1
+    Source: 'crates/misc/src/bstr.rs', lines 513:0-515:1
     Visibility: public -/
 def bstr.bstr_xappend0
   (s : alloc.vec.Vec Std.U8) (append : Slice Std.U8) :
@@ -1766,7 +1766,7 @@ axiom cprintf.vsnprintf
     (alloc.vec.Vec Std.U8) cprintf.PrintfError)
 
 /-- [rmpv_misc::bstr::bstr_xappend_vasprintf]:
-    Source: 'crates/misc/src/bstr.rs', lines 533:0-549:1
+    Source: 'crates/misc/src/bstr.rs', lines 539:0-555:1
     Visibility: public -/
 def bstr.bstr_xappend_vasprintf
   (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8) (args : Slice cprintf.CArg) :
@@ -1791,7 +1791,7 @@ def bstr.bstr_xappend_vasprintf
     ok (r1, s)
 
 /-- [rmpv_misc::bstr::bstr_xappend_asprintf]:
-    Source: 'crates/misc/src/bstr.rs', lines 517:0-523:1
+    Source: 'crates/misc/src/bstr.rs', lines 523:0-529:1
     Visibility: public -/
 def bstr.bstr_xappend_asprintf
   (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8) (args : Slice cprintf.CArg) :
@@ -1801,7 +1801,7 @@ def bstr.bstr_xappend_asprintf
   bstr.bstr_xappend_vasprintf s fmt args
 
 /-- [rmpv_misc::bstr::bstr_case_startswith]:
-    Source: 'crates/misc/src/bstr.rs', lines 553:0-556:1
+    Source: 'crates/misc/src/bstr.rs', lines 559:0-562:1
     Visibility: public -/
 def bstr.bstr_case_startswith
   (s : Slice Std.U8) («prefix» : Slice Std.U8) : Result Bool := do
@@ -1816,7 +1816,7 @@ def bstr.bstr_case_startswith
   else ok false
 
 /-- [rmpv_misc::bstr::bstr_case_endswith]:
-    Source: 'crates/misc/src/bstr.rs', lines 561:0-564:1
+    Source: 'crates/misc/src/bstr.rs', lines 567:0-570:1
     Visibility: public -/
 def bstr.bstr_case_endswith
   (s : Slice Std.U8) (suffix : Slice Std.U8) : Result Bool := do
@@ -1832,7 +1832,7 @@ def bstr.bstr_case_endswith
   else ok false
 
 /-- [rmpv_misc::bstr::h_to_i]:
-    Source: 'crates/misc/src/bstr.rs', lines 568:0-580:1
+    Source: 'crates/misc/src/bstr.rs', lines 574:0-586:1
     Visibility: public -/
 def bstr.h_to_i (c : Std.U8) : Result Std.I32 := do
   if c >= 48#u8
@@ -1898,7 +1898,7 @@ def bstr.h_to_i (c : Std.U8) : Result Std.I32 := do
       else ok (-1)#i32
 
 /-- [rmpv_misc::bstr::bstr_decode_hex]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 589:4-602:1
+    Source: 'crates/misc/src/bstr.rs', lines 595:4-608:1
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_decode_hex_loop
@@ -1930,7 +1930,7 @@ def bstr.bstr_decode_hex_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_decode_hex]:
-    Source: 'crates/misc/src/bstr.rs', lines 585:0-602:1
+    Source: 'crates/misc/src/bstr.rs', lines 591:0-608:1
     Visibility: public -/
 def bstr.bstr_decode_hex
   (hex : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
@@ -1940,7 +1940,7 @@ def bstr.bstr_decode_hex
   bstr.bstr_decode_hex_loop hex arr
 
 /-- [rmpv_misc::bstr::bstrcasecmp0]:
-    Source: 'crates/misc/src/bstr.rs', lines 700:0-702:1
+    Source: 'crates/misc/src/bstr.rs', lines 706:0-708:1
     Visibility: public -/
 def bstr.bstrcasecmp0
   (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Std.I32 := do
@@ -1948,7 +1948,7 @@ def bstr.bstrcasecmp0
   bstr.bstrcasecmp str1 s
 
 /-- [rmpv_misc::bstr::bstrcmp0]:
-    Source: 'crates/misc/src/bstr.rs', lines 677:0-679:1
+    Source: 'crates/misc/src/bstr.rs', lines 683:0-685:1
     Visibility: public -/
 def bstr.bstrcmp0
   (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Std.I32 := do
@@ -1956,7 +1956,7 @@ def bstr.bstrcmp0
   bstr.bstrcmp str1 s
 
 /-- [rmpv_misc::bstr::bstr_find_in_list0]: loop 0:
-    Source: 'crates/misc/src/bstr.rs', lines 608:4-621:1
+    Source: 'crates/misc/src/bstr.rs', lines 614:4-627:1
     Visibility: public -/
 @[rust_loop]
 def bstr.bstr_find_in_list0_loop
@@ -1991,7 +1991,7 @@ def bstr.bstr_find_in_list0_loop
 partial_fixpoint
 
 /-- [rmpv_misc::bstr::bstr_find_in_list0]:
-    Source: 'crates/misc/src/bstr.rs', lines 606:0-621:1
+    Source: 'crates/misc/src/bstr.rs', lines 612:0-627:1
     Visibility: public -/
 @[reducible]
 def bstr.bstr_find_in_list0
@@ -2002,7 +2002,7 @@ def bstr.bstr_find_in_list0
   bstr.bstr_find_in_list0_loop s strings case_sensitive 0#i32
 
 /-- [rmpv_misc::bstr::bstr_in_list0]:
-    Source: 'crates/misc/src/bstr.rs', lines 625:0-627:1
+    Source: 'crates/misc/src/bstr.rs', lines 631:0-633:1
     Visibility: public -/
 def bstr.bstr_in_list0
   (s : Slice Std.U8) (strings : Slice (alloc.vec.Vec Std.U8)) :
@@ -2012,7 +2012,7 @@ def bstr.bstr_in_list0
   ok (i != (-1)#i32)
 
 /-- [rmpv_misc::bstr::bstr_startswith0]:
-    Source: 'crates/misc/src/bstr.rs', lines 656:0-658:1
+    Source: 'crates/misc/src/bstr.rs', lines 662:0-664:1
     Visibility: public -/
 def bstr.bstr_startswith0
   (s : Slice Std.U8) («prefix» : Slice Std.U8) : Result Bool := do
@@ -2020,7 +2020,7 @@ def bstr.bstr_startswith0
   bstr.bstr_startswith s s1
 
 /-- [rmpv_misc::bstr::bstr_equals]:
-    Source: 'crates/misc/src/bstr.rs', lines 684:0-690:1
+    Source: 'crates/misc/src/bstr.rs', lines 690:0-696:1
     Visibility: public -/
 def bstr.bstr_equals
   (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Bool := do
@@ -2032,7 +2032,7 @@ def bstr.bstr_equals
        ok (i2 = 0#i32)
 
 /-- [rmpv_misc::bstr::bstr_equals0]:
-    Source: 'crates/misc/src/bstr.rs', lines 694:0-696:1
+    Source: 'crates/misc/src/bstr.rs', lines 700:0-702:1
     Visibility: public -/
 def bstr.bstr_equals0
   (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Bool := do
@@ -2040,7 +2040,7 @@ def bstr.bstr_equals0
   bstr.bstr_equals str1 s
 
 /-- [rmpv_misc::bstr::bstr_find0]:
-    Source: 'crates/misc/src/bstr.rs', lines 706:0-708:1
+    Source: 'crates/misc/src/bstr.rs', lines 712:0-714:1
     Visibility: public -/
 def bstr.bstr_find0
   (haystack : Slice Std.U8) (needle : Slice Std.U8) : Result Std.I32 := do
@@ -2048,7 +2048,7 @@ def bstr.bstr_find0
   bstr.bstr_find haystack s
 
 /-- [rmpv_misc::bstr::bstr_eatstart0]:
-    Source: 'crates/misc/src/bstr.rs', lines 712:0-714:1
+    Source: 'crates/misc/src/bstr.rs', lines 718:0-720:1
     Visibility: public -/
 def bstr.bstr_eatstart0
   (s : Slice Std.U8) («prefix» : Slice Std.U8) :
@@ -2058,7 +2058,7 @@ def bstr.bstr_eatstart0
   bstr.bstr_eatstart s s1
 
 /-- [rmpv_misc::bstr::bstr_eatend0]:
-    Source: 'crates/misc/src/bstr.rs', lines 718:0-720:1
+    Source: 'crates/misc/src/bstr.rs', lines 724:0-726:1
     Visibility: public -/
 def bstr.bstr_eatend0
   (s : Slice Std.U8) («prefix» : Slice Std.U8) :
@@ -2142,7 +2142,7 @@ axiom cfloat.nan_payload
     Bool)
 
 /-- [rmpv_misc::clib::Strtod]
-    Source: 'crates/misc/src/clib.rs', lines 294:0-298:1
+    Source: 'crates/misc/src/clib.rs', lines 297:0-304:1
     Visibility: public -/
 structure clib.Strtod where
   bits : Std.U64
@@ -2174,19 +2174,19 @@ axiom cfloat.format_f : Std.U64 → Result (alloc.vec.Vec Std.U8)
 axiom cfloat.format_d : Std.I64 → Result (alloc.vec.Vec Std.U8)
 
 /-- [rmpv_misc::charset_conv::MP_ICONV_VERBOSE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 10:0-10:36
+    Source: 'crates/misc/src/charset_conv.rs', lines 12:0-12:36
     Visibility: public -/
 @[global_simps, irreducible]
 def charset_conv.MP_ICONV_VERBOSE : Std.I32 := 1#i32
 
 /-- [rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF]
-    Source: 'crates/misc/src/charset_conv.rs', lines 11:0-11:41
+    Source: 'crates/misc/src/charset_conv.rs', lines 14:0-14:41
     Visibility: public -/
 @[global_simps, irreducible]
 def charset_conv.MP_ICONV_ALLOW_CUTOFF : Std.I32 := 2#i32
 
 /-- [rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK]
-    Source: 'crates/misc/src/charset_conv.rs', lines 12:0-12:41
+    Source: 'crates/misc/src/charset_conv.rs', lines 16:0-16:41
     Visibility: public -/
 @[global_simps, irreducible]
 def charset_conv.MP_NO_LATIN1_FALLBACK : Std.I32 := 8#i32
@@ -2199,7 +2199,7 @@ def clib.strcasecmp
   clib.strncasecmp a b core.num.Usize.MAX
 
 /-- [rmpv_misc::charset_conv::mp_charset_is_utf8]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 17:0-19:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 21:0-23:1
     Visibility: public -/
 def charset_conv.mp_charset_is_utf8
   (user_cp : Slice Std.U8) : Result Bool := do
@@ -2217,7 +2217,7 @@ def charset_conv.mp_charset_is_utf8
     ok (i1 = 0#i32)
 
 /-- [rmpv_misc::charset_conv::mp_charset_is_utf16]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 23:0-26:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 27:0-30:1
     Visibility: public -/
 def charset_conv.mp_charset_is_utf16
   (user_cp : Slice Std.U8) : Result Bool := do
@@ -2235,31 +2235,31 @@ def charset_conv.mp_charset_is_utf16
     bstr.bstr_case_startswith s s2
 
 /-- [rmpv_misc::charset_conv::BOM_UTF8]
-    Source: 'crates/misc/src/charset_conv.rs', lines 31:0-31:46 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 35:0-35:46 -/
 @[global_simps, irreducible]
 def charset_conv.BOM_UTF8 : Array Std.U8 3#usize :=
   Array.make 3#usize [ 239#u8, 187#u8, 191#u8 ]
 
 /-- [rmpv_misc::charset_conv::BOM_UTF16LE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 32:0-32:43 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 36:0-36:43 -/
 @[global_simps, irreducible]
 def charset_conv.BOM_UTF16LE : Array Std.U8 2#usize :=
   Array.make 2#usize [ 255#u8, 254#u8 ]
 
 /-- [rmpv_misc::charset_conv::BOM_UTF16BE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 33:0-33:43 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 37:0-37:43 -/
 @[global_simps, irreducible]
 def charset_conv.BOM_UTF16BE : Array Std.U8 2#usize :=
   Array.make 2#usize [ 254#u8, 255#u8 ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF8]
-    Source: 'crates/misc/src/charset_conv.rs', lines 34:0-34:37 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 38:0-38:37 -/
 @[global_simps, irreducible]
 def charset_conv.ENC_UTF8 : Array Std.U8 5#usize :=
   Array.make 5#usize [ 117#u8, 116#u8, 102#u8, 45#u8, 56#u8 ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF16LE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 35:0-35:43 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 39:0-39:43 -/
 @[global_simps, irreducible]
 def charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
   Array.make 8#usize [
@@ -2267,7 +2267,7 @@ def charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF16BE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 36:0-36:43 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-40:43 -/
 @[global_simps, irreducible]
 def charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
   Array.make 8#usize [
@@ -2275,7 +2275,7 @@ def charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF8_BROKEN]
-    Source: 'crates/misc/src/charset_conv.rs', lines 37:0-37:52 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 41:0-41:52 -/
 @[global_simps, irreducible]
 def charset_conv.ENC_UTF8_BROKEN : Array Std.U8 12#usize :=
   Array.make 12#usize [
@@ -2284,7 +2284,7 @@ def charset_conv.ENC_UTF8_BROKEN : Array Std.U8 12#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::utf_bom]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-48:1 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 44:0-52:1 -/
 def charset_conv.utf_bom (n : Std.Usize) : Result (Slice Std.U8) := do
   if n = 0#usize
   then ok (Array.to_slice charset_conv.BOM_UTF8)
@@ -2294,7 +2294,7 @@ def charset_conv.utf_bom (n : Std.Usize) : Result (Slice Std.U8) := do
     else ok (Array.to_slice charset_conv.BOM_UTF16BE)
 
 /-- [rmpv_misc::charset_conv::utf_enc]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 51:0-59:1 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 55:0-63:1 -/
 def charset_conv.utf_enc (n : Std.Usize) : Result (Slice Std.U8) := do
   if n = 0#usize
   then ok (Array.to_slice charset_conv.ENC_UTF8)
@@ -2304,7 +2304,7 @@ def charset_conv.utf_enc (n : Std.Usize) : Result (Slice Std.U8) := do
     else ok (Array.to_slice charset_conv.ENC_UTF16BE)
 
 /-- [rmpv_misc::charset_conv::ms_bom_guess]: loop 0:
-    Source: 'crates/misc/src/charset_conv.rs', lines 66:4-73:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 70:4-77:1
     Visibility: public -/
 @[rust_loop]
 def charset_conv.ms_bom_guess_loop
@@ -2322,7 +2322,7 @@ def charset_conv.ms_bom_guess_loop
 partial_fixpoint
 
 /-- [rmpv_misc::charset_conv::ms_bom_guess]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 64:0-73:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 68:0-77:1
     Visibility: public -/
 @[reducible]
 def charset_conv.ms_bom_guess
@@ -2330,7 +2330,7 @@ def charset_conv.ms_bom_guess
   charset_conv.ms_bom_guess_loop buf 0#usize
 
 /-- [rmpv_misc::charset_conv::mp_charset_guess]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 79:0-98:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 83:0-102:1
     Visibility: public -/
 def charset_conv.mp_charset_guess
   (buf : Slice Std.U8) (user_cp : Slice Std.U8) (flags : Std.I32) :
@@ -2375,7 +2375,7 @@ def charset_conv.mp_charset_guess
     | some bom_cp => ok bom_cp
 
 /-- [rmpv_misc::charset_conv::mp_iconv_to_utf8]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 104:0-111:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 108:0-115:1
     Visibility: public -/
 def charset_conv.mp_iconv_to_utf8
   (buf : Slice Std.U8) (cp : Slice Std.U8) (flags : Std.I32) :
@@ -2426,24 +2426,24 @@ def clib.strcmp (a : Slice Std.U8) (b : Slice Std.U8) : Result Std.I32 := do
   clib.strncmp a b core.num.Usize.MAX
 
 /-- [rmpv_misc::clib::SIGN_BIT]
-    Source: 'crates/misc/src/clib.rs', lines 300:0-300:30 -/
+    Source: 'crates/misc/src/clib.rs', lines 306:0-306:30 -/
 @[global_simps, irreducible]
 def clib.SIGN_BIT : Result Std.U64 := 1#u64 <<< 63#i32
 
 /-- [rmpv_misc::clib::INF_BITS]
-    Source: 'crates/misc/src/clib.rs', lines 301:0-301:44 -/
+    Source: 'crates/misc/src/clib.rs', lines 307:0-307:44 -/
 @[global_simps, irreducible]
 def clib.INF_BITS : Std.U64 := 9218868437227405312#u64
 
 /-- [rmpv_misc::clib::isfinite]:
-    Source: 'crates/misc/src/clib.rs', lines 305:0-307:1
+    Source: 'crates/misc/src/clib.rs', lines 311:0-313:1
     Visibility: public -/
 def clib.isfinite (bits : Std.U64) : Result Bool := do
   let i ← lift (bits &&& clib.INF_BITS)
   ok (i != clib.INF_BITS)
 
 /-- [rmpv_misc::clib::double_eq]:
-    Source: 'crates/misc/src/clib.rs', lines 312:0-319:1
+    Source: 'crates/misc/src/clib.rs', lines 318:0-325:1
     Visibility: public -/
 def clib.double_eq (a : Std.U64) (b : Std.U64) : Result Bool := do
   let i ← clib.SIGN_BIT
@@ -3903,13 +3903,13 @@ axiom cprintf.float_hex
   : cprintf.Out → cprintf.Spec → Std.U64 → Result cprintf.Out
 
 /-- [rmpv_misc::ctype::mp_isprint]:
-    Source: 'crates/misc/src/ctype.rs', lines 8:0-10:1
+    Source: 'crates/misc/src/ctype.rs', lines 9:0-11:1
     Visibility: public -/
 def ctype.mp_isprint (c : Std.U8) : Result Bool := do
   ok (c >= 32#u8)
 
 /-- [rmpv_misc::ctype::mp_islower]:
-    Source: 'crates/misc/src/ctype.rs', lines 23:0-25:1
+    Source: 'crates/misc/src/ctype.rs', lines 27:0-29:1
     Visibility: public -/
 def ctype.mp_islower (c : Std.U8) : Result Bool := do
   if c >= 97#u8
@@ -3917,7 +3917,7 @@ def ctype.mp_islower (c : Std.U8) : Result Bool := do
   else ok false
 
 /-- [rmpv_misc::ctype::mp_isdigit]:
-    Source: 'crates/misc/src/ctype.rs', lines 28:0-30:1
+    Source: 'crates/misc/src/ctype.rs', lines 33:0-35:1
     Visibility: public -/
 def ctype.mp_isdigit (c : Std.U8) : Result Bool := do
   if c >= 48#u8
@@ -3925,7 +3925,7 @@ def ctype.mp_isdigit (c : Std.U8) : Result Bool := do
   else ok false
 
 /-- [rmpv_misc::ctype::mp_isalpha]:
-    Source: 'crates/misc/src/ctype.rs', lines 33:0-35:1
+    Source: 'crates/misc/src/ctype.rs', lines 39:0-41:1
     Visibility: public -/
 def ctype.mp_isalpha (c : Std.U8) : Result Bool := do
   let b ← ctype.mp_isupper c
@@ -3934,7 +3934,7 @@ def ctype.mp_isalpha (c : Std.U8) : Result Bool := do
   else ctype.mp_islower c
 
 /-- [rmpv_misc::ctype::mp_isalnum]:
-    Source: 'crates/misc/src/ctype.rs', lines 38:0-40:1
+    Source: 'crates/misc/src/ctype.rs', lines 45:0-47:1
     Visibility: public -/
 def ctype.mp_isalnum (c : Std.U8) : Result Bool := do
   let b ← ctype.mp_isalpha c
@@ -3943,7 +3943,7 @@ def ctype.mp_isalnum (c : Std.U8) : Result Bool := do
   else ctype.mp_isdigit c
 
 /-- [rmpv_misc::ctype::mp_toupper]:
-    Source: 'crates/misc/src/ctype.rs', lines 48:0-50:1
+    Source: 'crates/misc/src/ctype.rs', lines 57:0-59:1
     Visibility: public -/
 def ctype.mp_toupper (c : Std.U8) : Result Std.U8 := do
   let b ← ctype.mp_islower c
@@ -4528,16 +4528,16 @@ def hash.mp_hash_to_bstr
 @[global_simps, irreducible] def io_utils.EINVAL : Std.I32 := 22#i32
 
 /-- [rmpv_misc::io_utils::EEXIST]
-    Source: 'crates/misc/src/io_utils.rs', lines 12:0-12:27
+    Source: 'crates/misc/src/io_utils.rs', lines 13:0-13:27
     Visibility: public -/
 @[global_simps, irreducible] def io_utils.EEXIST : Std.I32 := 17#i32
 
 /-- [rmpv_misc::io_utils::O_CLOEXEC]
-    Source: 'crates/misc/src/io_utils.rs', lines 14:0-14:35 -/
+    Source: 'crates/misc/src/io_utils.rs', lines 15:0-15:35 -/
 @[global_simps, irreducible] def io_utils.O_CLOEXEC : Std.I32 := 524288#i32
 
 /-- [rmpv_misc::io_utils::mkostemps_name]: loop 0:
-    Source: 'crates/misc/src/io_utils.rs', lines 26:4-31:5
+    Source: 'crates/misc/src/io_utils.rs', lines 27:4-32:5
     Visibility: public -/
 @[rust_loop]
 def io_utils.mkostemps_name_loop0
@@ -4562,7 +4562,7 @@ def io_utils.mkostemps_name_loop0
 partial_fixpoint
 
 /-- [rmpv_misc::io_utils::mkostemps_name]: loop 1:
-    Source: 'crates/misc/src/io_utils.rs', lines 35:4-38:5
+    Source: 'crates/misc/src/io_utils.rs', lines 36:4-39:5
     Visibility: public -/
 @[rust_loop]
 def io_utils.mkostemps_name_loop1
@@ -4582,7 +4582,7 @@ def io_utils.mkostemps_name_loop1
 partial_fixpoint
 
 /-- [rmpv_misc::io_utils::mkostemps_name]:
-    Source: 'crates/misc/src/io_utils.rs', lines 22:0-40:1
+    Source: 'crates/misc/src/io_utils.rs', lines 23:0-41:1
     Visibility: public -/
 def io_utils.mkostemps_name (v : Std.U64) : Result (Array Std.U8 6#usize) := do
   let digits := Array.repeat 16#usize 48#u8
@@ -4594,7 +4594,7 @@ def io_utils.mkostemps_name (v : Std.U64) : Result (Array Std.U8 6#usize) := do
   io_utils.mkostemps_name_loop1 digits1 width out 0#usize
 
 /-- [rmpv_misc::random::rotl_u64]:
-    Source: 'crates/misc/src/random.rs', lines 18:0-20:1
+    Source: 'crates/misc/src/random.rs', lines 19:0-21:1
     Visibility: public -/
 def random.rotl_u64 (x : Std.U64) (k : Std.I32) : Result Std.U64 := do
   let i ← x <<< k
@@ -4603,13 +4603,13 @@ def random.rotl_u64 (x : Std.U64) (k : Std.I32) : Result Std.U64 := do
   ok (i ||| i2)
 
 /-- [rmpv_misc::random::MpRandState]
-    Source: 'crates/misc/src/random.rs', lines 12:0-14:1
+    Source: 'crates/misc/src/random.rs', lines 12:0-15:1
     Visibility: public -/
 structure random.MpRandState where
   v : Array Std.U64 4#usize
 
 /-- [rmpv_misc::random::mp_rand_next]:
-    Source: 'crates/misc/src/random.rs', lines 58:0-70:1
+    Source: 'crates/misc/src/random.rs', lines 59:0-71:1
     Visibility: public -/
 def random.mp_rand_next
   (s : random.MpRandState) : Result (Std.U64 × random.MpRandState) := do
@@ -4650,7 +4650,7 @@ axiom os.open_exclusive
   Slice Std.U8 → Std.I32 → Result (core.result.Result std.fs.File Std.I32)
 
 /-- [rmpv_misc::io_utils::mp_mkostemps_with]: loop 0:
-    Source: 'crates/misc/src/io_utils.rs', lines 68:4-85:5
+    Source: 'crates/misc/src/io_utils.rs', lines 69:4-86:5
     Visibility: public -/
 @[rust_loop]
 def io_utils.mp_mkostemps_with_loop
@@ -4695,7 +4695,7 @@ def io_utils.mp_mkostemps_with_loop
 partial_fixpoint
 
 /-- [rmpv_misc::io_utils::mp_mkostemps_with]:
-    Source: 'crates/misc/src/io_utils.rs', lines 48:0-88:1
+    Source: 'crates/misc/src/io_utils.rs', lines 49:0-89:1
     Visibility: public -/
 def io_utils.mp_mkostemps_with
   (template : Slice Std.U8) (suffixlen : Std.I32) (flags : Std.I32)
@@ -4724,7 +4724,7 @@ def io_utils.mp_mkostemps_with
         (core.result.Result.Err io_utils.EEXIST) false 0#u64
 
 /-- [rmpv_misc::random::splitmix64]:
-    Source: 'crates/misc/src/random.rs', lines 23:0-29:1
+    Source: 'crates/misc/src/random.rs', lines 24:0-30:1
     Visibility: public -/
 def random.splitmix64 (x : Std.U64) : Result (Std.U64 × Std.U64) := do
   let x1 ← lift (core.num.U64.wrapping_add x 11400714819323198485#u64)
@@ -4739,7 +4739,7 @@ def random.splitmix64 (x : Std.U64) : Result (Std.U64 × Std.U64) := do
   ok (i5, x1)
 
 /-- [rmpv_misc::random::mp_rand_seed_from]: loop 0:
-    Source: 'crates/misc/src/random.rs', lines 38:4-41:5
+    Source: 'crates/misc/src/random.rs', lines 39:4-42:5
     Visibility: public -/
 @[rust_loop]
 def random.mp_rand_seed_from_loop
@@ -4756,7 +4756,7 @@ def random.mp_rand_seed_from_loop
 partial_fixpoint
 
 /-- [rmpv_misc::random::mp_rand_seed_from]:
-    Source: 'crates/misc/src/random.rs', lines 33:0-43:1
+    Source: 'crates/misc/src/random.rs', lines 34:0-44:1
     Visibility: public -/
 def random.mp_rand_seed_from (seed : Std.U64) : Result random.MpRandState := do
   let a := Array.repeat 4#usize 0#u64
@@ -4765,17 +4765,17 @@ def random.mp_rand_seed_from (seed : Std.U64) : Result random.MpRandState := do
   ok { v := a2 }
 
 /-- [rmpv_misc::os::clock_seed]:
-    Source: 'crates/misc/src/os.rs', lines 131:0-138:1
+    Source: 'crates/misc/src/os.rs', lines 129:0-136:1
     Visibility: public -/
 axiom os.clock_seed : Result Std.U64
 
 /-- [rmpv_misc::os::random_state]:
-    Source: 'crates/misc/src/os.rs', lines 114:0-126:1
+    Source: 'crates/misc/src/os.rs', lines 114:0-124:1
     Visibility: public -/
 axiom os.random_state : Result (Option (Array Std.U64 4#usize))
 
 /-- [rmpv_misc::random::mp_rand_seed]:
-    Source: 'crates/misc/src/random.rs', lines 47:0-55:1
+    Source: 'crates/misc/src/random.rs', lines 48:0-56:1
     Visibility: public -/
 def random.mp_rand_seed (seed : Std.U64) : Result random.MpRandState := do
   if seed = 0#u64
@@ -4788,7 +4788,7 @@ def random.mp_rand_seed (seed : Std.U64) : Result random.MpRandState := do
   else random.mp_rand_seed_from seed
 
 /-- [rmpv_misc::io_utils::mp_mkostemps]:
-    Source: 'crates/misc/src/io_utils.rs', lines 97:0-100:1
+    Source: 'crates/misc/src/io_utils.rs', lines 98:0-101:1
     Visibility: public -/
 def io_utils.mp_mkostemps
   (template : Slice Std.U8) (suffixlen : Std.I32) (flags : Std.I32) :
@@ -4815,7 +4815,7 @@ axiom os.rename : Slice Std.U8 → Slice Std.U8 → Result Bool
 axiom os.write_and_close : std.fs.File → Slice Std.U8 → Result Bool
 
 /-- [rmpv_misc::io_utils::mp_save_to_file]:
-    Source: 'crates/misc/src/io_utils.rs', lines 105:0-119:1
+    Source: 'crates/misc/src/io_utils.rs', lines 106:0-120:1
     Visibility: public -/
 def io_utils.mp_save_to_file
   (filepath : Slice Std.U8) (data : Slice Std.U8) : Result Bool := do
@@ -4896,7 +4896,7 @@ def json.json_skip_whitespace
 mutual
 
 /-- [rmpv_misc::node::MpvNodeList]
-    Source: 'crates/misc/src/node.rs', lines 21:0-24:1
+    Source: 'crates/misc/src/node.rs', lines 30:0-35:1
     Visibility: public -/
 inductive node.MpvNodeList where
 | mk :
@@ -4905,7 +4905,7 @@ inductive node.MpvNodeList where
   node.MpvNodeList
 
 /-- [rmpv_misc::node::MpvNode]
-    Source: 'crates/misc/src/node.rs', lines 32:0-42:1
+    Source: 'crates/misc/src/node.rs', lines 43:0-61:1
     Visibility: public -/
 @[discriminant isize]
 inductive node.MpvNode where
@@ -6351,19 +6351,19 @@ def json.json_write_pretty
 def language.TRACK_HEARING_IMPAIRED : Result Std.U32 := 1#u32 <<< 2#i32
 
 /-- [rmpv_misc::language::TRACK_FORCED]
-    Source: 'crates/misc/src/language.rs', lines 13:0-13:37
+    Source: 'crates/misc/src/language.rs', lines 14:0-14:37
     Visibility: public -/
 @[global_simps, irreducible]
 def language.TRACK_FORCED : Result Std.U32 := 1#u32 <<< 5#i32
 
 /-- [rmpv_misc::language::TRACK_DEFAULT]
-    Source: 'crates/misc/src/language.rs', lines 14:0-14:38
+    Source: 'crates/misc/src/language.rs', lines 16:0-16:38
     Visibility: public -/
 @[global_simps, irreducible]
 def language.TRACK_DEFAULT : Result Std.U32 := 1#u32 <<< 6#i32
 
 /-- [rmpv_misc::language::Lang]
-    Source: 'crates/misc/src/language.rs', lines 19:0-24:1
+    Source: 'crates/misc/src/language.rs', lines 21:0-30:1
     Visibility: public -/
 structure language.Lang where
   match_s : Array Std.U8 3#usize
@@ -7616,7 +7616,7 @@ def language.tables.LANGMAP : Array language.Lang 206#usize :=
     ]
 
 /-- [rmpv_misc::language::lang_compare]:
-    Source: 'crates/misc/src/language.rs', lines 28:0-31:1
+    Source: 'crates/misc/src/language.rs', lines 34:0-37:1
     Visibility: public -/
 def language.lang_compare
   (key : Slice Std.U8) (index : Std.Usize) : Result Std.I32 := do
@@ -7629,7 +7629,7 @@ def language.lang_compare
   bstr.bstrcasecmp key s
 
 /-- [rmpv_misc::language::canonicalize]: loop 0:
-    Source: 'crates/misc/src/language.rs', lines 39:4-52:1
+    Source: 'crates/misc/src/language.rs', lines 45:4-58:1
     Visibility: public -/
 @[rust_loop]
 def language.canonicalize_loop
@@ -7658,7 +7658,7 @@ def language.canonicalize_loop
 partial_fixpoint
 
 /-- [rmpv_misc::language::canonicalize]:
-    Source: 'crates/misc/src/language.rs', lines 36:0-52:1
+    Source: 'crates/misc/src/language.rs', lines 42:0-58:1
     Visibility: public -/
 def language.canonicalize (lang : Slice Std.U8) : Result (Slice Std.U8) := do
   let s ← lift (Array.to_slice language.tables.LANGMAP)
@@ -7666,7 +7666,7 @@ def language.canonicalize (lang : Slice Std.U8) : Result (Slice Std.U8) := do
   language.canonicalize_loop lang 0#usize upper
 
 /-- [rmpv_misc::language::lang_part]:
-    Source: 'crates/misc/src/language.rs', lines 56:0-59:1 -/
+    Source: 'crates/misc/src/language.rs', lines 62:0-65:1 -/
 def language.lang_part
   (lang : Slice Std.U8) (lang_parts : Slice (Std.Usize × Std.Usize))
   (part : Std.Usize) :
@@ -7680,7 +7680,7 @@ def language.lang_part
     Std.U8) lang { start, «end» := i }
 
 /-- [rmpv_misc::language::match_one]: loop 0:
-    Source: 'crates/misc/src/language.rs', lines 69:4-92:5 -/
+    Source: 'crates/misc/src/language.rs', lines 75:4-98:5 -/
 @[rust_loop]
 def language.match_one_loop
   (lang : Slice Std.U8) (lang_parts : Slice (Std.Usize × Std.Usize))
@@ -7730,7 +7730,7 @@ def language.match_one_loop
 partial_fixpoint
 
 /-- [rmpv_misc::language::match_one]:
-    Source: 'crates/misc/src/language.rs', lines 63:0-94:1 -/
+    Source: 'crates/misc/src/language.rs', lines 69:0-100:1 -/
 def language.match_one
   (lang : Slice Std.U8) (lang_parts : Slice (Std.Usize × Std.Usize))
   (candidate : Slice Std.U8) (idx : Std.I32) :
@@ -7746,7 +7746,7 @@ def language.match_one
   score - i2
 
 /-- [rmpv_misc::language::mp_match_lang]: loop 0:
-    Source: 'crates/misc/src/language.rs', lines 104:4-108:5
+    Source: 'crates/misc/src/language.rs', lines 110:4-114:5
     Visibility: public -/
 @[rust_loop]
 def language.mp_match_lang_loop0
@@ -7771,7 +7771,7 @@ def language.mp_match_lang_loop0
 partial_fixpoint
 
 /-- [rmpv_misc::language::mp_match_lang]: loop 1:
-    Source: 'crates/misc/src/language.rs', lines 116:4-124:5
+    Source: 'crates/misc/src/language.rs', lines 122:4-130:5
     Visibility: public -/
 @[rust_loop]
 def language.mp_match_lang_loop1
@@ -7799,7 +7799,7 @@ def language.mp_match_lang_loop1
 partial_fixpoint
 
 /-- [rmpv_misc::language::mp_match_lang]:
-    Source: 'crates/misc/src/language.rs', lines 100:0-127:1
+    Source: 'crates/misc/src/language.rs', lines 106:0-133:1
     Visibility: public -/
 def language.mp_match_lang
   (langs : Slice (alloc.vec.Vec Std.U8)) (lang : Slice Std.U8) :
@@ -7815,7 +7815,7 @@ def language.mp_match_lang
   else language.mp_match_lang_loop1 langs lang1 lang_parts 0#i32 0#i32
 
 /-- [rmpv_misc::language::is_hearing_impaired_tag]:
-    Source: 'crates/misc/src/language.rs', lines 130:0-134:1 -/
+    Source: 'crates/misc/src/language.rs', lines 136:0-140:1 -/
 def language.is_hearing_impaired_tag (tag : Slice Std.U8) : Result Bool := do
   let s ←
     lift (Array.to_slice (Array.make 3#usize [ 115#u8, 100#u8, 104#u8 ]))
@@ -7834,7 +7834,7 @@ def language.is_hearing_impaired_tag (tag : Slice Std.U8) : Result Bool := do
       ok (i2 = 0#i32)
 
 /-- [rmpv_misc::language::skip_alpha_backwards]: loop 0:
-    Source: 'crates/misc/src/language.rs', lines 141:4-144:5 -/
+    Source: 'crates/misc/src/language.rs', lines 147:4-150:5 -/
 @[rust_loop]
 def language.skip_alpha_backwards_loop
   («name» : Slice Std.U8) (i : Std.I32) (count : Std.I32) :
@@ -7855,7 +7855,7 @@ def language.skip_alpha_backwards_loop
 partial_fixpoint
 
 /-- [rmpv_misc::language::skip_alpha_backwards]:
-    Source: 'crates/misc/src/language.rs', lines 138:0-146:1 -/
+    Source: 'crates/misc/src/language.rs', lines 144:0-152:1 -/
 @[reducible]
 def language.skip_alpha_backwards
   («name» : Slice Std.U8) (i : Std.I32) : Result (Std.I32 × Std.I32) := do
@@ -7938,7 +7938,7 @@ def path_utils.mp_strip_ext (path : Slice Std.U8) : Result (Slice Std.U8) := do
   else ok root
 
 /-- [rmpv_misc::language::mp_guess_lang_from_filename]: loop 0:
-    Source: 'crates/misc/src/language.rs', lines 180:4-215:5
+    Source: 'crates/misc/src/language.rs', lines 186:4-221:5
     Visibility: public -/
 @[rust_loop]
 def language.mp_guess_lang_from_filename_loop
@@ -8047,7 +8047,7 @@ def language.mp_guess_lang_from_filename_loop
 partial_fixpoint
 
 /-- [rmpv_misc::language::mp_guess_lang_from_filename]:
-    Source: 'crates/misc/src/language.rs', lines 155:0-234:1
+    Source: 'crates/misc/src/language.rs', lines 161:0-240:1
     Visibility: public -/
 def language.mp_guess_lang_from_filename
   («name» : Slice Std.U8) :
@@ -8279,52 +8279,52 @@ def natural_sort.mp_natural_sort_cmp
 @[global_simps, irreducible] def node.MPV_FORMAT_NONE : Std.I32 := 0#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_STRING]
-    Source: 'crates/misc/src/node.rs', lines 8:0-8:37
+    Source: 'crates/misc/src/node.rs', lines 9:0-9:37
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_STRING : Std.I32 := 1#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_OSD_STRING]
-    Source: 'crates/misc/src/node.rs', lines 9:0-9:41
+    Source: 'crates/misc/src/node.rs', lines 11:0-11:41
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_OSD_STRING : Std.I32 := 2#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_FLAG]
-    Source: 'crates/misc/src/node.rs', lines 10:0-10:35
+    Source: 'crates/misc/src/node.rs', lines 13:0-13:35
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_FLAG : Std.I32 := 3#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_INT64]
-    Source: 'crates/misc/src/node.rs', lines 11:0-11:36
+    Source: 'crates/misc/src/node.rs', lines 15:0-15:36
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_INT64 : Std.I32 := 4#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_DOUBLE]
-    Source: 'crates/misc/src/node.rs', lines 12:0-12:37
+    Source: 'crates/misc/src/node.rs', lines 17:0-17:37
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_DOUBLE : Std.I32 := 5#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_NODE]
-    Source: 'crates/misc/src/node.rs', lines 13:0-13:35
+    Source: 'crates/misc/src/node.rs', lines 19:0-19:35
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_NODE : Std.I32 := 6#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_NODE_ARRAY]
-    Source: 'crates/misc/src/node.rs', lines 14:0-14:41
+    Source: 'crates/misc/src/node.rs', lines 21:0-21:41
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_NODE_ARRAY : Std.I32 := 7#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_NODE_MAP]
-    Source: 'crates/misc/src/node.rs', lines 15:0-15:39
+    Source: 'crates/misc/src/node.rs', lines 23:0-23:39
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_NODE_MAP : Std.I32 := 8#i32
 
 /-- [rmpv_misc::node::MPV_FORMAT_BYTE_ARRAY]
-    Source: 'crates/misc/src/node.rs', lines 16:0-16:41
+    Source: 'crates/misc/src/node.rs', lines 25:0-25:41
     Visibility: public -/
 @[global_simps, irreducible] def node.MPV_FORMAT_BYTE_ARRAY : Std.I32 := 9#i32
 
 /-- [rmpv_misc::node::node_format]:
-    Source: 'crates/misc/src/node.rs', lines 46:0-57:1
+    Source: 'crates/misc/src/node.rs', lines 65:0-76:1
     Visibility: public -/
 def node.node_format (n : node.MpvNode) : Result Std.I32 := do
   match n with
@@ -8338,7 +8338,7 @@ def node.node_format (n : node.MpvNode) : Result Std.I32 := do
   | node.MpvNode.ByteArray _ => ok node.MPV_FORMAT_BYTE_ARRAY
 
 /-- [rmpv_misc::node::node_init]:
-    Source: 'crates/misc/src/node.rs', lines 65:0-102:1
+    Source: 'crates/misc/src/node.rs', lines 84:0-121:1
     Visibility: public -/
 def node.node_init
   (dst : node.MpvNode) (format : Std.I32) (parent : Option node.MpvNode) :
@@ -8394,7 +8394,7 @@ def node.node_init
             else ok node.MpvNode.None
 
 /-- [rmpv_misc::node::node_array_add]:
-    Source: 'crates/misc/src/node.rs', lines 110:0-121:1
+    Source: 'crates/misc/src/node.rs', lines 129:0-140:1
     Visibility: public -/
 def node.node_array_add
   (dst : node.MpvNode) (format : Std.I32) :
@@ -8418,7 +8418,7 @@ def node.node_array_add
   | node.MpvNode.ByteArray _ => ok (0#usize, dst)
 
 /-- [rmpv_misc::node::node_map_badd]:
-    Source: 'crates/misc/src/node.rs', lines 139:0-151:1
+    Source: 'crates/misc/src/node.rs', lines 158:0-170:1
     Visibility: public -/
 def node.node_map_badd
   (dst : node.MpvNode) (key : Slice Std.U8) (format : Std.I32) :
@@ -8444,7 +8444,7 @@ def node.node_map_badd
   | node.MpvNode.ByteArray _ => ok (0#usize, dst)
 
 /-- [rmpv_misc::node::node_map_add]:
-    Source: 'crates/misc/src/node.rs', lines 128:0-130:1
+    Source: 'crates/misc/src/node.rs', lines 147:0-149:1
     Visibility: public -/
 def node.node_map_add
   (dst : node.MpvNode) (key : Slice Std.U8) (format : Std.I32) :
@@ -8454,7 +8454,7 @@ def node.node_map_add
   node.node_map_badd dst s format
 
 /-- [rmpv_misc::node::node_set]:
-    Source: 'crates/misc/src/node.rs', lines 155:0-160:1 -/
+    Source: 'crates/misc/src/node.rs', lines 174:0-179:1 -/
 def node.node_set
   (dst : node.MpvNode) (index : Std.Usize) (value : node.MpvNode) :
   Result node.MpvNode
@@ -8480,7 +8480,7 @@ def node.node_set
   | node.MpvNode.ByteArray _ => ok dst
 
 /-- [rmpv_misc::node::node_map_add_string]:
-    Source: 'crates/misc/src/node.rs', lines 167:0-170:1
+    Source: 'crates/misc/src/node.rs', lines 186:0-189:1
     Visibility: public -/
 def node.node_map_add_string
   (dst : node.MpvNode) (key : Slice Std.U8) (val : Slice Std.U8) :
@@ -8492,7 +8492,7 @@ def node.node_map_add_string
   node.node_set dst1 entry (node.MpvNode.String v)
 
 /-- [rmpv_misc::node::node_map_add_bstr]:
-    Source: 'crates/misc/src/node.rs', lines 177:0-180:1
+    Source: 'crates/misc/src/node.rs', lines 196:0-199:1
     Visibility: public -/
 def node.node_map_add_bstr
   (dst : node.MpvNode) (key : Slice Std.U8) (val : Slice Std.U8) :
@@ -8503,7 +8503,7 @@ def node.node_map_add_bstr
   node.node_set dst1 entry (node.MpvNode.String v)
 
 /-- [rmpv_misc::node::node_map_add_int64]:
-    Source: 'crates/misc/src/node.rs', lines 187:0-190:1
+    Source: 'crates/misc/src/node.rs', lines 206:0-209:1
     Visibility: public -/
 def node.node_map_add_int64
   (dst : node.MpvNode) (key : Slice Std.U8) (v : Std.I64) :
@@ -8513,7 +8513,7 @@ def node.node_map_add_int64
   node.node_set dst1 entry (node.MpvNode.Int64 v)
 
 /-- [rmpv_misc::node::node_map_add_double]:
-    Source: 'crates/misc/src/node.rs', lines 197:0-200:1
+    Source: 'crates/misc/src/node.rs', lines 216:0-219:1
     Visibility: public -/
 def node.node_map_add_double
   (dst : node.MpvNode) (key : Slice Std.U8) (v : Std.U64) :
@@ -8523,7 +8523,7 @@ def node.node_map_add_double
   node.node_set dst1 entry (node.MpvNode.Double v)
 
 /-- [rmpv_misc::node::node_map_add_flag]:
-    Source: 'crates/misc/src/node.rs', lines 207:0-210:1
+    Source: 'crates/misc/src/node.rs', lines 226:0-229:1
     Visibility: public -/
 def node.node_map_add_flag
   (dst : node.MpvNode) (key : Slice Std.U8) (v : Bool) :
@@ -8534,7 +8534,7 @@ def node.node_map_add_flag
   node.node_set dst1 entry (node.MpvNode.Flag i)
 
 /-- [rmpv_misc::node::node_map_bget]: loop 0:
-    Source: 'crates/misc/src/node.rs', lines 226:4-234:1
+    Source: 'crates/misc/src/node.rs', lines 245:4-253:1
     Visibility: public -/
 @[rust_loop]
 def node.node_map_bget_loop
@@ -8561,7 +8561,7 @@ def node.node_map_bget_loop
 partial_fixpoint
 
 /-- [rmpv_misc::node::node_map_bget]:
-    Source: 'crates/misc/src/node.rs', lines 220:0-234:1
+    Source: 'crates/misc/src/node.rs', lines 239:0-253:1
     Visibility: public -/
 def node.node_map_bget
   (src : node.MpvNode) (key : Slice Std.U8) :
@@ -8578,7 +8578,7 @@ def node.node_map_bget
   | node.MpvNode.ByteArray _ => ok none
 
 /-- [rmpv_misc::node::node_map_get]:
-    Source: 'crates/misc/src/node.rs', lines 214:0-216:1
+    Source: 'crates/misc/src/node.rs', lines 233:0-235:1
     Visibility: public -/
 def node.node_map_get
   (src : node.MpvNode) (key : Slice Std.U8) :
@@ -8590,7 +8590,7 @@ def node.node_map_get
 mutual
 
 /-- [rmpv_misc::node::equal_lists]: loop 0:
-    Source: 'crates/misc/src/node.rs', lines 239:4-249:1 -/
+    Source: 'crates/misc/src/node.rs', lines 258:4-268:1 -/
 @[rust_loop]
 def node.equal_lists_loop
   (l_a : node.MpvNodeList) (l_b : node.MpvNodeList) (is_map : Bool)
@@ -8641,7 +8641,7 @@ def node.equal_lists_loop
 partial_fixpoint
 
 /-- [rmpv_misc::node::equal_lists]:
-    Source: 'crates/misc/src/node.rs', lines 237:0-249:1 -/
+    Source: 'crates/misc/src/node.rs', lines 256:0-268:1 -/
 @[reducible]
 def node.equal_lists
   (l_a : node.MpvNodeList) (l_b : node.MpvNodeList) (is_map : Bool) :
@@ -8651,7 +8651,7 @@ def node.equal_lists
 partial_fixpoint
 
 /-- [rmpv_misc::node::equal_mpv_value]:
-    Source: 'crates/misc/src/node.rs', lines 263:0-299:1
+    Source: 'crates/misc/src/node.rs', lines 282:0-318:1
     Visibility: public -/
 def node.equal_mpv_value
   (a : node.MpvNode) (b : node.MpvNode) (format : Std.I32) : Result Bool := do
@@ -8785,7 +8785,7 @@ def node.equal_mpv_value
 partial_fixpoint
 
 /-- [rmpv_misc::node::equal_mpv_node]:
-    Source: 'crates/misc/src/node.rs', lines 303:0-308:1
+    Source: 'crates/misc/src/node.rs', lines 322:0-327:1
     Visibility: public -/
 def node.equal_mpv_node
   (a : node.MpvNode) (b : node.MpvNode) : Result Bool := do
@@ -8838,16 +8838,16 @@ axiom os.realpath : Slice Std.U8 → Result (Option (alloc.vec.Vec Std.U8))
 axiom os.mkdir : Slice Std.U8 → Result Unit
 
 /-- [rmpv_misc::os::O_NONBLOCK]
-    Source: 'crates/misc/src/os.rs', lines 141:0-141:31 -/
+    Source: 'crates/misc/src/os.rs', lines 139:0-139:31 -/
 axiom os.O_NONBLOCK : Result Std.I32
 
 /-- [rmpv_misc::os::WakeupPipe]
-    Source: 'crates/misc/src/os.rs', lines 152:0-155:1
+    Source: 'crates/misc/src/os.rs', lines 150:0-153:1
     Visibility: public -/
 axiom os.WakeupPipe : Type
 
 /-- [rmpv_misc::os::{impl core::fmt::Debug for rmpv_misc::os::WakeupPipe}::fmt]:
-    Source: 'crates/misc/src/os.rs', lines 151:9-151:14
+    Source: 'crates/misc/src/os.rs', lines 149:9-149:14
     Visibility: public -/
 axiom os.WakeupPipe.Insts.CoreFmtDebug.fmt
   :
@@ -8855,14 +8855,14 @@ axiom os.WakeupPipe.Insts.CoreFmtDebug.fmt
     core.fmt.Error) × core.fmt.Formatter)
 
 /-- Trait implementation: [rmpv_misc::os::{impl core::fmt::Debug for rmpv_misc::os::WakeupPipe}]
-    Source: 'crates/misc/src/os.rs', lines 151:9-151:14 -/
+    Source: 'crates/misc/src/os.rs', lines 149:9-149:14 -/
 @[reducible]
 def os.WakeupPipe.Insts.CoreFmtDebug : core.fmt.Debug os.WakeupPipe := {
   fmt := os.WakeupPipe.Insts.CoreFmtDebug.fmt
 }
 
 /-- [rmpv_misc::os::reopen_nonblocking]:
-    Source: 'crates/misc/src/os.rs', lines 158:0-165:1 -/
+    Source: 'crates/misc/src/os.rs', lines 156:0-163:1 -/
 axiom os.reopen_nonblocking : Std.I32 → Bool → Result (Option std.fs.File)
 
 /-- [rmpv_misc::path_utils::DOT]
@@ -9267,7 +9267,7 @@ def path_utils.mp_mkdirp (dir : Slice Std.U8) : Result Unit := do
     else path_utils.mp_mkdirp_loop dir1 1#usize true
 
 /-- [rmpv_misc::random::mp_rand_in_range32]: loop 0:
-    Source: 'crates/misc/src/random.rs', lines 89:4-91:5
+    Source: 'crates/misc/src/random.rs', lines 90:4-92:5
     Visibility: public -/
 @[rust_loop]
 def random.mp_rand_in_range32_loop
@@ -9284,7 +9284,7 @@ def random.mp_rand_in_range32_loop
 partial_fixpoint
 
 /-- [rmpv_misc::random::mp_rand_in_range32]:
-    Source: 'crates/misc/src/random.rs', lines 84:0-93:1
+    Source: 'crates/misc/src/random.rs', lines 85:0-94:1
     Visibility: public -/
 def random.mp_rand_in_range32
   (s : random.MpRandState) (min : Std.U32) (max : Std.U32) :

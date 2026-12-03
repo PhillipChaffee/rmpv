@@ -130,7 +130,7 @@ struct Call {
 impl Call {
     /// Room for anything a conversion can store: at most the whole input
     /// and a NUL.
-    fn slot_len(&self) -> usize {
+    const fn slot_len(&self) -> usize {
         self.input.len() + 16
     }
 
@@ -204,7 +204,7 @@ impl Call {
     }
 }
 
-fn int_kind(rng: &mut Rng, modifier: &[u8]) -> Kind {
+const fn int_kind(rng: &mut Rng, modifier: &[u8]) -> Kind {
     let signed = rng.chance(2);
     match (modifier, signed) {
         (b"hh", true) => Kind::I8,

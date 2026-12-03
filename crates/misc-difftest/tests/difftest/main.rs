@@ -4,7 +4,19 @@
 //! Each test prints `difftest <function>: <n> inputs agree`. A function is
 //! named for the C function, so the lines can be matched with mpv's source.
 
+#![cfg_attr(
+    not(mpv_build),
+    expect(
+        unused_crate_dependencies,
+        reason = "without mpv's build the tests are not compiled, and they are what use the crates"
+    )
+)]
 #![cfg(mpv_build)]
+#![expect(
+    clippy::print_stdout,
+    reason = "the report lines go through print!, the one output the test harness captures \
+              and shows with --show-output"
+)]
 
 mod bstr;
 mod cancel;

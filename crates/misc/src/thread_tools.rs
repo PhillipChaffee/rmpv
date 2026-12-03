@@ -20,6 +20,7 @@ pub struct MpWaiter {
 }
 
 impl MpWaiter {
+    /// `MP_WAITER_INITIALIZER`: a waiter that has not been woken.
     #[must_use]
     pub fn new() -> Self {
         Self {

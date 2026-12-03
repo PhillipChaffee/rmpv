@@ -48,7 +48,7 @@ fn mp_natural_sort_cmp() {
     });
 }
 
-fn seed(rng: &mut Rng) -> u64 {
+const fn seed(rng: &mut Rng) -> u64 {
     match rng.below(4) {
         0 => rng.pick(&[1, 2, u64::MAX, 1 << 63, 42]),
         _ => rng.next_u64() | 1,

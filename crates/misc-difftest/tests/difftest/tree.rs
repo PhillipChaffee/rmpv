@@ -86,7 +86,7 @@ fn json_text(rng: &mut Rng) -> Vec<u8> {
     out
 }
 
-fn depth(rng: &mut Rng) -> i32 {
+const fn depth(rng: &mut Rng) -> i32 {
     match rng.below(6) {
         0 => rng.pick(&[0, -1, i32::MIN, 1, 2]),
         1 => 1 + rng.below(4) as i32,
@@ -248,7 +248,7 @@ fn c_write(mode: i32, node: &MpvNode, prefix: &[u8], indent: i32) -> (i32, Vec<u
     (r, take_malloced(out, out_len))
 }
 
-fn indent(rng: &mut Rng) -> i32 {
+const fn indent(rng: &mut Rng) -> i32 {
     match rng.below(4) {
         0 => rng.pick(&[-1, 0, 1, i32::MIN, -2]),
         1 => rng.below(4) as i32,

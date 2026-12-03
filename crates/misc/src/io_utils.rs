@@ -9,6 +9,7 @@ use crate::random::{MpRandState, mp_rand_next, mp_rand_seed};
 
 /// `errno` values the C sets itself.
 pub const EINVAL: i32 = 22;
+/// `EEXIST`: the file already exists.
 pub const EEXIST: i32 = 17;
 
 const O_CLOEXEC: i32 = 0o2_000_000;

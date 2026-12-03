@@ -6,11 +6,14 @@ use std::ffi::{c_char, c_double, c_int, c_long, c_longlong, c_uint, c_void};
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct Bstr {
+    /// The first byte, or NULL for the NULL view.
     pub start: *mut u8,
+    /// The number of bytes.
     pub len: usize,
 }
 
 impl Bstr {
+    /// `(bstr){0}`: no buffer, length 0.
     pub const NULL: Self = Self {
         start: std::ptr::null_mut(),
         len: 0,
@@ -18,7 +21,7 @@ impl Bstr {
 
     /// A view of `s` for C code that only reads it.
     #[must_use]
-    pub fn of(s: &[u8]) -> Self {
+    pub const fn of(s: &[u8]) -> Self {
         Self {
             start: s.as_ptr().cast_mut(),
             len: s.len(),
@@ -27,7 +30,7 @@ impl Bstr {
 
     /// A view of `s` for C code that writes to it.
     #[must_use]
-    pub fn of_mut(s: &mut [u8]) -> Self {
+    pub const fn of_mut(s: &mut [u8]) -> Self {
         Self {
             start: s.as_mut_ptr(),
             len: s.len(),
@@ -39,8 +42,11 @@ impl Bstr {
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct PollFd {
+    /// The file descriptor to watch.
     pub fd: c_int,
+    /// The events asked for (`POLLIN` and others).
     pub events: i16,
+    /// The events `poll` found.
     pub revents: i16,
 }
 
@@ -48,9 +54,15 @@ pub struct PollFd {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MpRandState {
+    /// The four 64-bit words of the xoshiro256** state.
     pub v: [u64; 4],
 }
 
+#[expect(
+    missing_docs,
+    reason = "each declaration is the C function of the same name, documented where \
+              mpv or the shim in shim/ defines it; the comments in this block name that file"
+)]
 unsafe extern "C" {
     pub fn free(p: *mut c_void);
 

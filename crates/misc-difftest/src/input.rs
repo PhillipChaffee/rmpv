@@ -6,7 +6,8 @@
 pub struct Rng(pub u64);
 
 impl Rng {
-    pub fn next_u64(&mut self) -> u64 {
+    /// The next 64 bits of the sequence.
+    pub const fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
@@ -15,20 +16,22 @@ impl Rng {
     }
 
     /// A value in `0..n`.
-    pub fn below(&mut self, n: usize) -> usize {
+    pub const fn below(&mut self, n: usize) -> usize {
         (self.next_u64() % n as u64) as usize
     }
 
-    pub fn chance(&mut self, one_in: usize) -> bool {
+    /// True once in `one_in` calls, on average.
+    pub const fn chance(&mut self, one_in: usize) -> bool {
         self.below(one_in) == 0
     }
 
-    pub fn pick<T: Copy>(&mut self, items: &[T]) -> T {
+    /// One of `items`, each equally likely.
+    pub const fn pick<T: Copy>(&mut self, items: &[T]) -> T {
         items[self.below(items.len())]
     }
 
     /// An `int` that is often near a boundary.
-    pub fn int(&mut self) -> i32 {
+    pub const fn int(&mut self) -> i32 {
         match self.below(8) {
             0 => self.pick(&[i32::MIN, i32::MIN + 1, -1, 0, 1, i32::MAX - 1, i32::MAX]),
             1 | 2 => self.below(41) as i32 - 20,
@@ -42,7 +45,7 @@ impl Rng {
 const SPECIAL: &[u8] = b"00001289 \t\n\r\x0b\x0c+-._/\\:\"'[]{}(),=xXbBeEpPnNaAfFiI~@m\x1b%#";
 
 /// One byte, biased towards the values the C under test branches on.
-pub fn byte(rng: &mut Rng) -> u8 {
+pub const fn byte(rng: &mut Rng) -> u8 {
     match rng.below(16) {
         0..=5 => rng.pick(SPECIAL),
         6..=8 => b'a' + rng.below(26) as u8,
