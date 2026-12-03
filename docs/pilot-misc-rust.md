@@ -35,7 +35,6 @@ Where the work is:
 | `crates/misc` | The port (`rmpv-misc`), `#![forbid(unsafe_code)]`. Its `README.md` holds the C-to-Rust conventions. `tests/loom.rs` holds the loom models of the threaded ports. |
 | `crates/misc-difftest` | FFI to `libmpv.a`, shims that reach static C functions and call variadic ones, and the differential tests. `tools/mutate.py` plants 34 bugs in the port and checks that the tests catch each. |
 | `pilot/misc-lean` | `translate.sh` (Charon and Aeneas), both generated Lean files, the Lake project, and `status.py`, which prints the table below. |
-| `pilot/misc-c2rust` | Copy of the c2rust crate from `/home/user/spike-c2rust/misc-c2rust`, outside the workspace. |
 
 ## How to rerun
 
@@ -674,11 +673,14 @@ tests make on both sides.
 
 ## The two Rust copies compared
 
-The c2rust copy is `pilot/misc-c2rust` (c2rust 0.22.1, unchanged except a
-three-line atomic fix, see its README). Its differential numbers are from
-`/home/user/achates/docs/research/c2rust.md`.
+The c2rust copy was `pilot/misc-c2rust` (c2rust 0.22.1, unchanged except a
+three-line atomic fix), a copy of `/home/user/spike-c2rust/misc-c2rust`.
+`crates/misc` superseded it and it was deleted; its findings are kept here.
+To see the tree, check out the parent of the commit that deleted it
+(`git log --diff-filter=D -- pilot/misc-c2rust`). Its differential numbers
+are from `/home/user/achates/docs/research/c2rust.md`.
 
-| | Hand port (`crates/misc`) | c2rust (`pilot/misc-c2rust`) |
+| | Hand port (`crates/misc`) | c2rust (deleted `pilot/misc-c2rust`) |
 | --- | --- | --- |
 | Lines of Rust (all / without blanks and comments) | 7,889 / 6,261, of which 690 generated tables (4,748 / 3,819 before the last 36 functions) | 15,165 / 15,165 |
 | Function definitions | 332 (all 141 mpv functions, helpers, C library stand-ins including the printf and scanf engines) | 223 (all 141, plus header inline helpers copied into each file) |
@@ -693,8 +695,8 @@ three-line atomic fix, see its README). Its differential numbers are from
 | Good for | the Rust side of per-function equality proofs, and the code rmpv ships | an executable reference that links where the C links; a check that a port's test harness can call the C |
 
 What happened when the c2rust copy went through Charon and Aeneas
-(`pilot/misc-c2rust/README.md` has the commands; the logs are in
-`pilot/misc-c2rust/aeneas-run/`):
+(the deleted tree's `README.md` had the commands and `aeneas-run/` the
+logs):
 
 1. With its own toolchain the crate builds, but Charon uses
    `nightly-2026-09-17`, on which it does not: `VaListImpl` and
