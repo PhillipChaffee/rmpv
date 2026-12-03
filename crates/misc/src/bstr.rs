@@ -350,41 +350,57 @@ pub fn bstr_decode_partial_utf8(s: &[u8]) -> (i32, &[u8]) {
     if s.is_empty() {
         return (-1, s);
     }
-    let mut codepoint = s[0] as u32;
+    let first = s[0] as u32;
+    if first < 128 {
+        return (first as i32, &s[1..]);
+    }
+    let (res, pos) = decode_utf8_sequence(s, first);
+    (res, &s[pos..])
+}
+
+/// The multi-byte branch of `bstr_decode_partial_utf8`, for a first byte
+/// `first` of 128 or more: the code point or a negative `BSTR_DECODE_*`
+/// code, and how many bytes of `s` it consumed.
+fn decode_utf8_sequence(s: &[u8], first: u32) -> (i32, usize) {
+    let bytes = bstr_parse_utf8_code_length(first as u8);
+    if bytes < 1 {
+        return (BSTR_DECODE_OUT_OF_RANGE, 1);
+    }
+    let mut codepoint = first & (127 >> bytes);
     let mut pos = 1;
-    if codepoint >= 128 {
-        let bytes = bstr_parse_utf8_code_length(codepoint as u8);
-        if bytes < 1 {
-            return (BSTR_DECODE_OUT_OF_RANGE, &s[pos..]);
-        }
-        codepoint &= 127 >> bytes;
-        let mut n = 1;
-        while n < bytes {
-            if pos == s.len() {
-                return (BSTR_DECODE_TRUNCATED_SEQUENCE, &s[pos..]);
-            }
-            let tmp = s[pos] as u32;
-            if (tmp & 0xC0) != 0x80 {
-                return (BSTR_DECODE_TRUNCATED_SEQUENCE, &s[pos..]);
-            }
-            codepoint = (codepoint << 6) | (tmp & !0xC0);
+    let mut n = 1;
+    let mut truncated = false;
+    while !truncated && n < bytes {
+        if pos == s.len() || (s[pos] as u32 & 0xC0) != 0x80 {
+            truncated = true;
+        } else {
+            codepoint = (codepoint << 6) | (s[pos] as u32 & !0xC0);
             pos += 1;
             n += 1;
         }
-        if codepoint > 0x0010_FFFF || (codepoint >= 0xD800 && codepoint <= 0xDFFF) {
-            return (BSTR_DECODE_OUT_OF_RANGE, &s[pos..]);
-        }
-
-        let min: u32 = if bytes == 2 {
-            0x80
-        } else {
-            1 << (5 * bytes - 4)
-        };
-        if codepoint < min {
-            return (BSTR_DECODE_OVERLONG_ENCODING, &s[pos..]);
-        }
     }
-    (codepoint as i32, &s[pos..])
+    if truncated {
+        return (BSTR_DECODE_TRUNCATED_SEQUENCE, pos);
+    }
+    (check_decoded_utf8(codepoint, bytes), pos)
+}
+
+/// The checks at the end of `bstr_decode_partial_utf8` on a code point
+/// decoded from `bytes` bytes: the code point, or why it is not one.
+fn check_decoded_utf8(codepoint: u32, bytes: i32) -> i32 {
+    if codepoint > 0x0010_FFFF || (codepoint >= 0xD800 && codepoint <= 0xDFFF) {
+        return BSTR_DECODE_OUT_OF_RANGE;
+    }
+    let min: u32 = if bytes == 2 {
+        0x80
+    } else {
+        1 << (5 * bytes - 4)
+    };
+    if codepoint < min {
+        BSTR_DECODE_OVERLONG_ENCODING
+    } else {
+        codepoint as i32
+    }
 }
 
 /// `bstr_decode_utf8`: the code point at the start of `s` and the string

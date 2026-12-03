@@ -47,13 +47,9 @@ pub fn mp_append_utf8_bstr(buf: &mut Vec<u8>, codepoint: u32) {
     bstr_xappend(buf, &data[..n]);
 }
 
-/// `mp_parse_escape`: one escape sequence, without its backslash, from the
-/// front of `code`. Returns whether it was valid and the rest of `code`.
-pub fn mp_parse_escape<'a>(dst: &mut Vec<u8>, code: &'a [u8]) -> (bool, &'a [u8]) {
-    if code.is_empty() {
-        return (false, code);
-    }
-    let replace: u8 = match code[0] {
+/// The byte a one-letter escape stands for, or 0 if `c` is not one.
+fn simple_escape(c: u8) -> u8 {
+    match c {
         b'"' => b'"',
         b'\\' => b'\\',
         b'/' => b'/',
@@ -65,43 +61,70 @@ pub fn mp_parse_escape<'a>(dst: &mut Vec<u8>, code: &'a [u8]) -> (bool, &'a [u8]
         b'e' => 0x1b,
         b'\'' => b'\'',
         _ => 0,
-    };
+    }
+}
+
+/// `mp_parse_escape`: one escape sequence, without its backslash, from the
+/// front of `code`. Returns whether it was valid and the rest of `code`.
+pub fn mp_parse_escape<'a>(dst: &mut Vec<u8>, code: &'a [u8]) -> (bool, &'a [u8]) {
+    if code.is_empty() {
+        return (false, code);
+    }
+    let replace = simple_escape(code[0]);
     if replace != 0 {
         bstr_xappend(dst, &[replace]);
         return (true, bstr_cut(code, 1));
     }
     if code[0] == b'x' && code.len() >= 3 {
-        let (value, num) = bstrtoll(bstr_splice(code, 1, 3), 16);
-        let c = value as u8;
-        if !num.is_empty() {
-            return (false, code);
-        }
-        bstr_xappend(dst, &[c]);
-        return (true, bstr_cut(code, 3));
+        return parse_hex_escape(dst, code);
     }
     if code[0] == b'u' && code.len() >= 5 {
-        let mut code = code;
-        let (value, num) = bstrtoll(bstr_splice(code, 1, 5), 16);
-        let mut c = value as u32;
-        if !num.is_empty() || c > 0x0010_ffff {
-            return (false, code);
-        }
-        if c >= 0xd800 && c <= 0xdbff {
-            if code.len() < 5 + 6 || code[5] != b'\\' || code[6] != b'u' {
-                return (false, code);
-            }
-            code = bstr_cut(code, 5 + 1);
-            let (value2, num2) = bstrtoll(bstr_splice(code, 1, 5), 16);
-            let c2 = value2 as u32;
-            if !num2.is_empty() || c2 < 0xdc00 || c2 > 0xdfff {
-                return (false, code);
-            }
-            c = ((c - 0xd800) << 10) + 0x10000 + (c2 - 0xdc00);
-        }
-        mp_append_utf8_bstr(dst, c);
-        return (true, bstr_cut(code, 5));
+        return parse_unicode_escape(dst, code);
     }
     (false, code)
+}
+
+/// The `\xXX` branch of `mp_parse_escape`; `code` starts at the `x`.
+fn parse_hex_escape<'a>(dst: &mut Vec<u8>, code: &'a [u8]) -> (bool, &'a [u8]) {
+    let (value, num) = bstrtoll(bstr_splice(code, 1, 3), 16);
+    let c = value as u8;
+    if !num.is_empty() {
+        return (false, code);
+    }
+    bstr_xappend(dst, &[c]);
+    (true, bstr_cut(code, 3))
+}
+
+/// The `\uXXXX` branch of `mp_parse_escape`; `code` starts at the `u`.
+fn parse_unicode_escape<'a>(dst: &mut Vec<u8>, code: &'a [u8]) -> (bool, &'a [u8]) {
+    let (value, num) = bstrtoll(bstr_splice(code, 1, 5), 16);
+    let c = value as u32;
+    if !num.is_empty() || c > 0x0010_ffff {
+        return (false, code);
+    }
+    if c >= 0xd800 && c <= 0xdbff {
+        return parse_surrogate_pair(dst, code, c);
+    }
+    mp_append_utf8_bstr(dst, c);
+    (true, bstr_cut(code, 5))
+}
+
+/// The second half of a UTF-16 surrogate pair, `\uXXXX` after the first
+/// half `c`. On a bad second half the C has already moved `code` past the
+/// first, and returns that.
+fn parse_surrogate_pair<'a>(dst: &mut Vec<u8>, code: &'a [u8], c: u32) -> (bool, &'a [u8]) {
+    if code.len() < 5 + 6 || code[5] != b'\\' || code[6] != b'u' {
+        return (false, code);
+    }
+    let code = bstr_cut(code, 5 + 1);
+    let (value2, num2) = bstrtoll(bstr_splice(code, 1, 5), 16);
+    let c2 = value2 as u32;
+    if !num2.is_empty() || c2 < 0xdc00 || c2 > 0xdfff {
+        return (false, code);
+    }
+    let c = ((c - 0xd800) << 10) + 0x10000 + (c2 - 0xdc00);
+    mp_append_utf8_bstr(dst, c);
+    (true, bstr_cut(code, 5))
 }
 
 /// `mp_append_escaped_string` for a `dst` that starts out empty.

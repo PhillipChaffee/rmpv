@@ -214,38 +214,47 @@ fn scan_digits(s: &[u8], start: usize, base: u32) -> (u64, usize, bool) {
     (acc, i, overflow)
 }
 
-/// The shared front of `strtoll` and `strtoull`: whitespace, sign, prefix and
-/// digits. Returns (negative, magnitude, consumed, overflowed `u64`).
-pub(crate) fn scan_integer(s: &[u8], base: i32, binary_prefix: bool) -> (bool, u64, usize, bool) {
+/// The whitespace and sign at the front of `strtoll`: whether the number is
+/// negative, and the index after the sign.
+fn scan_sign(s: &[u8]) -> (bool, usize) {
     let mut i = 0;
     while isspace(cstr_at(s, i)) {
         i += 1;
     }
-    let mut negative = false;
-    if cstr_at(s, i) == b'-' {
-        negative = true;
-        i += 1;
-    } else if cstr_at(s, i) == b'+' {
-        i += 1;
+    match cstr_at(s, i) {
+        b'-' => (true, i + 1),
+        b'+' => (false, i + 1),
+        _ => (false, i),
     }
-    let mut base = base;
-    let mut prefixed = false;
-    if cstr_at(s, i) == b'0' {
-        let next = cstr_at(s, i + 1);
-        if (base == 0 || base == 16) && (next == b'x' || next == b'X') {
-            i += 2;
-            base = 16;
-            prefixed = true;
-        } else if binary_prefix && (base == 0 || base == 2) && (next == b'b' || next == b'B') {
-            i += 2;
-            base = 2;
-            prefixed = true;
-        } else if base == 0 {
-            base = 8;
-        }
-    } else if base == 0 {
-        base = 10;
+}
+
+/// Whether `next`, the byte after a `0`, is the prefix letter `lower` (either
+/// case) and `base` allows that prefix, whose base is `prefix_base`.
+fn is_prefix(next: u8, lower: u8, base: i32, prefix_base: i32) -> bool {
+    (base == 0 || base == prefix_base) && tolower(next) == lower
+}
+
+/// The base prefix at `i`: the base, the index after the prefix, and
+/// whether there was a `0x` or `0b` prefix.
+fn scan_base_prefix(s: &[u8], i: usize, base: i32, binary_prefix: bool) -> (i32, usize, bool) {
+    if cstr_at(s, i) != b'0' {
+        return (if base == 0 { 10 } else { base }, i, false);
     }
+    let next = cstr_at(s, i + 1);
+    if is_prefix(next, b'x', base, 16) {
+        return (16, i + 2, true);
+    }
+    if binary_prefix && is_prefix(next, b'b', base, 2) {
+        return (2, i + 2, true);
+    }
+    (if base == 0 { 8 } else { base }, i, false)
+}
+
+/// The shared front of `strtoll` and `strtoull`: whitespace, sign, prefix and
+/// digits. Returns (negative, magnitude, consumed, overflowed `u64`).
+pub(crate) fn scan_integer(s: &[u8], base: i32, binary_prefix: bool) -> (bool, u64, usize, bool) {
+    let (negative, i) = scan_sign(s);
+    let (base, i, prefixed) = scan_base_prefix(s, i, base, binary_prefix);
     let (acc, end, overflow) = scan_digits(s, i, base as u32);
     if end == i {
         // "0x" or "0b" without a digit after it is the number 0, ending

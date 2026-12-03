@@ -99,6 +99,64 @@ pub fn read_str(dst: &mut MpvNode, src: &mut [u8], pos: &mut usize) -> i32 {
     0
 }
 
+/// The separator before an entry of `read_sub`: 1 at the end of the list,
+/// 0 before another entry, -1 on a syntax error. `need_comma` is whether an
+/// entry came before.
+fn read_separator(src: &[u8], pos: &mut usize, term: u8, need_comma: bool) -> i32 {
+    eat_ws(src, pos);
+    if eat_c(src, pos, term) {
+        return 1;
+    }
+    if need_comma && !eat_c(src, pos, b',') {
+        return -1;
+    }
+    eat_ws(src, pos);
+    // A trailing "," is allowed.
+    if eat_c(src, pos, term) {
+        return 1;
+    }
+    0
+}
+
+/// The key of an object entry in `read_sub`, with the `:` after it, pushed
+/// to `list.keys`. Returns -1 on a syntax error.
+fn read_key(list: &mut MpvNodeList, src: &mut [u8], pos: &mut usize) -> i32 {
+    let mut key_node = MpvNode::None;
+    // Keys may be unquoted.
+    if read_id(&mut key_node, src, pos) < 0 && read_str(&mut key_node, src, pos) < 0 {
+        return -1;
+    }
+    eat_ws(src, pos);
+    // "=" is allowed in place of ":".
+    if !eat_c(src, pos, b':') && !eat_c(src, pos, b'=') {
+        return -1;
+    }
+    eat_ws(src, pos);
+    if let MpvNode::String(key) = key_node {
+        list.keys.push(key);
+    }
+    0
+}
+
+/// Everything of a `read_sub` entry before its value: the separator, and
+/// the key of an object entry. Returns as `read_separator` does.
+fn read_entry_head(
+    list: &mut MpvNodeList,
+    src: &mut [u8],
+    pos: &mut usize,
+    term: u8,
+    is_obj: bool,
+) -> i32 {
+    let sep = read_separator(src, pos, term, !list.values.is_empty());
+    if sep != 0 {
+        return sep;
+    }
+    if is_obj && read_key(list, src, pos) < 0 {
+        return -1;
+    }
+    0
+}
+
 /// `read_sub`: an array or object.
 pub fn read_sub(dst: &mut MpvNode, src: &mut [u8], pos: &mut usize, max_depth: i32) -> i32 {
     let is_arr = eat_c(src, pos, b'[');
@@ -112,33 +170,12 @@ pub fn read_sub(dst: &mut MpvNode, src: &mut [u8], pos: &mut usize, max_depth: i
         keys: Vec::new(),
     };
     loop {
-        eat_ws(src, pos);
-        if eat_c(src, pos, term) {
+        let head = read_entry_head(&mut list, src, pos, term, is_obj);
+        if head > 0 {
             break;
         }
-        if !list.values.is_empty() && !eat_c(src, pos, b',') {
+        if head < 0 {
             return -1;
-        }
-        eat_ws(src, pos);
-        // A trailing "," is allowed.
-        if eat_c(src, pos, term) {
-            break;
-        }
-        if is_obj {
-            let mut key_node = MpvNode::None;
-            // Keys may be unquoted.
-            if read_id(&mut key_node, src, pos) < 0 && read_str(&mut key_node, src, pos) < 0 {
-                return -1;
-            }
-            eat_ws(src, pos);
-            // "=" is allowed in place of ":".
-            if !eat_c(src, pos, b':') && !eat_c(src, pos, b'=') {
-                return -1;
-            }
-            eat_ws(src, pos);
-            if let MpvNode::String(key) = key_node {
-                list.keys.push(key);
-            }
         }
         let mut value = MpvNode::None;
         if json_parse(&mut value, src, pos, max_depth) < 0 {
@@ -178,6 +215,28 @@ fn parse_number(dst: &mut MpvNode, src: &[u8], pos: &mut usize) -> i32 {
     -1
 }
 
+/// The `null`, `true` and `false` branches of `json_parse`, for the byte
+/// `c` at `*pos`. Returns -1 if none of them is there.
+fn parse_literal(dst: &mut MpvNode, src: &[u8], pos: &mut usize, c: u8) -> i32 {
+    let here = &src[(*pos).min(src.len())..];
+    if c == b'n' && strncmp(here, b"null", 4) == 0 {
+        *pos += 4;
+        *dst = MpvNode::None;
+        return 0;
+    }
+    if c == b't' && strncmp(here, b"true", 4) == 0 {
+        *pos += 4;
+        *dst = MpvNode::Flag(1);
+        return 0;
+    }
+    if c == b'f' && strncmp(here, b"false", 5) == 0 {
+        *pos += 5;
+        *dst = MpvNode::Flag(0);
+        return 0;
+    }
+    -1
+}
+
 /// `json_parse`: parses one JSON value from the C string in `src`.
 ///
 /// Parsing starts at `*pos`. Returns 0 and sets `*dst`, with `*pos` after
@@ -192,30 +251,19 @@ pub fn json_parse(dst: &mut MpvNode, src: &mut [u8], pos: &mut usize, max_depth:
     eat_ws(src, pos);
 
     let c = cstr_at(src, *pos);
-    let here = &src[(*pos).min(src.len())..];
     if c == 0 {
         return -1;
     }
-    if c == b'n' && strncmp(here, b"null", 4) == 0 {
-        *pos += 4;
-        *dst = MpvNode::None;
-        return 0;
-    } else if c == b't' && strncmp(here, b"true", 4) == 0 {
-        *pos += 4;
-        *dst = MpvNode::Flag(1);
-        return 0;
-    } else if c == b'f' && strncmp(here, b"false", 5) == 0 {
-        *pos += 5;
-        *dst = MpvNode::Flag(0);
-        return 0;
-    } else if c == b'"' {
+    if c == b'"' {
         return read_str(dst, src, pos);
-    } else if c == b'[' || c == b'{' {
+    }
+    if c == b'[' || c == b'{' {
         return read_sub(dst, src, pos, max_depth);
-    } else if c == b'-' || (c >= b'0' && c <= b'9') {
+    }
+    if c == b'-' || (c >= b'0' && c <= b'9') {
         return parse_number(dst, src, pos);
     }
-    -1
+    parse_literal(dst, src, pos, c)
 }
 
 /// `special_escape`: the letter that escapes a control character, or 0.
@@ -317,48 +365,46 @@ fn append_list(b: &mut Vec<u8>, list: &MpvNodeList, is_obj: bool, next_indent: i
 /// Returns -1 for a format JSON cannot express.
 pub fn json_append(b: &mut Vec<u8>, src: &MpvNode, indent: i32) -> i32 {
     match src {
-        MpvNode::None => {
-            bstr_xappend(b, b"null");
-            0
-        }
-        MpvNode::Flag(flag) => {
-            bstr_xappend(b, if *flag != 0 { b"true" } else { b"false" });
-            0
-        }
-        MpvNode::Int64(v) => {
-            bstr_xappend(b, &format_d(*v));
-            0
-        }
-        MpvNode::Double(bits) => {
-            let quote: &[u8] = if isfinite(*bits) || indent == 0 {
-                b""
-            } else {
-                b"\""
-            };
-            bstr_xappend(b, quote);
-            bstr_xappend(b, &format_f(*bits));
-            bstr_xappend(b, quote);
-            0
-        }
-        MpvNode::String(s) => {
-            if indent == 0 {
-                bstr_xappend(b, bstr0(s));
-            } else {
-                write_json_str(b, s);
-            }
-            0
-        }
-        MpvNode::NodeArray(list) | MpvNode::NodeMap(list) => {
-            let is_obj = matches!(src, MpvNode::NodeMap(_));
-            bstr_xappend(b, if is_obj { b"{" } else { b"[" });
-            let next_indent = if indent >= 0 { indent + 1 } else { -1 };
-            append_list(b, list, is_obj, next_indent);
-            add_indent(b, indent);
-            bstr_xappend(b, if is_obj { b"}" } else { b"]" });
-            0
-        }
-        MpvNode::ByteArray(_) => -1,
+        MpvNode::None => bstr_xappend(b, b"null"),
+        MpvNode::Flag(flag) => bstr_xappend(b, if *flag != 0 { b"true" } else { b"false" }),
+        MpvNode::Int64(v) => bstr_xappend(b, &format_d(*v)),
+        MpvNode::Double(bits) => append_double(b, *bits, indent),
+        MpvNode::String(s) => append_string(b, s, indent),
+        MpvNode::NodeArray(list) => append_container(b, list, false, indent),
+        MpvNode::NodeMap(list) => append_container(b, list, true, indent),
+        MpvNode::ByteArray(_) => return -1,
     }
+    0
+}
+
+/// The `double` branch of `json_append`.
+fn append_double(b: &mut Vec<u8>, bits: u64, indent: i32) {
+    let quote: &[u8] = if isfinite(bits) || indent == 0 {
+        b""
+    } else {
+        b"\""
+    };
+    bstr_xappend(b, quote);
+    bstr_xappend(b, &format_f(bits));
+    bstr_xappend(b, quote);
+}
+
+/// The string branch of `json_append`.
+fn append_string(b: &mut Vec<u8>, s: &[u8], indent: i32) {
+    if indent == 0 {
+        bstr_xappend(b, bstr0(s));
+    } else {
+        write_json_str(b, s);
+    }
+}
+
+/// The array and map branch of `json_append`.
+fn append_container(b: &mut Vec<u8>, list: &MpvNodeList, is_obj: bool, indent: i32) {
+    bstr_xappend(b, if is_obj { b"{" } else { b"[" });
+    let next_indent = if indent >= 0 { indent + 1 } else { -1 };
+    append_list(b, list, is_obj, next_indent);
+    add_indent(b, indent);
+    bstr_xappend(b, if is_obj { b"}" } else { b"]" });
 }
 
 /// `json_append_str`: appends to the C string held in `dst`.

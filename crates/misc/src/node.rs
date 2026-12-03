@@ -75,6 +75,36 @@ pub fn node_format(n: &MpvNode) -> i32 {
     }
 }
 
+/// Whether `node_init` can set up a node of `format`.
+fn is_plain_format(format: i32) -> bool {
+    format == MPV_FORMAT_NODE_MAP
+        || format == MPV_FORMAT_NODE_ARRAY
+        || format == MPV_FORMAT_FLAG
+        || format == MPV_FORMAT_INT64
+        || format == MPV_FORMAT_DOUBLE
+        || format == MPV_FORMAT_BYTE_ARRAY
+        || format == MPV_FORMAT_NONE
+}
+
+/// The zero value of `format`, one `node_init` accepts.
+fn zero_node(format: i32) -> MpvNode {
+    match format {
+        MPV_FORMAT_NODE_MAP => MpvNode::NodeMap(MpvNodeList {
+            values: Vec::new(),
+            keys: Vec::new(),
+        }),
+        MPV_FORMAT_NODE_ARRAY => MpvNode::NodeArray(MpvNodeList {
+            values: Vec::new(),
+            keys: Vec::new(),
+        }),
+        MPV_FORMAT_FLAG => MpvNode::Flag(0),
+        MPV_FORMAT_INT64 => MpvNode::Int64(0),
+        MPV_FORMAT_DOUBLE => MpvNode::Double(0),
+        MPV_FORMAT_BYTE_ARRAY => MpvNode::ByteArray(Vec::new()),
+        _ => MpvNode::None,
+    }
+}
+
 /// `node_init`: sets `dst` to the zero value of `format`.
 ///
 /// # Panics
@@ -82,42 +112,14 @@ pub fn node_format(n: &MpvNode) -> i32 {
 /// Where the C fails `mp_assert`: a `format` that needs manual
 /// initialization, or a `parent` that is neither a map nor an array.
 pub fn node_init(dst: &mut MpvNode, format: i32, parent: Option<&MpvNode>) {
-    assert!(
-        format == MPV_FORMAT_NODE_MAP
-            || format == MPV_FORMAT_NODE_ARRAY
-            || format == MPV_FORMAT_FLAG
-            || format == MPV_FORMAT_INT64
-            || format == MPV_FORMAT_DOUBLE
-            || format == MPV_FORMAT_BYTE_ARRAY
-            || format == MPV_FORMAT_NONE
-    );
+    assert!(is_plain_format(format));
 
     if let Some(parent) = parent {
         let parent_format = node_format(parent);
         assert!(parent_format == MPV_FORMAT_NODE_MAP || parent_format == MPV_FORMAT_NODE_ARRAY);
     }
 
-    *dst = if format == MPV_FORMAT_NODE_MAP {
-        MpvNode::NodeMap(MpvNodeList {
-            values: Vec::new(),
-            keys: Vec::new(),
-        })
-    } else if format == MPV_FORMAT_NODE_ARRAY {
-        MpvNode::NodeArray(MpvNodeList {
-            values: Vec::new(),
-            keys: Vec::new(),
-        })
-    } else if format == MPV_FORMAT_FLAG {
-        MpvNode::Flag(0)
-    } else if format == MPV_FORMAT_INT64 {
-        MpvNode::Int64(0)
-    } else if format == MPV_FORMAT_DOUBLE {
-        MpvNode::Double(0)
-    } else if format == MPV_FORMAT_BYTE_ARRAY {
-        MpvNode::ByteArray(Vec::new())
-    } else {
-        MpvNode::None
-    };
+    *dst = zero_node(format);
 }
 
 /// `node_array_add`: appends a new entry of `format` and returns its index,

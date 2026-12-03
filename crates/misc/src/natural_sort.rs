@@ -39,6 +39,34 @@ fn cmp_digit_runs(name1: &[u8], start1: usize, end1: usize, name2: &[u8], start2
     ret
 }
 
+/// The digit branch of `mp_natural_sort_cmp`: compares the numbers that
+/// start at `i1` and `i2`. Returns the result, 0 if they are equal, and the
+/// indexes after both.
+fn cmp_numbers(name1: &[u8], i1: usize, name2: &[u8], i2: usize) -> (i32, usize, usize) {
+    let i1 = skip_zeros(name1, i1);
+    let i2 = skip_zeros(name2, i2);
+    let end1 = skip_digits(name1, i1);
+    let end2 = skip_digits(name2, i2);
+    if end1 - i1 < end2 - i2 {
+        return (-1, end1, end2);
+    }
+    if end1 - i1 > end2 - i2 {
+        return (1, end1, end2);
+    }
+    (cmp_digit_runs(name1, i1, end1, name2, i2), end1, end2)
+}
+
+/// -1, 0 or 1 as `a` is below, equal to or above `b`.
+fn cmp_bytes(a: u8, b: u8) -> i32 {
+    if a < b {
+        return -1;
+    }
+    if a > b {
+        return 1;
+    }
+    0
+}
+
 /// `mp_natural_sort_cmp`. Both arguments are C strings.
 #[must_use]
 pub fn mp_natural_sort_cmp(name1: &[u8], name2: &[u8]) -> i32 {
@@ -46,30 +74,19 @@ pub fn mp_natural_sort_cmp(name1: &[u8], name2: &[u8]) -> i32 {
     let mut i2 = 0;
     while cstr_at(name1, i1) != 0 && cstr_at(name2, i2) != 0 {
         if mp_isdigit(cstr_at(name1, i1)) && mp_isdigit(cstr_at(name2, i2)) {
-            i1 = skip_zeros(name1, i1);
-            i2 = skip_zeros(name2, i2);
-            let end1 = skip_digits(name1, i1);
-            let end2 = skip_digits(name2, i2);
-            if end1 - i1 < end2 - i2 {
-                return -1;
-            }
-            if end1 - i1 > end2 - i2 {
-                return 1;
-            }
-            let ret = cmp_digit_runs(name1, i1, end1, name2, i2);
+            let (ret, end1, end2) = cmp_numbers(name1, i1, name2, i2);
             if ret != 0 {
                 return ret;
             }
             i1 = end1;
             i2 = end2;
         } else {
-            let a = mp_tolower(cstr_at(name1, i1));
-            let b = mp_tolower(cstr_at(name2, i2));
-            if a < b {
-                return -1;
-            }
-            if a > b {
-                return 1;
+            let ret = cmp_bytes(
+                mp_tolower(cstr_at(name1, i1)),
+                mp_tolower(cstr_at(name2, i2)),
+            );
+            if ret != 0 {
+                return ret;
             }
             i1 += 1;
             i2 += 1;

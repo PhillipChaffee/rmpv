@@ -64,6 +64,24 @@ fn lang_part<'a>(lang: &'a [u8], lang_parts: &[(usize, usize)], part: usize) -> 
     &lang[start..start + len]
 }
 
+/// Whether the first subtag `s` of a `langs` entry matches the first part of
+/// `lang`.
+fn first_part_matches(lang: &[u8], lang_parts: &[(usize, usize)], s: &[u8]) -> bool {
+    bstrcasecmp(
+        canonicalize(lang_part(lang, lang_parts, 0)),
+        canonicalize(s),
+    ) == 0
+}
+
+/// What a later subtag `s` that differs from part `part` of `lang` costs.
+fn part_penalty(lang: &[u8], lang_parts: &[(usize, usize)], part: i32, s: &[u8]) -> i32 {
+    if bstrcasecmp(lang_part(lang, lang_parts, part as usize), s) != 0 {
+        1000
+    } else {
+        0
+    }
+}
+
 /// The `while (rest.len)` loop of `mp_match_lang` for one entry of `langs`:
 /// its score before the best is taken.
 fn match_one(lang: &[u8], lang_parts: &[(usize, usize)], candidate: &[u8], idx: i32) -> i32 {
@@ -75,24 +93,15 @@ fn match_one(lang: &[u8], lang_parts: &[(usize, usize)], candidate: &[u8], idx: 
     while !done && !rest.is_empty() {
         let (s, next) = bstr_split(rest, b"-");
         rest = next;
-        if part == 0 {
-            if bstrcasecmp(
-                canonicalize(lang_part(lang, lang_parts, 0)),
-                canonicalize(s),
-            ) != 0
-            {
-                done = true;
-            } else {
-                score = i32::MAX - idx;
-                part += 1;
-            }
+        if part == 0 && !first_part_matches(lang, lang_parts, s) {
+            done = true;
+        } else if part == 0 {
+            score = i32::MAX - idx;
+            part += 1;
         } else if part >= lang_parts_n {
             done = true;
         } else {
-            if bstrcasecmp(lang_part(lang, lang_parts, part as usize), s) != 0 {
-                score -= 1000;
-            }
-
+            score -= part_penalty(lang, lang_parts, part, s);
             part += 1;
         }
     }
@@ -151,6 +160,80 @@ fn skip_alpha_backwards(name: &[u8], i: i32) -> (i32, i32) {
     (i, count)
 }
 
+/// The track flags that the suffix `tag` sets, 0 if it is not one.
+fn suffix_flags(tag: &[u8]) -> u32 {
+    let mut flags = 0;
+    if is_hearing_impaired_tag(tag) {
+        flags |= TRACK_HEARING_IMPAIRED;
+    }
+    if bstrcasecmp0(tag, b"forced") == 0 {
+        flags |= TRACK_FORCED;
+    }
+    if bstrcasecmp0(tag, b"default") == 0 {
+        flags |= TRACK_DEFAULT;
+    }
+    flags
+}
+
+/// The delimiter before the language tag, from the end of `name` at `i`: a
+/// closing bracket picks its opening one and is stepped over.
+fn closing_delimiter(name: &[u8], i: i32) -> (u8, i32) {
+    let mut delimiter = b'.';
+    let mut i = i;
+    if name[i as usize] == b')' {
+        delimiter = b'(';
+        i -= 1;
+    }
+    if name[i as usize] == b']' {
+        delimiter = b'[';
+        i -= 1;
+    }
+    (delimiter, i)
+}
+
+/// What the loop of `mp_guess_lang_from_filename` leaves.
+struct LangScan {
+    /// The index of the byte before the tag.
+    i: i32,
+    /// The length of the tag, subtags included.
+    lang_length: i32,
+    /// The length of the subtags after the first.
+    suffixes_length: i32,
+    /// The track flags of the suffixes passed.
+    flags: u32,
+    /// Whether a subtag had a length no tag allows.
+    failed: bool,
+}
+
+/// One step of the loop of `mp_guess_lang_from_filename` after the letters
+/// before `scan.i` were added to `scan.lang_length`. Returns whether the loop
+/// goes on.
+fn lang_scan_step(name: &[u8], delimiter: u8, scan: &mut LangScan) -> bool {
+    let i = scan.i;
+    let mut found: u32 = 0;
+    if i >= 0 && scan.lang_length >= 2 && name[i as usize] == delimiter {
+        found = suffix_flags(&name[(i + 1) as usize..(i + 1 + scan.lang_length) as usize]);
+    }
+    scan.flags |= found;
+    if found != 0 {
+        scan.lang_length = 0;
+        scan.i -= if delimiter == b'.' { 1 } else { 2 };
+        return true;
+    }
+    if scan.lang_length < scan.suffixes_length + 1 || scan.lang_length > scan.suffixes_length + 8 {
+        // Subtags after the first have 1 to 8 letters.
+        scan.failed = true;
+        return false;
+    }
+    if i >= 0 && name[i as usize] == b'-' {
+        scan.lang_length += 1;
+        scan.i -= 1;
+        scan.suffixes_length = scan.lang_length;
+        return true;
+    }
+    false
+}
+
 /// `mp_guess_lang_from_filename`: returns the language tag found at the end
 /// of a file name (empty if none), the offset of the delimiter before it or
 /// -1, and the track flags found on the way.
@@ -160,81 +243,42 @@ fn skip_alpha_backwards(name: &[u8], i: i32) -> (i32, i32) {
 #[must_use]
 pub fn mp_guess_lang_from_filename(name: &[u8]) -> (&[u8], i32, u32) {
     let name = bstr_strip(mp_strip_ext(name));
-    let mut flags: u32 = 0;
     let none = &name[..0];
 
     if name.len() < 2 {
-        return (none, -1, flags);
+        return (none, -1, 0);
     }
 
-    let mut lang_length: i32 = 0;
-    let mut i: i32 = name.len() as i32 - 1;
-    let mut suffixes_length: i32 = 0;
-
-    let mut delimiter = b'.';
-    if name[i as usize] == b')' {
-        delimiter = b'(';
-        i -= 1;
+    let (delimiter, i) = closing_delimiter(name, name.len() as i32 - 1);
+    let mut scan = LangScan {
+        i,
+        lang_length: 0,
+        suffixes_length: 0,
+        flags: 0,
+        failed: false,
+    };
+    let mut more = true;
+    while more {
+        let (next_i, letters) = skip_alpha_backwards(name, scan.i);
+        scan.i = next_i;
+        scan.lang_length += letters;
+        more = lang_scan_step(name, delimiter, &mut scan);
     }
-    if name[i as usize] == b']' {
-        delimiter = b'[';
-        i -= 1;
-    }
-
-    let mut failed = false;
-    let mut done = false;
-    while !done {
-        let (next_i, letters) = skip_alpha_backwards(name, i);
-        i = next_i;
-        lang_length += letters;
-
-        let mut matched = false;
-        if i >= 0 && lang_length >= 2 && name[i as usize] == delimiter {
-            let tag = &name[(i + 1) as usize..(i + 1 + lang_length) as usize];
-            if is_hearing_impaired_tag(tag) {
-                flags |= TRACK_HEARING_IMPAIRED;
-                matched = true;
-            }
-            if bstrcasecmp0(tag, b"forced") == 0 {
-                flags |= TRACK_FORCED;
-                matched = true;
-            }
-            if bstrcasecmp0(tag, b"default") == 0 {
-                flags |= TRACK_DEFAULT;
-                matched = true;
-            }
-        }
-        if matched {
-            lang_length = 0;
-            i -= if delimiter == b'.' { 1 } else { 2 };
-        } else if lang_length < suffixes_length + 1 || lang_length > suffixes_length + 8 {
-            // Subtags after the first have 1 to 8 letters.
-            failed = true;
-            done = true;
-        } else if i >= 0 && name[i as usize] == b'-' {
-            lang_length += 1;
-            i -= 1;
-            suffixes_length = lang_length;
-        } else {
-            done = true;
-        }
-    }
-    if failed {
-        return (none, -1, flags);
-    }
-
+    let i = scan.i;
+    let lang_length = scan.lang_length;
     // The primary subtag has 2 or 3 letters.
-    if lang_length < suffixes_length + 2
-        || lang_length > suffixes_length + 3
+    if scan.failed
+        || lang_length < scan.suffixes_length + 2
+        || lang_length > scan.suffixes_length + 3
         || i <= 0
         || name[i as usize] != delimiter
     {
-        return (none, -1, flags);
+        return (none, -1, scan.flags);
     }
 
     (
         &name[(i + 1) as usize..(i + 1 + lang_length) as usize],
         i,
-        flags,
+        scan.flags,
     )
 }
