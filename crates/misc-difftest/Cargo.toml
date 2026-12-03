@@ -20,7 +20,9 @@ doctest = false
 [dependencies]
 rmpv-misc = { version = "0.1.0", path = "../misc" }
 
-# The workspace lint table with `unsafe_code` allowed: calling C needs it.
+# The workspace lint table (full-lint's managed block in the root Cargo.toml)
+# with `unsafe_code` allowed: calling C needs it, and the root's `forbid`
+# cannot be lowered by an inheriting crate.
 # README.md says what else differs and why.
 [lints.rust]
 unsafe_code = "allow"
@@ -28,7 +30,14 @@ unused_must_use = "deny"
 unused_crate_dependencies = "warn"
 missing_debug_implementations = "warn"
 unreachable_pub = "warn"
+missing_docs = "deny"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_qualifications = "warn"
 rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.rustdoc]
+all = "deny"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
@@ -36,7 +45,6 @@ pedantic = { level = "warn", priority = -1 }
 nursery = { level = "warn", priority = -1 }
 cargo = { level = "warn", priority = -1 }
 multiple_crate_versions = "allow"
-missing_const_for_fn = "allow"
 redundant_pub_crate = "allow"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
@@ -44,6 +52,9 @@ dbg_macro = "warn"
 todo = "warn"
 undocumented_unsafe_blocks = "warn"
 unimplemented = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+doc_paragraphs_missing_punctuation = "warn"
 
 # Relaxed for this crate: it is test code throughout, and a failed
 # expectation should stop the test.

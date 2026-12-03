@@ -10,35 +10,43 @@ license = "MIT"
 repository = "https://github.com/PhillipChaffee/rmpv"
 publish = false
 
+# >>> full-lint managed (./gates sync rewrites this block; add a line with "# exception: <reason>" to extend it)
 [workspace.lints.rust]
-unsafe_code = "deny"
-unused_must_use = "deny"
-unused_crate_dependencies = "warn"
+unsafe_code = "forbid"
+missing_docs = "deny"
 missing_debug_implementations = "warn"
 unreachable_pub = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_qualifications = "warn"
+unused_must_use = "deny"                             # exception: an ignored Result is a lost error, so dropping one is an error, not a warning
+unused_crate_dependencies = "warn"                   # exception: catches a dependency left behind in one target that cargo-shear cannot see
+rust_2018_idioms = { level = "warn", priority = -1 } # exception: a type that borrows shows it at every use (ScanArg<'_>)
+
+[workspace.lints.rustdoc]
+all = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 nursery = { level = "warn", priority = -1 }
 cargo = { level = "warn", priority = -1 }
-# Duplicate transitive versions are policed by cargo-deny, which can skip specific crates.
-multiple_crate_versions = "allow"
-# Fires on every not-yet-const fn, including `main`.
-missing_const_for_fn = "allow"
-# Contradicts rustc's `unreachable_pub`, which this workspace enforces.
-redundant_pub_crate = "allow"
-allow_attributes = "warn"
-allow_attributes_without_reason = "warn"
-dbg_macro = "warn"
+unwrap_used = "warn"
 expect_used = "warn"
-indexing_slicing = "warn"
 panic = "warn"
 todo = "warn"
-undocumented_unsafe_blocks = "warn"
 unimplemented = "warn"
-unwrap_used = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+allow_attributes_without_reason = "warn"
+doc_paragraphs_missing_punctuation = "warn"
+multiple_crate_versions = "allow"            # exception: duplicate transitive versions are policed by cargo-deny, which can skip a named crate
+redundant_pub_crate = "allow"                # exception: contradicts rustc's unreachable_pub, which this workspace enforces
+allow_attributes = "warn"                    # exception: every suppression is an expect, so a stale one fails the build
+indexing_slicing = "warn"                    # exception: an out-of-range index is a panic where the C read past a buffer
+undocumented_unsafe_blocks = "warn"          # exception: each unsafe block states why it is sound
+# <<< full-lint managed
 
 [profile.release]
 lto = "thin"

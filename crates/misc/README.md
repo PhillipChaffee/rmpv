@@ -110,4 +110,5 @@ override.
 | `byte_char_slices` | A byte-string literal of equal bytes cannot be translated; see above. |
 | `manual_let_else`, `manual_map` | Plain `match` is what the probes of Aeneas covered. |
 | `comparison_chain`, `option_if_let_else`, `useless_let_if_seq`, `nonminimal_bool` | The suggested forms (`match` on `cmp`, closures, reordered conditions) move away from the C's control flow. |
+| `missing_const_for_fn` | `const` is part of a signature, and the signatures are the C's: the functions keep the shape Aeneas translated. |
 | `similar_names`, `many_single_char_names` | The names are mpv's (`str1`, `str2`) or the hash algorithms' (`a`, `b`, `c`, `d`). |

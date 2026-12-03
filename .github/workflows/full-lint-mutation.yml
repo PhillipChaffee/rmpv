@@ -1,0 +1,12 @@
+permissions:
+  contents: read  # least privilege: no job writes to the repo
+name: full-lint mutation
+
+on:
+  schedule:
+    - cron: "23 4 * * *"  # nightly, off the hour so it does not race the shared-runner rush
+  workflow_dispatch:  # manual trigger to verify the gate without waiting for the schedule
+
+jobs:
+  full-lint:
+    uses: PhillipChaffee/full-lint/.github/workflows/rust-mutation.yml@d23dfe504f1455808e2c3f1de104f0c0d29a3536  # main
