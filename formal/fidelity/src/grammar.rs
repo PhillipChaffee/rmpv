@@ -26,24 +26,25 @@ fn fields<'a>(spec: &str, words: &mut impl Iterator<Item = &'a str>) -> Result<(
                 .and_then(|word| word.parse().ok())
                 .ok_or("missing count")?;
             for _ in 0..count {
-                for kind in group.chars() {
-                    let word = words.next().ok_or("missing field")?;
-                    if !field(kind, word) {
-                        return Err(format!("`{word}` is not a `{kind}` field"));
-                    }
-                }
+                group.chars().try_for_each(|kind| next_field(kind, words))?;
             }
-            continue;
-        }
-        let kind = token.chars().next().unwrap_or('w');
-        let word = words.next().ok_or("missing field")?;
-        if !field(kind, word) {
-            return Err(format!("`{word}` is not a `{kind}` field"));
+        } else {
+            next_field(token.chars().next().unwrap_or('w'), words)?;
         }
     }
     words
         .next()
         .map_or(Ok(()), |extra| Err(format!("extra field `{extra}`")))
+}
+
+/// Checks that the next word is a field of `kind`.
+fn next_field<'a>(kind: char, words: &mut impl Iterator<Item = &'a str>) -> Result<(), String> {
+    let word = words.next().ok_or("missing field")?;
+    if field(kind, word) {
+        Ok(())
+    } else {
+        Err(format!("`{word}` is not a `{kind}` field"))
+    }
 }
 
 /// Checks every line of `script` against `grammar`, pairs of an operation
