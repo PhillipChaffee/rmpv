@@ -140,25 +140,7 @@ fn setter(rng: &mut Rng, state: &mut State, kind: i64, out: &mut String) {
                 hex(time(rng, state))
             )
         }
-        3 => {
-            let count = if chance(rng, 15) {
-                0
-            } else {
-                rng.range(1, MOST_CHAPTERS)
-            };
-            let mut chapters: Vec<f64> = (0..count).map(|_| time(rng, state)).collect();
-            // mpv keeps chapters in time order; an unsorted list checks that
-            // the model stops at the same chapter anyway.
-            if chance(rng, 75) {
-                chapters.sort_by(f64::total_cmp);
-            }
-            let _ = write!(out, "chapters {count}");
-            for chapter in &chapters {
-                let _ = write!(out, " {}", hex(*chapter));
-            }
-            state.chapters = chapters;
-            writeln!(out)
-        }
+        3 => chapters(rng, state, out),
         4 => {
             let count = i64::try_from(state.chapters.len()).unwrap_or(0);
             writeln!(
@@ -174,6 +156,28 @@ fn setter(rng: &mut Rng, state: &mut State, kind: i64, out: &mut String) {
             writeln!(out, "range {} {}", hex(state.range.0), hex(state.range.1))
         }
     };
+}
+
+/// The `chapters` line: chapter times, usually in order, which become the
+/// state's chapters.
+fn chapters(rng: &mut Rng, state: &mut State, out: &mut String) -> std::fmt::Result {
+    let count = if chance(rng, 15) {
+        0
+    } else {
+        rng.range(1, MOST_CHAPTERS)
+    };
+    let mut chapters: Vec<f64> = (0..count).map(|_| time(rng, state)).collect();
+    // mpv keeps chapters in time order; an unsorted list checks that
+    // the model stops at the same chapter anyway.
+    if chance(rng, 75) {
+        chapters.sort_by(f64::total_cmp);
+    }
+    write!(out, "chapters {count}")?;
+    for chapter in &chapters {
+        write!(out, " {}", hex(*chapter))?;
+    }
+    state.chapters = chapters;
+    writeln!(out)
 }
 
 fn query(rng: &mut Rng, state: &State, out: &mut String) {

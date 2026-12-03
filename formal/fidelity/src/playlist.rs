@@ -293,15 +293,51 @@ pub(crate) fn script(rng: &mut Rng, sequences: usize, operations: usize) -> Stri
     out
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one arm per script operation; splitting the match would hide the weights"
-)]
+/// What [`operation`] drew before the operation number, and the playlist's
+/// length then.
+#[derive(Clone, Copy, Debug)]
+struct Op {
+    n: i64,
+    file: &'static str,
+    stored: &'static str,
+    len: i64,
+    last: i64,
+}
+
+/// One script line. The number drawn picks the operation; where its guard
+/// fails the operation is `next`, as for numbers no operation has.
 fn operation(rng: &mut Rng, shadow: &mut Shadow) -> String {
     let len = shadow.len();
-    let last = len - 1;
     let (file, stored) = rng.pick(&FILES).unwrap_or(("/a", "/a"));
-    match rng.range(0, 48) {
+    let op = Op {
+        n: rng.range(0, 48),
+        file,
+        stored,
+        len,
+        last: len - 1,
+    };
+    let line = match op.n {
+        0..=12 => edit(rng, shadow, op),
+        13..=22 => state(rng, shadow, op),
+        23..=31 => lookup(rng, shadow, op),
+        32..=39 => order(rng, shadow, op),
+        _ => source(rng, shadow, op),
+    };
+    line.unwrap_or_else(|| format!("next {}", rng.direction()))
+}
+
+/// The operations numbered 0 to 12: inserts, appends, removes, clears and moves entries. `None` where
+/// the number's guard fails, for the fallback.
+fn edit(rng: &mut Rng, shadow: &mut Shadow, op: Op) -> Option<String> {
+    let Op {
+        n,
+        file,
+        stored,
+        len,
+        last,
+        ..
+    } = op;
+    Some(match n {
         0..=3 if len < SHORT => {
             let at = rng.range(-1, last);
             shadow.insert(at, stored);
@@ -329,6 +365,15 @@ fn operation(rng: &mut Rng, shadow: &mut Shadow) -> String {
             shadow.move_entry(from, at);
             format!("move {from} {at}")
         }
+        _ => return None,
+    })
+}
+
+/// The operations numbered 13 to 22: sets the current entry, flags, directory and parameters. `None` where
+/// the number's guard fails, for the fallback.
+fn state(rng: &mut Rng, shadow: &mut Shadow, op: Op) -> Option<String> {
+    let Op { n, len, last, .. } = op;
+    Some(match n {
         13 => {
             let index = rng.range(-1, last);
             shadow.current = shadow.token_at(index);
@@ -371,6 +416,17 @@ fn operation(rng: &mut Rng, shadow: &mut Shadow) -> String {
             shadow.set_current();
             "setcurrent".to_owned()
         }
+        _ => return None,
+    })
+}
+
+/// The operations numbered 23 to 31: references on the held entry, and index and relative lookups. `None` where
+/// the number's guard fails, for the fallback.
+fn lookup(rng: &mut Rng, shadow: &mut Shadow, op: Op) -> Option<String> {
+    let Op {
+        n, file, len, last, ..
+    } = op;
+    Some(match n {
         23 if len > 0 && shadow.held.is_none() => {
             let index = rng.range(0, last);
             shadow.held = shadow.token_at(index).map(|token| Held {
@@ -414,6 +470,15 @@ fn operation(rng: &mut Rng, shadow: &mut Shadow) -> String {
             rng.range(-3, len + 3),
             rng.range(-3, len + 3)
         ),
+        _ => return None,
+    })
+}
+
+/// The operations numbered 32 to 39: shuffles, comparisons and walks to the next playlist. `None` where
+/// the number's guard fails, for the fallback.
+fn order(rng: &mut Rng, shadow: &mut Shadow, op: Op) -> Option<String> {
+    let Op { n, len, last, .. } = op;
+    Some(match n {
         32 | 33 => {
             let (numbers, text) = shuffle_numbers(rng, shadow.entries.len());
             shuffle(&mut shadow.entries, &numbers);
@@ -446,6 +511,21 @@ fn operation(rng: &mut Rng, shadow: &mut Shadow) -> String {
             };
             format!("samepl {entry} {path}")
         }
+        _ => return None,
+    })
+}
+
+/// The operations numbered 40 to 48: the second playlist, transfers into the first, and playlist parsing. `None` where
+/// the number's guard fails, for the fallback.
+fn source(rng: &mut Rng, shadow: &mut Shadow, op: Op) -> Option<String> {
+    let Op {
+        n,
+        file,
+        stored,
+        len,
+        ..
+    } = op;
+    Some(match n {
         40 | 41 if shadow.source_len() < 4 => {
             let at = rng.range(-1, shadow.source_len() - 1);
             shadow.source_insert(at, stored);
@@ -498,6 +578,6 @@ fn operation(rng: &mut Rng, shadow: &mut Shadow) -> String {
             }
             format!("parse {file} {kind} {filetype}")
         }
-        _ => format!("next {}", rng.direction()),
-    }
+        _ => return None,
+    })
 }

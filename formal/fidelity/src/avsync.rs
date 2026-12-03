@@ -418,6 +418,13 @@ fn frame_scenario(rng: &mut Rng, out: &mut String) {
     // Equal timestamps give a duration of 0, which puts a past duration of
     // exactly the tolerance on the edge of the outlier test.
     let edge = chance(rng, 6);
+    let gap = next_frames(rng, out, base, edge);
+    past_frames(rng, out, base, gap, edge);
+}
+
+/// The `next` line: up to three frames from a first timestamp, `gap` apart
+/// (0 on the `edge`). Returns the gap.
+fn next_frames(rng: &mut Rng, out: &mut String, base: f64, edge: bool) -> f64 {
     let pts0 = match rng.range(0, 9) {
         0 => NOPTS,
         1 => wild(rng),
@@ -443,12 +450,17 @@ fn frame_scenario(rng: &mut Rng, out: &mut String) {
         (pts0, pts0 + gap)
     };
     let count = rng.pick(&[1, 2, 2, 2, 2, 3]).unwrap_or(1);
+    // Writing to a String cannot fail.
     let _ = write!(out, "next {count}");
     for pts in [pts0, pts1, pts1 + gap].iter().take(count) {
         let _ = write!(out, " {}", hex(*pts));
     }
     let _ = writeln!(out);
+    gap
+}
 
+/// The `past` line: a history of similar frames, with at most one outlier.
+fn past_frames(rng: &mut Rng, out: &mut String, base: f64, gap: f64, edge: bool) {
     // The demuxer's frame time is only taken with 16 similar frames or with
     // all but 4, so the lengths around 21 matter.
     let count = match rng.range(0, 9) {
@@ -458,6 +470,7 @@ fn frame_scenario(rng: &mut Rng, out: &mut String) {
     };
     let outlier_at = (!chance(rng, 35)).then(|| rng.range(1, count));
     let pattern = rng.range(0, 3);
+    // Writing to a String cannot fail.
     let _ = write!(out, "past {count}");
     for index in 0..count {
         let similar = match pattern {
@@ -469,18 +482,7 @@ fn frame_scenario(rng: &mut Rng, out: &mut String) {
             _ => ((base * 1000.0).floor() + f64::from(small(rng, 0, 1))) / 1000.0,
         };
         let duration = if Some(index) == outlier_at {
-            let outliers = [
-                0.0,
-                -1.0,
-                f64::NAN,
-                base * 2.0,
-                base / 2.0,
-                base + TOLERANCE,
-                base - TOLERANCE,
-                TOLERANCE,
-                wild(rng),
-            ];
-            pick(rng, &outliers)
+            outlier(rng, base)
         } else if index == 0 && chance(rng, 50) {
             // The function overwrites the newest frame without reading it.
             wild(rng)
@@ -491,6 +493,23 @@ fn frame_scenario(rng: &mut Rng, out: &mut String) {
         let _ = write!(out, " {} {}", hex(duration), hex(approx));
     }
     let _ = writeln!(out);
+}
+
+/// A duration that stands out from frames `base` apart, or sits on the edge
+/// of the outlier test.
+fn outlier(rng: &mut Rng, base: f64) -> f64 {
+    let outliers = [
+        0.0,
+        -1.0,
+        f64::NAN,
+        base * 2.0,
+        base / 2.0,
+        base + TOLERANCE,
+        base - TOLERANCE,
+        TOLERANCE,
+        wild(rng),
+    ];
+    pick(rng, &outliers)
 }
 
 /// `frames_ready` says whether the preconditions of `calculate_frame_duration`
