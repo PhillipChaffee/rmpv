@@ -345,7 +345,6 @@ fn parse_spec(
     i: &mut usize,
     args: &mut Args<'_, '_>,
 ) -> Result<Spec, PrintfError> {
-    let unsupported = Err(PrintfError::Unsupported(start));
     let mut s = Spec {
         alt: false,
         space: false,
@@ -356,7 +355,14 @@ fn parse_spec(
         prec: -1,
         conv: 0,
     };
-    // Step 0: flags, in any order and number.
+    parse_flags(fmt, start, i, &mut s)?;
+    parse_width(fmt, start, i, args, &mut s)?;
+    parse_precision(fmt, start, i, args, &mut s)?;
+    Ok(s)
+}
+
+/// Step 0: the flags at `fmt[*i]`, in any order and number.
+fn parse_flags(fmt: &[u8], start: usize, i: &mut usize, s: &mut Spec) -> Result<(), PrintfError> {
     loop {
         match at(fmt, *i) {
             b' ' => s.space = true,
@@ -366,28 +372,38 @@ fn parse_spec(
                 s.pad = b' ';
             }
             b'#' => s.alt = true,
-            b'0' => {
-                if !s.left {
-                    s.pad = b'0';
-                }
-            }
+            b'0' if !s.left => s.pad = b'0',
             // Grouping: the "C" locale has no thousands separator.
-            b'\'' => {}
-            b'I' => return unsupported,
-            _ => break,
+            b'0' | b'\'' => {}
+            b'I' => return Err(PrintfError::Unsupported(start)),
+            _ => return Ok(()),
         }
         *i += 1;
     }
-    // Width.
+}
+
+/// The refusal for digits after a `*` at `fmt[i]` (`%*N$`, or digits glibc
+/// does not accept there): `EOVERFLOW` if they are above `INT_MAX`.
+fn star_digits(fmt: &[u8], start: usize, i: usize) -> PrintfError {
+    let mut j = i;
+    if read_int(fmt, &mut j).is_none() {
+        return PrintfError::Failed(EOVERFLOW);
+    }
+    PrintfError::Unsupported(start)
+}
+
+/// The width at `fmt[*i]`: digits, or `*` taking an `int` argument.
+fn parse_width(
+    fmt: &[u8],
+    start: usize,
+    i: &mut usize,
+    args: &mut Args<'_, '_>,
+    s: &mut Spec,
+) -> Result<(), PrintfError> {
     if at(fmt, *i) == b'*' {
         *i += 1;
         if is_digit(at(fmt, *i)) {
-            // `%*N$`, or digits glibc does not accept here.
-            let mut j = *i;
-            if read_int(fmt, &mut j).is_none() {
-                return Err(PrintfError::Failed(EOVERFLOW));
-            }
-            return unsupported;
+            return Err(star_digits(fmt, start, *i));
         }
         let w = args.int()? as i32;
         if w < 0 {
@@ -399,38 +415,41 @@ fn parse_spec(
             s.width = w;
         }
     } else if is_digit(at(fmt, *i)) {
-        match read_int(fmt, i) {
-            Some(w) => s.width = w as i32,
-            None => return Err(PrintfError::Failed(EOVERFLOW)),
-        }
+        let w = read_int(fmt, i).ok_or(PrintfError::Failed(EOVERFLOW))?;
+        s.width = w as i32;
         if at(fmt, *i) == b'$' {
-            return unsupported;
+            return Err(PrintfError::Unsupported(start));
         }
     }
-    // Precision.
-    if at(fmt, *i) == b'.' {
+    Ok(())
+}
+
+/// The precision at `fmt[*i]`: `.` then digits, `*` taking an `int`
+/// argument, or nothing (0).
+fn parse_precision(
+    fmt: &[u8],
+    start: usize,
+    i: &mut usize,
+    args: &mut Args<'_, '_>,
+    s: &mut Spec,
+) -> Result<(), PrintfError> {
+    if at(fmt, *i) != b'.' {
+        return Ok(());
+    }
+    *i += 1;
+    if at(fmt, *i) == b'*' {
         *i += 1;
-        if at(fmt, *i) == b'*' {
-            *i += 1;
-            if is_digit(at(fmt, *i)) {
-                let mut j = *i;
-                if read_int(fmt, &mut j).is_none() {
-                    return Err(PrintfError::Failed(EOVERFLOW));
-                }
-                return unsupported;
-            }
-            let p = args.int()? as i32;
-            s.prec = if p < 0 { -1 } else { p as i64 };
-        } else if is_digit(at(fmt, *i)) {
-            match read_int(fmt, i) {
-                Some(p) => s.prec = p,
-                None => return Err(PrintfError::Failed(EOVERFLOW)),
-            }
-        } else {
-            s.prec = 0;
+        if is_digit(at(fmt, *i)) {
+            return Err(star_digits(fmt, start, *i));
         }
+        let p = args.int()? as i32;
+        s.prec = if p < 0 { -1 } else { p as i64 };
+    } else if is_digit(at(fmt, *i)) {
+        s.prec = read_int(fmt, i).ok_or(PrintfError::Failed(EOVERFLOW))?;
+    } else {
+        s.prec = 0;
     }
-    Ok(s)
+    Ok(())
 }
 
 /// Parses the length modifiers at `fmt[*i]`. Returns them and glibc's jump
@@ -492,21 +511,7 @@ fn conversion(
     let (len, step) = parse_length(fmt, start, i)?;
     let c = at(fmt, *i);
     s.conv = c;
-    // What each step's table admits; anything else is glibc's
-    // form_unknown.
-    let admitted = match c {
-        b'%' | b'd' | b'i' | b'u' | b'o' | b'x' | b'X' | b'b' | b'B' | b'n' => true,
-        b'e' | b'E' | b'f' | b'F' | b'g' | b'G' | b'a' | b'A' | b'c' | b's' | b'S' | b'p'
-        | b'm' | b'C' => step != 3,
-        _ => false,
-    };
-    if !admitted {
-        if c == 0 {
-            // The format ended inside the conversion.
-            return Err(PrintfError::Failed(EINVAL));
-        }
-        return unsupported;
-    }
+    admit(c, step, start)?;
     *i += 1;
     match c {
         b'%' => out.put(b'%'),
@@ -527,34 +532,12 @@ fn conversion(
             s.space = false;
             integer(out, s, base, false, v);
         }
-        b'p' => {
-            let p = args.pointer()?;
-            if p == 0 {
-                // "(nil)", printed whole whatever the precision.
-                if s.prec < 5 {
-                    s.prec = 5;
-                }
-                string(out, s, Some(b"(nil)"));
-            } else {
-                // `%#lx`, keeping the `+` and ` ` flags.
-                s.alt = true;
-                s.conv = b'x';
-                integer(out, s, 16, false, p as u64);
-            }
-        }
+        b'p' => pointer(out, s, args.pointer()?),
         b'c' => {
             if len.is_long {
                 return unsupported;
             }
-            let ch = args.int()? as u8;
-            let width = sub(s.width, 1);
-            if !s.left {
-                out.pad(b' ', width.into());
-            }
-            out.put(ch);
-            if s.left {
-                out.pad(b' ', width.into());
-            }
+            character(out, s, args.int()? as u8);
         }
         b's' => {
             if len.is_long {
@@ -583,6 +566,53 @@ fn conversion(
     Ok(())
 }
 
+/// Whether glibc's jump table for `step` admits the conversion character
+/// `c`; anything else is glibc's `form_unknown`.
+fn admit(c: u8, step: u8, start: usize) -> Result<(), PrintfError> {
+    let admitted = match c {
+        b'%' | b'd' | b'i' | b'u' | b'o' | b'x' | b'X' | b'b' | b'B' | b'n' => true,
+        b'e' | b'E' | b'f' | b'F' | b'g' | b'G' | b'a' | b'A' | b'c' | b's' | b'S' | b'p'
+        | b'm' | b'C' => step != 3,
+        _ => false,
+    };
+    if admitted {
+        Ok(())
+    } else if c == 0 {
+        // The format ended inside the conversion.
+        Err(PrintfError::Failed(EINVAL))
+    } else {
+        Err(PrintfError::Unsupported(start))
+    }
+}
+
+/// `%p` of the address `p`.
+fn pointer(out: &mut Out, mut s: Spec, p: usize) {
+    if p == 0 {
+        // "(nil)", printed whole whatever the precision.
+        if s.prec < 5 {
+            s.prec = 5;
+        }
+        string(out, s, Some(b"(nil)"));
+    } else {
+        // `%#lx`, keeping the `+` and ` ` flags.
+        s.alt = true;
+        s.conv = b'x';
+        integer(out, s, 16, false, p as u64);
+    }
+}
+
+/// `%c` of `ch`.
+fn character(out: &mut Out, s: Spec, ch: u8) {
+    let width = sub(s.width, 1);
+    if !s.left {
+        out.pad(b' ', width.into());
+    }
+    out.put(ch);
+    if s.left {
+        out.pad(b' ', width.into());
+    }
+}
+
 /// The digits of `v` in `base`, most significant first (`_itoa_word`).
 fn itoa(mut v: u64, base: u64, upper: bool) -> Vec<u8> {
     let digits: &[u8; 16] = if upper {
@@ -600,6 +630,32 @@ fn itoa(mut v: u64, base: u64, upper: bool) -> Vec<u8> {
     }
     rev.reverse();
     rev
+}
+
+/// The sign character glibc writes before a number: `-`, then the `+`
+/// and ` ` flags in that order of priority.
+fn sign_char(s: Spec, is_negative: bool) -> Option<u8> {
+    if is_negative {
+        Some(b'-')
+    } else if s.showsign {
+        Some(b'+')
+    } else if s.space {
+        Some(b' ')
+    } else {
+        None
+    }
+}
+
+/// An integer conversion's parts, in the order they are written.
+struct Number {
+    sign: Option<u8>,
+    /// `0x`, `0X`, `0b` or `0B` (`#` flag, nonzero value).
+    prefix: bool,
+    /// The extra `0` of `%#o`.
+    octal_marker: bool,
+    /// Zeros the precision adds before the digits.
+    prec_inc: i64,
+    digits: Vec<u8>,
 }
 
 /// glibc's `LABEL (number)` and `LABEL (unsigned_number)`: an integer of
@@ -622,68 +678,73 @@ fn integer(out: &mut Out, mut s: Spec, base: u64, is_negative: bool, word: u64) 
         itoa(word, base, s.conv == b'X')
     };
     let number_length = digits.len() as i64;
-    let octal_marker = prec <= number_length && word != 0 && s.alt && base == 8;
-    let prefix = word != 0 && s.alt && (base == 16 || base == 2);
-    let prec_inc = (prec - number_length).max(0);
-    let mut width = s.width;
-    let sign = if is_negative {
-        Some(b'-')
-    } else if s.showsign {
-        Some(b'+')
-    } else if s.space {
-        Some(b' ')
-    } else {
-        None
+    let n = Number {
+        sign: sign_char(s, is_negative),
+        prefix: word != 0 && s.alt && (base == 16 || base == 2),
+        octal_marker: prec <= number_length && word != 0 && s.alt && base == 8,
+        prec_inc: (prec - number_length).max(0),
+        digits,
     };
     if s.left {
-        if let Some(b) = sign {
-            out.put(b);
-            width = sub(width, 1);
-        }
-        if prefix {
-            out.put(b'0');
-            out.put(s.conv);
-            width = sub(width, 2);
-        }
-        if octal_marker {
-            width = sub(width, 1);
-        }
-        width = sub(width, number_length + prec_inc);
-        out.pad(b'0', prec_inc);
-        if octal_marker {
-            out.put(b'0');
-        }
-        out.write(&digits);
-        out.pad(b' ', width.into());
+        integer_left(out, s, &n);
     } else {
-        width = sub(width, number_length + prec_inc);
-        if prefix {
-            width = sub(width, 2);
-        }
-        if octal_marker {
-            width = sub(width, 1);
-        }
-        if sign.is_some() {
-            width = sub(width, 1);
-        }
-        if s.pad == b' ' {
-            out.pad(b' ', width.into());
-            width = 0;
-        }
-        if let Some(b) = sign {
-            out.put(b);
-        }
-        if prefix {
-            out.put(b'0');
-            out.put(s.conv);
-        }
-        width = sub(width, -prec_inc);
-        out.pad(b'0', width.into());
-        if octal_marker {
-            out.put(b'0');
-        }
-        out.write(&digits);
+        integer_right(out, s, &n);
     }
+}
+
+/// [`integer`] with the `-` flag: the number, then spaces.
+fn integer_left(out: &mut Out, s: Spec, n: &Number) {
+    let mut width = s.width;
+    if let Some(b) = n.sign {
+        out.put(b);
+        width = sub(width, 1);
+    }
+    if n.prefix {
+        out.put(b'0');
+        out.put(s.conv);
+        width = sub(width, 2);
+    }
+    if n.octal_marker {
+        width = sub(width, 1);
+    }
+    width = sub(width, n.digits.len() as i64 + n.prec_inc);
+    out.pad(b'0', n.prec_inc);
+    if n.octal_marker {
+        out.put(b'0');
+    }
+    out.write(&n.digits);
+    out.pad(b' ', width.into());
+}
+
+/// [`integer`] right-aligned: spaces, or zeros after the sign and prefix.
+fn integer_right(out: &mut Out, s: Spec, n: &Number) {
+    let mut width = sub(s.width, n.digits.len() as i64 + n.prec_inc);
+    if n.prefix {
+        width = sub(width, 2);
+    }
+    if n.octal_marker {
+        width = sub(width, 1);
+    }
+    if n.sign.is_some() {
+        width = sub(width, 1);
+    }
+    if s.pad == b' ' {
+        out.pad(b' ', width.into());
+        width = 0;
+    }
+    if let Some(b) = n.sign {
+        out.put(b);
+    }
+    if n.prefix {
+        out.put(b'0');
+        out.put(s.conv);
+    }
+    width = sub(width, -n.prec_inc);
+    out.pad(b'0', width.into());
+    if n.octal_marker {
+        out.put(b'0');
+    }
+    out.write(&n.digits);
 }
 
 /// glibc's `LABEL (print_string)`.
@@ -727,20 +788,17 @@ const MAX_SIG_DIGITS: i64 = 800;
 /// The `inf` and `nan` of `printf_fp.c` and `printf_fphex.c`: padded with
 /// spaces whatever the flags.
 fn special(out: &mut Out, s: Spec, negative: bool, word: [u8; 3]) {
+    let sign = sign_char(s, negative);
     let mut width = s.width;
-    if negative || s.showsign || s.space {
+    if sign.is_some() {
         width = sub(width, 1);
     }
     width = sub(width, 3);
     if !s.left {
         out.pad(b' ', width.into());
     }
-    if negative {
-        out.put(b'-');
-    } else if s.showsign {
-        out.put(b'+');
-    } else if s.space {
-        out.put(b' ');
+    if let Some(b) = sign {
+        out.put(b);
     }
     out.write(&word);
     if s.left {
@@ -795,6 +853,14 @@ fn exponent_text(letter: u8, exp: i64) -> Vec<u8> {
     v
 }
 
+/// A float conversion's text after the sign: the body as bytes, then a run
+/// of zeros to append that may be too long to hold, then the exponent.
+struct FloatText {
+    body: Vec<u8>,
+    zeros: i64,
+    tail: Vec<u8>,
+}
+
 /// `printf_fp.c` for `%f`, `%F`, `%e`, `%E`, `%g` and `%G`.
 fn float(out: &mut Out, s: Spec, bits: u64) {
     let negative = bits & SIGN_BIT != 0;
@@ -804,97 +870,133 @@ fn float(out: &mut Out, s: Spec, bits: u64) {
     }
     // The bits of |x|; a double crosses function boundaries as its bits.
     let magnitude = bits & !SIGN_BIT;
-    // The body as bytes, then a run of zeros to append that may be too long
-    // to hold, then the exponent.
-    let mut body: Vec<u8>;
-    let mut zeros: i64;
-    let mut tail: Vec<u8> = Vec::new();
-    match s.conv {
-        b'f' | b'F' => {
-            let prec = if s.prec < 0 { 6 } else { s.prec };
-            (body, zeros) = fixed_digits(magnitude, prec);
-            if prec == 0 && s.alt {
-                body.push(b'.');
-            }
-        }
-        b'e' | b'E' => {
-            let prec = if s.prec < 0 { 6 } else { s.prec };
-            let (digits, exp, extra) = exp_digits(magnitude, prec);
-            body = vec![digits[0]];
-            if prec > 0 || s.alt {
-                body.push(b'.');
-            }
-            body.extend_from_slice(&digits[1..]);
-            zeros = extra;
-            tail = exponent_text(if s.conv == b'E' { b'E' } else { b'e' }, exp);
-        }
-        _ => {
-            // %g: P significant digits; the style follows the exponent X of
-            // the %e conversion with precision P - 1.
-            let p = if s.prec < 0 {
-                6
-            } else if s.prec == 0 {
-                1
-            } else {
-                s.prec
-            };
-            let (digits, exp, extra) = exp_digits(magnitude, p - 1);
-            if p > exp && exp >= -4 {
-                (body, zeros) = fixed_digits(magnitude, p - 1 - exp);
-            } else {
-                body = vec![digits[0]];
-                body.push(b'.');
-                body.extend_from_slice(&digits[1..]);
-                zeros = extra;
-                tail = exponent_text(if s.conv == b'G' { b'E' } else { b'e' }, exp);
-            }
-            if s.alt && exp == p && exp_digits(magnitude, MAX_SIG_DIGITS).1 == p - 1 {
-                // glibc chose the %f style before rounding, and rounding
-                // carried into a new digit: it then switches to the %e
-                // style but keeps only as many fraction digits as the %f
-                // style had, none. So `%#g` of 999999.5 is "1.e+06", where
-                // ISO C asks for "1.00000e+06".
-                body = vec![b'1', b'.'];
-                zeros = 0;
-            } else if s.alt {
-                if !body.contains(&b'.') {
-                    body.push(b'.');
-                }
-            } else {
-                // Trailing zeros go, and then a point with nothing after it.
-                zeros = 0;
-                if body.contains(&b'.') {
-                    while body.last() == Some(&b'0') {
-                        body.pop();
-                    }
-                    if body.last() == Some(&b'.') {
-                        body.pop();
-                    }
-                }
-            }
-        }
+    let text = match s.conv {
+        b'f' | b'F' => float_fixed(s, magnitude),
+        b'e' | b'E' => float_exp(s, magnitude),
+        _ => float_general(s, magnitude),
+    };
+    float_write(out, s, negative, &text);
+}
+
+/// The text of `%f` and `%F`.
+fn float_fixed(s: Spec, magnitude: u64) -> FloatText {
+    let prec = if s.prec < 0 { 6 } else { s.prec };
+    let (mut body, zeros) = fixed_digits(magnitude, prec);
+    if prec == 0 && s.alt {
+        body.push(b'.');
     }
+    FloatText {
+        body,
+        zeros,
+        tail: Vec::new(),
+    }
+}
+
+/// The text of `%e` and `%E`.
+fn float_exp(s: Spec, magnitude: u64) -> FloatText {
+    let prec = if s.prec < 0 { 6 } else { s.prec };
+    let (digits, exp, extra) = exp_digits(magnitude, prec);
+    let mut body = vec![digits[0]];
+    if prec > 0 || s.alt {
+        body.push(b'.');
+    }
+    body.extend_from_slice(&digits[1..]);
+    FloatText {
+        body,
+        zeros: extra,
+        tail: exponent_text(if s.conv == b'E' { b'E' } else { b'e' }, exp),
+    }
+}
+
+/// The text of `%g` and `%G`: P significant digits; the style follows the
+/// exponent X of the %e conversion with precision P - 1.
+fn float_general(s: Spec, magnitude: u64) -> FloatText {
+    let p = if s.prec < 0 {
+        6
+    } else if s.prec == 0 {
+        1
+    } else {
+        s.prec
+    };
+    let (digits, exp, extra) = exp_digits(magnitude, p - 1);
+    let mut text = if p > exp && exp >= -4 {
+        let (body, zeros) = fixed_digits(magnitude, p - 1 - exp);
+        FloatText {
+            body,
+            zeros,
+            tail: Vec::new(),
+        }
+    } else {
+        let mut body = vec![digits[0], b'.'];
+        body.extend_from_slice(&digits[1..]);
+        FloatText {
+            body,
+            zeros: extra,
+            tail: exponent_text(if s.conv == b'G' { b'E' } else { b'e' }, exp),
+        }
+    };
+    if s.alt {
+        general_alt(&mut text, magnitude, p, exp);
+    } else {
+        // Trailing zeros go, and then a point with nothing after it.
+        text.zeros = 0;
+        trim_fraction(&mut text.body);
+    }
+    text
+}
+
+/// `%#g`: the point stays, even with nothing after it.
+fn general_alt(text: &mut FloatText, magnitude: u64, p: i64, exp: i64) {
+    if exp == p && exp_digits(magnitude, MAX_SIG_DIGITS).1 == p - 1 {
+        // glibc chose the %f style before rounding, and rounding
+        // carried into a new digit: it then switches to the %e
+        // style but keeps only as many fraction digits as the %f
+        // style had, none. So `%#g` of 999999.5 is "1.e+06", where
+        // ISO C asks for "1.00000e+06".
+        text.body = vec![b'1', b'.'];
+        text.zeros = 0;
+    } else if !text.body.contains(&b'.') {
+        text.body.push(b'.');
+    }
+}
+
+/// Drops the trailing zeros of a fraction, and then a point with nothing
+/// after it. A body without a point is left as it is.
+fn trim_fraction(body: &mut Vec<u8>) {
+    if !body.contains(&b'.') {
+        return;
+    }
+    while body.last() == Some(&b'0') {
+        body.pop();
+    }
+    if body.last() == Some(&b'.') {
+        body.pop();
+    }
+}
+
+/// Writes a float conversion's sign and `text`, padded to the width.
+fn float_write(out: &mut Out, s: Spec, negative: bool, text: &FloatText) {
+    let sign = sign_char(s, negative);
     let mut width = s.width;
-    if negative || s.showsign || s.space {
+    if sign.is_some() {
         width = sub(width, 1);
     }
-    width = sub(width, body.len() as i64 + zeros + tail.len() as i64);
+    width = sub(
+        width,
+        text.body.len() as i64 + text.zeros + text.tail.len() as i64,
+    );
     if !s.left && s.pad != b'0' {
         out.pad(s.pad, width.into());
     }
-    if negative {
-        out.put(b'-');
-    } else if s.showsign {
-        out.put(b'+');
-    } else if s.space {
-        out.put(b' ');
+    if let Some(b) = sign {
+        out.put(b);
     }
     if !s.left && s.pad == b'0' {
         out.pad(b'0', width.into());
     }
-    out.write(&body);
-    out.pad(b'0', zeros);
-    out.write(&tail);
+    out.write(&text.body);
+    out.pad(b'0', text.zeros);
+    out.write(&text.tail);
     if s.left {
         out.pad(s.pad, width.into());
     }
@@ -920,6 +1022,16 @@ fn hex_increment(digits: &mut [u8], conv: u8) -> bool {
     true
 }
 
+/// The digits of `%a`: the leading digit, the 13 hex digits of the stored
+/// mantissa (rounded to the precision), how many of them are significant,
+/// and the precision to print.
+struct HexDigits {
+    leading: u8,
+    numstr: Vec<u8>,
+    numend: usize,
+    precision: i64,
+}
+
 /// `printf_fphex.c` for `%a` and `%A`.
 fn float_hex(out: &mut Out, s: Spec, bits: u64) {
     let negative = bits & SIGN_BIT != 0;
@@ -927,17 +1039,17 @@ fn float_hex(out: &mut Out, s: Spec, bits: u64) {
         special(out, s, negative, word);
         return;
     }
-    let upper = s.conv == b'A';
-    let mant = bits & MANT_MASK;
     let biased = ((bits & EXP_MASK) >> 52) as i64;
-    let zero_mantissa = mant == 0;
-    // The 13 hex digits of the stored mantissa.
-    let mut numstr = itoa(mant, 16, upper);
-    while numstr.len() < 13 {
-        numstr.insert(0, b'0');
-    }
-    let mut leading = if biased == 0 { b'0' } else { b'1' };
-    let (exponent, expnegative) = if biased == 0 {
+    let mant = bits & MANT_MASK;
+    let (exponent, expnegative) = hex_exponent(biased, mant == 0);
+    let d = hex_digits(s, mant, biased);
+    hex_write(out, s, negative, &d, exponent, expnegative);
+}
+
+/// The binary exponent `%a` prints for a double whose biased exponent is
+/// `biased`, as its magnitude and whether it is negative.
+fn hex_exponent(biased: i64, zero_mantissa: bool) -> (i64, bool) {
+    if biased == 0 {
         if zero_mantissa {
             (0, false)
         } else {
@@ -947,73 +1059,105 @@ fn float_hex(out: &mut Out, s: Spec, bits: u64) {
         (biased - 1023, false)
     } else {
         (1023 - biased, true)
-    };
-    let mut precision = s.prec;
-    let numend: usize;
-    if zero_mantissa {
-        if precision == -1 {
-            precision = 0;
-        }
-        numend = 0;
-    } else {
-        let mut end = numstr.len();
-        while numstr[end - 1] == b'0' {
-            end -= 1;
-        }
-        numend = end;
-        let mut round_away = false;
-        if precision != -1 && (precision as usize) < numend {
-            let p = precision as usize;
-            let last = if p > 0 { numstr[p - 1] } else { leading };
-            let last_value = crate::clib::digit_value(last);
-            let next_value = crate::clib::digit_value(numstr[p]);
-            let more_bits = next_value & 7 != 0 || p + 1 < numend;
-            // Round to nearest, ties to even.
-            round_away = next_value >= 8 && (last_value & 1 == 1 || more_bits);
-        }
-        if precision == -1 {
-            precision = numend as i64;
-        } else if round_away && hex_increment(&mut numstr[..precision as usize], s.conv) {
-            // All shown digits were f: the leading digit goes up. It is 0
-            // (subnormal) or 1 here, so glibc's cases for a leading 9 or f,
-            // which also move the exponent, cannot occur.
-            leading += 1;
-        }
     }
+}
+
+/// The digits `%a` prints for the stored mantissa `mant`, rounded to the
+/// precision to nearest, ties to even.
+fn hex_digits(s: Spec, mant: u64, biased: i64) -> HexDigits {
+    let mut numstr = itoa(mant, 16, s.conv == b'A');
+    while numstr.len() < 13 {
+        numstr.insert(0, b'0');
+    }
+    let mut d = HexDigits {
+        leading: if biased == 0 { b'0' } else { b'1' },
+        numstr,
+        numend: 0,
+        precision: s.prec,
+    };
+    if mant == 0 {
+        if d.precision == -1 {
+            d.precision = 0;
+        }
+        return d;
+    }
+    let mut end = d.numstr.len();
+    while d.numstr[end - 1] == b'0' {
+        end -= 1;
+    }
+    d.numend = end;
+    if d.precision == -1 {
+        d.precision = end as i64;
+    } else if hex_rounds_away(&d) && hex_increment(&mut d.numstr[..d.precision as usize], s.conv) {
+        // All shown digits were f: the leading digit goes up. It is 0
+        // (subnormal) or 1 here, so glibc's cases for a leading 9 or f,
+        // which also move the exponent, cannot occur.
+        d.leading += 1;
+    }
+    d
+}
+
+/// Whether cutting `d` to its precision rounds away from zero: to nearest,
+/// ties to even.
+fn hex_rounds_away(d: &HexDigits) -> bool {
+    if d.precision < 0 || (d.precision as usize) >= d.numend {
+        return false;
+    }
+    let p = d.precision as usize;
+    let last = if p > 0 { d.numstr[p - 1] } else { d.leading };
+    let last_value = crate::clib::digit_value(last);
+    let next_value = crate::clib::digit_value(d.numstr[p]);
+    let more_bits = next_value & 7 != 0 || p + 1 < d.numend;
+    next_value >= 8 && (last_value & 1 == 1 || more_bits)
+}
+
+/// Writes the leading digit of `d`, the point if `point`, and the
+/// fraction digits, padded with zeros to the precision.
+fn hex_number(out: &mut Out, d: &HexDigits, point: bool) {
+    out.put(d.leading);
+    if point {
+        out.put(b'.');
+    }
+    if d.precision > 0 {
+        let shown = d.numend.min(d.precision as usize);
+        out.write(&d.numstr[..shown]);
+        out.pad(b'0', d.precision - d.numend as i64);
+    }
+}
+
+/// Writes `%a` of the digits `d` and the exponent, padded to the width.
+fn hex_write(
+    out: &mut Out,
+    s: Spec,
+    negative: bool,
+    d: &HexDigits,
+    exponent: i64,
+    expnegative: bool,
+) {
+    let upper = s.conv == b'A';
+    let sign = sign_char(s, negative);
+    let point = d.precision > 0 || s.alt;
     let expstr = itoa(exponent as u64, 10, false);
-    let mut width = s.width;
-    width = sub(
-        width,
-        i64::from(negative || s.showsign || s.space) + 2 + 1 + precision + 1 + 1,
+    let mut width = sub(
+        s.width,
+        i64::from(sign.is_some()) + 2 + 1 + d.precision + 1 + 1,
     );
     width = sub(width, expstr.len() as i64);
-    if precision > 0 || s.alt {
+    if point {
         width = sub(width, 1);
     }
     if !s.left && s.pad != b'0' {
         out.pad(b' ', width.into());
     }
-    if negative {
-        out.put(b'-');
-    } else if s.showsign {
-        out.put(b'+');
-    } else if s.space {
-        out.put(b' ');
+    if let Some(b) = sign {
+        out.put(b);
     }
     out.put(b'0');
     out.put(if upper { b'X' } else { b'x' });
     if !s.left && s.pad == b'0' {
         out.pad(b'0', width.into());
     }
-    out.put(leading);
-    if precision > 0 || s.alt {
-        out.put(b'.');
-    }
-    if precision > 0 {
-        let shown = numend.min(precision as usize);
-        out.write(&numstr[..shown]);
-        out.pad(b'0', precision - numend as i64);
-    }
+    hex_number(out, d, point);
     out.put(if upper { b'P' } else { b'p' });
     out.put(if expnegative { b'-' } else { b'+' });
     out.write(&expstr);
