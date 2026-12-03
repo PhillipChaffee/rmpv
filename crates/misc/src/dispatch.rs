@@ -318,25 +318,42 @@ pub fn mp_dispatch_queue_process(queue: &MpDispatchQueue, timeout: f64) {
         queue.cond.notify_all();
     }
     loop {
-        if state.lock_requests > 0 {
-            // Held by mp_dispatch_lock.
-            state = wait(&queue.cond, state);
-        } else if let Some(item) = state.items.pop_front() {
-            state = run_item(queue, state, item);
-        } else if state.wait > 0 && !state.interrupted {
-            let until = state.wait;
-            let (guard, timed_out) = timedwait_until(&queue.cond, &queue.state, state, until);
-            state = guard;
-            if timed_out {
-                state.wait = 0;
+        match process_step(queue, state) {
+            Ok(next) => state = next,
+            Err(done) => {
+                state = done;
+                break;
             }
-        } else {
-            break;
         }
     }
     assert!(!state.locked);
     state.in_process = false;
     state.interrupted = false;
+}
+
+/// One round of `mp_dispatch_queue_process`'s loop: waits while a lock is
+/// held, runs one item, or waits for one until the timeout. `Err` gives
+/// the guard back when there is nothing left to do.
+fn process_step<'a>(
+    queue: &'a MpDispatchQueue,
+    mut state: MutexGuard<'a, State>,
+) -> Result<MutexGuard<'a, State>, MutexGuard<'a, State>> {
+    if state.lock_requests > 0 {
+        // Held by mp_dispatch_lock.
+        return Ok(wait(&queue.cond, state));
+    }
+    if let Some(item) = state.items.pop_front() {
+        return Ok(run_item(queue, state, item));
+    }
+    if state.wait <= 0 || state.interrupted {
+        return Err(state);
+    }
+    let until = state.wait;
+    let (mut state, timed_out) = timedwait_until(&queue.cond, &queue.state, state, until);
+    if timed_out {
+        state.wait = 0;
+    }
+    Ok(state)
 }
 
 /// One item of `mp_dispatch_queue_process`. The lock is released while the
