@@ -122,11 +122,7 @@ fn round_binary(m: u64, e2: i64, sticky: bool) -> (u64, bool) {
     }
     // 53 bits with an unbounded exponent: the result for a normal number, and
     // the test for tininess after rounding otherwise.
-    let rem = m & 0x7ff;
-    let mut mant = m >> 11;
-    if rem > 0x400 || (rem == 0x400 && (sticky || mant & 1 == 1)) {
-        mant += 1;
-    }
+    let mant = round_to_53_bits(m, sticky);
     let carried = mant == 1 << 53;
     if top >= -1022 {
         let top = if carried { top + 1 } else { top };
@@ -137,6 +133,25 @@ fn round_binary(m: u64, e2: i64, sticky: bool) -> (u64, bool) {
         return ((((top + 1023) as u64) << 52) | frac, false);
     }
     let tiny = !(carried && top == -1023);
+    round_subnormal(m, e2, sticky, tiny)
+}
+
+/// The top 53 bits of `m`, rounded to nearest, ties to even; `sticky`
+/// stands for nonzero bits below `m`. Can be `1 << 53` after a carry.
+fn round_to_53_bits(m: u64, sticky: bool) -> u64 {
+    let rem = m & 0x7ff;
+    let mant = m >> 11;
+    if rem > 0x400 || (rem == 0x400 && (sticky || mant & 1 == 1)) {
+        mant + 1
+    } else {
+        mant
+    }
+}
+
+/// [`round_binary`] for a result below the smallest normal number: `m`
+/// has its top bit set, and `tiny` says whether the value is tiny after
+/// rounding with an unbounded exponent.
+fn round_subnormal(m: u64, e2: i64, sticky: bool, tiny: bool) -> (u64, bool) {
     let shift = (-1074_i64).saturating_sub(e2);
     let (mut sub, rem, half) = if shift >= 65 {
         (0, 1, 2)
@@ -172,25 +187,36 @@ fn scan_hex_mantissa(s: &[u8], start: usize) -> (u64, i64, bool, usize, usize) {
         if !is_xdigit(c) {
             break;
         }
-        let d = digit_value(c) as u64;
         digits += 1;
-        if m >> 60 == 0 {
-            m = (m << 4) | d;
-            if in_fraction {
-                e2 -= 4;
-            }
-        } else {
-            if d != 0 {
-                sticky = true;
-            }
-            if !in_fraction {
-                e2 = e2.saturating_add(4);
-            }
-        }
+        push_hex_digit(
+            &mut m,
+            &mut e2,
+            &mut sticky,
+            digit_value(c) as u64,
+            in_fraction,
+        );
         i += 1;
     }
     // A lone '.' after the digits belongs to the number, as in "0x1.".
     (m, e2, sticky, i, digits)
+}
+
+/// Appends the hex digit `d` to the mantissa `m` scaled by `2^e2`, or, once
+/// `m` holds 64 bits, folds it into `sticky` and the exponent.
+fn push_hex_digit(m: &mut u64, e2: &mut i64, sticky: &mut bool, d: u64, in_fraction: bool) {
+    if *m >> 60 == 0 {
+        *m = (*m << 4) | d;
+        if in_fraction {
+            *e2 -= 4;
+        }
+        return;
+    }
+    if d != 0 {
+        *sticky = true;
+    }
+    if !in_fraction {
+        *e2 = e2.saturating_add(4);
+    }
 }
 
 /// An exponent: `marker`, an optional sign and at least one decimal digit.
@@ -320,70 +346,86 @@ pub fn strtod(s: &[u8]) -> Strtod {
     let c = cstr_at(s, i);
     let starts_number = is_digit(c) || (c == b'.' && is_digit(cstr_at(s, i + 1)));
     if !starts_number {
-        if starts_with_ci(s, i, b"inf") {
-            let end = if starts_with_ci(s, i + 3, b"inity") {
-                i + 8
-            } else {
-                i + 3
-            };
-            return Strtod {
-                bits: sign | INF_BITS,
-                consumed: end,
-                erange: false,
-            };
-        }
-        if starts_with_ci(s, i, b"nan") {
-            let mut end = i + 3;
-            let mut bits = QNAN_BITS;
-            let mut erange = false;
-            if cstr_at(s, end) == b'(' {
-                let mut j = end + 1;
-                while digit_value(cstr_at(s, j)) < 36 || cstr_at(s, j) == b'_' {
-                    j += 1;
-                }
-                if cstr_at(s, j) == b')' {
-                    let (payload, overflow) = nan_payload(s, end + 1, j);
-                    if let Some(payload) = payload {
-                        bits |= payload & ((1 << 51) - 1);
-                    }
-                    erange = overflow;
-                    end = j + 1;
-                }
-            }
-            return Strtod {
-                bits: sign | bits,
-                consumed: end,
-                erange,
-            };
-        }
-        return Strtod {
-            bits: 0,
-            consumed: 0,
-            erange: false,
-        };
+        return strtod_word(s, i, sign);
     }
     if c == b'0' && tolower(cstr_at(s, i + 1)) == b'x' {
-        let (m, e2, sticky, end, digits) = scan_hex_mantissa(s, i + 2);
-        if digits == 0 {
-            // "0x" with no hexadecimal digit is the number 0, ending before
-            // the 'x'.
-            return Strtod {
-                bits: sign,
-                consumed: i + 1,
-                erange: false,
-            };
-        }
-        let (exp, end) = scan_exponent(s, end, b'p');
-        let (bits, erange) = round_binary(m, e2.saturating_add(exp), sticky);
-        return Strtod {
-            bits: sign | bits,
-            consumed: end,
-            erange,
-        };
+        return strtod_hex(s, i, sign);
     }
     let (digits, e10, end) = scan_decimal_mantissa(s, i);
     let (exp, end) = scan_exponent(s, end, b'e');
     let (bits, erange) = round_decimal(&digits, e10.saturating_add(exp));
+    Strtod {
+        bits: sign | bits,
+        consumed: end,
+        erange,
+    }
+}
+
+/// [`strtod`] at `s[i]`, after the sign, where no digit starts a number:
+/// `inf`, `infinity`, `nan`, `nan(...)`, or no conversion.
+fn strtod_word(s: &[u8], i: usize, sign: u64) -> Strtod {
+    if starts_with_ci(s, i, b"inf") {
+        let end = if starts_with_ci(s, i + 3, b"inity") {
+            i + 8
+        } else {
+            i + 3
+        };
+        return Strtod {
+            bits: sign | INF_BITS,
+            consumed: end,
+            erange: false,
+        };
+    }
+    if starts_with_ci(s, i, b"nan") {
+        return strtod_nan(s, i + 3, sign);
+    }
+    Strtod {
+        bits: 0,
+        consumed: 0,
+        erange: false,
+    }
+}
+
+/// [`strtod`] of a NaN whose `nan` ends at `s[end]`, with an optional
+/// `(n-char-sequence)` after it.
+fn strtod_nan(s: &[u8], mut end: usize, sign: u64) -> Strtod {
+    let mut bits = QNAN_BITS;
+    let mut erange = false;
+    if cstr_at(s, end) == b'(' {
+        let mut j = end + 1;
+        while digit_value(cstr_at(s, j)) < 36 || cstr_at(s, j) == b'_' {
+            j += 1;
+        }
+        if cstr_at(s, j) == b')' {
+            let (payload, overflow) = nan_payload(s, end + 1, j);
+            if let Some(payload) = payload {
+                bits |= payload & ((1 << 51) - 1);
+            }
+            erange = overflow;
+            end = j + 1;
+        }
+    }
+    Strtod {
+        bits: sign | bits,
+        consumed: end,
+        erange,
+    }
+}
+
+/// [`strtod`] of a hexadecimal number whose `0x` starts at `s[i]`.
+fn strtod_hex(s: &[u8], i: usize, sign: u64) -> Strtod {
+    let (m, e2, sticky, end, digits) = scan_hex_mantissa(s, i + 2);
+    if digits == 0 {
+        // "0x" with no hexadecimal digit is the number 0, ending before
+        // the 'x'.
+        return Strtod {
+            bits: sign,
+            consumed: i + 1,
+            erange: false,
+        };
+    }
+    let (exp, end) = scan_exponent(s, end, b'p');
+    let (bits, erange) = round_binary(m, e2.saturating_add(exp), sticky);
     Strtod {
         bits: sign | bits,
         consumed: end,
