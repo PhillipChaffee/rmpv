@@ -2106,36 +2106,52 @@ axiom cfloat.cmp_decimal_binary
   : Slice Std.U8 → Std.I64 → Std.U64 → Std.I64 → Result Ordering
 
 /-- [rmpv_misc::cfloat::round_binary]:
-    Source: 'crates/misc/src/cfloat.rs', lines 112:0-153:1 -/
+    Source: 'crates/misc/src/cfloat.rs', lines 112:0-137:1 -/
 axiom cfloat.round_binary
   : Std.U64 → Std.I64 → Bool → Result (Std.U64 × Bool)
 
+/-- [rmpv_misc::cfloat::round_to_53_bits]:
+    Source: 'crates/misc/src/cfloat.rs', lines 141:0-149:1 -/
+axiom cfloat.round_to_53_bits : Std.U64 → Bool → Result Std.U64
+
+/-- [rmpv_misc::cfloat::round_subnormal]:
+    Source: 'crates/misc/src/cfloat.rs', lines 154:0-168:1 -/
+axiom cfloat.round_subnormal
+  : Std.U64 → Std.I64 → Bool → Bool → Result (Std.U64 × Bool)
+
 /-- [rmpv_misc::cfloat::scan_hex_mantissa]:
-    Source: 'crates/misc/src/cfloat.rs', lines 158:0-194:1 -/
+    Source: 'crates/misc/src/cfloat.rs', lines 173:0-202:1 -/
 axiom cfloat.scan_hex_mantissa
   :
   Slice Std.U8 → Std.Usize → Result (Std.U64 × Std.I64 × Bool ×
     Std.Usize × Std.Usize)
 
+/-- [rmpv_misc::cfloat::push_hex_digit]:
+    Source: 'crates/misc/src/cfloat.rs', lines 206:0-220:1 -/
+axiom cfloat.push_hex_digit
+  :
+  Std.U64 → Std.I64 → Bool → Std.U64 → Bool → Result (Std.U64 ×
+    Std.I64 × Bool)
+
 /-- [rmpv_misc::cfloat::scan_exponent]:
-    Source: 'crates/misc/src/cfloat.rs', lines 199:0-224:1 -/
+    Source: 'crates/misc/src/cfloat.rs', lines 225:0-250:1 -/
 axiom cfloat.scan_exponent
   : Slice Std.U8 → Std.Usize → Std.U8 → Result (Std.I64 × Std.Usize)
 
 /-- [rmpv_misc::cfloat::scan_decimal_mantissa]:
-    Source: 'crates/misc/src/cfloat.rs', lines 228:0-252:1 -/
+    Source: 'crates/misc/src/cfloat.rs', lines 254:0-278:1 -/
 axiom cfloat.scan_decimal_mantissa
   :
   Slice Std.U8 → Std.Usize → Result ((alloc.vec.Vec Std.U8) × Std.I64 ×
     Std.Usize)
 
 /-- [rmpv_misc::cfloat::round_decimal]:
-    Source: 'crates/misc/src/cfloat.rs', lines 255:0-284:1 -/
+    Source: 'crates/misc/src/cfloat.rs', lines 281:0-310:1 -/
 axiom cfloat.round_decimal
   : Slice Std.U8 → Std.I64 → Result (Std.U64 × Bool)
 
 /-- [rmpv_misc::cfloat::nan_payload]:
-    Source: 'crates/misc/src/cfloat.rs', lines 289:0-303:1 -/
+    Source: 'crates/misc/src/cfloat.rs', lines 315:0-329:1 -/
 axiom cfloat.nan_payload
   :
   Slice Std.U8 → Std.Usize → Std.Usize → Result ((Option Std.U64) ×
@@ -2150,26 +2166,41 @@ structure clib.Strtod where
   erange : Bool
 
 /-- [rmpv_misc::cfloat::strtod]:
-    Source: 'crates/misc/src/cfloat.rs', lines 308:0-392:1
+    Source: 'crates/misc/src/cfloat.rs', lines 334:0-362:1
     Visibility: public -/
 axiom cfloat.strtod : Slice Std.U8 → Result clib.Strtod
 
+/-- [rmpv_misc::cfloat::strtod_word]:
+    Source: 'crates/misc/src/cfloat.rs', lines 366:0-387:1 -/
+axiom cfloat.strtod_word
+  : Slice Std.U8 → Std.Usize → Std.U64 → Result clib.Strtod
+
+/-- [rmpv_misc::cfloat::strtod_nan]:
+    Source: 'crates/misc/src/cfloat.rs', lines 391:0-413:1 -/
+axiom cfloat.strtod_nan
+  : Slice Std.U8 → Std.Usize → Std.U64 → Result clib.Strtod
+
+/-- [rmpv_misc::cfloat::strtod_hex]:
+    Source: 'crates/misc/src/cfloat.rs', lines 416:0-434:1 -/
+axiom cfloat.strtod_hex
+  : Slice Std.U8 → Std.Usize → Std.U64 → Result clib.Strtod
+
 /-- [rmpv_misc::cfloat::round_binary_f32]:
-    Source: 'crates/misc/src/cfloat.rs', lines 396:0-436:1 -/
+    Source: 'crates/misc/src/cfloat.rs', lines 438:0-478:1 -/
 axiom cfloat.round_binary_f32 : Std.U64 → Std.I64 → Bool → Result Std.U32
 
 /-- [rmpv_misc::cfloat::strtof]:
-    Source: 'crates/misc/src/cfloat.rs', lines 444:0-492:1
+    Source: 'crates/misc/src/cfloat.rs', lines 486:0-534:1
     Visibility: public -/
 axiom cfloat.strtof : Slice Std.U8 → Result (Std.U32 × Std.Usize)
 
 /-- [rmpv_misc::cfloat::format_f]:
-    Source: 'crates/misc/src/cfloat.rs', lines 496:0-512:1
+    Source: 'crates/misc/src/cfloat.rs', lines 538:0-554:1
     Visibility: public -/
 axiom cfloat.format_f : Std.U64 → Result (alloc.vec.Vec Std.U8)
 
 /-- [rmpv_misc::cfloat::format_d]:
-    Source: 'crates/misc/src/cfloat.rs', lines 516:0-537:1
+    Source: 'crates/misc/src/cfloat.rs', lines 558:0-579:1
     Visibility: public -/
 axiom cfloat.format_d : Std.I64 → Result (alloc.vec.Vec Std.U8)
 
@@ -3799,108 +3830,238 @@ axiom cprintf.is_digit : Std.U8 → Result Bool
 axiom cprintf.Args : Type
 
 /-- [rmpv_misc::cprintf::parse_spec]:
-    Source: 'crates/misc/src/cprintf.rs', lines 342:0-434:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 342:0-362:1 -/
 axiom cprintf.parse_spec
   :
   Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Args → Result
     ((core.result.Result cprintf.Spec cprintf.PrintfError) × Std.Usize ×
     cprintf.Args)
 
+/-- [rmpv_misc::cprintf::parse_flags]:
+    Source: 'crates/misc/src/cprintf.rs', lines 365:0-383:1 -/
+axiom cprintf.parse_flags
+  :
+  Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Spec → Result
+    ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
+    cprintf.Spec)
+
+/-- [rmpv_misc::cprintf::star_digits]:
+    Source: 'crates/misc/src/cprintf.rs', lines 387:0-393:1 -/
+axiom cprintf.star_digits
+  : Slice Std.U8 → Std.Usize → Std.Usize → Result cprintf.PrintfError
+
+/-- [rmpv_misc::cprintf::parse_width]:
+    Source: 'crates/misc/src/cprintf.rs', lines 396:0-425:1 -/
+axiom cprintf.parse_width
+  :
+  Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Args → cprintf.Spec
+    → Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
+    cprintf.Args × cprintf.Spec)
+
+/-- [rmpv_misc::cprintf::parse_precision]:
+    Source: 'crates/misc/src/cprintf.rs', lines 429:0-453:1 -/
+axiom cprintf.parse_precision
+  :
+  Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Args → cprintf.Spec
+    → Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
+    cprintf.Args × cprintf.Spec)
+
 /-- [rmpv_misc::cprintf::parse_length]:
-    Source: 'crates/misc/src/cprintf.rs', lines 439:0-479:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 458:0-498:1 -/
 axiom cprintf.parse_length
   :
   Slice Std.U8 → Std.Usize → Std.Usize → Result ((core.result.Result
     (cprintf.Length × Std.U8) cprintf.PrintfError) × Std.Usize)
 
 /-- [rmpv_misc::cprintf::conversion]:
-    Source: 'crates/misc/src/cprintf.rs', lines 483:0-584:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 502:0-567:1 -/
 axiom cprintf.conversion
   :
   Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Args → cprintf.Out →
     Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
     cprintf.Args × cprintf.Out)
 
+/-- [rmpv_misc::cprintf::admit]:
+    Source: 'crates/misc/src/cprintf.rs', lines 571:0-586:1 -/
+axiom cprintf.admit
+  :
+  Std.U8 → Std.U8 → Std.Usize → Result (core.result.Result Unit
+    cprintf.PrintfError)
+
+/-- [rmpv_misc::cprintf::pointer]:
+    Source: 'crates/misc/src/cprintf.rs', lines 589:0-602:1 -/
+axiom cprintf.pointer
+  : cprintf.Out → cprintf.Spec → Std.Usize → Result cprintf.Out
+
+/-- [rmpv_misc::cprintf::character]:
+    Source: 'crates/misc/src/cprintf.rs', lines 605:0-614:1 -/
+axiom cprintf.character
+  : cprintf.Out → cprintf.Spec → Std.U8 → Result cprintf.Out
+
 /-- [rmpv_misc::cprintf::itoa]:
-    Source: 'crates/misc/src/cprintf.rs', lines 587:0-603:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 617:0-633:1 -/
 axiom cprintf.itoa
   : Std.U64 → Std.U64 → Bool → Result (alloc.vec.Vec Std.U8)
 
+/-- [rmpv_misc::cprintf::sign_char]:
+    Source: 'crates/misc/src/cprintf.rs', lines 637:0-647:1 -/
+axiom cprintf.sign_char : cprintf.Spec → Bool → Result (Option Std.U8)
+
+/-- [rmpv_misc::cprintf::Number]
+    Source: 'crates/misc/src/cprintf.rs', lines 650:0-659:1 -/
+axiom cprintf.Number : Type
+
 /-- [rmpv_misc::cprintf::integer]:
-    Source: 'crates/misc/src/cprintf.rs', lines 607:0-687:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 663:0-693:1 -/
 axiom cprintf.integer
   :
   cprintf.Out → cprintf.Spec → Std.U64 → Bool → Std.U64 → Result
     cprintf.Out
 
+/-- [rmpv_misc::cprintf::integer_left]:
+    Source: 'crates/misc/src/cprintf.rs', lines 696:0-717:1 -/
+axiom cprintf.integer_left
+  : cprintf.Out → cprintf.Spec → cprintf.Number → Result cprintf.Out
+
+/-- [rmpv_misc::cprintf::integer_right]:
+    Source: 'crates/misc/src/cprintf.rs', lines 720:0-748:1 -/
+axiom cprintf.integer_right
+  : cprintf.Out → cprintf.Spec → cprintf.Number → Result cprintf.Out
+
 /-- [rmpv_misc::cprintf::string]:
-    Source: 'crates/misc/src/cprintf.rs', lines 690:0-715:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 751:0-776:1 -/
 axiom cprintf.string
   :
   cprintf.Out → cprintf.Spec → Option (Slice Std.U8) → Result cprintf.Out
 
 /-- [rmpv_misc::cprintf::SIGN_BIT]
-    Source: 'crates/misc/src/cprintf.rs', lines 717:0-717:30 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 778:0-778:30 -/
 axiom cprintf.SIGN_BIT : Result Std.U64
 
 /-- [rmpv_misc::cprintf::EXP_MASK]
-    Source: 'crates/misc/src/cprintf.rs', lines 718:0-718:44 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 779:0-779:44 -/
 axiom cprintf.EXP_MASK : Result Std.U64
 
 /-- [rmpv_misc::cprintf::MANT_MASK]
-    Source: 'crates/misc/src/cprintf.rs', lines 719:0-719:37 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 780:0-780:37 -/
 axiom cprintf.MANT_MASK : Result Std.U64
 
 /-- [rmpv_misc::cprintf::MAX_FRAC_DIGITS]
-    Source: 'crates/misc/src/cprintf.rs', lines 723:0-723:34 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 784:0-784:34 -/
 axiom cprintf.MAX_FRAC_DIGITS : Result Std.I64
 
 /-- [rmpv_misc::cprintf::MAX_SIG_DIGITS]
-    Source: 'crates/misc/src/cprintf.rs', lines 725:0-725:32 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 786:0-786:32 -/
 axiom cprintf.MAX_SIG_DIGITS : Result Std.I64
 
 /-- [rmpv_misc::cprintf::special]:
-    Source: 'crates/misc/src/cprintf.rs', lines 729:0-749:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 790:0-807:1 -/
 axiom cprintf.special
   :
   cprintf.Out → cprintf.Spec → Bool → Array Std.U8 3#usize → Result
     cprintf.Out
 
 /-- [rmpv_misc::cprintf::special_word]:
-    Source: 'crates/misc/src/cprintf.rs', lines 751:0-761:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 809:0-819:1 -/
 axiom cprintf.special_word
   : cprintf.Spec → Std.U64 → Result (Option (Array Std.U8 3#usize))
 
 /-- [rmpv_misc::cprintf::fixed_digits]:
-    Source: 'crates/misc/src/cprintf.rs', lines 767:0-772:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 825:0-830:1 -/
 axiom cprintf.fixed_digits
   : Std.U64 → Std.I64 → Result ((alloc.vec.Vec Std.U8) × Std.I64)
 
 /-- [rmpv_misc::cprintf::exp_digits]:
-    Source: 'crates/misc/src/cprintf.rs', lines 777:0-785:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 835:0-843:1 -/
 axiom cprintf.exp_digits
   :
   Std.U64 → Std.I64 → Result ((alloc.vec.Vec Std.U8) × Std.I64 × Std.I64)
 
 /-- [rmpv_misc::cprintf::exponent_text]:
-    Source: 'crates/misc/src/cprintf.rs', lines 788:0-796:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 846:0-854:1 -/
 axiom cprintf.exponent_text
   : Std.U8 → Std.I64 → Result (alloc.vec.Vec Std.U8)
 
+/-- [rmpv_misc::cprintf::FloatText]
+    Source: 'crates/misc/src/cprintf.rs', lines 858:0-862:1 -/
+axiom cprintf.FloatText : Type
+
 /-- [rmpv_misc::cprintf::float]:
-    Source: 'crates/misc/src/cprintf.rs', lines 799:0-901:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 865:0-879:1 -/
 axiom cprintf.float
   : cprintf.Out → cprintf.Spec → Std.U64 → Result cprintf.Out
 
+/-- [rmpv_misc::cprintf::float_fixed]:
+    Source: 'crates/misc/src/cprintf.rs', lines 882:0-893:1 -/
+axiom cprintf.float_fixed
+  : cprintf.Spec → Std.U64 → Result cprintf.FloatText
+
+/-- [rmpv_misc::cprintf::float_exp]:
+    Source: 'crates/misc/src/cprintf.rs', lines 896:0-909:1 -/
+axiom cprintf.float_exp : cprintf.Spec → Std.U64 → Result cprintf.FloatText
+
+/-- [rmpv_misc::cprintf::float_general]:
+    Source: 'crates/misc/src/cprintf.rs', lines 913:0-946:1 -/
+axiom cprintf.float_general
+  : cprintf.Spec → Std.U64 → Result cprintf.FloatText
+
+/-- [rmpv_misc::cprintf::general_alt]:
+    Source: 'crates/misc/src/cprintf.rs', lines 949:0-961:1 -/
+axiom cprintf.general_alt
+  :
+  cprintf.FloatText → Std.U64 → Std.I64 → Std.I64 → Result
+    cprintf.FloatText
+
+/-- [rmpv_misc::cprintf::trim_fraction]:
+    Source: 'crates/misc/src/cprintf.rs', lines 965:0-975:1 -/
+axiom cprintf.trim_fraction
+  : alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_misc::cprintf::float_write]:
+    Source: 'crates/misc/src/cprintf.rs', lines 978:0-1003:1 -/
+axiom cprintf.float_write
+  :
+  cprintf.Out → cprintf.Spec → Bool → cprintf.FloatText → Result
+    cprintf.Out
+
 /-- [rmpv_misc::cprintf::hex_increment]:
-    Source: 'crates/misc/src/cprintf.rs', lines 905:0-921:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 1007:0-1023:1 -/
 axiom cprintf.hex_increment
   : Slice Std.U8 → Std.U8 → Result (Bool × (Slice Std.U8))
 
+/-- [rmpv_misc::cprintf::HexDigits]
+    Source: 'crates/misc/src/cprintf.rs', lines 1028:0-1033:1 -/
+axiom cprintf.HexDigits : Type
+
 /-- [rmpv_misc::cprintf::float_hex]:
-    Source: 'crates/misc/src/cprintf.rs', lines 924:0-1023:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 1036:0-1047:1 -/
 axiom cprintf.float_hex
   : cprintf.Out → cprintf.Spec → Std.U64 → Result cprintf.Out
+
+/-- [rmpv_misc::cprintf::hex_exponent]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1051:0-1063:1 -/
+axiom cprintf.hex_exponent : Std.I64 → Bool → Result (Std.I64 × Bool)
+
+/-- [rmpv_misc::cprintf::hex_digits]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1067:0-1098:1 -/
+axiom cprintf.hex_digits
+  : cprintf.Spec → Std.U64 → Std.I64 → Result cprintf.HexDigits
+
+/-- [rmpv_misc::cprintf::hex_rounds_away]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1102:0-1112:1 -/
+axiom cprintf.hex_rounds_away : cprintf.HexDigits → Result Bool
+
+/-- [rmpv_misc::cprintf::hex_number]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1116:0-1126:1 -/
+axiom cprintf.hex_number
+  : cprintf.Out → cprintf.HexDigits → Bool → Result cprintf.Out
+
+/-- [rmpv_misc::cprintf::hex_write]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1129:0-1167:1 -/
+axiom cprintf.hex_write
+  :
+  cprintf.Out → cprintf.Spec → Bool → cprintf.HexDigits → Std.I64 →
+    Bool → Result cprintf.Out
 
 /-- [rmpv_misc::ctype::mp_isprint]:
     Source: 'crates/misc/src/ctype.rs', lines 9:0-11:1
