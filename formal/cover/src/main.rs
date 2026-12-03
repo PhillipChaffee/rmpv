@@ -1,6 +1,8 @@
 //! Reports which mpv code paths the Lean model in `formal/` accounts for.
 
 mod claims;
+#[cfg(test)]
+mod end_to_end;
 mod preprocess;
 mod source;
 

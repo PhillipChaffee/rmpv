@@ -256,4 +256,20 @@ mod tests {
             ["cc", "-DA=b c", "-DQ=\"x\"", "-I a\\b", "-c", "f.c"]
         );
     }
+
+    #[test]
+    fn an_unclosed_quote_is_an_error() {
+        for command in ["cc 'a", "cc \"a", "cc \"a\\"] {
+            let error = split_command(command).expect_err(command).to_string();
+            assert!(error.starts_with("unclosed "), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_linemarker_file_name_may_hold_escaped_quotes() {
+        let map = LineMap::parse("# 1 \"a\\\"b.c\"\nint x;\n#pragma once\n");
+        assert_eq!(map.main_file(), Some("a\"b.c"));
+        assert_eq!(map.origin(1), Some(("a\"b.c", 0)));
+        assert_eq!(map.origin(0), None);
+    }
 }

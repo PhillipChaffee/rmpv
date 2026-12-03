@@ -293,4 +293,29 @@ mod tests {
         assert_eq!(problems("theorem t : True := by sorry\n").len(), 1);
         assert!(problems("-- sorry\n/- sorry /- axiom -/ -/\ndef s := \"sorry\"\n").is_empty());
     }
+
+    #[test]
+    fn malformed_fields_are_problems() {
+        for (claim, problem) in [
+            ("a.c f paths=1,x hash=abc", "bad path list `paths=1,x`"),
+            (
+                "a.c f paths=all colour=red hash=abc",
+                "unknown field `colour=red`",
+            ),
+            ("a.c f hash=abc", "missing `paths=`"),
+            ("a.c", "missing the mpv function"),
+            ("", "missing the mpv file"),
+        ] {
+            assert_eq!(
+                problems(&format!("-- mpv-cover: {claim}\ndef m := 1\n")),
+                [format!("M.lean:1: {problem}")]
+            );
+        }
+    }
+
+    #[test]
+    fn an_escaped_quote_does_not_end_a_string() {
+        assert!(problems("def s := \"a \\\" sorry\"\n").is_empty());
+        assert_eq!(problems("def s := \"a \\\"\" ++ sorry\n").len(), 1);
+    }
 }

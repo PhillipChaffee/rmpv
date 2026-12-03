@@ -787,4 +787,44 @@ mod tests {
             hash_of("int f(int a) {\n    return PICK2(a);\n}\n", expanded)
         );
     }
+
+    fn blanked(text: &str) -> String {
+        let mut bytes = text.as_bytes().to_vec();
+        blank_typeof_operands(&mut bytes);
+        String::from_utf8(bytes).expect("still UTF-8")
+    }
+
+    #[test]
+    fn only_a_typeof_keyword_followed_by_a_parenthesis_has_its_operand_blanked() {
+        let operand = "b ? \"(\\\")\" : ')'";
+        assert_eq!(
+            blanked(&format!("a = __typeof__ ({operand}) d;")),
+            format!("a = __typeof__ ({:<1$}) d;", "x", operand.len())
+        );
+        assert_eq!(blanked("__typeof(a\n  + b)"), "__typeof(x\n     )");
+        for unchanged in ["__typeofx(a)", "my__typeof(a)", "__typeof y", "__typeof(a"] {
+            assert_eq!(blanked(unchanged), unchanged);
+        }
+    }
+
+    #[test]
+    fn the_parser_sees_directives_as_blanks_and_offsetof_by_its_standard_name() {
+        let prepared =
+            prepare_for_parser("# 1 \"f.c\"\nint a = __builtin_offsetof(struct s, m);\n#pragma x");
+        assert_eq!(
+            prepared,
+            "         \nint a = offsetof          (struct s, m);\n         "
+        );
+    }
+
+    #[test]
+    fn unreadable_code_outside_functions_is_counted_and_blank_rows_have_no_paths() {
+        let text = "int x = (;\n\nint f(int a) {\n\n    return a;\n}\n";
+        let file = SourceFile::parse("f.c".to_owned(), text.to_owned()).expect("parses");
+        assert_eq!(file.unparsed_lines, 1);
+        let function = file.functions.first().expect("one function");
+        assert_eq!(file.row_paths(function, 4), [0]);
+        assert!(file.row_paths(function, 3).is_empty());
+        assert!(file.row_paths(function, 99).is_empty());
+    }
 }
