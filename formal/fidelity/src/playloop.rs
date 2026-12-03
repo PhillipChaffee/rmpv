@@ -219,3 +219,84 @@ pub(crate) fn script(rng: &mut Rng, sequences: usize, operations: usize) -> Stri
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grammar;
+
+    /// The playloop harness's operations and their fields.
+    const GRAMMAR: [(&str, &str); 19] = [
+        ("nopts", ""),
+        ("reset", ""),
+        ("nodemux", ""),
+        ("demux", "x x i i"),
+        ("opts", "b i"),
+        ("time", "x i x i"),
+        ("chapters", "#x"),
+        ("chapseek", "i b"),
+        ("cache", "i"),
+        ("range", "x x"),
+        ("length", ""),
+        ("start", "i"),
+        ("current", ""),
+        ("playback", ""),
+        ("ratio", "b"),
+        ("chapter", ""),
+        ("chapstart", "i"),
+        ("chapcount", ""),
+        ("cachepct", ""),
+    ];
+
+    #[test]
+    fn a_script_is_one_line_per_operation_and_uses_every_one() {
+        let text = script(&mut Rng(1), 200, 30);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.first(), Some(&"nopts"));
+        assert_eq!(lines.len(), 1 + 200 * 31);
+        assert_eq!(lines.iter().filter(|line| **line == "reset").count(), 200);
+        assert_eq!(grammar::check(&text, &GRAMMAR), grammar::names(&GRAMMAR));
+        assert_eq!(text, script(&mut Rng(1), 200, 30));
+    }
+
+    #[test]
+    fn chapter_seeks_and_starts_stay_near_the_chapters_set() {
+        let text = script(&mut Rng(2), 100, 30);
+        let mut chapters = 0;
+        for line in text.lines() {
+            let words: Vec<&str> = line.split(' ').collect();
+            match words.as_slice() {
+                ["reset"] => chapters = 0,
+                ["chapters", count, ..] => chapters = count.parse().unwrap(),
+                ["chapseek" | "chapstart", index, ..] => {
+                    let index: i64 = index.parse().unwrap();
+                    assert!((-3..=chapters + 1).contains(&index), "{line}");
+                }
+                _ => {}
+            }
+            assert!(chapters <= MOST_CHAPTERS);
+        }
+    }
+
+    #[test]
+    fn hex_is_the_bit_pattern() {
+        assert_eq!(hex(1.0), "3ff0000000000000");
+        assert_eq!(hex(NOPTS), "c3e0000000000000");
+        assert_eq!(hex(f64::from_bits(NEGATIVE_NAN)), "fff8000000000abc");
+    }
+
+    #[test]
+    fn times_often_repeat_what_the_state_holds() {
+        let state = State {
+            duration: 123.25,
+            range: (4.5, 6.5),
+            chapters: vec![77.75],
+        };
+        let mut rng = Rng(9);
+        let times: Vec<f64> = (0..500).map(|_| time(&mut rng, &state)).collect();
+        for held in [123.25, 4.5, 6.5, 77.75] {
+            assert!(times.contains(&held), "{held}");
+        }
+        assert!(times.iter().any(|t| t.to_bits() == NEGATIVE_NAN));
+    }
+}

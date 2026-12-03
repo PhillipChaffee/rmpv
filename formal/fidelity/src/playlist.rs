@@ -581,3 +581,270 @@ fn source(rng: &mut Rng, shadow: &mut Shadow, op: Op) -> Option<String> {
         _ => return None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grammar;
+
+    /// The playlist harness's operations and their fields.
+    const GRAMMAR: [(&str, &str); 42] = [
+        ("reset", ""),
+        ("insert", "i w"),
+        ("append", "w"),
+        ("remove", "i"),
+        ("clear", ""),
+        ("clearx", ""),
+        ("move", "i i"),
+        ("setcur", "i"),
+        ("flags", "b b b"),
+        ("setdir", "b"),
+        ("populate", "w"),
+        ("streamflags", "i"),
+        ("addparam", "i w w"),
+        ("addparams", "i #ww"),
+        ("setparams", "#ww"),
+        ("setcurrent", ""),
+        ("hold", "i"),
+        ("ref", ""),
+        ("unref", ""),
+        ("new", "w"),
+        ("count", ""),
+        ("fromidx", "i"),
+        ("toidx", "i"),
+        ("first", ""),
+        ("last", ""),
+        ("rel", "i i"),
+        ("reindex", "i i i i"),
+        ("shuffle", "#i"),
+        ("unshuffle", ""),
+        ("cmp", "i i"),
+        ("nextpl", "i"),
+        ("next", "i"),
+        ("samepl", "i w"),
+        ("srcinsert", "i w"),
+        ("srcpopulate", "w"),
+        ("srcflags", "b b"),
+        ("srcsetcur", "i"),
+        ("srcshuffle", "#i"),
+        ("transferto", "i"),
+        ("transfer", ""),
+        ("appendentries", ""),
+        ("parse", "w i w"),
+    ];
+
+    fn shadow_with(filenames: &[&'static str]) -> Shadow {
+        let mut shadow = Shadow::default();
+        for filename in filenames {
+            shadow.insert(-1, filename);
+        }
+        shadow
+    }
+
+    fn tokens(entries: &[Entry]) -> Vec<u64> {
+        entries.iter().map(|entry| entry.token).collect()
+    }
+
+    #[test]
+    fn a_script_is_one_line_per_operation_and_uses_every_one() {
+        let text = script(&mut Rng(1), 300, 40);
+        assert_eq!(text.lines().count(), 300 * 41);
+        assert_eq!(text.lines().filter(|line| *line == "reset").count(), 300);
+        assert_eq!(grammar::check(&text, &GRAMMAR), grammar::names(&GRAMMAR));
+        assert_eq!(text, script(&mut Rng(1), 300, 40));
+        assert_ne!(text, script(&mut Rng(2), 300, 40));
+    }
+
+    /// The generator keeps the playlists within the sizes the harness holds
+    /// and the held entry's reference count within what the C allows.
+    #[test]
+    fn operations_keep_the_shadow_within_its_bounds() {
+        let mut rng = Rng(5);
+        for _ in 0..200 {
+            let mut shadow = Shadow::default();
+            for _ in 0..60 {
+                let line = operation(&mut rng, &mut shadow);
+                assert!(shadow.len() <= LONGEST, "{line}");
+                assert!(shadow.source_len() <= 4, "{line}");
+                if let Some(held) = &shadow.held {
+                    assert!((0..=2).contains(&held.reserved), "{line}");
+                }
+                if let Some(current) = shadow.current {
+                    assert!(
+                        shadow.entries.iter().any(|entry| entry.token == current),
+                        "{line}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn insert_clamps_to_the_ends() {
+        let mut shadow = shadow_with(&["/a", "/b"]);
+        shadow.insert(0, "/c");
+        shadow.insert(99, "/d");
+        shadow.insert(-1, "/e");
+        let names: Vec<&str> = shadow.entries.iter().map(|entry| entry.filename).collect();
+        assert_eq!(names, ["/c", "/a", "/b", "/d", "/e"]);
+        assert_eq!(shadow.token_at(1), Some(1));
+        assert_eq!(shadow.token_at(-1), None);
+        assert_eq!(shadow.token_at(5), None);
+    }
+
+    #[test]
+    fn removing_the_current_entry_moves_current_to_the_next() {
+        let mut shadow = shadow_with(&["/a", "/b", "/c"]);
+        shadow.current = Some(2);
+        shadow.held = Some(Held {
+            token: 2,
+            reserved: 1,
+            listed: true,
+        });
+        shadow.remove(1);
+        assert_eq!(shadow.current, Some(3));
+        assert!(shadow.current_was_replaced);
+        let held = shadow.held.as_ref().unwrap();
+        assert_eq!((held.listed, held.reserved), (false, 0));
+        shadow.remove(1);
+        assert_eq!(shadow.current, None);
+        // Out of range: nothing happens.
+        shadow.remove(5);
+        assert_eq!(tokens(&shadow.entries), [1]);
+    }
+
+    #[test]
+    fn clear_keeps_the_current_entry_only_when_asked() {
+        let mut shadow = shadow_with(&["/a", "/b", "/c"]);
+        shadow.current = Some(2);
+        shadow.has_dir = true;
+        shadow.progress.started = true;
+        shadow.clear(true);
+        assert_eq!(tokens(&shadow.entries), [2]);
+        assert!(shadow.has_dir);
+        assert!(!shadow.progress.started);
+        shadow.clear(false);
+        assert!(shadow.entries.is_empty());
+        assert!(!shadow.has_dir && !shadow.current_was_replaced);
+    }
+
+    #[test]
+    fn move_entry_inserts_before_the_target_index() {
+        let mut shadow = shadow_with(&["/a", "/b", "/c", "/d"]);
+        shadow.move_entry(0, 2);
+        assert_eq!(tokens(&shadow.entries), [2, 1, 3, 4]);
+        shadow.move_entry(3, 0);
+        assert_eq!(tokens(&shadow.entries), [4, 2, 1, 3]);
+        shadow.move_entry(1, -1);
+        assert_eq!(tokens(&shadow.entries), [4, 1, 3, 2]);
+        for (from, at) in [(2, 2), (9, 0), (-1, 0)] {
+            shadow.move_entry(from, at);
+            assert_eq!(tokens(&shadow.entries), [4, 1, 3, 2]);
+        }
+    }
+
+    #[test]
+    fn shuffle_records_original_indexes_and_unshuffle_needs_them_in_order() {
+        let mut shadow = shadow_with(&["/a", "/b", "/c"]);
+        assert!(shadow.can_unshuffle());
+        shuffle(&mut shadow.entries, &[2, 0]);
+        assert_eq!(tokens(&shadow.entries), [3, 2, 1]);
+        let indexes: Vec<i64> = shadow.entries.iter().map(|e| e.original_index).collect();
+        assert_eq!(indexes, [2, 1, 0]);
+        shadow.insert(0, "/d");
+        assert!(shadow.can_unshuffle());
+        shadow.insert(-1, "/e");
+        assert!(!shadow.can_unshuffle());
+
+        let (numbers, text) = shuffle_numbers(&mut Rng(1), 4);
+        assert_eq!(numbers.len(), 3);
+        assert!(numbers.iter().all(|n| (0..=99).contains(n)));
+        assert!(text.starts_with("3 "));
+    }
+
+    #[test]
+    fn the_next_playlist_is_asked_for_only_where_the_c_reads_a_current_entry_safely() {
+        let mut shadow = Shadow::default();
+        assert!(shadow.can_next_playlist(1));
+        shadow.insert(-1, "/a");
+        shadow.progress.completed = true;
+        assert!(!shadow.can_next_playlist(-1));
+        // Not started: the C reads the first entry's playlist path.
+        assert!(shadow.can_next_playlist(1));
+        shadow.entries[0].playlist_path = Some("/a");
+        assert!(!shadow.can_next_playlist(1));
+        shadow.progress.started = true;
+        assert!(shadow.can_next_playlist(1));
+        shadow.current = Some(1);
+        assert!(shadow.can_next_playlist(-1));
+    }
+
+    #[test]
+    fn transfers_insert_after_the_current_entry_and_take_the_source_progress() {
+        let mut shadow = shadow_with(&["/a", "/b"]);
+        assert_eq!(shadow.transfer_index(), Some(2));
+        shadow.current = Some(1);
+        assert_eq!(shadow.transfer_index(), Some(1));
+        shadow.current_was_replaced = true;
+        assert_eq!(shadow.transfer_index(), Some(2));
+        shadow.current = Some(2);
+        assert_eq!(shadow.transfer_index(), None);
+
+        shadow.source_insert(-1, "/x");
+        shadow.source_insert(0, "/y");
+        shadow.source_progress.completed = true;
+        shadow.transfer(1);
+        assert_eq!(tokens(&shadow.entries), [1, 4, 3, 2]);
+        assert!(shadow.progress.completed);
+        assert!(shadow.source.is_empty());
+        assert!(!shadow.source_progress.completed);
+    }
+
+    #[test]
+    fn set_current_picks_the_entry_whose_path_is_its_filename() {
+        let mut shadow = shadow_with(&["/a", "/b"]);
+        shadow.entries[1].playlist_path = Some("/b");
+        shadow.set_current();
+        assert_eq!(shadow.current, None);
+        shadow.has_dir = true;
+        shadow.set_current();
+        assert_eq!(shadow.current, Some(2));
+    }
+
+    #[test]
+    fn unref_frees_or_returns_the_entry_to_the_playlist() {
+        let mut shadow = Shadow::default();
+        assert!(!shadow.can_unref());
+        shadow.unref();
+        shadow.held = Some(Held {
+            token: 1,
+            reserved: 2,
+            listed: true,
+        });
+        assert!(shadow.can_unref());
+        shadow.unref();
+        assert!(shadow.held.is_some());
+        shadow.unref();
+        assert!(shadow.held.is_none());
+        shadow.held = Some(Held {
+            token: 1,
+            reserved: 0,
+            listed: false,
+        });
+        assert!(shadow.can_unref());
+        shadow.unref();
+        assert!(shadow.held.is_none());
+    }
+
+    #[test]
+    fn params_are_a_count_and_that_many_pairs() {
+        let mut rng = Rng(3);
+        for _ in 0..50 {
+            let text = params(&mut rng);
+            let words: Vec<&str> = text.split(' ').collect();
+            let count: usize = words[0].parse().unwrap();
+            assert!(count <= 3);
+            assert_eq!(words.len(), 1 + 2 * count);
+        }
+    }
+}

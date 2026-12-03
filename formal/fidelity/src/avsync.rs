@@ -700,3 +700,133 @@ pub(crate) fn video_script(rng: &mut Rng, sequences: usize, operations: usize) -
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grammar;
+
+    /// The clock operations both harnesses read.
+    const CLOCK: [(&str, &str); 4] = [
+        ("reset", ""),
+        ("nochain", ""),
+        ("chain", "x b"),
+        ("ao", "b x x"),
+    ];
+
+    const AUDIO: [(&str, &str); 11] = [
+        ("nopts", ""),
+        ("vol", "f f b"),
+        ("rgopts", "i f b f"),
+        ("notrack", ""),
+        ("norg", ""),
+        ("rg", "f f f f"),
+        ("dbgain", "x"),
+        ("replaygain", ""),
+        ("gain", ""),
+        ("written", ""),
+        ("playing", ""),
+    ];
+
+    const VIDEO: [(&str, &str); 20] = [
+        ("consts", ""),
+        ("status", "i i"),
+        ("sync", "x f x x b"),
+        ("avstate", "x x x b"),
+        ("novo", ""),
+        ("vo", "b x"),
+        ("speed", "x x x i"),
+        ("dsync", "i x x x x"),
+        ("fmt", "i i"),
+        ("past", "#xx"),
+        ("next", "#x"),
+        ("adjsync", "x x"),
+        ("avdiff", "x"),
+        ("avgdur", ""),
+        ("bestspeed", "x x x i"),
+        ("findspeed", "x"),
+        ("spdif", ""),
+        ("drift", "x"),
+        ("rint", "x"),
+        ("framedur", ""),
+    ];
+
+    fn with_clock(ops: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
+        CLOCK.iter().chain(ops).copied().collect()
+    }
+
+    #[test]
+    fn an_audio_script_is_one_line_per_operation_and_uses_every_one() {
+        let text = audio_script(&mut Rng(1), 200, 30);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.first(), Some(&"nopts"));
+        assert_eq!(lines.len(), 1 + 200 * 31);
+        let grammar = with_clock(&AUDIO);
+        assert_eq!(grammar::check(&text, &grammar), grammar::names(&grammar));
+    }
+
+    #[test]
+    fn a_video_script_uses_every_operation() {
+        let text = video_script(&mut Rng(1), 200, 30);
+        assert_eq!(text.lines().next(), Some("consts"));
+        assert_eq!(text.lines().filter(|line| *line == "reset").count(), 200);
+        let grammar = with_clock(&VIDEO);
+        assert_eq!(grammar::check(&text, &grammar), grammar::names(&grammar));
+        assert_eq!(text, video_script(&mut Rng(1), 200, 30));
+    }
+
+    /// `calculate_frame_duration` needs an output chain and at least one
+    /// past and one next frame: `framedur` comes only after a `vo` and a
+    /// `past` and `next` with frames, since the last `novo` or `reset`.
+    #[test]
+    fn frame_durations_are_asked_for_only_when_frames_are_ready() {
+        let text = video_script(&mut Rng(4), 300, 30);
+        let (mut vo, mut past, mut next) = (false, false, false);
+        let mut asked = 0;
+        for line in text.lines() {
+            let words: Vec<&str> = line.split(' ').collect();
+            match words.as_slice() {
+                ["reset"] => (vo, past, next) = (false, false, false),
+                ["novo"] => vo = false,
+                ["vo", ..] => vo = true,
+                ["past", count, ..] => past = *count != "0",
+                ["next", count, ..] => next = *count != "0",
+                ["framedur"] => {
+                    assert!(vo && past && next, "{line}");
+                    asked += 1;
+                }
+                _ => {}
+            }
+        }
+        assert!(asked > 100);
+    }
+
+    #[test]
+    fn a_frame_scenario_has_at_most_one_outlier() {
+        let mut rng = Rng(11);
+        for _ in 0..300 {
+            let mut out = String::new();
+            frame_scenario(&mut rng, &mut out);
+            let lines: Vec<&str> = out.lines().collect();
+            assert_eq!(lines.len(), 3, "{out}");
+            assert!(lines[0].starts_with("vo "));
+            assert!(lines[1].starts_with("next "));
+            let past: Vec<&str> = lines[2].split(' ').collect();
+            let count: usize = past[1].parse().unwrap();
+            assert!((1..=24).contains(&count), "{out}");
+            assert_eq!(past.len(), 2 + 2 * count);
+        }
+    }
+
+    #[test]
+    fn values_come_from_the_pool_fractions_or_edges() {
+        let mut rng = Rng(13);
+        let drawn: Vec<f64> = (0..400).map(|_| value(&mut rng, &[1234.5])).collect();
+        assert!(drawn.contains(&1234.5));
+        let seventieths: Vec<f64> = (1..=40).map(|n| f64::from(n) / 70.0).collect();
+        assert!(drawn.iter().any(|v| seventieths.contains(&v.abs())));
+        let floats: Vec<f32> = (0..400).map(|_| value32(&mut rng, &[99.5])).collect();
+        assert!(floats.contains(&99.5));
+        assert_eq!(hex32(1.0), "3f800000");
+    }
+}

@@ -4,6 +4,8 @@
 //! in a copy of the mpv source and confirms the comparison notices each one.
 
 mod avsync;
+#[cfg(test)]
+mod grammar;
 mod playlist;
 mod playloop;
 mod rng;
@@ -307,5 +309,214 @@ fn main() -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    #[test]
+    fn the_first_divergence_is_the_first_differing_or_missing_line() {
+        let lines = |text: &str| -> Vec<String> { text.split(' ').map(str::to_owned).collect() };
+        assert_eq!(first_divergence(&lines("a b c"), &lines("a b c")), None);
+        assert_eq!(first_divergence(&lines("a b c"), &lines("a x c")), Some(1));
+        assert_eq!(first_divergence(&lines("a b c"), &lines("a b")), Some(2));
+        assert_eq!(first_divergence(&lines("a"), &lines("a b")), Some(1));
+    }
+
+    #[test]
+    fn a_divergence_is_explained_from_the_last_reset() {
+        let script = "reset\nx 1\nreset\ny 2\nz 3\n";
+        let model = ["ok", "1", "ok", "2", "3"].map(str::to_owned);
+        let mpv = ["ok", "1", "ok", "2", "4"].map(str::to_owned);
+        assert_eq!(
+            explain(script, 4, &model, &mpv),
+            "  after: reset; y 2; z 3\n  model: 3\n  mpv:   4\n"
+        );
+        assert_eq!(
+            explain("a\n", 1, &model[..1], &[]),
+            "  after: a\n  model: <no output>\n  mpv:   <no output>\n"
+        );
+    }
+
+    /// A target named `toy`: mpv's `toy.c` doubles a number, the harness
+    /// prints the double of each line, and the oracle is a shell script
+    /// that does the same, or `oracle` if given.
+    struct Toy {
+        root: PathBuf,
+    }
+
+    const TOY_C: &str = "static int twice(int x) { return x + x; }\n";
+    const HARNESS_C: &str = r#"#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "toy.c"
+int main(void) {
+    char line[256];
+    while (fgets(line, sizeof line, stdin)) {
+        if (strncmp(line, "reset", 5) == 0) {
+            puts("ok");
+        } else {
+            printf("%d\n", twice(atoi(line)));
+        }
+    }
+    return 0;
+}
+"#;
+    const ORACLE: &str = "#!/bin/sh\nwhile read -r line; do\n  \
+        if [ \"$line\" = reset ]; then echo ok; else echo $((line * 2)); fi\ndone\n";
+
+    impl Toy {
+        fn new(name: &str, mutations: &str) -> Self {
+            let root =
+                std::env::temp_dir().join(format!("mpv-fidelity-{}-{name}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            let target = root.join("formal/fidelity/targets/toy");
+            fs::create_dir_all(&target).unwrap();
+            fs::create_dir_all(root.join("mpv")).unwrap();
+            fs::create_dir_all(root.join("build")).unwrap();
+            fs::write(root.join("mpv/toy.c"), TOY_C).unwrap();
+            fs::write(target.join("harness.c"), HARNESS_C).unwrap();
+            fs::write(
+                target.join("target.toml"),
+                format!("oracle = \"toy-oracle\"\nfile = \"toy.c\"\n{mutations}"),
+            )
+            .unwrap();
+            fs::write(
+                root.join("build/harness.rsp"),
+                format!("-I{}\n", root.join("mpv").display()),
+            )
+            .unwrap();
+            fs::write(root.join("build/harness-link.rsp"), "-lm\n").unwrap();
+            let toy = Self { root };
+            toy.oracle(ORACLE);
+            toy
+        }
+
+        fn oracle(&self, text: &str) {
+            let bin = self.root.join("formal/.lake/build/bin");
+            fs::create_dir_all(&bin).unwrap();
+            let oracle = bin.join("toy-oracle");
+            fs::write(&oracle, text).unwrap();
+            fs::set_permissions(&oracle, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
+        fn cli(&self) -> Cli {
+            let path = |name: &str| self.root.join(name).display().to_string();
+            Cli::try_parse_from([
+                "mpv-fidelity",
+                "--formal",
+                &path("formal"),
+                "--mpv",
+                &path("mpv"),
+                "--build",
+                &path("build"),
+                "--sequences",
+                "3",
+                "--operations",
+                "6",
+                "--seed",
+                "4",
+            ])
+            .unwrap()
+        }
+
+        fn check(&self) -> Result<bool> {
+            check(&self.cli(), "toy", toy_script)
+        }
+    }
+
+    impl Drop for Toy {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn toy_script(rng: &mut Rng, sequences: usize, operations: usize) -> String {
+        let mut out = String::new();
+        for _ in 0..sequences {
+            out.push_str("reset\n");
+            for _ in 0..operations {
+                out.push_str(&rng.range(-50, 50).to_string());
+                out.push('\n');
+            }
+        }
+        out
+    }
+
+    const CAUGHT: &str =
+        "[[mutation]]\nfunction = \"twice\"\nfind = \"x + x\"\nreplace = \"x * 3\"\n";
+    const SURVIVES: &str =
+        "[[mutation]]\nfunction = \"twice\"\nfind = \"x + x\"\nreplace = \"2 * x\"\n";
+
+    #[test]
+    fn a_faithful_model_with_every_bug_caught_passes() {
+        let toy = Toy::new("pass", CAUGHT);
+        assert!(toy.check().unwrap());
+        let script = fs::read_to_string(toy.root.join("formal/.fidelity/toy/script")).unwrap();
+        assert_eq!(script, toy_script(&mut Rng(4), 3, 6));
+    }
+
+    #[test]
+    fn a_bug_the_comparison_misses_fails_the_target() {
+        let toy = Toy::new("survivor", &format!("{CAUGHT}{SURVIVES}"));
+        assert!(!toy.check().unwrap());
+        let run = Run {
+            mpv: &toy.root.join("mpv"),
+            build: &toy.root.join("build"),
+            target_dir: &toy.root.join("formal/fidelity/targets/toy"),
+            work: &toy.root.join("formal/.fidelity/toy"),
+            script: &toy.root.join("formal/.fidelity/toy/script"),
+            target: &toml::from_str(&format!(
+                "oracle = \"toy-oracle\"\nfile = \"toy.c\"\n{CAUGHT}{SURVIVES}"
+            ))
+            .unwrap(),
+        };
+        let model = run.output(&toy.root.join("formal/.lake/build/bin/toy-oracle"));
+        assert_eq!(run.survivors(&model.unwrap()).unwrap(), [false, true]);
+    }
+
+    #[test]
+    fn a_model_that_disagrees_with_mpv_fails_the_target() {
+        let toy = Toy::new("diverge", CAUGHT);
+        toy.oracle("#!/bin/sh\nwhile read -r line; do echo ok; done\n");
+        assert!(!toy.check().unwrap());
+    }
+
+    #[test]
+    fn an_oracle_that_answers_too_few_operations_is_an_error() {
+        let toy = Toy::new("short", CAUGHT);
+        toy.oracle("#!/bin/sh\nread -r line; echo ok\n");
+        let error = toy.check().unwrap_err().to_string();
+        assert!(error.contains("answered 1 of 21 operations"), "{error}");
+    }
+
+    #[test]
+    fn missing_inputs_are_errors_that_say_how_to_make_them() {
+        let toy = Toy::new("missing", CAUGHT);
+        fs::remove_file(toy.root.join("formal/.lake/build/bin/toy-oracle")).unwrap();
+        let error = toy.check().unwrap_err().to_string();
+        assert!(error.contains("run `lake build`"), "{error}");
+        fs::remove_file(toy.root.join("build/harness-link.rsp")).unwrap();
+        let error = toy.check().unwrap_err().to_string();
+        assert!(error.contains("run `make mpv-build`"), "{error}");
+    }
+
+    #[test]
+    fn a_bug_must_be_planted_at_exactly_one_place_that_compiles() {
+        let ambiguous = "[[mutation]]\nfunction = \"twice\"\nfind = \"x\"\nreplace = \"y\"\n";
+        let toy = Toy::new("ambiguous", ambiguous);
+        let error = toy.check().unwrap_err().to_string();
+        assert!(error.contains("must occur exactly once"), "{error}");
+
+        let broken = "[[mutation]]\nfunction = \"twice\"\nfind = \"x + x\"\nreplace = \"x +\"\n";
+        let toy = Toy::new("broken", broken);
+        let error = format!("{:#}", toy.check().unwrap_err());
+        assert!(
+            error.contains("does not compile with `x + x` replaced by `x +` in twice"),
+            "{error}"
+        );
     }
 }

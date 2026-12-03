@@ -28,3 +28,45 @@ impl Rng {
         items.get(index).copied()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Rng;
+
+    #[test]
+    fn the_same_seed_gives_the_same_numbers() {
+        let (mut a, mut b, mut c) = (Rng(7), Rng(7), Rng(8));
+        let first: Vec<u64> = (0..5).map(|_| a.next()).collect();
+        let again: Vec<u64> = (0..5).map(|_| b.next()).collect();
+        let other: Vec<u64> = (0..5).map(|_| c.next()).collect();
+        assert_eq!(first, again);
+        assert_ne!(first, other);
+    }
+
+    #[test]
+    fn range_stays_within_its_bounds_and_reaches_both() {
+        let mut rng = Rng(1);
+        let drawn: Vec<i64> = (0..1000).map(|_| rng.range(-2, 3)).collect();
+        assert!(drawn.iter().all(|n| (-2..=3).contains(n)));
+        assert!(drawn.contains(&-2) && drawn.contains(&3));
+        assert!((0..20).all(|_| rng.range(4, 4) == 4));
+    }
+
+    #[test]
+    fn direction_is_one_step_either_way() {
+        let mut rng = Rng(3);
+        let drawn: Vec<i64> = (0..100).map(|_| rng.direction()).collect();
+        assert!(drawn.iter().all(|d| *d == 1 || *d == -1));
+        assert!(drawn.contains(&1) && drawn.contains(&-1));
+    }
+
+    #[test]
+    fn pick_takes_an_item_or_nothing_from_an_empty_slice() {
+        let mut rng = Rng(5);
+        let items = [10, 20, 30];
+        for _ in 0..50 {
+            assert!(rng.pick(&items).is_some_and(|item| items.contains(&item)));
+        }
+        assert_eq!(rng.pick::<i32>(&[]), None);
+    }
+}
