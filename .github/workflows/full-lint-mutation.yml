@@ -9,4 +9,4 @@ on:
 
 jobs:
   full-lint:
-    uses: PhillipChaffee/full-lint/.github/workflows/rust-mutation.yml@d23dfe504f1455808e2c3f1de104f0c0d29a3536  # main
+    uses: PhillipChaffee/full-lint/.github/workflows/rust-mutation.yml@8b2d924b2381f85a6477b34df284528cc8d1b5c3  # main

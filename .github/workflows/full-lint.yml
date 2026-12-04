@@ -14,5 +14,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The hygiene gates need nothing beyond the repository.
   full-lint:
-    uses: PhillipChaffee/full-lint/.github/workflows/rust.yml@d23dfe504f1455808e2c3f1de104f0c0d29a3536  # main
+    uses: PhillipChaffee/full-lint/.github/workflows/rust.yml@8b2d924b2381f85a6477b34df284528cc8d1b5c3  # main
+    with:
+      code: false
+
+  # The code gates run here rather than in the reusable workflow: the
+  # differential tests, which are the only tests of crates/misc, link mpv's
+  # static build, and the reusable workflow has no step to build it.
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60  # mpv and libplacebo build from source, then tests and coverage each build the workspace
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Install mpv build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config gcc g++ git python3 \
+            libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev \
+            libswresample-dev libswscale-dev libass-dev
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6  # v2
+        with:
+          cache-directories: ~/.cache/full-lint
+      - name: Build mpv
+        run: make mpv-build
+      - name: Install pinned tools
+        run: ./gates tools code
+      - name: Code gates (format, lint, doc, tests, coverage, cognitive, file-length)
+        run: ./gates code
+      # Not a gate: a coveralls.io flake must not redden the build.
+      - name: Upload coverage to Coveralls
+        if: always()
+        continue-on-error: true
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329  # v2
+        with:
+          file: target/lcov.info
