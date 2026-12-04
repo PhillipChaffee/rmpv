@@ -24,7 +24,10 @@ jobs:
   # differential tests, which are the only tests of crates/misc, link mpv's
   # static build, and the reusable workflow has no step to build it.
   code:
-    runs-on: ubuntu-latest
+    # The port models glibc 2.39 (strtod, printf, scanf), and the
+    # differential tests compare it with the C linked against the runner's
+    # glibc, so the runner is pinned to the Ubuntu release that ships 2.39.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60  # mpv and libplacebo build from source, then tests and coverage each build the workspace
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
