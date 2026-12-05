@@ -46,10 +46,10 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
             }
             match &mut p.inner {
                 Some(inner) => stream_read_partial(inner, buffer, len),
-                None => panic!("no inner stream"),
+                None => unreachable!("no inner stream"),
             }
         }
-        _ => panic!("not a stream_slice stream"),
+        _ => unreachable!("not a stream_slice stream"),
     }
 }
 
@@ -72,10 +72,10 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
                         0
                     }
                 }
-                None => panic!("no inner stream"),
+                None => unreachable!("no inner stream"),
             }
         }
-        _ => panic!("not a stream_slice stream"),
+        _ => unreachable!("not a stream_slice stream"),
     }
 }
 
@@ -89,7 +89,7 @@ pub fn get_size(s: &mut Stream) -> i64 {
         backend::Priv::Slicing(p) => {
             let mut size = match &mut p.inner {
                 Some(inner) => stream_get_size(inner),
-                None => panic!("no inner stream"),
+                None => unreachable!("no inner stream"),
             };
             if size <= 0 {
                 return size;
@@ -102,7 +102,7 @@ pub fn get_size(s: &mut Stream) -> i64 {
             }
             size - p.slice_start
         }
-        _ => panic!("not a stream_slice stream"),
+        _ => unreachable!("not a stream_slice stream"),
     }
 }
 
@@ -121,7 +121,7 @@ pub fn s_close(s: &mut Stream) {
             }
             p.inner = None;
         }
-        _ => panic!("not a stream_slice stream"),
+        _ => unreachable!("not a stream_slice stream"),
     }
 }
 
@@ -264,7 +264,7 @@ pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
         return parse_ret;
     }
 
-    let url = core::mem::replace(&mut args.url, st.path.to_vec());
+    let url = core::mem::replace(&mut args.url, st.path.clone());
     let (inner_ret, inner) = stream_create_with_args(args);
     args.url = url;
     let inner = match inner {

@@ -50,7 +50,7 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
             }
             res
         }
-        _ => panic!("not a stream_concat stream"),
+        _ => unreachable!("not a stream_concat stream"),
     }
 }
 
@@ -99,7 +99,7 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
             s.pos = base_pos + stream_tell(&p.streams[p.cur as usize]);
             if ok { 1 } else { 0 }
         }
-        _ => panic!("not a stream_concat stream"),
+        _ => unreachable!("not a stream_concat stream"),
     }
 }
 
@@ -111,7 +111,7 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
 pub fn get_size(s: &mut Stream) -> i64 {
     match &s.priv_ {
         backend::Priv::Concat(p) => p.size,
-        _ => panic!("not a stream_concat stream"),
+        _ => unreachable!("not a stream_concat stream"),
     }
 }
 
@@ -131,7 +131,7 @@ pub fn s_close(s: &mut Stream) {
             }
             p.streams = Vec::new();
         }
-        _ => panic!("not a stream_concat stream"),
+        _ => unreachable!("not a stream_concat stream"),
     }
 }
 
@@ -169,29 +169,37 @@ fn open2_scan(st: &mut Stream, list: &mut [Stream]) -> (bool, i64) {
             );
             ok = false;
         } else {
-            let size = stream_get_size(sub);
-            if n != num_streams - 1 && size < 0 {
-                mp_msg(
-                    &st.log,
-                    MSGL_WARN,
-                    b"Sub stream %d has unknown size.\n",
-                    &[CArg::Int(n)],
-                );
-                st.seekable = false;
-                size_sum = -1;
-            } else if size >= 0 && size_sum >= 0 {
-                size_sum += size;
-            }
-
-            if !sub.seekable {
-                st.seekable = false;
-            }
-
-            st.stream_origin = combine_origin(st.stream_origin, sub.stream_origin);
+            size_sum = open2_sub(st, sub, n, n != num_streams - 1, size_sum);
             n += 1;
         }
     }
     (ok, size_sum)
+}
+
+/// The body of the loop of `open2` for a sub-stream that is not a
+/// directory. `p_size` is `p->size` before; returns it after.
+fn open2_sub(st: &mut Stream, sub: &mut Stream, n: i32, not_last: bool, p_size: i64) -> i64 {
+    let mut size_sum = p_size;
+    let size = stream_get_size(sub);
+    if not_last && size < 0 {
+        mp_msg(
+            &st.log,
+            MSGL_WARN,
+            b"Sub stream %d has unknown size.\n",
+            &[CArg::Int(n)],
+        );
+        st.seekable = false;
+        size_sum = -1;
+    } else if size >= 0 && size_sum >= 0 {
+        size_sum += size;
+    }
+
+    if !sub.seekable {
+        st.seekable = false;
+    }
+
+    st.stream_origin = combine_origin(st.stream_origin, sub.stream_origin);
+    size_sum
 }
 
 /// The error of `open2` for a NULL or empty list.
@@ -217,7 +225,7 @@ pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     let mut list = match core::mem::replace(&mut args.special_arg, SpecialArg::Null) {
         SpecialArg::Concat(list) => list,
         SpecialArg::Null => return no_sub_streams(st),
-        SpecialArg::Bstr(_) => panic!("special_arg is not a stream list"),
+        SpecialArg::Bstr(_) => unreachable!("special_arg is not a stream list"),
     };
     if list.is_empty() {
         args.special_arg = SpecialArg::Concat(list);

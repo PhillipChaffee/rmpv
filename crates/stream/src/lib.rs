@@ -22,6 +22,7 @@ pub mod stream;
 pub mod stream_bstr;
 pub mod stream_cb;
 pub mod stream_concat;
+pub mod stream_h;
 pub mod stream_memory;
 pub mod stream_null;
 pub mod stream_slice;

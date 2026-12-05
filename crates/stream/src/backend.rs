@@ -218,7 +218,7 @@ pub fn stream_info_ref_copy(sinfo: &StreamInfoRef) -> StreamInfoRef {
 /// If `open` is NULL.
 pub fn call_open(open: &OpenFn, s: &mut Stream) -> i32 {
     match open {
-        OpenFn::Null => panic!("call through a NULL open"),
+        OpenFn::Null => unreachable!("call through a NULL open"),
         OpenFn::NullOpenS => stream_null::open_s(s),
         OpenFn::CbOpenCb => stream_cb::open_cb(s),
     }
@@ -231,7 +231,7 @@ pub fn call_open(open: &OpenFn, s: &mut Stream) -> i32 {
 /// If `open2` is NULL.
 pub fn call_open2(open2: &Open2Fn, s: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     match open2 {
-        Open2Fn::Null => panic!("call through a NULL open2"),
+        Open2Fn::Null => unreachable!("call through a NULL open2"),
         Open2Fn::MemoryOpen2 => stream_memory::open2(s, args),
         Open2Fn::ConcatOpen2 => stream_concat::open2(s, args),
         Open2Fn::SliceOpen2 => stream_slice::open2(s, args),
@@ -246,7 +246,7 @@ pub fn call_open2(open2: &Open2Fn, s: &mut Stream, args: &mut StreamOpenArgs) ->
 #[must_use]
 pub fn call_get_protocols(get_protocols: &GetProtocolsFn) -> Option<Vec<Vec<u8>>> {
     match get_protocols {
-        GetProtocolsFn::Null => panic!("call through a NULL get_protocols"),
+        GetProtocolsFn::Null => unreachable!("call through a NULL get_protocols"),
     }
 }
 
@@ -257,7 +257,7 @@ pub fn call_get_protocols(get_protocols: &GetProtocolsFn) -> Option<Vec<Vec<u8>>
 /// If `fill_buffer` is NULL.
 pub fn call_fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
     match s.fill_buffer {
-        FillBufferFn::Null => panic!("call through a NULL fill_buffer"),
+        FillBufferFn::Null => unreachable!("call through a NULL fill_buffer"),
         FillBufferFn::BsFillBuffer => stream_bstr::bs_fill_buffer(s, buffer, max_len),
         FillBufferFn::CbFillBuffer => stream_cb::fill_buffer(s, buffer, max_len),
         FillBufferFn::ConcatFillBuffer => stream_concat::fill_buffer(s, buffer, max_len),
@@ -272,7 +272,7 @@ pub fn call_fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 
 /// If `write_buffer` is NULL.
 pub fn call_write_buffer(s: &mut Stream, _buffer: &[u8], _len: i32) -> i32 {
     match s.write_buffer {
-        WriteBufferFn::Null => panic!("call through a NULL write_buffer"),
+        WriteBufferFn::Null => unreachable!("call through a NULL write_buffer"),
     }
 }
 
@@ -283,7 +283,7 @@ pub fn call_write_buffer(s: &mut Stream, _buffer: &[u8], _len: i32) -> i32 {
 /// If `seek` is NULL.
 pub fn call_seek(s: &mut Stream, pos: i64) -> i32 {
     match s.seek {
-        SeekFn::Null => panic!("call through a NULL seek"),
+        SeekFn::Null => unreachable!("call through a NULL seek"),
         SeekFn::BsSeek => stream_bstr::bs_seek(s, pos),
         SeekFn::CbSeek => stream_cb::seek(s, pos),
         SeekFn::ConcatSeek => stream_concat::seek(s, pos),
@@ -298,7 +298,7 @@ pub fn call_seek(s: &mut Stream, pos: i64) -> i32 {
 /// If `get_size` is NULL.
 pub fn call_get_size(s: &mut Stream) -> i64 {
     match s.get_size {
-        GetSizeFn::Null => panic!("call through a NULL get_size"),
+        GetSizeFn::Null => unreachable!("call through a NULL get_size"),
         GetSizeFn::BsGetSize => stream_bstr::bs_get_size(s),
         GetSizeFn::CbGetSize => stream_cb::get_size(s),
         GetSizeFn::ConcatGetSize => stream_concat::get_size(s),
@@ -313,7 +313,7 @@ pub fn call_get_size(s: &mut Stream) -> i64 {
 /// If `control` is NULL.
 pub fn call_control(s: &mut Stream, _cmd: i32, _arg: &mut ControlArg) -> i32 {
     match s.control {
-        ControlFn::Null => panic!("call through a NULL control"),
+        ControlFn::Null => unreachable!("call through a NULL control"),
     }
 }
 
@@ -324,7 +324,7 @@ pub fn call_control(s: &mut Stream, _cmd: i32, _arg: &mut ControlArg) -> i32 {
 /// If `close` is NULL.
 pub fn call_close(s: &mut Stream) {
     match s.close {
-        CloseFn::Null => panic!("call through a NULL close"),
+        CloseFn::Null => unreachable!("call through a NULL close"),
         CloseFn::CbClose => stream_cb::s_close(s),
         CloseFn::ConcatClose => stream_concat::s_close(s),
         CloseFn::SliceClose => stream_slice::s_close(s),

@@ -13,8 +13,10 @@ use rmpv_misc::common::mp_round_next_power_of_2;
 use rmpv_misc::cprintf::CArg;
 use rmpv_misc::path_utils::mp_is_url;
 
+pub use crate::stream_h::*;
+
 use crate::backend::{
-    CloseFn, ControlArg, ControlFn, FillBufferFn, GetProtocolsFn, GetSizeFn, Open2Fn, Priv, SeekFn,
+    CloseFn, ControlArg, ControlFn, FillBufferFn, GetProtocolsFn, GetSizeFn, Open2Fn, SeekFn,
     SpecialArg, StreamInfo, StreamInfoRef, WriteBufferFn, call_close, call_control,
     call_fill_buffer, call_get_protocols, call_get_size, call_open, call_open2, call_seek,
     call_write_buffer, stream_info, stream_info_ref_copy,
@@ -26,189 +28,10 @@ use crate::msg::{
     mp_msg_set_max_level, mp_null_log,
 };
 
-/// `STREAM_BUFFER_SIZE`.
-pub const STREAM_BUFFER_SIZE: i32 = 2048;
-/// `STREAM_MAX_READ_SIZE`.
-pub const STREAM_MAX_READ_SIZE: i32 = i32::MAX - 1;
-
-/// `STREAM_READ`.
-pub const STREAM_READ: i32 = 0;
-/// `STREAM_WRITE`.
-pub const STREAM_WRITE: i32 = 1 << 0;
-/// `STREAM_SILENT`.
-pub const STREAM_SILENT: i32 = 1 << 1;
-/// `STREAM_ORIGIN_DIRECT`.
-pub const STREAM_ORIGIN_DIRECT: i32 = 1 << 2;
-/// `STREAM_ORIGIN_FS`.
-pub const STREAM_ORIGIN_FS: i32 = 2 << 2;
-/// `STREAM_ORIGIN_NET`.
-pub const STREAM_ORIGIN_NET: i32 = 3 << 2;
-/// `STREAM_ORIGIN_UNSAFE`.
-pub const STREAM_ORIGIN_UNSAFE: i32 = 4 << 2;
-/// `STREAM_ORIGIN_MASK`.
-pub const STREAM_ORIGIN_MASK: i32 = 7 << 2;
-/// `STREAM_LOCAL_FS_ONLY`.
-pub const STREAM_LOCAL_FS_ONLY: i32 = 1 << 5;
-/// `STREAM_LESS_NOISE`.
-pub const STREAM_LESS_NOISE: i32 = 1 << 6;
-/// `STREAM_ALLOW_PARTIAL_READ`.
-pub const STREAM_ALLOW_PARTIAL_READ: i32 = 1 << 7;
-/// `STREAM_READ_FILE_FLAGS_DEFAULT`.
-pub const STREAM_READ_FILE_FLAGS_DEFAULT: i32 =
-    STREAM_ORIGIN_DIRECT | STREAM_READ | STREAM_LOCAL_FS_ONLY | STREAM_LESS_NOISE;
-
-/// `STREAM_UNSAFE`.
-pub const STREAM_UNSAFE: i32 = -3;
-/// `STREAM_NO_MATCH`.
-pub const STREAM_NO_MATCH: i32 = -2;
-/// `STREAM_UNSUPPORTED`.
-pub const STREAM_UNSUPPORTED: i32 = -1;
-/// `STREAM_ERROR`.
-pub const STREAM_ERROR: i32 = 0;
-/// `STREAM_OK`.
-pub const STREAM_OK: i32 = 1;
-/// `STREAM_EOF`.
-pub const STREAM_EOF: i32 = -256;
-
-/// `STREAM_MIN_BUFFER_SIZE`.
-pub const STREAM_MIN_BUFFER_SIZE: i32 = STREAM_BUFFER_SIZE * 2;
-/// `STREAM_MAX_BUFFER_SIZE`.
-pub const STREAM_MAX_BUFFER_SIZE: i32 = 512 * 1024 * 1024;
-
-/// `struct stream_opts`, the option group `stream_conf`.
-#[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
-pub struct StreamOpts {
-    /// `--stream-buffer-size`.
-    pub buffer_size: i64,
-    /// `--load-unsafe-playlists`.
-    pub load_unsafe_playlists: bool,
-}
-
-/// The `defaults` of `stream_conf`.
-#[must_use]
-pub fn stream_opts_default() -> StreamOpts {
-    StreamOpts {
-        buffer_size: 128 * 1024,
-        load_unsafe_playlists: false,
-    }
-}
-
-/// `struct stream`.
-///
-/// A `char *` that may be NULL is an `Option`; `url` and `path` are set
-/// when the stream is created. The bit-fields are `bool`s. `buffer` is
-/// empty where the C pointer is NULL, and otherwise `buffer_mask + 1` bytes
-/// long.
-#[cfg_attr(not(aeneas), derive(Debug))]
-pub struct Stream {
-    /// `info`.
-    pub info: StreamInfoRef,
-
-    /// `fill_buffer`.
-    pub fill_buffer: FillBufferFn,
-    /// `write_buffer`.
-    pub write_buffer: WriteBufferFn,
-    /// `seek`.
-    pub seek: SeekFn,
-    /// `get_size`.
-    pub get_size: GetSizeFn,
-    /// `control`.
-    pub control: ControlFn,
-    /// `close`.
-    pub close: CloseFn,
-
-    /// `pos`.
-    pub pos: i64,
-    /// `eof`.
-    pub eof: i32,
-    /// `mode`.
-    pub mode: i32,
-    /// `stream_origin`.
-    pub stream_origin: i32,
-    /// `priv`.
-    pub priv_: Priv,
-    /// `url`.
-    pub url: Vec<u8>,
-    /// `path`.
-    pub path: Vec<u8>,
-    /// `effective_url`.
-    pub effective_url: Option<Vec<u8>>,
-    /// `mime_type`.
-    pub mime_type: Option<Vec<u8>>,
-    /// `server_filename`.
-    pub server_filename: Option<Vec<u8>>,
-    /// `demuxer`.
-    pub demuxer: Option<Vec<u8>>,
-    /// `lavf_type`.
-    pub lavf_type: Option<Vec<u8>>,
-    /// `streaming`.
-    pub streaming: bool,
-    /// `seekable`.
-    pub seekable: bool,
-    /// `fast_skip`.
-    pub fast_skip: bool,
-    /// `is_network`.
-    pub is_network: bool,
-    /// `is_local_fs`.
-    pub is_local_fs: bool,
-    /// `is_directory`.
-    pub is_directory: bool,
-    /// `is_regular`.
-    pub is_regular: bool,
-    /// `access_references`.
-    pub access_references: bool,
-    /// `allow_partial_read`.
-    pub allow_partial_read: bool,
-    /// `autoprobed`.
-    pub autoprobed: bool,
-    /// `log`.
-    pub log: MpLog,
-    /// `global`.
-    pub global: MpvGlobal,
-
-    /// `cancel`.
-    pub cancel: Cancel,
-
-    /// `total_unbuffered_read_bytes`.
-    pub total_unbuffered_read_bytes: u64,
-    /// `total_stream_seeks`.
-    pub total_stream_seeks: u64,
-
-    /// `requested_buffer_size`.
-    pub requested_buffer_size: i32,
-
-    /// `buf_start`.
-    pub buf_start: u32,
-    /// `buf_cur`.
-    pub buf_cur: u32,
-    /// `buf_end`.
-    pub buf_end: u32,
-
-    /// `buffer_mask`.
-    pub buffer_mask: u32,
-    /// `buffer`.
-    pub buffer: Vec<u8>,
-}
-
-/// `struct stream_open_args`.
-#[cfg_attr(not(aeneas), derive(Debug))]
-pub struct StreamOpenArgs {
-    /// `global`.
-    pub global: MpvGlobal,
-    /// `cancel`.
-    pub cancel: Cancel,
-    /// `url`: a C string.
-    pub url: Vec<u8>,
-    /// `flags`.
-    pub flags: i32,
-    /// `sinfo`: `None` for NULL.
-    pub sinfo: Option<StreamInfoRef>,
-    /// `special_arg`.
-    pub special_arg: SpecialArg,
-}
-
 /// `stream_list`, with the entries whose backend is ported, in the C's
-/// order. `stream_info_mpv`, `stream_info_avdevice`, `stream_info_mf`,
+/// order.
+///
+/// `stream_info_mpv`, `stream_info_avdevice`, `stream_info_mf`,
 /// `stream_info_edl`, `stream_info_file`, `stream_info_aes_ctr`,
 /// `stream_info_fd`, `stream_info_ffmpeg`, `stream_info_ffmpeg_unsafe` and
 /// `stream_info_env` are missing until their files are.
@@ -237,9 +60,10 @@ pub fn hex2dec(c: u8) -> i32 {
     -1
 }
 
-/// `mp_url_unescape_inplace`. `url` holds a C string; the result is the C
-/// string it holds afterwards, and bytes after its new end are unchanged.
-/// The terminator the C copies is written only if the slice has one.
+/// `mp_url_unescape_inplace`.
+///
+/// `url` holds a C string; the result is the C string it holds afterwards,
+/// and bytes after its new end are unchanged. The terminator the C copies is written only if the slice has one.
 pub fn mp_url_unescape_inplace(url: &mut [u8]) {
     let len = strlen(url) as i32;
     let mut i: i32 = 0;
@@ -254,13 +78,12 @@ pub fn mp_url_unescape_inplace(url: &mut [u8]) {
 
             if msd >= 0 && lsd >= 0 {
                 o = url_put(url, o, (16 * msd + lsd) as u8);
-                i += 3;
             } else {
                 o = url_put(url, o, cstr_at(url, i as usize));
                 o = url_put(url, o, cstr_at(url, (i + 1) as usize));
                 o = url_put(url, o, cstr_at(url, (i + 2) as usize));
-                i += 3;
             }
+            i += 3;
         }
     }
 }
@@ -535,7 +358,7 @@ fn clone_protocols(protocols: &Option<Vec<Vec<u8>>>) -> Option<Vec<Vec<u8>>> {
             let mut copy = Vec::new();
             let mut n = 0;
             while n < list.len() {
-                copy.push(list[n].to_vec());
+                copy.push(list[n].clone());
                 n += 1;
             }
             Some(copy)
@@ -588,48 +411,18 @@ fn instance_new(
     } else {
         mp_log_new(&global_log(&args.global), &sinfo.name)
     };
-    let mut s = Stream {
-        info: stream_info_ref_copy(sinfo_ref),
-        fill_buffer: FillBufferFn::Null,
-        write_buffer: WriteBufferFn::Null,
-        seek: SeekFn::Null,
-        get_size: GetSizeFn::Null,
-        control: ControlFn::Null,
-        close: CloseFn::Null,
-        pos: 0,
-        eof: 0,
-        mode: flags & (STREAM_READ | STREAM_WRITE),
-        stream_origin: 0,
-        priv_: Priv::Null,
-        url: url.to_vec(),
-        path: url[path..].to_vec(),
-        effective_url: None,
-        mime_type: None,
-        server_filename: None,
-        demuxer: None,
-        lavf_type: None,
-        streaming: false,
-        seekable: false,
-        fast_skip: false,
-        is_network: false,
-        is_local_fs: false,
-        is_directory: false,
-        is_regular: false,
-        access_references: false,
-        allow_partial_read: flags & STREAM_ALLOW_PARTIAL_READ != 0,
-        autoprobed: args.sinfo.is_none(),
+    let mut s = stream_zeroed(
+        stream_info_ref_copy(sinfo_ref),
+        url.to_vec(),
+        url[path..].to_vec(),
         log,
-        global: global_share(&args.global),
-        cancel: cancel_share(&args.cancel),
-        total_unbuffered_read_bytes: 0,
-        total_stream_seeks: 0,
-        requested_buffer_size: opts.buffer_size as i32,
-        buf_start: 0,
-        buf_cur: 0,
-        buf_end: 0,
-        buffer_mask: 0,
-        buffer: Vec::new(),
-    };
+        global_share(&args.global),
+        cancel_share(&args.cancel),
+    );
+    s.autoprobed = args.sinfo.is_none();
+    s.mode = flags & (STREAM_READ | STREAM_WRITE);
+    s.requested_buffer_size = opts.buffer_size as i32;
+    s.allow_partial_read = flags & STREAM_ALLOW_PARTIAL_READ != 0;
 
     if flags & STREAM_LESS_NOISE != 0 {
         mp_msg_set_max_level(&mut s.log, MSGL_WARN);
@@ -1286,22 +1079,13 @@ pub fn stream_read_complete(s: &mut Stream, max_size: i32) -> Option<Vec<u8>> {
         return None;
     }
 
-    let mut bufsize: i32;
-    let mut total_read: i32 = 0;
-    let padding: i32 = 1;
-    let mut buf: Vec<u8> = Vec::new();
     let size = stream_get_size(s) - stream_tell(s);
     if size > max_size as i64 && !s.allow_partial_read {
         return None;
     }
-    if size > 0 {
-        bufsize = (size + padding as i64) as i32;
-    } else {
-        bufsize = 1000;
-    }
-    if s.allow_partial_read && bufsize > max_size + padding {
-        bufsize = max_size + padding;
-    }
+    let mut bufsize = read_complete_bufsize(s, size, max_size);
+    let mut total_read: i32 = 0;
+    let mut buf: Vec<u8> = Vec::new();
     let mut done = false;
     let mut failed = false;
     while !done {
@@ -1317,12 +1101,7 @@ pub fn stream_read_complete(s: &mut Stream, max_size: i32) -> Option<Vec<u8>> {
             failed = true;
             done = true;
         } else {
-            let grown = bufsize + (bufsize >> 1);
-            bufsize = if grown > max_size + padding {
-                max_size + padding
-            } else {
-                grown
-            };
+            bufsize = min_int(bufsize + (bufsize >> 1), max_size + 1);
         }
     }
     if failed {
@@ -1330,6 +1109,27 @@ pub fn stream_read_complete(s: &mut Stream, max_size: i32) -> Option<Vec<u8>> {
     }
     buf.resize(total_read as usize, 0);
     Some(buf)
+}
+
+/// `MPMIN` of two `int`s.
+fn min_int(a: i32, b: i32) -> i32 {
+    if a > b { b } else { a }
+}
+
+/// The first `bufsize` of `stream_read_complete`: the size left with the
+/// padding byte, or 1000 if it is unknown, and at most `max_size` with the
+/// padding if a partial read is allowed.
+fn read_complete_bufsize(s: &Stream, size: i64, max_size: i32) -> i32 {
+    let padding: i32 = 1;
+    let bufsize = if size > 0 {
+        (size + padding as i64) as i32
+    } else {
+        1000
+    };
+    if s.allow_partial_read {
+        return min_int(bufsize, max_size + padding);
+    }
+    bufsize
 }
 
 /// `stream_read_file`.
@@ -1390,7 +1190,7 @@ fn proto_list_append(list: &mut Vec<Vec<u8>>, stream_info: &StreamInfo) {
             let mut j = 0;
             while j < protocols.len() {
                 if cstr_at(&protocols[j], 0) != 0 {
-                    list.push(protocols[j].to_vec());
+                    list.push(protocols[j].clone());
                 }
                 j += 1;
             }

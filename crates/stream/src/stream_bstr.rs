@@ -28,7 +28,7 @@ pub fn bs_fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
             buffer[..len as usize].copy_from_slice(&data[at..at + len as usize]);
             len
         }
-        _ => panic!("not a stream_bstr stream"),
+        _ => unreachable!("not a stream_bstr stream"),
     }
 }
 
@@ -45,7 +45,7 @@ pub fn bs_seek(_s: &mut Stream, _newpos: i64) -> i32 {
 pub fn bs_get_size(s: &mut Stream) -> i64 {
     match &s.priv_ {
         backend::Priv::Bstr(p) => p.data.len() as i64,
-        _ => panic!("not a stream_bstr stream"),
+        _ => unreachable!("not a stream_bstr stream"),
     }
 }
 

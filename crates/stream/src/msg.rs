@@ -91,7 +91,9 @@ pub fn mp_log_root() -> MpLog {
 }
 
 /// `mp_log_new`: a log named `name` that sends where `parent` sends. The
-/// talloc parent is dropped. A name that starts with `!` gives a log with
+/// talloc parent is dropped.
+///
+/// A name that starts with `!` gives a log with
 /// no prefix, one that starts with `/` does not inherit the parent's
 /// prefix; the verbose prefix inherits it in every case.
 #[must_use]

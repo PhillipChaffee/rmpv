@@ -45,46 +45,48 @@ struct CbState {
     counters: [i64; 7],
 }
 
-fn cb_read(state: &Mutex<CbState>, buf: &mut [u8]) -> i64 {
-    let mut st = state.lock().unwrap();
-    let k = st.counters[1];
-    st.counters[1] += 1;
-    let d = if st.script.reads.is_empty() {
-        i64::MAX
-    } else {
-        st.script.reads[(k % st.script.reads.len() as i64) as usize]
-    };
-    if d <= 0 {
-        return d;
+impl CbState {
+    /// `cb_read` of the shim.
+    fn read(&mut self, buf: &mut [u8]) -> i64 {
+        let k = self.counters[1];
+        self.counters[1] += 1;
+        let d = if self.script.reads.is_empty() {
+            i64::MAX
+        } else {
+            self.script.reads[(k % self.script.reads.len() as i64) as usize]
+        };
+        if d <= 0 {
+            return d;
+        }
+        let off = self.counters[0];
+        let left = (self.script.data.len() as i64 - off).max(0);
+        let n = (buf.len() as i64).min(d).min(left) as usize;
+        if n == 0 {
+            return 0;
+        }
+        buf[..n].copy_from_slice(&self.script.data[off as usize..off as usize + n]);
+        self.counters[0] += n as i64;
+        n as i64
     }
-    let off = st.counters[0];
-    let left = (st.script.data.len() as i64 - off).max(0);
-    let n = (buf.len() as i64).min(d).min(left) as usize;
-    if n == 0 {
-        return 0;
-    }
-    buf[..n].copy_from_slice(&st.script.data[off as usize..off as usize + n]);
-    st.counters[0] += n as i64;
-    n as i64
-}
 
-fn cb_seek(state: &Mutex<CbState>, offset: i64) -> i64 {
-    let mut st = state.lock().unwrap();
-    let k = st.counters[2];
-    st.counters[2] += 1;
-    let d = if st.script.seeks.is_empty() {
-        0
-    } else {
-        st.script.seeks[(k % st.script.seeks.len() as i64) as usize]
-    };
-    if d < 0 {
-        return d;
+    /// `cb_seek` of the shim.
+    fn seek(&mut self, offset: i64) -> i64 {
+        let k = self.counters[2];
+        self.counters[2] += 1;
+        let d = if self.script.seeks.is_empty() {
+            0
+        } else {
+            self.script.seeks[(k % self.script.seeks.len() as i64) as usize]
+        };
+        if d < 0 {
+            return d;
+        }
+        if offset < 0 {
+            return -1;
+        }
+        self.counters[0] = offset;
+        d
     }
-    if offset < 0 {
-        return -1;
-    }
-    st.counters[0] = offset;
-    d
 }
 
 fn cb_info(state: &Arc<Mutex<CbState>>) -> (i32, StreamCbInfo) {
@@ -96,7 +98,7 @@ fn cb_info(state: &Arc<Mutex<CbState>>) -> (i32, StreamCbInfo) {
     let mut info = info_zero();
     if fns & 1 != 0 {
         let s = Arc::clone(state);
-        info.read_fn = Some(Box::new(move |buf| cb_read(&s, buf)));
+        info.read_fn = Some(Box::new(move |buf| s.lock().unwrap().read(buf)));
     }
     if fns & 2 != 0 {
         let s = Arc::clone(state);
@@ -104,7 +106,7 @@ fn cb_info(state: &Arc<Mutex<CbState>>) -> (i32, StreamCbInfo) {
     }
     if fns & 4 != 0 {
         let s = Arc::clone(state);
-        info.seek_fn = Some(Box::new(move |offset| cb_seek(&s, offset)));
+        info.seek_fn = Some(Box::new(move |offset| s.lock().unwrap().seek(offset)));
     }
     if fns & 8 != 0 {
         let s = Arc::clone(state);
@@ -245,6 +247,11 @@ impl std::fmt::Debug for Env {
 impl Env {
     /// A core and a global with these options. Turns on the capture of the
     /// port's log messages on the calling thread.
+    ///
+    /// # Panics
+    ///
+    /// If the protocol cannot be registered; and the open function it
+    /// registers panics if no script was given with [`Env::next_cb`].
     #[must_use]
     pub fn new(
         buffer_size: i64,
@@ -293,6 +300,10 @@ impl Env {
     }
 
     /// Makes `cb` the script the next open of a `dtcb://` URL takes.
+    ///
+    /// # Panics
+    ///
+    /// If a callback panicked before.
     pub fn next_cb(&self, cb: &Cb) {
         c!(dt_env_next_cb(self.c, cb.c));
         *self.next.lock().unwrap() = Some(Arc::clone(&cb.r));
@@ -395,7 +406,7 @@ pub enum Special {
 
 /// The port's `StreamInfoRef` for a shim `sinfo` number.
 #[must_use]
-pub fn sinfo_ref(sinfo: i32) -> Option<StreamInfoRef> {
+pub const fn sinfo_ref(sinfo: i32) -> Option<StreamInfoRef> {
     match sinfo {
         0 => Some(StreamInfoRef::Memory),
         1 => Some(StreamInfoRef::Null),
@@ -412,13 +423,15 @@ pub fn r_cancel(cancel: Option<&CancelPair>) -> Cancel {
     cancel.map_or_else(cancel_null, |c| cancel_from(&c.r))
 }
 
-/// `stream_create_with_args` on both sides. `sinfo` is the shim's number,
-/// -1 for NULL. Returns the result both agree on, the streams if both made
+/// `stream_create_with_args` on both sides.
+///
+/// `sinfo` is the shim's number, -1 for NULL. Returns the result both agree on, the streams if both made
 /// one, and the sub-streams of a concatenation that was not created.
 ///
 /// # Panics
 ///
 /// If the two sides return different results.
+#[must_use]
 pub fn open(
     env: &Env,
     cancel: Option<&CancelPair>,
@@ -560,7 +573,11 @@ pub fn r_state(s: &Stream) -> StreamState {
 
 /// The scalar fields of a C stream.
 #[must_use]
-pub fn c_state(s: *mut c_void) -> StreamState {
+pub fn c_state(pair: &Pair) -> StreamState {
+    c_fields(pair.c)
+}
+
+fn c_fields(s: *mut c_void) -> StreamState {
     let mut st = StreamState::default();
     c!(dt_stream_get(s, &raw mut st));
     st
@@ -605,16 +622,21 @@ fn c_ring(s: *mut c_void) -> Vec<u8> {
     out
 }
 
-/// Fails unless the C stream and the ported one are in the same state:
-/// every scalar field, which pointers are set, the URL, the path, the name
+/// Fails unless the C stream and the ported one are in the same state.
+///
+/// That is: every scalar field, which pointers are set, the URL, the path, the name
 /// of the backend, the buffered bytes, the backend's private data, and the
 /// same of every stream inside a concatenation or a slice.
 ///
 /// # Panics
 ///
 /// If the two differ.
-pub fn assert_same(c: *mut c_void, r: &Stream, what: &str) {
-    assert_eq!(c_state(c), r_state(r), "{what}: state");
+pub fn assert_same(pair: &Pair, what: &str) {
+    same(pair.c, &pair.r, what);
+}
+
+fn same(c: *mut c_void, r: &Stream, what: &str) {
+    assert_eq!(c_fields(c), r_state(r), "{what}: state");
     assert_eq!(c_ring(c), r_ring(r), "{what}: buffered bytes");
     assert_eq!(copy_cstr(c!(dt_stream_str(c, 0))), r.url, "{what}: url");
     assert_eq!(copy_cstr(c!(dt_stream_str(c, 1))), r.path, "{what}: path");
@@ -633,7 +655,7 @@ pub fn assert_same(c: *mut c_void, r: &Stream, what: &str) {
                 "{what}: concat priv"
             );
             for (n, sub) in p.streams.iter().enumerate() {
-                assert_same(
+                same(
                     c!(dt_concat_sub(c, n as c_int)),
                     sub,
                     &format!("{what} sub {n}"),
@@ -649,7 +671,7 @@ pub fn assert_same(c: *mut c_void, r: &Stream, what: &str) {
                 "{what}: slice priv"
             );
             let inner = p.inner.as_ref().expect("an inner stream");
-            assert_same(c!(dt_slice_inner(c)), inner, &format!("{what} inner"));
+            same(c!(dt_slice_inner(c)), inner, &format!("{what} inner"));
         }
         _ => {}
     }

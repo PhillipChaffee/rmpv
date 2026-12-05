@@ -37,7 +37,7 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
         backend::Priv::Cb(p) => {
             client::read_fn(&mut p.info, &mut buffer[..max_len as usize]) as i32
         }
-        _ => panic!("not a stream_cb stream"),
+        _ => unreachable!("not a stream_cb stream"),
     }
 }
 
@@ -55,7 +55,7 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
                 0
             }
         }
-        _ => panic!("not a stream_cb stream"),
+        _ => unreachable!("not a stream_cb stream"),
     }
 }
 
@@ -75,7 +75,7 @@ pub fn get_size(s: &mut Stream) -> i64 {
             }
             -1
         }
-        _ => panic!("not a stream_cb stream"),
+        _ => unreachable!("not a stream_cb stream"),
     }
 }
 
@@ -87,7 +87,7 @@ pub fn get_size(s: &mut Stream) -> i64 {
 pub fn s_close(s: &mut Stream) {
     match &mut s.priv_ {
         backend::Priv::Cb(p) => client::close_fn(&mut p.info),
-        _ => panic!("not a stream_cb stream"),
+        _ => unreachable!("not a stream_cb stream"),
     }
 }
 

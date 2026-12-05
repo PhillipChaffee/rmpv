@@ -27,7 +27,7 @@ use rmpv_misc as _;
 use rmpv_misc_difftest::input::Rng;
 
 /// Runs `case` on `count` inputs drawn from a generator seeded with `seed`.
-pub fn run(name: &str, seed: u64, count: usize, mut case: impl FnMut(&mut Rng)) {
+pub(crate) fn run(name: &str, seed: u64, count: usize, mut case: impl FnMut(&mut Rng)) {
     let mut rng = Rng(seed);
     for _ in 0..count {
         case(&mut rng);

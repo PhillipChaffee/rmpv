@@ -115,7 +115,7 @@ pub fn cancel_fn(info: &StreamCbInfo) -> Option<CancelFn> {
 pub fn read_fn(info: &mut StreamCbInfo, buf: &mut [u8]) -> i64 {
     match info.read_fn.as_mut() {
         Some(f) => f(buf),
-        None => panic!("read_fn is NULL"),
+        None => unreachable!("read_fn is NULL"),
     }
 }
 
@@ -127,7 +127,7 @@ pub fn read_fn(info: &mut StreamCbInfo, buf: &mut [u8]) -> i64 {
 pub fn seek_fn(info: &mut StreamCbInfo, offset: i64) -> i64 {
     match info.seek_fn.as_mut() {
         Some(f) => f(offset),
-        None => panic!("seek_fn is NULL"),
+        None => unreachable!("seek_fn is NULL"),
     }
 }
 
@@ -139,7 +139,7 @@ pub fn seek_fn(info: &mut StreamCbInfo, offset: i64) -> i64 {
 pub fn size_fn(info: &mut StreamCbInfo) -> i64 {
     match info.size_fn.as_mut() {
         Some(f) => f(),
-        None => panic!("size_fn is NULL"),
+        None => unreachable!("size_fn is NULL"),
     }
 }
 
@@ -151,7 +151,7 @@ pub fn size_fn(info: &mut StreamCbInfo) -> i64 {
 pub fn close_fn(info: &mut StreamCbInfo) {
     match info.close_fn.as_mut() {
         Some(f) => f(),
-        None => panic!("close_fn is NULL"),
+        None => unreachable!("close_fn is NULL"),
     }
 }
 

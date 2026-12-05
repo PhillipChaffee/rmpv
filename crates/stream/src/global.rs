@@ -1,6 +1,7 @@
-//! Stand-in for `struct mpv_global` (`common/global.h`) as `stream/` uses it:
-//! the root log, the two option groups a stream reads when it is created,
-//! and the protocols registered with `mpv_stream_cb_add_ro`.
+//! Stand-in for `struct mpv_global` (`common/global.h`) as `stream/` uses it.
+//!
+//! It holds the root log, the two option groups a stream reads when it is
+//! created, and the protocols registered with `mpv_stream_cb_add_ro`.
 //!
 //! A stream keeps a pointer to the global, so the handle is shared with
 //! `Arc`, and the protocol list is behind a lock as in `player/client.c`.
@@ -89,7 +90,9 @@ pub fn get_access_references(g: &MpvGlobal) -> bool {
 }
 
 /// What `mpv_stream_cb_add_ro` does to the list: registers `open_fn` for
-/// `protocol`. The C also refuses a built-in protocol name. Returns
+/// `protocol`.
+///
+/// The C also refuses a built-in protocol name. Returns
 /// false, as the C returns `MPV_ERROR_INVALID_PARAMETER`, if the protocol
 /// is already registered.
 #[cfg(not(aeneas))]

@@ -29,7 +29,7 @@ pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     let mut data = match &args.special_arg {
         SpecialArg::Null => bstrdup(data),
         SpecialArg::Bstr(arg) => bstrdup(arg),
-        SpecialArg::Concat(_) => panic!("special_arg is not a bstr"),
+        SpecialArg::Concat(_) => unreachable!("special_arg is not a bstr"),
     };
 
     if use_hex {
@@ -85,6 +85,6 @@ pub fn stream_memory_open(g: &MpvGlobal, data: &[u8], len: i32) -> Stream {
     let (_, s) = stream_create_with_args(&mut sargs);
     match s {
         Some(s) => s,
-        None => panic!("out of memory"),
+        None => unreachable!("out of memory"),
     }
 }

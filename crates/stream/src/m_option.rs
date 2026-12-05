@@ -14,22 +14,30 @@ pub const M_OPT_INVALID: i32 = -3;
 /// `M_OPT_OUT_OF_RANGE`.
 pub const M_OPT_OUT_OF_RANGE: i32 = -4;
 
+/// Whether the suffix `r` is `long` or `short`, in any case.
+fn is_unit(r: &[u8], long: &[u8], short: &[u8]) -> bool {
+    bstrcasecmp0(r, long) == 0 || bstrcasecmp0(r, short) == 0
+}
+
 /// The factor `parse_byte_size` gives the suffix `r`, or 0 for a suffix it
 /// does not know.
 fn byte_size_unit(r: &[u8]) -> i64 {
     if bstrcasecmp0(r, b"b") == 0 {
-        1
-    } else if bstrcasecmp0(r, b"kib") == 0 || bstrcasecmp0(r, b"k") == 0 {
-        1024
-    } else if bstrcasecmp0(r, b"mib") == 0 || bstrcasecmp0(r, b"m") == 0 {
-        1024 * 1024
-    } else if bstrcasecmp0(r, b"gib") == 0 || bstrcasecmp0(r, b"g") == 0 {
-        1024 * 1024 * 1024
-    } else if bstrcasecmp0(r, b"tib") == 0 || bstrcasecmp0(r, b"t") == 0 {
-        1024 * 1024 * 1024 * 1024
-    } else {
-        0
+        return 1;
     }
+    if is_unit(r, b"kib", b"k") {
+        return 1024;
+    }
+    if is_unit(r, b"mib", b"m") {
+        return 1024 * 1024;
+    }
+    if is_unit(r, b"gib", b"g") {
+        return 1024 * 1024 * 1024;
+    }
+    if is_unit(r, b"tib", b"t") {
+        return 1024 * 1024 * 1024 * 1024;
+    }
+    0
 }
 
 /// `parse_byte_size` for an option without `min` and `max`. Returns the C

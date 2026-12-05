@@ -11,7 +11,6 @@ use std::ptr::null_mut;
 use rmpv_misc_difftest::input::{Rng, bytes};
 use rmpv_misc_difftest::{copy_out, take_malloced};
 use rmpv_stream::backend::{self, ControlArg};
-use rmpv_stream::cancel::cancel_null;
 use rmpv_stream::stream::{
     self, STREAM_ALLOW_PARTIAL_READ, STREAM_LESS_NOISE, STREAM_ORIGIN_DIRECT, STREAM_SILENT,
 };
@@ -27,18 +26,18 @@ use rmpv_stream_difftest::harness::{
 use crate::run;
 
 /// Both sides of one test case.
-pub struct World {
+pub(crate) struct World {
     /// The core and the global.
-    pub env: Env,
+    pub(crate) env: Env,
     /// The cancel object the streams may be opened with.
-    pub cancel: CancelPair,
+    pub(crate) cancel: CancelPair,
     /// The scripted streams opened so far.
-    pub cbs: Vec<Cb>,
+    pub(crate) cbs: Vec<Cb>,
 }
 
 impl World {
     /// A world with the smallest stream buffer mpv allows.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             env: Env::new(4096, false, true, true),
             cancel: CancelPair::new(),
@@ -47,7 +46,7 @@ impl World {
     }
 
     /// Fails unless the callbacks and the logs agree.
-    pub fn assert_same(&self, what: &str) {
+    pub(crate) fn assert_same(&self, what: &str) {
         for (n, cb) in self.cbs.iter().enumerate() {
             cb.assert_same(&format!("{what}: dtcb stream {n}"));
         }
@@ -57,7 +56,7 @@ impl World {
 
 /// A size around the limits of the buffering code: the buffer is 4096
 /// bytes, and reads above half of it bypass it.
-pub fn size(rng: &mut Rng) -> i32 {
+pub(crate) const fn size(rng: &mut Rng) -> i32 {
     (match rng.below(12) {
         0 => 0,
         1 => 1,
@@ -88,7 +87,9 @@ fn data(rng: &mut Rng, max_len: usize) -> Vec<u8> {
     };
     let mut state = rng.next_u64();
     out.extend((0..len).map(|_| {
-        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
         (state >> 56) as u8
     }));
     out
@@ -99,14 +100,14 @@ fn data(rng: &mut Rng, max_len: usize) -> Vec<u8> {
 /// bytes that are not UTF-8; the port's stand-in for it does not. Bytes of
 /// every value reach the streams through `hex://`, `stream_memory_open`
 /// and the callbacks instead.
-pub fn printable(rng: &mut Rng, max_len: usize) -> Vec<u8> {
+pub(crate) fn printable(rng: &mut Rng, max_len: usize) -> Vec<u8> {
     (0..rng.below(max_len + 1))
         .map(|_| b' ' + rng.below(95) as u8)
         .collect()
 }
 
 /// A script for a `dtcb://` stream that opens.
-pub fn script(rng: &mut Rng) -> CbScript {
+pub(crate) fn script(rng: &mut Rng) -> CbScript {
     let reads = (0..rng.below(5))
         .map(|_| match rng.below(10) {
             0 => 0,
@@ -177,29 +178,32 @@ fn url(rng: &mut Rng, w: &mut World, seekable: bool, depth: usize) -> Vec<u8> {
             out.extend_from_slice(&printable(rng, 4));
             out
         }
-        _ => {
-            let inner = url(rng, w, true, depth - 1);
-            let start = match rng.below(4) {
-                0 => 0,
-                1 => rng.below(8),
-                _ => rng.below(5000),
-            };
-            let mut out = format!("slice://{start}").into_bytes();
-            match rng.below(4) {
-                0 => {}
-                1 => out.extend_from_slice(format!("-{}", start + rng.below(6000)).as_bytes()),
-                2 => out.extend_from_slice(format!("-+{}", rng.below(6000)).as_bytes()),
-                _ => out.extend_from_slice(format!("-{}", start + rng.below(30_000)).as_bytes()),
-            }
-            out.push(b'@');
-            out.extend_from_slice(&inner);
-            out
-        }
+        _ => slice_url(rng, w, depth),
     }
 }
 
+/// A `slice://` URL around a URL that opens and can seek.
+fn slice_url(rng: &mut Rng, w: &mut World, depth: usize) -> Vec<u8> {
+    let inner = url(rng, w, true, depth - 1);
+    let start = match rng.below(4) {
+        0 => 0,
+        1 => rng.below(8),
+        _ => rng.below(5000),
+    };
+    let mut out = format!("slice://{start}").into_bytes();
+    match rng.below(4) {
+        0 => {}
+        1 => out.extend_from_slice(format!("-{}", start + rng.below(6000)).as_bytes()),
+        2 => out.extend_from_slice(format!("-+{}", rng.below(6000)).as_bytes()),
+        _ => out.extend_from_slice(format!("-{}", start + rng.below(30_000)).as_bytes()),
+    }
+    out.push(b'@');
+    out.extend_from_slice(&inner);
+    out
+}
+
 /// The flags of an open that reads.
-fn read_flags(rng: &mut Rng) -> i32 {
+const fn read_flags(rng: &mut Rng) -> i32 {
     let mut flags = STREAM_ORIGIN_DIRECT;
     if rng.chance(4) {
         flags |= STREAM_SILENT;
@@ -214,7 +218,7 @@ fn read_flags(rng: &mut Rng) -> i32 {
 }
 
 /// `stream_memory_open` on both sides.
-pub fn memory_open(env: &Env, bytes: &[u8]) -> Pair {
+pub(crate) fn memory_open(env: &Env, bytes: &[u8]) -> Pair {
     let c = c!(stream_memory_open(
         env.global(),
         bytes.as_ptr().cast_mut().cast(),
@@ -226,7 +230,7 @@ pub fn memory_open(env: &Env, bytes: &[u8]) -> Pair {
 
 /// `stream_concat_open` on both sides: the stream if both made one, and
 /// otherwise the sub-streams, which stay with the caller.
-pub fn concat_open(
+pub(crate) fn concat_open(
     env: &Env,
     cancel: Option<&CancelPair>,
     subs: Vec<Pair>,
@@ -255,33 +259,28 @@ pub fn concat_open(
 }
 
 /// A stream of a random backend that opened on both sides.
-pub fn any_stream(rng: &mut Rng, w: &mut World, depth: usize) -> Pair {
+pub(crate) fn any_stream(rng: &mut Rng, w: &mut World, depth: usize) -> Pair {
     let cancel = rng.chance(2);
     match rng.below(if depth == 0 { 8 } else { 11 }) {
         0 => {
-            let (_, pair, _) =
-                open(&w.env, None, b"null://", read_flags(rng), -1, Special::None);
+            let (_, pair, _) = open(&w.env, None, b"null://", read_flags(rng), -1, Special::None);
             pair.expect("null:// opens")
         }
         1 | 2 => {
-            let bytes = if rng.chance(3) { bytes(rng, 16) } else { data(rng, 20_000) };
+            let bytes = if rng.chance(3) {
+                bytes(rng, 16)
+            } else {
+                data(rng, 20_000)
+            };
             memory_open(&w.env, &bytes)
         }
         8..=10 => {
-            let subs: Vec<Pair> = (0..1 + rng.below(4))
+            let subs: Vec<Pair> = (0..=rng.below(4))
                 .map(|_| any_stream(rng, w, depth - 1))
                 .collect();
             let cancel = cancel.then_some(&w.cancel);
-            match concat_open(&w.env, cancel, subs) {
-                Ok(pair) => pair,
-                Err(subs) => {
-                    // A sub-stream without a size: use the first alone.
-                    let mut subs = subs.into_iter();
-                    let first = subs.next().expect("at least one sub-stream");
-                    subs.for_each(close);
-                    first
-                }
-            }
+            concat_open(&w.env, cancel, subs)
+                .expect("a concatenation of streams that are not directories opens")
         }
         _ => {
             let url = url(rng, w, false, 2);
@@ -338,7 +337,7 @@ fn op_read(rng: &mut Rng, p: &mut Pair) -> String {
         ),
         _ => {
             // Any position: inside the buffered range, at its ends, outside.
-            let st = c_state(p.c);
+            let st = c_state(p);
             let pos = match rng.below(4) {
                 0 => rng.int(),
                 1 => st.buf_cur as i32,
@@ -377,7 +376,11 @@ fn op_seek(rng: &mut Rng, p: &mut Pair) -> String {
             stream::stream_seek_unbuffered(&mut p.r, pos),
         ),
         _ => {
-            let len = if rng.chance(4) { pos } else { i64::from(size(rng)) };
+            let len = if rng.chance(4) {
+                pos
+            } else {
+                i64::from(size(rng))
+            };
             let what = format!("stream_skip_read({len})");
             assert_eq!(
                 c!(dt_stream_skip_read(p.c, len)),
@@ -397,7 +400,11 @@ fn op_buffer(rng: &mut Rng, p: &mut Pair) -> String {
         0 => {
             let n = size(rng);
             let what = format!("stream_peek({n})");
-            assert_eq!(c!(stream_peek(p.c, n)), stream::stream_peek(&mut p.r, n), "{what}");
+            assert_eq!(
+                c!(stream_peek(p.c, n)),
+                stream::stream_peek(&mut p.r, n),
+                "{what}"
+            );
             what
         }
         1 => {
@@ -423,7 +430,7 @@ fn op_buffer(rng: &mut Rng, p: &mut Pair) -> String {
         4 => {
             // The C asserts that `keep` covers the bytes ahead, and that it
             // is at most `new`; a `keep` up to all buffered bytes is safe.
-            let st = c_state(p.c);
+            let st = c_state(p);
             let ahead = (st.buf_end - st.buf_cur) as usize;
             let back = (st.buf_cur - st.buf_start) as usize;
             let keep = (ahead + rng.below(back + 1)) as i32;
@@ -457,7 +464,7 @@ fn op_buffer(rng: &mut Rng, p: &mut Pair) -> String {
 
 /// Calls that go straight to the backend, as code outside `stream.c` may.
 fn op_backend(rng: &mut Rng, p: &mut Pair) -> String {
-    let has = c_state(p.c).has;
+    let has = c_state(p).has;
     match rng.below(3) {
         0 if has & 1 != 0 => {
             let n = 1 + size(rng);
@@ -496,7 +503,11 @@ fn op_backend(rng: &mut Rng, p: &mut Pair) -> String {
 fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
     match rng.below(6) {
         0 => {
-            assert_eq!(c!(dt_stream_tell(p.c)), stream::stream_tell(&p.r), "stream_tell");
+            assert_eq!(
+                c!(dt_stream_tell(p.c)),
+                stream::stream_tell(&p.r),
+                "stream_tell"
+            );
             assert_eq!(
                 c!(stream_get_size(p.c)),
                 stream::stream_get_size(&mut p.r),
@@ -541,10 +552,18 @@ fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
             let c_out = (len >= 0).then(|| {
                 let bytes = copy_out(out, len as usize);
                 // The C pads the data with a NUL byte.
-                assert_eq!(take_malloced(out, len as usize + 1)[len as usize], 0, "{what}");
+                assert_eq!(
+                    take_malloced(out, len as usize + 1)[len as usize],
+                    0,
+                    "{what}"
+                );
                 bytes
             });
-            assert_eq!(c_out, stream::stream_read_complete(&mut p.r, max_size), "{what}");
+            assert_eq!(
+                c_out,
+                stream::stream_read_complete(&mut p.r, max_size),
+                "{what}"
+            );
             what
         }
         _ => poke(rng, p),
@@ -555,28 +574,27 @@ fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
 /// the stream valid: `seekable` only to false or back to what the backend
 /// set, and a buffer size of at least one byte.
 fn poke(rng: &mut Rng, p: &mut Pair) -> String {
-    let mut st: StreamState = c_state(p.c);
-    let what;
-    match rng.below(6) {
+    let mut st: StreamState = c_state(p);
+    let what = match rng.below(6) {
         0 => {
             st.flags ^= 1 << 2;
-            what = "fast_skip";
+            "fast_skip"
         }
         1 => {
             st.flags ^= 1 << 8;
-            what = "allow_partial_read";
+            "allow_partial_read"
         }
         2 if rng.chance(3) => {
             st.flags ^= 1 << 5;
-            what = "is_directory";
+            "is_directory"
         }
         3 => {
             st.eof ^= 1;
-            what = "eof";
+            "eof"
         }
         4 => {
             st.requested_buffer_size = rng.pick(&[1, 100, 4096, 4096, 8192, 65_536]);
-            what = "requested_buffer_size";
+            "requested_buffer_size"
         }
         _ => {
             if st.flags & 2 != 0 {
@@ -584,9 +602,9 @@ fn poke(rng: &mut Rng, p: &mut Pair) -> String {
             } else if st.has & 4 != 0 {
                 st.flags |= 2;
             }
-            what = "seekable";
+            "seekable"
         }
-    }
+    };
     set_state(p, &st);
     format!("set {what}")
 }
@@ -616,18 +634,17 @@ fn sequence(rng: &mut Rng, w: &mut World, depth: usize, calls: usize) {
     let mut p = any_stream(rng, w, depth);
     let mut trail = Vec::new();
     w.assert_same("open");
-    assert_same(p.c, &p.r, "open");
+    assert_same(&p, "open");
     for _ in 0..calls {
         let what = op(rng, w, &mut p);
         trail.push(what);
         let shown = || format!("after {:?}", &trail[trail.len().saturating_sub(12)..]);
-        assert_same(p.c, &p.r, &shown());
+        assert_same(&p, &shown());
         w.assert_same(&shown());
     }
     close(p);
     w.assert_same("free_stream");
     w.cbs.clear();
-    let _ = cancel_null();
 }
 
 #[test]

@@ -161,7 +161,7 @@ fn match_proto_c() {
     });
 }
 
-fn origin(rng: &mut Rng) -> c_int {
+const fn origin(rng: &mut Rng) -> c_int {
     match rng.below(6) {
         0 => STREAM_ORIGIN_DIRECT,
         1 => STREAM_ORIGIN_FS,

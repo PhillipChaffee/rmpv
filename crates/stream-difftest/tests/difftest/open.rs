@@ -11,8 +11,8 @@ use rmpv_misc_difftest::{copy_out, take_malloced};
 use rmpv_stream::global::global_log;
 use rmpv_stream::m_option::parse_byte_size;
 use rmpv_stream::stream::{
-    self, STREAM_ALLOW_PARTIAL_READ, STREAM_LESS_NOISE, STREAM_LOCAL_FS_ONLY,
-    STREAM_ORIGIN_DIRECT, STREAM_ORIGIN_UNSAFE, STREAM_SILENT, STREAM_WRITE,
+    self, STREAM_ALLOW_PARTIAL_READ, STREAM_LESS_NOISE, STREAM_LOCAL_FS_ONLY, STREAM_ORIGIN_DIRECT,
+    STREAM_ORIGIN_UNSAFE, STREAM_SILENT, STREAM_WRITE,
 };
 use rmpv_stream_difftest::c;
 use rmpv_stream_difftest::harness::{
@@ -63,7 +63,10 @@ fn range_text(rng: &mut Rng) -> Vec<u8> {
     fn number(rng: &mut Rng) -> Vec<u8> {
         let mut out: Vec<u8> = match rng.below(8) {
             0 => Vec::new(),
-            1 => integer_text(rng).into_iter().filter(|b| (0x20..0x7f).contains(b)).collect(),
+            1 => integer_text(rng)
+                .into_iter()
+                .filter(|b| (0x20..0x7f).contains(b))
+                .collect(),
             2 => rng
                 .pick(&[
                     &b"9223372036854775807"[..],
@@ -80,8 +83,21 @@ fn range_text(rng: &mut Rng) -> Vec<u8> {
         };
         if rng.chance(3) {
             out.extend_from_slice(rng.pick(&[
-                &b"b"[..], b"B", b"k", b"KiB", b"kib", b"m", b"MIB", b"g", b"gib", b"t", b"TiB",
-                b"q", b"kb", b" ", b"ki",
+                &b"b"[..],
+                b"B",
+                b"k",
+                b"KiB",
+                b"kib",
+                b"m",
+                b"MIB",
+                b"g",
+                b"gib",
+                b"t",
+                b"TiB",
+                b"q",
+                b"kb",
+                b" ",
+                b"ki",
             ]));
         }
         out
@@ -165,12 +181,12 @@ fn sub_streams(rng: &mut Rng, w: &mut World) -> Vec<Pair> {
                 memory_open(&w.env, &bytes(rng, 40))
             };
             if rng.chance(12) {
-                let mut st = c_state(p.c);
+                let mut st = c_state(&p);
                 st.flags |= 1 << 5;
                 set_state(&mut p, &st);
             }
             if rng.chance(3) {
-                let mut st = c_state(p.c);
+                let mut st = c_state(&p);
                 st.stream_origin = rng.pick(&[0, 1, 2, 3, 4]) << 2;
                 set_state(&mut p, &st);
             }
@@ -183,8 +199,8 @@ fn sub_streams(rng: &mut Rng, w: &mut World) -> Vec<Pair> {
 fn exercise(rng: &mut Rng, w: &World, p: Option<Pair>, rest: Vec<Pair>, what: &str) {
     w.assert_same(what);
     if let Some(mut p) = p {
-        assert_same(p.c, &p.r, what);
-        if c_state(p.c).mode == 0 {
+        assert_same(&p, what);
+        if c_state(&p).mode == 0 {
             let n = size(rng);
             let (mut cb, mut rb) = (vec![0_u8; n as usize], vec![0_u8; n as usize]);
             assert_eq!(
@@ -198,7 +214,7 @@ fn exercise(rng: &mut Rng, w: &World, p: Option<Pair>, rest: Vec<Pair>, what: &s
                 stream::stream_get_size(&mut p.r),
                 "{what}: stream_get_size"
             );
-            assert_same(p.c, &p.r, &format!("{what}, read {n}"));
+            assert_same(&p, &format!("{what}, read {n}"));
         }
         close(p);
     }
@@ -222,7 +238,9 @@ fn stream_create_instance_c() {
             0 if rng.chance(2) => Special::Bstr(if rng.chance(2) {
                 bytes(rng, 40)
             } else {
-                (0..rng.below(20)).map(|_| rng.pick(b"0123456789abcdefABCDEFg ")).collect()
+                (0..rng.below(20))
+                    .map(|_| rng.pick(b"0123456789abcdefABCDEFg "))
+                    .collect()
             }),
             4 if !rng.chance(8) => Special::Concat(sub_streams(rng, w)),
             _ => Special::None,
@@ -448,26 +466,36 @@ fn stream_read_file_c() {
     let w = World::new();
     run("stream_read_file", 0x5306, 2000, |rng| {
         let mut url = rng
-            .pick(&[&b"memory://"[..], b"hex://", b"null://", b"slice://0@memory://"])
+            .pick(&[
+                &b"memory://"[..],
+                b"hex://",
+                b"null://",
+                b"slice://0@memory://",
+            ])
             .to_vec();
         url.extend_from_slice(&printable(rng, 8));
         let c_url = cstring(&url);
         let mut out: *mut u8 = null_mut();
-        let len = c!(dt_stream_read_file(c_url.as_ptr().cast(), w.env.global(), 1000, &raw mut out));
+        let len = c!(dt_stream_read_file(
+            c_url.as_ptr().cast(),
+            w.env.global(),
+            1000,
+            &raw mut out
+        ));
         assert_eq!(
             read_result(len, out),
             stream::stream_read_file(&url, &w.env.r, 1000),
             "stream_read_file({:?})",
             String::from_utf8_lossy(&url)
         );
-        let c = c!(open_output_stream(c_url.as_ptr().cast(), w.env.global()));
-        let r = stream::open_output_stream(&url, &w.env.r);
-        assert_eq!(c.is_null(), r.is_none(), "open_output_stream");
+        let c_out = c!(open_output_stream(c_url.as_ptr().cast(), w.env.global()));
+        let r_out = stream::open_output_stream(&url, &w.env.r);
+        assert_eq!(c_out.is_null(), r_out.is_none(), "open_output_stream");
         w.env.drain_logs();
         // null:// can be written to.
-        if let Some(r) = r {
-            let mut p = Pair { c, r };
-            assert_same(p.c, &p.r, "open_output_stream");
+        if let Some(r) = r_out {
+            let mut p = Pair { c: c_out, r };
+            assert_same(&p, "open_output_stream");
             let n = size(rng);
             let (mut cb, rb) = (vec![1_u8; n as usize], vec![1_u8; n as usize]);
             assert_eq!(
@@ -481,7 +509,7 @@ fn stream_read_file_c() {
                 stream::stream_seek(&mut p.r, pos),
                 "stream_seek({pos}) on a stream to write to"
             );
-            assert_same(p.c, &p.r, "open_output_stream, written");
+            assert_same(&p, "open_output_stream, written");
             close(p);
             w.assert_same("open_output_stream, closed");
         }
@@ -507,8 +535,16 @@ fn parse_byte_size_c() {
             &raw mut c_dst
         ));
         let what = format!("parse_byte_size({:?})", String::from_utf8_lossy(&param));
-        assert_eq!((c_ret, c_dst), parse_byte_size(&log, b"size", &param, before), "{what}");
-        assert_eq!(texts(&w.env.c_logs()), texts(&Env::r_logs()), "{what}: messages");
+        assert_eq!(
+            (c_ret, c_dst),
+            parse_byte_size(&log, b"size", &param, before),
+            "{what}"
+        );
+        assert_eq!(
+            texts(&w.env.c_logs()),
+            texts(&Env::r_logs()),
+            "{what}: messages"
+        );
     });
 }
 
@@ -540,7 +576,10 @@ fn stream_print_proto_list_c() {
         .cloned()
         .collect();
     assert_eq!(expected.pop().map(|l| l.1), Some(total(c_lines.len() - 4)));
-    assert_eq!(r_lines.last().map(|l| l.1.clone()), Some(total(r_lines.len() - 4)));
+    assert_eq!(
+        r_lines.last().map(|l| l.1.clone()),
+        Some(total(r_lines.len() - 4))
+    );
     assert_eq!(expected[..], r_lines[..r_lines.len() - 1]);
     println!("difftest stream_print_proto_list: 1 input agrees");
 }
