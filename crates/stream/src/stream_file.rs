@@ -1,10 +1,10 @@
 //! Port of `stream/stream_file.c` as the pinned build compiles it: for
 //! Linux, with `fstatfs`.
 //!
-//! The system calls are in [`crate::os`], on the descriptor numbers the C
-//! uses. What the C does around them is here: which flags a file is opened
-//! with, `fd://` and `appending://`, the retries of a read at the end of a
-//! file that grows, and what the kind of the file decides.
+//! The system calls are methods of [`crate::host::Host`], on the descriptor
+//! numbers the C uses. What the C does around them is here: which flags a
+//! file is opened with, `fd://` and `appending://`, the retries of a read
+//! at the end of a file that grows, and what the kind of the file decides.
 
 use rmpv_misc::bstr::{bstr_startswith0, bstr0, bstrcasecmp0, bstrto0};
 use rmpv_misc::clib::{cstr_at, strcmp, strncmp, strtoll};
