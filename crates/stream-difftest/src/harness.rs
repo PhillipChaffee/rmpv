@@ -1,0 +1,642 @@
+//! Both sides of a test at once: an mpv core and the port's `MpvGlobal`, a
+//! scripted `stream_cb` client, and a C stream paired with a ported one.
+
+use std::ffi::{c_char, c_int, c_void};
+use std::ptr::null_mut;
+use std::sync::{Arc, Mutex};
+
+use rmpv_misc::thread_tools::{self, MpCancel};
+use rmpv_misc_difftest::input::cstring;
+use rmpv_misc_difftest::{copy_cstr, copy_out};
+use rmpv_stream::backend::{self, SpecialArg, StreamInfoRef};
+use rmpv_stream::cancel::{Cancel, cancel_from, cancel_is_null, cancel_null};
+use rmpv_stream::client::{OpenRoFn, StreamCbInfo, info_zero};
+use rmpv_stream::global::{MpvGlobal, mpv_global_new, streamcb_register};
+use rmpv_stream::msg;
+use rmpv_stream::stream::{Stream, StreamOpenArgs, StreamOpts, stream_create_with_args};
+
+use crate::c;
+use crate::ffi::StreamState;
+
+/// What the callbacks of one scripted `stream_cb` stream do. The C side is
+/// `struct dt_cb` of `shim/stream_shim.c`, which documents the fields.
+#[derive(Debug, Clone)]
+pub struct CbScript {
+    /// The bytes of the stream.
+    pub data: Vec<u8>,
+    /// What each call of `read_fn` does, in turn.
+    pub reads: Vec<i64>,
+    /// What each call of `seek_fn` does, in turn.
+    pub seeks: Vec<i64>,
+    /// The result of the open function.
+    pub open_ret: i32,
+    /// Which callbacks are set: `read_fn`, `close_fn`, `seek_fn`, `size_fn`,
+    /// `cancel_fn` from bit 0.
+    pub fns: i32,
+    /// The result of `size_fn`.
+    pub size_ret: i64,
+}
+
+/// The port's side of a scripted stream: the script, the offset and the
+/// call counters, in the order of `dt_cb_counters`.
+#[derive(Debug)]
+struct CbState {
+    script: CbScript,
+    counters: [i64; 7],
+}
+
+fn cb_read(state: &Mutex<CbState>, buf: &mut [u8]) -> i64 {
+    let mut st = state.lock().unwrap();
+    let k = st.counters[1];
+    st.counters[1] += 1;
+    let d = if st.script.reads.is_empty() {
+        i64::MAX
+    } else {
+        st.script.reads[(k % st.script.reads.len() as i64) as usize]
+    };
+    if d <= 0 {
+        return d;
+    }
+    let off = st.counters[0];
+    let left = (st.script.data.len() as i64 - off).max(0);
+    let n = (buf.len() as i64).min(d).min(left) as usize;
+    buf[..n].copy_from_slice(&st.script.data[off as usize..off as usize + n]);
+    st.counters[0] += n as i64;
+    n as i64
+}
+
+fn cb_seek(state: &Mutex<CbState>, offset: i64) -> i64 {
+    let mut st = state.lock().unwrap();
+    let k = st.counters[2];
+    st.counters[2] += 1;
+    let d = if st.script.seeks.is_empty() {
+        0
+    } else {
+        st.script.seeks[(k % st.script.seeks.len() as i64) as usize]
+    };
+    if d < 0 {
+        return d;
+    }
+    st.counters[0] = offset;
+    d
+}
+
+fn cb_info(state: &Arc<Mutex<CbState>>) -> (i32, StreamCbInfo) {
+    let (fns, open_ret) = {
+        let mut st = state.lock().unwrap();
+        st.counters[6] += 1;
+        (st.script.fns, st.script.open_ret)
+    };
+    let mut info = info_zero();
+    if fns & 1 != 0 {
+        let s = Arc::clone(state);
+        info.read_fn = Some(Box::new(move |buf| cb_read(&s, buf)));
+    }
+    if fns & 2 != 0 {
+        let s = Arc::clone(state);
+        info.close_fn = Some(Box::new(move || s.lock().unwrap().counters[4] += 1));
+    }
+    if fns & 4 != 0 {
+        let s = Arc::clone(state);
+        info.seek_fn = Some(Box::new(move |offset| cb_seek(&s, offset)));
+    }
+    if fns & 8 != 0 {
+        let s = Arc::clone(state);
+        info.size_fn = Some(Box::new(move || {
+            let mut st = s.lock().unwrap();
+            st.counters[3] += 1;
+            st.script.size_ret
+        }));
+    }
+    if fns & 16 != 0 {
+        let s = Arc::clone(state);
+        info.cancel_fn = Some(Arc::new(move || s.lock().unwrap().counters[5] += 1));
+    }
+    (open_ret, info)
+}
+
+/// One scripted stream on both sides.
+#[derive(Debug)]
+pub struct Cb {
+    c: *mut c_void,
+    r: Arc<Mutex<CbState>>,
+}
+
+impl Cb {
+    /// A scripted stream that follows `script`.
+    #[must_use]
+    pub fn new(script: &CbScript) -> Self {
+        let c = c!(dt_cb_new(
+            script.data.as_ptr(),
+            script.data.len() as i64,
+            script.reads.as_ptr(),
+            script.reads.len() as c_int,
+            script.seeks.as_ptr(),
+            script.seeks.len() as c_int,
+            script.open_ret,
+            script.fns,
+            script.size_ret
+        ));
+        Self {
+            c,
+            r: Arc::new(Mutex::new(CbState {
+                script: script.clone(),
+                counters: [0; 7],
+            })),
+        }
+    }
+
+    /// Fails unless the callbacks were called the same number of times and
+    /// left the same offset on both sides.
+    ///
+    /// # Panics
+    ///
+    /// If the two sides differ.
+    pub fn assert_same(&self, what: &str) {
+        let mut c_counters = [0_i64; 7];
+        c!(dt_cb_counters(self.c, c_counters.as_mut_ptr()));
+        let r_counters = self.r.lock().unwrap().counters;
+        assert_eq!(
+            c_counters, r_counters,
+            "{what}: offset, read, seek, size, close, cancel and open calls"
+        );
+    }
+}
+
+impl Drop for Cb {
+    fn drop(&mut self) {
+        c!(dt_cb_free(self.c));
+    }
+}
+
+/// An `mp_cancel` on both sides.
+#[derive(Debug)]
+pub struct CancelPair {
+    /// The C object.
+    pub c: *mut c_void,
+    /// The port's object.
+    pub r: Arc<MpCancel>,
+}
+
+impl CancelPair {
+    /// A new pair, not triggered.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            c: c!(mp_cancel_new(null_mut())),
+            r: thread_tools::mp_cancel_new(),
+        }
+    }
+
+    /// `mp_cancel_trigger` on both.
+    pub fn trigger(&self) {
+        c!(mp_cancel_trigger(self.c));
+        thread_tools::mp_cancel_trigger(&self.r);
+    }
+
+    /// `mp_cancel_reset` on both.
+    pub fn reset(&self) {
+        c!(mp_cancel_reset(self.c));
+        thread_tools::mp_cancel_reset(&self.r);
+    }
+}
+
+impl Default for CancelPair {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for CancelPair {
+    fn drop(&mut self) {
+        c!(ta_free(self.c));
+    }
+}
+
+/// One log line: its level, the name of its log and its text.
+pub type LogLine = (i32, Vec<u8>, Vec<u8>);
+
+/// An mpv core and the port's global with the same options. The protocol
+/// `dtcb://` is a `stream_cb` protocol on both if asked for.
+pub struct Env {
+    /// `struct dt_env *`.
+    pub c: *mut c_void,
+    /// The port's global.
+    pub r: MpvGlobal,
+    next: Arc<Mutex<Option<Arc<Mutex<CbState>>>>>,
+}
+
+impl std::fmt::Debug for Env {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Env")
+            .field("r", &self.r)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Env {
+    /// A core and a global with these options. Turns on the capture of the
+    /// port's log messages on the calling thread.
+    #[must_use]
+    pub fn new(
+        buffer_size: i64,
+        load_unsafe_playlists: bool,
+        access_references: bool,
+        register_cb: bool,
+    ) -> Self {
+        let c = c!(dt_env_new(
+            buffer_size,
+            c_int::from(load_unsafe_playlists),
+            c_int::from(access_references),
+            c_int::from(register_cb)
+        ));
+        let r = mpv_global_new(
+            StreamOpts {
+                buffer_size,
+                load_unsafe_playlists,
+            },
+            access_references,
+            false,
+        );
+        let next: Arc<Mutex<Option<Arc<Mutex<CbState>>>>> = Arc::new(Mutex::new(None));
+        if register_cb {
+            let slot = Arc::clone(&next);
+            let open_fn: OpenRoFn = Arc::new(move |_uri| {
+                let state = slot.lock().unwrap().clone().expect("a script for dtcb://");
+                cb_info(&state)
+            });
+            assert!(streamcb_register(&r, b"dtcb", open_fn));
+        }
+        msg::capture(true);
+        let env = Self { c, r, next };
+        env.drain_logs();
+        env
+    }
+
+    /// The core's `struct mpv_global *`.
+    #[must_use]
+    pub fn global(&self) -> *mut c_void {
+        c!(dt_env_global(self.c))
+    }
+
+    /// Makes `cb` the script the next open of a `dtcb://` URL takes.
+    pub fn next_cb(&self, cb: &Cb) {
+        c!(dt_env_next_cb(self.c, cb.c));
+        *self.next.lock().unwrap() = Some(Arc::clone(&cb.r));
+    }
+
+    /// The lines the C logged since the last call.
+    #[must_use]
+    pub fn c_logs(&self) -> Vec<LogLine> {
+        let mut out = Vec::new();
+        loop {
+            let mut level: c_int = 0;
+            let mut prefix: *mut c_char = null_mut();
+            let mut text: *mut c_char = null_mut();
+            if !c!(dt_env_log(
+                self.c,
+                &raw mut level,
+                &raw mut prefix,
+                &raw mut text
+            )) {
+                return out;
+            }
+            out.push((level, copy_cstr(prefix), copy_cstr(text)));
+            c!(free(prefix.cast()));
+            c!(free(text.cast()));
+        }
+    }
+
+    /// The lines the port logged on this thread since the last call. mpv
+    /// hands a message to its log buffers line by line, so each message is
+    /// cut after every newline.
+    #[must_use]
+    pub fn r_logs() -> Vec<LogLine> {
+        let mut out = Vec::new();
+        for m in msg::take_captured() {
+            for line in m.text.split_inclusive(|&b| b == b'\n') {
+                out.push((m.level, m.prefix.clone(), line.to_vec()));
+            }
+        }
+        out
+    }
+
+    /// Forgets what both sides logged so far.
+    pub fn drain_logs(&self) {
+        let _ = self.c_logs();
+        let _ = Self::r_logs();
+    }
+
+    /// Fails unless both sides logged the same lines since the last call.
+    ///
+    /// # Panics
+    ///
+    /// If the two sides differ.
+    pub fn assert_same_logs(&self, what: &str) {
+        let c_logs = self.c_logs();
+        let r_logs = Self::r_logs();
+        assert_eq!(show_logs(&c_logs), show_logs(&r_logs), "{what}: log lines");
+    }
+}
+
+fn show_logs(lines: &[LogLine]) -> Vec<(i32, String, String)> {
+    lines
+        .iter()
+        .map(|(level, prefix, text)| {
+            (
+                *level,
+                String::from_utf8_lossy(prefix).into_owned(),
+                String::from_utf8_lossy(text).into_owned(),
+            )
+        })
+        .collect()
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        c!(dt_env_free(self.c));
+        msg::capture(false);
+    }
+}
+
+/// A C stream and the ported stream opened the same way.
+#[derive(Debug)]
+pub struct Pair {
+    /// `struct stream *`.
+    pub c: *mut c_void,
+    /// The port's stream.
+    pub r: Stream,
+}
+
+/// `special_arg` for [`open`].
+#[derive(Debug)]
+pub enum Special {
+    /// NULL.
+    None,
+    /// The data of a memory stream.
+    Bstr(Vec<u8>),
+    /// The sub-streams of a concatenation.
+    Concat(Vec<Pair>),
+}
+
+/// The port's `StreamInfoRef` for a shim `sinfo` number.
+#[must_use]
+pub fn sinfo_ref(sinfo: i32) -> Option<StreamInfoRef> {
+    match sinfo {
+        0 => Some(StreamInfoRef::Memory),
+        1 => Some(StreamInfoRef::Null),
+        2 => Some(StreamInfoRef::Slicing),
+        3 => Some(StreamInfoRef::Cb),
+        4 => Some(StreamInfoRef::Concat),
+        _ => None,
+    }
+}
+
+/// The port's pointer for an optional cancel pair.
+#[must_use]
+pub fn r_cancel(cancel: Option<&CancelPair>) -> Cancel {
+    cancel.map_or_else(cancel_null, |c| cancel_from(&c.r))
+}
+
+/// `stream_create_with_args` on both sides. `sinfo` is the shim's number,
+/// -1 for NULL. Returns the result both agree on, the streams if both made
+/// one, and the sub-streams of a concatenation that was not created.
+///
+/// # Panics
+///
+/// If the two sides return different results.
+pub fn open(
+    env: &Env,
+    cancel: Option<&CancelPair>,
+    url: &[u8],
+    flags: i32,
+    sinfo: i32,
+    special: Special,
+) -> (i32, Option<Pair>, Vec<Pair>) {
+    let c_url = cstring(url);
+    let mut c_stream: *mut c_void = null_mut();
+    let c_cancel = cancel.map_or(null_mut(), |c| c.c);
+    let mut args = StreamOpenArgs {
+        global: env.r.clone(),
+        cancel: r_cancel(cancel),
+        url: url.to_vec(),
+        flags,
+        sinfo: sinfo_ref(sinfo),
+        special_arg: SpecialArg::Null,
+    };
+    let mut c_subs: Vec<*mut c_void> = Vec::new();
+    let c_ret = match special {
+        Special::None => c!(dt_stream_create_with_args(
+            env.global(),
+            c_cancel,
+            c_url.as_ptr().cast(),
+            flags,
+            sinfo,
+            0,
+            null_mut(),
+            0,
+            &raw mut c_stream
+        )),
+        Special::Bstr(data) => {
+            let r = c!(dt_stream_create_with_args(
+                env.global(),
+                c_cancel,
+                c_url.as_ptr().cast(),
+                flags,
+                sinfo,
+                1,
+                data.as_ptr().cast_mut().cast(),
+                data.len() as i64,
+                &raw mut c_stream
+            ));
+            args.special_arg = SpecialArg::Bstr(data);
+            r
+        }
+        Special::Concat(pairs) => {
+            let mut r_subs = Vec::new();
+            for p in pairs {
+                c_subs.push(p.c);
+                r_subs.push(p.r);
+            }
+            args.special_arg = SpecialArg::Concat(r_subs);
+            c!(dt_stream_create_with_args(
+                env.global(),
+                c_cancel,
+                c_url.as_ptr().cast(),
+                flags,
+                sinfo,
+                2,
+                c_subs.as_mut_ptr().cast(),
+                c_subs.len() as i64,
+                &raw mut c_stream
+            ))
+        }
+    };
+    let (r_ret, r_stream) = stream_create_with_args(&mut args);
+    let what = String::from_utf8_lossy(url).into_owned();
+    assert_eq!(
+        c_ret, r_ret,
+        "stream_create_with_args({what:?}, {flags:#x}, {sinfo})"
+    );
+    assert_eq!(c_stream.is_null(), r_stream.is_none(), "{what:?}: *ret");
+    let mut rest = Vec::new();
+    if let SpecialArg::Concat(r_subs) = args.special_arg {
+        assert_eq!(r_subs.is_empty(), r_stream.is_some() || c_subs.is_empty());
+        for (c, r) in c_subs.into_iter().zip(r_subs) {
+            rest.push(Pair { c, r });
+        }
+    }
+    let pair = r_stream.map(|r| Pair { c: c_stream, r });
+    (c_ret, pair, rest)
+}
+
+/// `free_stream` on both sides.
+pub fn close(pair: Pair) {
+    c!(free_stream(pair.c));
+    rmpv_stream::stream::free_stream(Some(pair.r));
+}
+
+/// The scalar fields of the port's stream, as `dt_stream_get` reports the
+/// C's.
+#[must_use]
+pub fn r_state(s: &Stream) -> StreamState {
+    let flags = [
+        s.streaming,
+        s.seekable,
+        s.fast_skip,
+        s.is_network,
+        s.is_local_fs,
+        s.is_directory,
+        s.is_regular,
+        s.access_references,
+        s.allow_partial_read,
+        s.autoprobed,
+    ];
+    let has = [
+        s.fill_buffer != backend::FillBufferFn::Null,
+        s.write_buffer != backend::WriteBufferFn::Null,
+        s.seek != backend::SeekFn::Null,
+        s.get_size != backend::GetSizeFn::Null,
+        s.control != backend::ControlFn::Null,
+        s.close != backend::CloseFn::Null,
+        !s.buffer.is_empty(),
+        !cancel_is_null(&s.cancel),
+    ];
+    let bits = |b: &[bool]| {
+        b.iter()
+            .enumerate()
+            .fold(0, |acc, (i, &on)| acc | (i32::from(on) << i))
+    };
+    StreamState {
+        pos: s.pos,
+        total_unbuffered_read_bytes: s.total_unbuffered_read_bytes,
+        total_stream_seeks: s.total_stream_seeks,
+        eof: s.eof,
+        mode: s.mode,
+        stream_origin: s.stream_origin,
+        flags: bits(&flags),
+        has: bits(&has),
+        requested_buffer_size: s.requested_buffer_size,
+        buf_start: s.buf_start,
+        buf_cur: s.buf_cur,
+        buf_end: s.buf_end,
+        buffer_mask: s.buffer_mask,
+    }
+}
+
+/// The scalar fields of a C stream.
+#[must_use]
+pub fn c_state(s: *mut c_void) -> StreamState {
+    let mut st = StreamState::default();
+    c!(dt_stream_get(s, &raw mut st));
+    st
+}
+
+/// Sets the fields `dt_stream_set` sets, on both sides.
+pub fn set_state(pair: &mut Pair, st: &StreamState) {
+    c!(dt_stream_set(pair.c, st));
+    let s = &mut pair.r;
+    s.pos = st.pos;
+    s.total_unbuffered_read_bytes = st.total_unbuffered_read_bytes;
+    s.total_stream_seeks = st.total_stream_seeks;
+    s.eof = st.eof;
+    s.mode = st.mode;
+    s.stream_origin = st.stream_origin;
+    let bit = |n: i32| st.flags >> n & 1 != 0;
+    s.streaming = bit(0);
+    s.seekable = bit(1);
+    s.fast_skip = bit(2);
+    s.is_network = bit(3);
+    s.is_local_fs = bit(4);
+    s.is_directory = bit(5);
+    s.is_regular = bit(6);
+    s.access_references = bit(7);
+    s.allow_partial_read = bit(8);
+    s.autoprobed = bit(9);
+    s.requested_buffer_size = st.requested_buffer_size;
+}
+
+fn r_ring(s: &Stream) -> Vec<u8> {
+    let n = s.buf_end.wrapping_sub(s.buf_start);
+    (0..n)
+        .map(|i| s.buffer[(s.buf_start.wrapping_add(i) & s.buffer_mask) as usize])
+        .collect()
+}
+
+fn c_ring(s: *mut c_void) -> Vec<u8> {
+    let mut len = 0_usize;
+    let p = c!(dt_stream_ring(s, &raw mut len));
+    let out = copy_out(p, len);
+    c!(free(p.cast()));
+    out
+}
+
+/// Fails unless the C stream and the ported one are in the same state:
+/// every scalar field, which pointers are set, the URL, the path, the name
+/// of the backend, the buffered bytes, the backend's private data, and the
+/// same of every stream inside a concatenation or a slice.
+///
+/// # Panics
+///
+/// If the two differ.
+pub fn assert_same(c: *mut c_void, r: &Stream, what: &str) {
+    assert_eq!(c_state(c), r_state(r), "{what}: state");
+    assert_eq!(c_ring(c), r_ring(r), "{what}: buffered bytes");
+    assert_eq!(copy_cstr(c!(dt_stream_str(c, 0))), r.url, "{what}: url");
+    assert_eq!(copy_cstr(c!(dt_stream_str(c, 1))), r.path, "{what}: path");
+    assert_eq!(
+        copy_cstr(c!(dt_stream_str(c, 2))),
+        backend::stream_info(&r.info).name,
+        "{what}: info->name"
+    );
+    match &r.priv_ {
+        backend::Priv::Concat(p) => {
+            let (mut num, mut size, mut cur) = (0, 0_i64, 0);
+            c!(dt_concat_priv(c, &raw mut num, &raw mut size, &raw mut cur));
+            assert_eq!(
+                (num, size, cur),
+                (p.streams.len() as i32, p.size, p.cur),
+                "{what}: concat priv"
+            );
+            for (n, sub) in p.streams.iter().enumerate() {
+                assert_same(
+                    c!(dt_concat_sub(c, n as c_int)),
+                    sub,
+                    &format!("{what} sub {n}"),
+                );
+            }
+        }
+        backend::Priv::Slicing(p) => {
+            let (mut start, mut max_end) = (0_i64, 0_i64);
+            c!(dt_slice_priv(c, &raw mut start, &raw mut max_end));
+            assert_eq!(
+                (start, max_end),
+                (p.slice_start, p.slice_max_end),
+                "{what}: slice priv"
+            );
+            let inner = p.inner.as_ref().expect("an inner stream");
+            assert_same(c!(dt_slice_inner(c)), inner, &format!("{what} inner"));
+        }
+        _ => {}
+    }
+}
