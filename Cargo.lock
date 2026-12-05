@@ -432,6 +432,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rmpv-stream"
+version = "0.1.0"
+dependencies = [
+ "rmpv-misc",
+]
+
+[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
