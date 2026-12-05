@@ -79,6 +79,10 @@ fn take_string(wire: &mut &[u8]) -> Vec<u8> {
 }
 
 /// `load_cookies_from` on the C string `filename`: the list from its head.
+///
+/// # Panics
+///
+/// If the shim's output is not what `shim/static_cookies.c` describes.
 #[must_use]
 pub fn load_cookies_from(env: &Env, filename: &[u8]) -> Vec<Cookie> {
     let filename = cstring(filename);

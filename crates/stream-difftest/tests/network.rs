@@ -53,8 +53,8 @@ fn dump(i: &MpIcy) -> IcyDump {
     }
 }
 
-fn tags_of(t: Option<MpTags>) -> Option<Tags> {
-    t.map(|t| (t.keys, t.values))
+fn tags_of(t: MpTags) -> Tags {
+    (t.keys, t.values)
 }
 
 /// A header value: a number for `Icy-MetaInt`, or text.
@@ -180,7 +180,7 @@ fn mp_icy_add_header() {
     run("mp_icy_add_header", 200, N, |rng| {
         let mut want = Icy::new();
         let mut got = network::mp_icy_new();
-        for _ in 0..1 + rng.below(4) {
+        for _ in 0..=rng.below(4) {
             let line = header_line(rng);
             want.add_header(&line);
             network::mp_icy_add_header(&mut got, &line);
@@ -220,7 +220,7 @@ fn icy_step(
             let (cp, env) = &envs[rng.below(envs.len())];
             log.push(format!("get_metadata {cp:?}"));
             let w = want.get_metadata(env);
-            let g = tags_of(network::mp_icy_get_metadata(got, cp));
+            let g = network::mp_icy_get_metadata(got, cp).map(tags_of);
             assert_eq!(w, g, "{log:#?}");
         }
         _ => {
@@ -311,7 +311,7 @@ fn mp_parse_icy_metadata() {
             icy_packet(rng)
         };
         let want = c::parse_icy_metadata(env, &headers, &packet);
-        let got = tags_of(network::mp_parse_icy_metadata(cp, &headers, &packet));
+        let got = network::mp_parse_icy_metadata(cp, &headers, &packet).map(tags_of);
         assert_eq!(want, got, "{cp:?} {headers:?} {packet:?}");
     });
 }

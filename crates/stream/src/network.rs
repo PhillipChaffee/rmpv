@@ -371,10 +371,10 @@ fn mp_url_unescape(url: &[u8]) -> Vec<u8> {
     out
 }
 
-/// One `disposition-parm` of `mp_parse_content_disposition`: the parameter
+/// One parameter of the header in `mp_parse_content_disposition`: the one
 /// whose `=` is at `eq` in `value`. Returns its name, its value, and the
 /// rest of `value` after it.
-fn disposition_parm(value: &[u8], eq: i32) -> (&[u8], &[u8], &[u8]) {
+fn disposition_param(value: &[u8], eq: i32) -> (&[u8], &[u8], &[u8]) {
     let name = bstr_strip(bstr_splice(value, 0, eq));
     let value = bstr_lstrip(bstr_cut(value, eq + 1));
     let (quoted, value) = bstr_eatstart0(value, b"\"");
@@ -422,13 +422,12 @@ fn disposition_filenames(value: &[u8]) -> (Vec<u8>, Vec<u8>) {
         let eq = bstrchr(value, b'=' as i32);
         let semi = bstrchr(value, b';' as i32);
         if eq < 0 || (semi >= 0 && semi < eq) {
-            if semi < 0 {
-                done = true;
-            } else {
-                value = bstr_cut(value, semi + 1);
-            }
+            // Without a ";" the C leaves the loop; the cut at 0 then
+            // changes nothing.
+            done = semi < 0;
+            value = bstr_cut(value, semi + 1);
         } else {
-            let (name, val, rest) = disposition_parm(value, eq);
+            let (name, val, rest) = disposition_param(value, eq);
             value = rest;
             if bstrcasecmp0(name, b"filename*") == 0 {
                 ext = val.to_vec();

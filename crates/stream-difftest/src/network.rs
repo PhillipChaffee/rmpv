@@ -188,6 +188,10 @@ pub fn parse_icy_metadata(env: &Env, headers: &[u8], packet: &[u8]) -> Option<Ta
 }
 
 /// `header_to_utf8`: `None` if it returns `text` itself.
+///
+/// # Panics
+///
+/// If the C returns the start of `text` with another length.
 #[must_use]
 pub fn header_to_utf8(env: &Env, text: &[u8], cp: &[u8]) -> Option<Vec<u8>> {
     let cp = cstring(cp);
@@ -282,6 +286,10 @@ impl Icy {
 
     /// `mp_icy_process` on the first `len` bytes of `buf`: the data of each
     /// call of the write callback, in order.
+    ///
+    /// # Panics
+    ///
+    /// If `buf` is shorter than `len`.
     pub fn process(&mut self, buf: &[u8], len: usize) -> Vec<Vec<u8>> {
         assert!(len <= buf.len());
         let mut chunks: Vec<Vec<u8>> = Vec::new();

@@ -41,6 +41,24 @@ fn column(rng: &mut Rng) -> Vec<u8> {
     col
 }
 
+/// A line of a cookie file, mostly with seven columns, without its line
+/// break.
+fn cookie_line(rng: &mut Rng) -> Vec<u8> {
+    let columns = match rng.below(8) {
+        0 => rng.below(7),
+        1 => 8 + rng.below(8),
+        _ => 7,
+    };
+    let mut line = Vec::new();
+    for n in 0..columns {
+        if n > 0 {
+            line.push(if rng.chance(40) { b' ' } else { b'\t' });
+        }
+        line.extend(column(rng));
+    }
+    line
+}
+
 /// The text of a cookie file: lines of seven columns, and lines that are
 /// not.
 fn cookie_text(rng: &mut Rng) -> Vec<u8> {
@@ -49,19 +67,7 @@ fn cookie_text(rng: &mut Rng) -> Vec<u8> {
         match rng.below(10) {
             0 => text.extend_from_slice(b"# Netscape HTTP Cookie File"),
             1 => text.extend(input::bytes(rng, 16)),
-            _ => {
-                let columns = match rng.below(8) {
-                    0 => rng.below(7),
-                    1 => 8 + rng.below(8),
-                    _ => 7,
-                };
-                for n in 0..columns {
-                    if n > 0 {
-                        text.push(if rng.chance(40) { b' ' } else { b'\t' });
-                    }
-                    text.extend(column(rng));
-                }
-            }
+            _ => text.extend(cookie_line(rng)),
         }
         text.extend_from_slice(rng.pick(&[b"\n".as_slice(), b"\n", b"\n", b"\r\n", b"", b"\n\n"]));
     }
