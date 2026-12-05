@@ -6,8 +6,8 @@ use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::global::open_fn;
+use super::table::Table;
 use crate::client::{OpenRo, StreamCbInfo};
-use crate::handle::Table;
 
 /// `mpv_stream_cb_read_fn` with its cookie: fills the buffer, returns the
 /// number of bytes, 0 at the end, or a negative value on an error.
@@ -162,6 +162,6 @@ fn info_of(id: u64, callbacks: &Callbacks) -> StreamCbInfo {
 pub fn info_free(info: StreamCbInfo) {
     let StreamCbInfo { id, .. } = info;
     if id != 0 {
-        INFOS.release(id);
+        INFOS.remove(id);
     }
 }

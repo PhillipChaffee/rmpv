@@ -1,9 +1,9 @@
-//! What stands for the libavformat library behind [`crate::avio`]: an
+//! What stands for the libavformat library behind [`super::avio`]: an
 //! [`AvFormat`] the embedding program installs with [`install`], as it
 //! registers stream callbacks, and the [`Avio`] contexts it opens.
 //!
-//! Aeneas takes no `dyn` type, so Charon is told to leave the module out.
-//! Only `avio`, which is opaque, names it.
+//! Aeneas takes no `dyn` type; the module is part of [`super`], which the
+//! translation leaves out.
 
 use std::sync::{Arc, PoisonError, RwLock};
 

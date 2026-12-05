@@ -22,19 +22,17 @@ with mpv's name and parameter order. These modules have no C file in
 | `backend` | What C does with function pointers and `void *`: see the next section. |
 | `m_option` | `parse_byte_size` of `options/m_option.c`, which `stream_slice.c` calls. |
 | `host` | The trait `Host`: one method for each call `stream/` makes outside itself. See the next section. |
-| `real` | `RealHost`, the `Host` the program runs, and the modules it calls: the logger (`real::msg`), `mp_cancel` (`real::cancel`), the global (`real::global`), the client callbacks (`real::client`), the system calls (`real::os`), libavformat (`real::avio`) and the operations on a `double` (`real::cdouble`). Left out of the translation. |
+| `real` | `RealHost`, the `Host` the program runs, and the modules it calls: the logger (`real::msg`), `mp_cancel` (`real::cancel`), the global (`real::global`), the client callbacks (`real::client`), the system calls (`real::os`), libavformat (`real::avio`, through the traits of `real::avlib` that the embedding program installs; the tests install the real library) and the operations on a `double` (`real::cdouble`). `real::table` holds what the numbers of the handle types name. Left out of the translation: it holds closures, `dyn` objects, locks and floating point. |
 | `msg` | The `MSGL_*` levels and `MpLog`, the plain data of `struct mp_log`. |
 | `cancel` | `Cancel`, the `struct mp_cancel *` a stream holds: the number of the object in a table of `real::cancel`. |
 | `client` | `StreamCbInfo`, the `mpv_stream_cb_info` a stream keeps: which callbacks are set, and the number of the closures in a table of `real::client`. |
 | `global` | `MpvGlobal`, the `struct mpv_global *`: the number of the global in a table of `real::global`. |
 | `avio` | `AvioContext`, the `AVIOContext *` of `stream_lavf.c`, and the libavformat constants it passes. |
-| `handle` | `Table`: what the numbers of `Cancel`, `StreamCbInfo`, `MpvGlobal` and `AvioContext` name, which Aeneas cannot take (closures, `dyn` objects, values behind an `Arc` or a lock). Left out of the translation. |
 | `printf` | The `%s`, `%.*s` and `%lld` conversions of glibc's `printf`, for the calls whose format has no other. |
 | `stream_h` | The types and constants of `stream/stream.h`. |
 | `tags` | The parts of `common/tags.c` that `network.c` and `stream_lavf.c` call. |
 | `aes` | AES encryption as `stream_aes_ctr.c` uses it from libavutil (`av_aes_init`, `av_aes_crypt`), in plain Rust. |
 | `av_common` | `AVDictionary` as a list of entries, and `mp_set_avdict` and `mp_avdict_print_unset` of `common/av_common.c`. |
-| `avlib` | What stands for libavformat behind `real::avio`: traits the embedding program implements and installs; the tests install the real library. Left out of the translation (`dyn` types). |
 
 ## The outside world: `Host`
 
@@ -49,7 +47,7 @@ pub fn stream_read_unbuffered<H: Host>(h: &mut H, s: &mut Stream, buf: &mut [u8]
 ```
 
 Aeneas turns the trait into a structure with a field per method, and the
-function into one that takes an instance (`{H : Type} (HostInst :
+function into one that takes an instance (`{H : Type _} (hostHostInst :
 host.Host H) (h : H)` before the C's parameters), so the translation has no
 axiom for the world outside. The program passes `&mut real::RealHost`.
 
@@ -126,7 +124,7 @@ Every function of the 17 C files is ported, and `stream_list` has every
 entry of the C's, in its order. What stands outside the port:
 
 - libavformat. The crate has no `unsafe`, so `stream_lavf.c` calls it
-  through the traits of `avlib`, which a program installs. Without one,
+  through the traits of `real::avlib`, which a program installs. Without one,
   libavformat has no protocols and every open fails with
   `AVERROR_PROTOCOL_NOT_FOUND`.
 - The `_WIN32` and BSD branches of `stream_file.c`; the port follows the
@@ -146,6 +144,9 @@ In addition to the list in `crates/misc/README.md`:
   after a call with an empty argument slice (`print_protos`), and a loop
   that swaps two constants takes them as parameters
   (`stream_concat::seek_find`).
+- A loop over a slice of slices (`&[&[u8]]`) stops Aeneas ("Nested
+  borrows are not supported yet"), so `printf` builds its output a piece
+  at a time (`put`).
 - No parameter is named `stream` or `global`, and no enum variant `Slice`:
   in Lean each would hide a module or the slice type.
 

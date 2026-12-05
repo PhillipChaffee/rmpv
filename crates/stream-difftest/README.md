@@ -31,7 +31,7 @@ this crate's shims.
   `struct stream`, and a `stream_cb` client whose callbacks follow a script.
   `shim/lavf_shim.c` gives the port's side the libavformat that
   `libmpv.a` is linked with (`src/lavf.rs` installs it through
-  `rmpv_stream::avlib`), and `shim/network_shim.c` holds what
+  `rmpv_stream::real::avlib`), and `shim/network_shim.c` holds what
   `tests/network.rs` and `tests/cookies.rs` need.
 
 `src/harness.rs` has the same on the port's side: `Env` is a core next to

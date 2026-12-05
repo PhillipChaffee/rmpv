@@ -3,7 +3,7 @@
 //!
 //! The calls into libavformat are methods of [`crate::host::Host`];
 //! [`crate::real`] makes them on what the embedding program installed with
-//! [`crate::avlib::install`].
+//! [`crate::real::avlib::install`].
 
 /// `AVERROR_PROTOCOL_NOT_FOUND`.
 pub const AVERROR_PROTOCOL_NOT_FOUND: i32 = -0x4F52_50F8;

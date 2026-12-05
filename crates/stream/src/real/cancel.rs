@@ -10,9 +10,9 @@ use std::sync::Arc;
 use rmpv_misc::thread_tools::{self, MpCancel};
 
 use super::client::cancel_fn;
+use super::table::Table;
 use crate::cancel::Cancel;
 use crate::client::StreamCbInfo;
-use crate::handle::Table;
 
 static CANCELS: Table<MpCancel> = Table::new();
 
@@ -44,7 +44,7 @@ pub fn cancel_from(c: &Arc<MpCancel>) -> Cancel {
 pub fn cancel_free(c: Cancel) {
     let Cancel { ptr } = c;
     if let Some(id) = ptr {
-        CANCELS.release(id);
+        CANCELS.remove(id);
     }
 }
 

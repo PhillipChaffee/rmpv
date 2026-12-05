@@ -3,18 +3,18 @@
 //!
 //! The crate has no `unsafe`, so it cannot call a C library. What stands
 //! for the library is what the embedding program installs with
-//! [`crate::avlib::install`]: the differential tests install libavformat
+//! [`crate::real::avlib::install`]: the differential tests install libavformat
 //! itself. Without one there are no protocols and every open fails with
 //! `AVERROR_PROTOCOL_NOT_FOUND`.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::avlib::{Avio, library};
 use super::cancel::cancel_get;
+use super::table::Table;
 use crate::av_common::AvDictionary;
 use crate::avio::{AVERROR_PROTOCOL_NOT_FOUND, AvioContext};
-use crate::avlib::{Avio, library};
 use crate::cancel::Cancel;
-use crate::handle::Table;
 
 static CONTEXTS: Table<Mutex<Option<Box<dyn Avio>>>> = Table::new();
 
@@ -43,7 +43,7 @@ fn with<R>(s: &AvioContext, f: impl FnOnce(&mut dyn Avio) -> R) -> R {
 )]
 pub fn context_free(s: AvioContext) {
     let AvioContext { id } = s;
-    CONTEXTS.release(id);
+    CONTEXTS.remove(id);
 }
 
 /// `mp_get_lavf_protocols` of `common/av_common.c`, without the NULL at

@@ -8,12 +8,14 @@
 //! the module; the translated port reaches it only through the trait.
 
 pub mod avio;
+pub mod avlib;
 pub mod cancel;
 pub mod cdouble;
 pub mod client;
 pub mod global;
 pub mod msg;
 pub mod os;
+pub mod table;
 
 use rmpv_misc::cprintf::CArg;
 

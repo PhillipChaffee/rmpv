@@ -12,9 +12,9 @@ use rmpv_misc::clib::cstr;
 
 use super::client::OpenRoFn;
 use super::msg::{mp_log_root, mp_log_share, mp_msg, mp_null_log};
+use super::table::Table;
 use crate::client::OpenRo;
 use crate::global::MpvGlobal;
-use crate::handle::Table;
 use crate::msg::{MSGL_DEBUG, MpLog};
 use crate::network::{MpNetworkOpts, mp_network_conf_defaults};
 use crate::stream::{StreamOpts, stream_opts_default};
@@ -96,7 +96,7 @@ pub fn mpv_global_with(options: Options, silent: bool) -> MpvGlobal {
 )]
 pub fn mpv_global_free(g: MpvGlobal) {
     let MpvGlobal { id } = g;
-    GLOBALS.release(id);
+    GLOBALS.remove(id);
 }
 
 /// `global->log`.

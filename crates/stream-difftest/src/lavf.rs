@@ -9,7 +9,7 @@ use std::sync::Arc;
 use rmpv_misc_difftest::copy_cstr;
 use rmpv_misc_difftest::input::cstring;
 use rmpv_stream::av_common::{AvDictionary, AvDictionaryEntry};
-use rmpv_stream::avlib::{self, AvFormat, Avio, InterruptCb};
+use rmpv_stream::real::avlib::{self, AvFormat, Avio, InterruptCb};
 
 unsafe extern "C" {
     fn free(p: *mut c_void);

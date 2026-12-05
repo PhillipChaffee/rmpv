@@ -14,11 +14,9 @@
 pub mod aes;
 pub mod av_common;
 pub mod avio;
-pub mod avlib;
 pub mod cancel;
 pub mod client;
 pub mod global;
-pub mod handle;
 pub mod host;
 pub mod m_option;
 pub mod msg;
