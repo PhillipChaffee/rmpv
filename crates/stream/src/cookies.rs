@@ -108,17 +108,14 @@ pub fn load_cookies_from_data(data: &[u8]) -> Vec<CookieListType> {
 }
 
 /// Stand-in for `stream_read_file2(filename, ctx, flags, global, 1000000)`
-/// on the path of a local file: its bytes, or `None` if it cannot be read,
-/// is a directory, or is larger than `MAX_FILE_SIZE`.
+/// on the path of a local file: its bytes, or `None` if it cannot be read
+/// (a directory cannot) or is larger than `MAX_FILE_SIZE`.
 ///
 /// The C opens `filename` through the stream layer, which also takes URLs.
 /// Aeneas is told to keep this function opaque.
 fn read_cookie_file(filename: &[u8]) -> Option<Vec<u8>> {
     use std::os::unix::ffi::OsStrExt as _;
     let path = std::ffi::OsStr::from_bytes(filename);
-    if std::fs::metadata(path).ok()?.is_dir() {
-        return None;
-    }
     let data = std::fs::read(path).ok()?;
     if data.len() > MAX_FILE_SIZE {
         return None;
