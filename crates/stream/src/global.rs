@@ -3,9 +3,10 @@
 //! It holds the root log, the two option groups a stream reads when it is
 //! created, and the protocols registered with `mpv_stream_cb_add_ro`.
 //!
-//! A stream keeps a pointer to the global, so the handle is shared with
-//! `Arc`, and the protocol list is behind a lock as in `player/client.c`.
-//! Aeneas keeps the module opaque.
+//! A stream keeps a pointer to the global. [`MpvGlobal`] is the number of the
+//! global in a [`crate::handle::Table`], which Aeneas translates; the global
+//! itself is shared as with `Arc`, and its protocol list is behind a lock as in
+//! `player/client.c`. Aeneas keeps the functions of the module opaque.
 
 #[cfg(not(aeneas))]
 use std::fmt;
@@ -58,18 +59,55 @@ struct Inner {
     custom_protocols: Mutex<Vec<CustomProtocol>>,
 }
 
-/// `struct mpv_global *`.
-#[cfg_attr(not(aeneas), derive(Clone))]
+/// The table and what reaches it, which Charon leaves out with the global's
+/// contents.
+mod table {
+    use std::sync::Arc;
+
+    use super::{Inner, MpvGlobal};
+    use crate::handle::Table;
+
+    pub(super) static GLOBALS: Table<Inner> = Table::new();
+
+    /// A global that holds `inner`.
+    pub(super) fn new_global(inner: Inner) -> MpvGlobal {
+        MpvGlobal {
+            id: GLOBALS.insert(Arc::new(inner)),
+        }
+    }
+
+    /// What `g` points to.
+    pub(super) fn get(g: &MpvGlobal) -> Arc<Inner> {
+        GLOBALS.get(g.id)
+    }
+}
+
+use table::{GLOBALS, get, new_global};
+
+/// `struct mpv_global *`: the number of the global in the table.
 pub struct MpvGlobal {
-    inner: Arc<Inner>,
+    id: u64,
+}
+
+impl Drop for MpvGlobal {
+    fn drop(&mut self) {
+        GLOBALS.release(self.id);
+    }
 }
 
 #[cfg(not(aeneas))]
 impl fmt::Debug for MpvGlobal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MpvGlobal")
-            .field("options", &self.inner.options)
+            .field("options", &get(self).options)
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(not(aeneas))]
+impl Clone for MpvGlobal {
+    fn clone(&self) -> Self {
+        global_share(self)
     }
 }
 
@@ -88,54 +126,54 @@ pub fn mpv_global_new(stream_opts: StreamOpts, access_references: bool, silent: 
 /// message.
 #[must_use]
 pub fn mpv_global_with(options: Options, silent: bool) -> MpvGlobal {
-    MpvGlobal {
-        inner: Arc::new(Inner {
-            log: if silent { mp_null_log() } else { mp_log_root() },
-            options,
-            custom_protocols: Mutex::new(Vec::new()),
-        }),
-    }
+    new_global(Inner {
+        log: if silent { mp_null_log() } else { mp_log_root() },
+        options,
+        custom_protocols: Mutex::new(Vec::new()),
+    })
 }
 
 /// A second pointer to the same global.
 #[must_use]
 pub fn global_share(g: &MpvGlobal) -> MpvGlobal {
     MpvGlobal {
-        inner: Arc::clone(&g.inner),
+        id: GLOBALS.share(g.id),
     }
 }
 
 /// `global->log`.
 #[must_use]
 pub fn global_log(g: &MpvGlobal) -> MpLog {
-    mp_log_share(&g.inner.log)
+    mp_log_share(&get(g).log)
 }
 
 /// `mp_get_config_group(.., global, &stream_conf)`.
 #[must_use]
 pub fn get_stream_opts(g: &MpvGlobal) -> StreamOpts {
+    let inner = get(g);
     StreamOpts {
-        buffer_size: g.inner.options.stream_opts.buffer_size,
-        load_unsafe_playlists: g.inner.options.stream_opts.load_unsafe_playlists,
+        buffer_size: inner.options.stream_opts.buffer_size,
+        load_unsafe_playlists: inner.options.stream_opts.load_unsafe_playlists,
     }
 }
 
 /// `access_references` of `mp_get_config_group(.., global, &demux_conf)`.
 #[must_use]
 pub fn get_access_references(g: &MpvGlobal) -> bool {
-    g.inner.options.access_references
+    get(g).options.access_references
 }
 
 /// `meta_cp` of `mp_get_config_group(.., global, &demux_conf)`.
 #[must_use]
 pub fn get_meta_cp(g: &MpvGlobal) -> Vec<u8> {
-    g.inner.options.meta_cp.clone()
+    get(g).options.meta_cp.clone()
 }
 
 /// `mp_get_config_group(.., global, &mp_network_conf)`.
 #[must_use]
 pub fn get_network_opts(g: &MpvGlobal) -> MpNetworkOpts {
-    let o = &g.inner.options.network_opts;
+    let inner = get(g);
+    let o = &inner.options.network_opts;
     MpNetworkOpts {
         cookies_enabled: o.cookies_enabled,
         cookies_file: o.cookies_file.clone(),
@@ -155,7 +193,7 @@ pub fn get_network_opts(g: &MpvGlobal) -> MpNetworkOpts {
 /// without the NULL at its end.
 #[must_use]
 pub fn get_stream_lavf_avopts(g: &MpvGlobal) -> Vec<Vec<u8>> {
-    g.inner.options.stream_lavf_avopts.clone()
+    get(g).options.stream_lavf_avopts.clone()
 }
 
 /// Stand-in for `mp_get_user_path` of `options/path.c` on a `path` that is
@@ -173,7 +211,7 @@ pub fn mp_get_user_path(g: &MpvGlobal, path: &[u8]) -> Vec<u8> {
     let home = rmpv_misc::os::getenv("HOME").unwrap_or_default();
     let res = rmpv_misc::path_utils::mp_path_join_bstr(cstr(&home), rest);
     mp_msg(
-        &g.inner.log,
+        &get(g).log,
         MSGL_DEBUG,
         b"user path: '%s' -> '%s'\n",
         &[
@@ -193,8 +231,8 @@ pub fn mp_get_user_path(g: &MpvGlobal, path: &[u8]) -> Vec<u8> {
 #[cfg(not(aeneas))]
 pub fn streamcb_register(g: &MpvGlobal, protocol: &[u8], open_fn: OpenRoFn) -> bool {
     let protocol = cstr(protocol);
-    let mut list = g
-        .inner
+    let inner = get(g);
+    let mut list = inner
         .custom_protocols
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
@@ -212,8 +250,8 @@ pub fn streamcb_register(g: &MpvGlobal, protocol: &[u8], open_fn: OpenRoFn) -> b
 #[must_use]
 pub fn mp_streamcb_lookup(g: &MpvGlobal, protocol: &[u8]) -> Option<OpenRo> {
     let protocol = cstr(protocol);
-    let list = g
-        .inner
+    let inner = get(g);
+    let list = inner
         .custom_protocols
         .lock()
         .unwrap_or_else(PoisonError::into_inner);

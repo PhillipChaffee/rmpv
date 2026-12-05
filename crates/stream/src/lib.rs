@@ -19,6 +19,7 @@ pub mod cancel;
 pub mod cdouble;
 pub mod client;
 pub mod global;
+pub mod handle;
 pub mod m_option;
 pub mod msg;
 pub mod os;

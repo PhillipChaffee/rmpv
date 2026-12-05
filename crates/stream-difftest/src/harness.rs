@@ -10,7 +10,7 @@ use rmpv_misc_difftest::input::cstring;
 use rmpv_misc_difftest::{copy_cstr, copy_out};
 use rmpv_stream::backend::{self, SpecialArg, StreamInfoRef};
 use rmpv_stream::cancel::{Cancel, cancel_from, cancel_is_null, cancel_null};
-use rmpv_stream::client::{OpenRoFn, StreamCbInfo, info_zero};
+use rmpv_stream::client::{Callbacks, OpenRoFn, info_zero};
 use rmpv_stream::global::{
     MpvGlobal, Options, mpv_global_with, options_default, streamcb_register,
 };
@@ -91,7 +91,7 @@ impl CbState {
     }
 }
 
-fn cb_info(state: &Arc<Mutex<CbState>>) -> (i32, StreamCbInfo) {
+fn cb_info(state: &Arc<Mutex<CbState>>) -> (i32, Callbacks) {
     let (fns, open_ret) = {
         let mut st = state.lock().unwrap();
         st.counters[6] += 1;

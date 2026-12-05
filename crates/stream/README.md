@@ -21,16 +21,17 @@ with mpv's name and parameter order. These modules have no C file in
 | --- | --- |
 | `backend` | What C does with function pointers and `void *`: see the next section. |
 | `m_option` | `parse_byte_size` of `options/m_option.c`, which `stream_slice.c` calls. |
-| `msg` | Stand-in for `common/msg.h`: `mp_log_new`, `mp_msg`, `mp_msg_set_max_level`. A message is formatted with `rmpv_misc::cprintf` and kept in a list a test can read. Opaque to Aeneas. |
-| `cancel` | The `struct mp_cancel *` a stream holds, around `rmpv_misc::thread_tools`. Opaque to Aeneas. |
-| `client` | Stand-in for `mpv_stream_cb_info` of `libmpv/stream_cb.h`: the callbacks of a client are boxed closures, called through `read_fn`, `seek_fn`, `size_fn`, `close_fn`. Opaque to Aeneas. |
-| `global` | Stand-in for `struct mpv_global`: the log, the options the stream code reads (`stream_opts`, `access_references`, the network and `stream-lavf-o` options, `--metadata-codepage`) and the `stream_cb` protocols of the clients. Opaque to Aeneas. |
+| `msg` | Stand-in for `common/msg.h`: `mp_log_new`, `mp_msg`, `mp_msg_set_max_level`. A message is formatted with `rmpv_misc::cprintf` and kept in a list a test can read. Its functions are opaque to Aeneas; `MpLog` is plain data and translated. |
+| `cancel` | The `struct mp_cancel *` a stream holds, around `rmpv_misc::thread_tools`. Its functions are opaque to Aeneas; `Cancel` is a handle (see `handle`). |
+| `client` | Stand-in for `mpv_stream_cb_info` of `libmpv/stream_cb.h`: the callbacks of a client are boxed closures (`Callbacks`), called through `read_fn`, `seek_fn`, `size_fn`, `close_fn`. Its functions are opaque to Aeneas; `StreamCbInfo`, what a stream keeps, is a handle. |
+| `global` | Stand-in for `struct mpv_global`: the log, the options the stream code reads (`stream_opts`, `access_references`, the network and `stream-lavf-o` options, `--metadata-codepage`) and the `stream_cb` protocols of the clients. Its functions are opaque to Aeneas; `MpvGlobal` is a handle. |
+| `handle` | `Table`: the values behind `Cancel`, `StreamCbInfo`, `MpvGlobal` and `AvioContext`, which Aeneas cannot take (closures, `dyn` objects, values behind an `Arc` or a lock). Such a type holds only the number of its entry, so that Aeneas translates it and `Stream` is defined without an axiom. An entry counts the handles that name it, as an `Arc` counts its pointers. Left out of the translation. |
 | `stream_h` | The types and constants of `stream/stream.h`. |
 | `tags` | The parts of `common/tags.c` that `network.c` and `stream_lavf.c` call. |
 | `os` | The system calls of `stream_file.c` and `stream_env.c`, one call per function, on descriptor numbers as C has them, made through `nix`. Opaque to Aeneas. |
 | `aes` | AES encryption as `stream_aes_ctr.c` uses it from libavutil (`av_aes_init`, `av_aes_crypt`), in plain Rust. Translated with bodies. |
 | `av_common` | `AVDictionary` as a list of entries, and `mp_set_avdict` and `mp_avdict_print_unset` of `common/av_common.c`. Translated with bodies. |
-| `avio` | The `AVIOContext` functions and the protocol and demuxer lists of libavformat that `stream_lavf.c` calls. Opaque to Aeneas. |
+| `avio` | The `AVIOContext` functions and the protocol and demuxer lists of libavformat that `stream_lavf.c` calls. Its functions are opaque to Aeneas; `AvioContext` is a handle. |
 | `avlib` | What stands for libavformat behind `avio`: traits the embedding program implements and installs; the tests install the real library. Left out of the translation (`dyn` types). |
 | `cdouble` | The two operations on a C `double` of `stream_lavf.c`. Opaque to Aeneas. |
 
