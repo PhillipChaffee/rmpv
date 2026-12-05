@@ -1,5 +1,5 @@
 name = "stream"
-defaultTargets = ["StreamRec"]
+defaultTargets = ["StreamRec", "StreamChecks"]
 
 # The Aeneas release that produced the file: its Lean library must match.
 # This is the copy the pilot used; change the path for another machine.
@@ -11,4 +11,9 @@ path = "/home/user/spike-aeneas/dist/backends/lean"
 # which is what Lean does by default.
 [[lean_lib]]
 name = "StreamRec"
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }
+
+# Checks on the translation: `Stream` depends on no axiom of its own.
+[[lean_lib]]
+name = "StreamChecks"
 leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }
