@@ -283,7 +283,15 @@ fn hard_url(rng: &mut Rng, w: &mut World) -> Vec<u8> {
     let cb = Cb::new(&s);
     w.env.next_cb(&cb);
     w.cbs.push(cb);
-    let leaf: Vec<u8> = match rng.below(9) {
+    let leaf = hard_leaf(rng);
+    let mut out = slice_prefix(rng);
+    out.extend_from_slice(&leaf);
+    out
+}
+
+/// The inner URL of [`hard_url`].
+fn hard_leaf(rng: &mut Rng) -> Vec<u8> {
+    match rng.below(9) {
         0 => {
             let mut out = b"memory://".to_vec();
             out.extend_from_slice(&printable(rng, 40));
@@ -316,7 +324,11 @@ fn hard_url(rng: &mut Rng, w: &mut World) -> Vec<u8> {
             out.extend_from_slice(&printable(rng, 3));
             out
         }
-    };
+    }
+}
+
+/// Zero to two `slice://` prefixes, each with its range and '@'.
+fn slice_prefix(rng: &mut Rng) -> Vec<u8> {
     let mut out = Vec::new();
     for _ in 0..rng.below(3) {
         out.extend_from_slice(rng.pick(&[&b"slice://"[..], b"slice://", b"SLICE://"]));
@@ -332,7 +344,6 @@ fn hard_url(rng: &mut Rng, w: &mut World) -> Vec<u8> {
         }
         out.push(b'@');
     }
-    out.extend_from_slice(&leaf);
     out
 }
 

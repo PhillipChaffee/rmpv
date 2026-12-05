@@ -182,10 +182,6 @@ fn normalize_url_c() {
 /// `mp_setup_av_network_options` reads.
 fn network_options(rng: &mut Rng, dir: &TempDir) -> Vec<(&'static str, Vec<u8>)> {
     let mut out: Vec<(&'static str, Vec<u8>)> = Vec::new();
-    let text = |rng: &mut Rng| match rng.below(4) {
-        0 => Vec::new(),
-        _ => printable(rng, 10),
-    };
     let file = |rng: &mut Rng| match rng.below(6) {
         0 => Vec::new(),
         1 => b"relative/name".to_vec(),
@@ -217,6 +213,21 @@ fn network_options(rng: &mut Rng, dir: &TempDir) -> Vec<(&'static str, Vec<u8>)>
             out.push((name, file(rng)));
         }
     }
+    timeout_and_proxy(rng, &mut out);
+    out
+}
+
+/// A text option value: empty or printable.
+fn text(rng: &mut Rng) -> Vec<u8> {
+    match rng.below(4) {
+        0 => Vec::new(),
+        _ => printable(rng, 10),
+    }
+}
+
+/// The rest of [`network_options`]: the timeout, the proxy and the
+/// `libavformat` options.
+fn timeout_and_proxy(rng: &mut Rng, out: &mut Vec<(&'static str, Vec<u8>)>) {
     if rng.chance(2) {
         let seconds = rng.pick(&[
             &b"0"[..],
@@ -249,7 +260,6 @@ fn network_options(rng: &mut Rng, dir: &TempDir) -> Vec<(&'static str, Vec<u8>)>
         kv.extend_from_slice(&printable(rng, 5));
         out.push(("stream-lavf-o-append", kv));
     }
-    out
 }
 
 /// `mp_setup_av_network_options` with every option set and not, on an

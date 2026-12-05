@@ -368,10 +368,11 @@ fn read_url(rng: &mut Rng, held: c_int) -> (Vec<u8>, Target) {
                 b"0x",
                 b"1e3",
             ]);
-            // 4294967296 is descriptor 0 as an `int`: `fdclose://` would
-            // close the test process's standard input, and the next file
-            // any thread opened would take its number.
-            let mut out = if number == b"4294967296" {
+            // 4294967296 is descriptor 0 as an `int`, and so is what
+            // `strtol` saturates -99999999999999999999 to: `fdclose://`
+            // would close the test process's standard input, and the next
+            // file any thread opened would take its number.
+            let mut out = if number == b"4294967296" || number == b"-99999999999999999999" {
                 b"fd://".to_vec()
             } else {
                 rng.pick(&[&b"fd://"[..], b"fdclose://"]).to_vec()
@@ -708,21 +709,20 @@ fn plan(rng: &mut Rng) -> Plan {
     }
 }
 
-/// Runs a plan on one side and returns what the side saw, line by line.
-fn play(w: &World, c_side: bool, plan: &Plan, dir: &TempDir, fd: c_int) -> Vec<String> {
-    let mut seen = Vec::new();
-    w.cancel.reset();
+/// Opens a file the way `std` does, for reading and maybe writing.
+fn options(write: bool) -> std::fs::OpenOptions {
+    let mut o = std::fs::OpenOptions::new();
+    o.read(true).write(write);
+    o
+}
+
+/// Makes the target of a plan in `dir`. Returns the URL to open, or `None`
+/// for a descriptor passed at `fd`, and the test's end: of the pipe or the
+/// FIFO, or the file to add to.
+fn set_up(plan: &Plan, dir: &TempDir, fd: c_int) -> (Option<Vec<u8>>, Option<std::fs::File>) {
     let path = dir.path("target");
     let std_path = dir.0.join("target");
-    let _ = std::fs::remove_file(&std_path);
-    // The test's end: of the pipe or the FIFO, or the file to add to.
-    let mut feeder: Option<std::fs::File> = None;
-    let options = |write: bool| {
-        let mut o = std::fs::OpenOptions::new();
-        o.read(true).write(write);
-        o
-    };
-    let url = match plan.kind {
+    match plan.kind {
         Kind::Pipe => {
             let mut ends = [0; 2];
             assert_eq!(c!(pipe(ends.as_mut_ptr())), 0);
@@ -730,41 +730,75 @@ fn play(w: &World, c_side: bool, plan: &Plan, dir: &TempDir, fd: c_int) -> Vec<S
             c!(close(ends[0]));
             let end = c!(dup2(ends[1], fd + 1));
             c!(close(ends[1]));
-            feeder = Some(options(true).open(format!("/proc/self/fd/{end}")).unwrap());
+            let feeder = options(true).open(format!("/proc/self/fd/{end}")).unwrap();
             c!(close(end));
-            None
+            (None, Some(feeder))
         }
         Kind::Fifo => {
             let c_path = cstring(&path);
             assert_eq!(c!(mkfifo(c_path.as_ptr().cast(), 0o600)), 0);
-            feeder = Some(options(true).open(&std_path).unwrap());
-            Some(path)
+            let feeder = options(true).open(&std_path).unwrap();
+            (Some(path), Some(feeder))
         }
         Kind::FileFd | Kind::WriteFd => {
             std::fs::write(&std_path, &plan.initial).unwrap();
             let file = options(plan.kind == Kind::WriteFd).open(&std_path).unwrap();
             assert_eq!(c!(dup2(file.as_raw_fd(), fd)), fd);
-            feeder = Some(options(true).append(true).open(&std_path).unwrap());
-            None
+            let feeder = options(true).append(true).open(&std_path).unwrap();
+            (None, Some(feeder))
         }
         Kind::WritePath => {
             if !plan.fdclose {
                 std::fs::write(&std_path, &plan.initial).unwrap();
             }
-            Some(path)
+            (Some(path), None)
         }
         Kind::Growing => {
             std::fs::write(&std_path, &plan.initial).unwrap();
-            feeder = Some(options(true).append(true).open(&std_path).unwrap());
+            let feeder = options(true).append(true).open(&std_path).unwrap();
             let mut url = if plan.fdclose {
                 b"appending://".to_vec()
             } else {
                 b"file://".to_vec()
             };
             url.extend_from_slice(&path);
-            Some(url)
+            (Some(url), Some(feeder))
         }
-    };
+    }
+}
+
+/// Does one step of a plan and returns what it gave.
+fn play_step(w: &World, one: &mut One, step: &Step, feeder: &mut Option<std::fs::File>) -> String {
+    match step {
+        Step::ReadPartial(n) => format!("{:?}", one.read_partial(*n)),
+        Step::Read(n) => format!("{:?}", one.read(*n)),
+        Step::Write(data) => format!("{}", one.write(data)),
+        Step::Seek(pos) => format!("{}", one.seek(*pos)),
+        Step::Size => format!("{}", one.size()),
+        Step::Feed(data) => {
+            if let Some(f) = feeder.as_mut() {
+                f.write_all(data).unwrap();
+            }
+            String::new()
+        }
+        Step::Hangup => {
+            *feeder = None;
+            String::new()
+        }
+        Step::Trigger => {
+            w.cancel.trigger();
+            String::new()
+        }
+    }
+}
+
+/// Runs a plan on one side and returns what the side saw, line by line.
+fn play(w: &World, c_side: bool, plan: &Plan, dir: &TempDir, fd: c_int) -> Vec<String> {
+    let mut seen = Vec::new();
+    w.cancel.reset();
+    let std_path = dir.0.join("target");
+    let _ = std::fs::remove_file(&std_path);
+    let (url, mut feeder) = set_up(plan, dir, fd);
     if matches!(plan.kind, Kind::Pipe | Kind::Fifo) {
         feeder.as_mut().unwrap().write_all(&plan.initial).unwrap();
     }
@@ -778,27 +812,7 @@ fn play(w: &World, c_side: bool, plan: &Plan, dir: &TempDir, fd: c_int) -> Vec<S
     if let Some(mut one) = one {
         seen.push(format!("{} {}", one.summary(), one.file_priv()));
         for step in &plan.steps {
-            let line = match step {
-                Step::ReadPartial(n) => format!("{:?}", one.read_partial(*n)),
-                Step::Read(n) => format!("{:?}", one.read(*n)),
-                Step::Write(data) => format!("{}", one.write(data)),
-                Step::Seek(pos) => format!("{}", one.seek(*pos)),
-                Step::Size => format!("{}", one.size()),
-                Step::Feed(data) => {
-                    if let Some(f) = feeder.as_mut() {
-                        f.write_all(data).unwrap();
-                    }
-                    String::new()
-                }
-                Step::Hangup => {
-                    feeder = None;
-                    String::new()
-                }
-                Step::Trigger => {
-                    w.cancel.trigger();
-                    String::new()
-                }
-            };
+            let line = play_step(w, &mut one, step, &mut feeder);
             seen.push(format!("{step:?}: {line}"));
             seen.push(format!("{} {}", one.summary(), one.file_priv()));
         }
