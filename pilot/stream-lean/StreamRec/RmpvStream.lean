@@ -1349,12 +1349,12 @@ structure stream_bstr.Priv where
   data : alloc.vec.Vec Std.U8
 
 /-- [rmpv_stream::msg::MpLog]
-    Source: 'crates/stream/src/msg.rs', lines 31:0-38:1
+    Source: 'crates/stream/src/msg.rs', lines 31:0-40:1
     Visibility: public -/
 axiom msg.MpLog : Type
 
 /-- [rmpv_stream::global::MpvGlobal]
-    Source: 'crates/stream/src/global.rs', lines 33:0-35:1
+    Source: 'crates/stream/src/global.rs', lines 34:0-36:1
     Visibility: public -/
 axiom global.MpvGlobal : Type
 
@@ -1371,10 +1371,20 @@ inductive backend.Priv where
 | Concat : stream_concat.Priv → backend.Priv
 | Slicing : stream_slice.Priv → backend.Priv
 
-/-- [rmpv_stream::stream::Stream]
-    Source: 'crates/stream/src/stream.rs', lines 103:0-191:1
+/-- [rmpv_stream::stream_concat::Priv]
+    Source: 'crates/stream/src/stream_concat.rs', lines 20:0-27:1
     Visibility: public -/
-inductive stream.Stream where
+inductive stream_concat.Priv where
+| mk :
+  alloc.vec.Vec stream_h.Stream →
+  Std.I64 →
+  Std.I32 →
+  stream_concat.Priv
+
+/-- [rmpv_stream::stream_h::Stream]
+    Source: 'crates/stream/src/stream_h.rs', lines 86:0-174:1
+    Visibility: public -/
+inductive stream_h.Stream where
 | mk :
   backend.StreamInfoRef →
   backend.FillBufferFn →
@@ -1416,188 +1426,202 @@ inductive stream.Stream where
   Std.U32 →
   Std.U32 →
   alloc.vec.Vec Std.U8 →
-  stream.Stream
-
-/-- [rmpv_stream::stream_concat::Priv]
-    Source: 'crates/stream/src/stream_concat.rs', lines 20:0-27:1
-    Visibility: public -/
-inductive stream_concat.Priv where
-| mk :
-  alloc.vec.Vec stream.Stream →
-  Std.I64 →
-  Std.I32 →
-  stream_concat.Priv
+  stream_h.Stream
 
 /-- [rmpv_stream::stream_slice::Priv]
     Source: 'crates/stream/src/stream_slice.rs', lines 19:0-26:1
     Visibility: public -/
 inductive stream_slice.Priv where
-| mk : Std.I64 → Std.I64 → Option stream.Stream → stream_slice.Priv
+| mk : Std.I64 → Std.I64 → Option stream_h.Stream → stream_slice.Priv
 
 end
 
-def stream.Stream.info (x : stream.Stream) :=
-  match x with | stream.Stream.mk x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+def stream_concat.Priv.streams (x : stream_concat.Priv) :=
+  match x with | stream_concat.Priv.mk x1 _ _ => x1
 
-def stream.Stream.fill_buffer (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+def stream_concat.Priv.size (x : stream_concat.Priv) :=
+  match x with | stream_concat.Priv.mk _ x1 _ => x1
 
-def stream.Stream.write_buffer (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.seek (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.get_size (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.control (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.close (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.pos (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.eof (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.mode (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.stream_origin (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.priv_ (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.url (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.path (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.effective_url (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.mime_type (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.server_filename (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.demuxer (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.lavf_type (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.streaming (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.seekable (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.fast_skip (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.is_network (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.is_local_fs (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.is_directory (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.is_regular (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.access_references (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.allow_partial_read (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.autoprobed (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.log (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.global (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.cancel (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ => x1
-
-def stream.Stream.total_unbuffered_read_bytes (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ => x1
-
-def stream.Stream.total_stream_seeks (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ => x1
-
-def stream.Stream.requested_buffer_size (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ => x1
-
-def stream.Stream.buf_start (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ => x1
-
-def stream.Stream.buf_cur (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ => x1
-
-def stream.Stream.buf_end (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ => x1
-
-def stream.Stream.buffer_mask (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ => x1
-
-def stream.Stream.buffer (x : stream.Stream) :=
-  match x with | stream.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 => x1
+def stream_concat.Priv.cur (x : stream_concat.Priv) :=
+  match x with | stream_concat.Priv.mk _ _ x1 => x1
 
 @[simp]
-theorem stream.Stream.info._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_concat.Priv.streams._simpLemma_ (streams : alloc.vec.Vec
+  stream_h.Stream) (size : Std.I64) (cur : Std.I32) :
+  (stream_concat.Priv.mk streams size cur).streams = streams := by rfl
+
+@[simp]
+theorem stream_concat.Priv.size._simpLemma_ (streams : alloc.vec.Vec
+  stream_h.Stream) (size : Std.I64) (cur : Std.I32) :
+  (stream_concat.Priv.mk streams size cur).size = size := by rfl
+
+@[simp]
+theorem stream_concat.Priv.cur._simpLemma_ (streams : alloc.vec.Vec
+  stream_h.Stream) (size : Std.I64) (cur : Std.I32) :
+  (stream_concat.Priv.mk streams size cur).cur = cur := by rfl
+
+def stream_h.Stream.info (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.fill_buffer (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.write_buffer (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.seek (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.get_size (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.control (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.close (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.pos (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.eof (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.mode (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.stream_origin (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.priv_ (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.url (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.path (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.effective_url (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.mime_type (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.server_filename (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.demuxer (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.lavf_type (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.streaming (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.seekable (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.fast_skip (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.is_network (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.is_local_fs (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.is_directory (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.is_regular (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.access_references (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.allow_partial_read (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.autoprobed (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.log (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.global (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.cancel (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.total_unbuffered_read_bytes (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ _ => x1
+
+def stream_h.Stream.total_stream_seeks (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ _ => x1
+
+def stream_h.Stream.requested_buffer_size (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ _ => x1
+
+def stream_h.Stream.buf_start (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ _ => x1
+
+def stream_h.Stream.buf_cur (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ _ => x1
+
+def stream_h.Stream.buf_end (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ _ => x1
+
+def stream_h.Stream.buffer_mask (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 _ => x1
+
+def stream_h.Stream.buffer (x : stream_h.Stream) :=
+  match x with | stream_h.Stream.mk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+                _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x1 => x1
+
+@[simp]
+theorem stream_h.Stream.info._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -1613,7 +1637,7 @@ theorem stream.Stream.info._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -1658,7 +1682,7 @@ theorem stream.Stream.info._simpLemma_ (info : backend.StreamInfoRef)
     info := by rfl
 
 @[simp]
-theorem stream.Stream.fill_buffer._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.fill_buffer._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -1674,7 +1698,7 @@ theorem stream.Stream.fill_buffer._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -1719,7 +1743,7 @@ theorem stream.Stream.fill_buffer._simpLemma_ (info : backend.StreamInfoRef)
     fill_buffer := by rfl
 
 @[simp]
-theorem stream.Stream.write_buffer._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.write_buffer._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -1735,7 +1759,7 @@ theorem stream.Stream.write_buffer._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -1780,7 +1804,7 @@ theorem stream.Stream.write_buffer._simpLemma_ (info : backend.StreamInfoRef)
     write_buffer := by rfl
 
 @[simp]
-theorem stream.Stream.seek._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.seek._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -1796,7 +1820,7 @@ theorem stream.Stream.seek._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -1841,7 +1865,7 @@ theorem stream.Stream.seek._simpLemma_ (info : backend.StreamInfoRef)
     seek := by rfl
 
 @[simp]
-theorem stream.Stream.get_size._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.get_size._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -1857,7 +1881,7 @@ theorem stream.Stream.get_size._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -1902,7 +1926,7 @@ theorem stream.Stream.get_size._simpLemma_ (info : backend.StreamInfoRef)
     get_size := by rfl
 
 @[simp]
-theorem stream.Stream.control._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.control._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -1918,7 +1942,7 @@ theorem stream.Stream.control._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -1963,7 +1987,7 @@ theorem stream.Stream.control._simpLemma_ (info : backend.StreamInfoRef)
     control := by rfl
 
 @[simp]
-theorem stream.Stream.close._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.close._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -1979,7 +2003,7 @@ theorem stream.Stream.close._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2024,7 +2048,7 @@ theorem stream.Stream.close._simpLemma_ (info : backend.StreamInfoRef)
     close := by rfl
 
 @[simp]
-theorem stream.Stream.pos._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.pos._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2040,7 +2064,7 @@ theorem stream.Stream.pos._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2085,7 +2109,7 @@ theorem stream.Stream.pos._simpLemma_ (info : backend.StreamInfoRef)
     pos := by rfl
 
 @[simp]
-theorem stream.Stream.eof._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.eof._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2101,7 +2125,7 @@ theorem stream.Stream.eof._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2146,7 +2170,7 @@ theorem stream.Stream.eof._simpLemma_ (info : backend.StreamInfoRef)
     eof := by rfl
 
 @[simp]
-theorem stream.Stream.mode._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.mode._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2162,7 +2186,7 @@ theorem stream.Stream.mode._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2207,13 +2231,13 @@ theorem stream.Stream.mode._simpLemma_ (info : backend.StreamInfoRef)
     mode := by rfl
 
 @[simp]
-theorem stream.Stream.stream_origin._simpLemma_ (info : backend.StreamInfoRef)
-  (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
-  (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
-  backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
-  (mode : Std.I32) (stream_origin : Std.I32) (priv_ : backend.Priv) (url :
-  alloc.vec.Vec Std.U8) (path : alloc.vec.Vec Std.U8) (effective_url : Option
-  (alloc.vec.Vec Std.U8)) (mime_type : Option (alloc.vec.Vec Std.U8))
+theorem stream_h.Stream.stream_origin._simpLemma_ (info :
+  backend.StreamInfoRef) (fill_buffer : backend.FillBufferFn) (write_buffer :
+  backend.WriteBufferFn) (seek : backend.SeekFn) (get_size : backend.GetSizeFn)
+  (control : backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof
+  : Std.I32) (mode : Std.I32) (stream_origin : Std.I32) (priv_ : backend.Priv)
+  (url : alloc.vec.Vec Std.U8) (path : alloc.vec.Vec Std.U8) (effective_url :
+  Option (alloc.vec.Vec Std.U8)) (mime_type : Option (alloc.vec.Vec Std.U8))
   (server_filename : Option (alloc.vec.Vec Std.U8)) (demuxer : Option
   (alloc.vec.Vec Std.U8)) (lavf_type : Option (alloc.vec.Vec Std.U8))
   (streaming : Bool) (seekable : Bool) (fast_skip : Bool) (is_network : Bool)
@@ -2223,7 +2247,7 @@ theorem stream.Stream.stream_origin._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2268,7 +2292,7 @@ theorem stream.Stream.stream_origin._simpLemma_ (info : backend.StreamInfoRef)
     stream_origin := by rfl
 
 @[simp]
-theorem stream.Stream.priv_._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.priv_._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2284,7 +2308,7 @@ theorem stream.Stream.priv_._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2329,7 +2353,7 @@ theorem stream.Stream.priv_._simpLemma_ (info : backend.StreamInfoRef)
     priv_ := by rfl
 
 @[simp]
-theorem stream.Stream.url._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.url._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2345,7 +2369,7 @@ theorem stream.Stream.url._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2390,7 +2414,7 @@ theorem stream.Stream.url._simpLemma_ (info : backend.StreamInfoRef)
     url := by rfl
 
 @[simp]
-theorem stream.Stream.path._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.path._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2406,7 +2430,7 @@ theorem stream.Stream.path._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2451,13 +2475,13 @@ theorem stream.Stream.path._simpLemma_ (info : backend.StreamInfoRef)
     path := by rfl
 
 @[simp]
-theorem stream.Stream.effective_url._simpLemma_ (info : backend.StreamInfoRef)
-  (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
-  (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
-  backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
-  (mode : Std.I32) (stream_origin : Std.I32) (priv_ : backend.Priv) (url :
-  alloc.vec.Vec Std.U8) (path : alloc.vec.Vec Std.U8) (effective_url : Option
-  (alloc.vec.Vec Std.U8)) (mime_type : Option (alloc.vec.Vec Std.U8))
+theorem stream_h.Stream.effective_url._simpLemma_ (info :
+  backend.StreamInfoRef) (fill_buffer : backend.FillBufferFn) (write_buffer :
+  backend.WriteBufferFn) (seek : backend.SeekFn) (get_size : backend.GetSizeFn)
+  (control : backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof
+  : Std.I32) (mode : Std.I32) (stream_origin : Std.I32) (priv_ : backend.Priv)
+  (url : alloc.vec.Vec Std.U8) (path : alloc.vec.Vec Std.U8) (effective_url :
+  Option (alloc.vec.Vec Std.U8)) (mime_type : Option (alloc.vec.Vec Std.U8))
   (server_filename : Option (alloc.vec.Vec Std.U8)) (demuxer : Option
   (alloc.vec.Vec Std.U8)) (lavf_type : Option (alloc.vec.Vec Std.U8))
   (streaming : Bool) (seekable : Bool) (fast_skip : Bool) (is_network : Bool)
@@ -2467,7 +2491,7 @@ theorem stream.Stream.effective_url._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2512,7 +2536,7 @@ theorem stream.Stream.effective_url._simpLemma_ (info : backend.StreamInfoRef)
     effective_url := by rfl
 
 @[simp]
-theorem stream.Stream.mime_type._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.mime_type._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2528,7 +2552,7 @@ theorem stream.Stream.mime_type._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2573,7 +2597,7 @@ theorem stream.Stream.mime_type._simpLemma_ (info : backend.StreamInfoRef)
     mime_type := by rfl
 
 @[simp]
-theorem stream.Stream.server_filename._simpLemma_ (info :
+theorem stream_h.Stream.server_filename._simpLemma_ (info :
   backend.StreamInfoRef) (fill_buffer : backend.FillBufferFn) (write_buffer :
   backend.WriteBufferFn) (seek : backend.SeekFn) (get_size : backend.GetSizeFn)
   (control : backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof
@@ -2589,7 +2613,7 @@ theorem stream.Stream.server_filename._simpLemma_ (info :
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2634,7 +2658,7 @@ theorem stream.Stream.server_filename._simpLemma_ (info :
     server_filename := by rfl
 
 @[simp]
-theorem stream.Stream.demuxer._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.demuxer._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2650,7 +2674,7 @@ theorem stream.Stream.demuxer._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2695,7 +2719,7 @@ theorem stream.Stream.demuxer._simpLemma_ (info : backend.StreamInfoRef)
     demuxer := by rfl
 
 @[simp]
-theorem stream.Stream.lavf_type._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.lavf_type._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2711,7 +2735,7 @@ theorem stream.Stream.lavf_type._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2756,7 +2780,7 @@ theorem stream.Stream.lavf_type._simpLemma_ (info : backend.StreamInfoRef)
     lavf_type := by rfl
 
 @[simp]
-theorem stream.Stream.streaming._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.streaming._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2772,7 +2796,7 @@ theorem stream.Stream.streaming._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2817,7 +2841,7 @@ theorem stream.Stream.streaming._simpLemma_ (info : backend.StreamInfoRef)
     streaming := by rfl
 
 @[simp]
-theorem stream.Stream.seekable._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.seekable._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2833,7 +2857,7 @@ theorem stream.Stream.seekable._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2878,7 +2902,7 @@ theorem stream.Stream.seekable._simpLemma_ (info : backend.StreamInfoRef)
     seekable := by rfl
 
 @[simp]
-theorem stream.Stream.fast_skip._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.fast_skip._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2894,7 +2918,7 @@ theorem stream.Stream.fast_skip._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -2939,7 +2963,7 @@ theorem stream.Stream.fast_skip._simpLemma_ (info : backend.StreamInfoRef)
     fast_skip := by rfl
 
 @[simp]
-theorem stream.Stream.is_network._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.is_network._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -2955,7 +2979,7 @@ theorem stream.Stream.is_network._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3000,7 +3024,7 @@ theorem stream.Stream.is_network._simpLemma_ (info : backend.StreamInfoRef)
     is_network := by rfl
 
 @[simp]
-theorem stream.Stream.is_local_fs._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.is_local_fs._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3016,7 +3040,7 @@ theorem stream.Stream.is_local_fs._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3061,7 +3085,7 @@ theorem stream.Stream.is_local_fs._simpLemma_ (info : backend.StreamInfoRef)
     is_local_fs := by rfl
 
 @[simp]
-theorem stream.Stream.is_directory._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.is_directory._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3077,7 +3101,7 @@ theorem stream.Stream.is_directory._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3122,7 +3146,7 @@ theorem stream.Stream.is_directory._simpLemma_ (info : backend.StreamInfoRef)
     is_directory := by rfl
 
 @[simp]
-theorem stream.Stream.is_regular._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.is_regular._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3138,7 +3162,7 @@ theorem stream.Stream.is_regular._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3183,7 +3207,7 @@ theorem stream.Stream.is_regular._simpLemma_ (info : backend.StreamInfoRef)
     is_regular := by rfl
 
 @[simp]
-theorem stream.Stream.access_references._simpLemma_ (info :
+theorem stream_h.Stream.access_references._simpLemma_ (info :
   backend.StreamInfoRef) (fill_buffer : backend.FillBufferFn) (write_buffer :
   backend.WriteBufferFn) (seek : backend.SeekFn) (get_size : backend.GetSizeFn)
   (control : backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof
@@ -3199,7 +3223,7 @@ theorem stream.Stream.access_references._simpLemma_ (info :
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3244,7 +3268,7 @@ theorem stream.Stream.access_references._simpLemma_ (info :
     access_references := by rfl
 
 @[simp]
-theorem stream.Stream.allow_partial_read._simpLemma_ (info :
+theorem stream_h.Stream.allow_partial_read._simpLemma_ (info :
   backend.StreamInfoRef) (fill_buffer : backend.FillBufferFn) (write_buffer :
   backend.WriteBufferFn) (seek : backend.SeekFn) (get_size : backend.GetSizeFn)
   (control : backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof
@@ -3260,7 +3284,7 @@ theorem stream.Stream.allow_partial_read._simpLemma_ (info :
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3305,7 +3329,7 @@ theorem stream.Stream.allow_partial_read._simpLemma_ (info :
     allow_partial_read := by rfl
 
 @[simp]
-theorem stream.Stream.autoprobed._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.autoprobed._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3321,7 +3345,7 @@ theorem stream.Stream.autoprobed._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3366,7 +3390,7 @@ theorem stream.Stream.autoprobed._simpLemma_ (info : backend.StreamInfoRef)
     autoprobed := by rfl
 
 @[simp]
-theorem stream.Stream.log._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.log._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3382,7 +3406,7 @@ theorem stream.Stream.log._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3427,7 +3451,7 @@ theorem stream.Stream.log._simpLemma_ (info : backend.StreamInfoRef)
     log := by rfl
 
 @[simp]
-theorem stream.Stream.global._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.global._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3443,7 +3467,7 @@ theorem stream.Stream.global._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3488,7 +3512,7 @@ theorem stream.Stream.global._simpLemma_ (info : backend.StreamInfoRef)
     global := by rfl
 
 @[simp]
-theorem stream.Stream.cancel._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.cancel._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3504,7 +3528,7 @@ theorem stream.Stream.cancel._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3549,7 +3573,7 @@ theorem stream.Stream.cancel._simpLemma_ (info : backend.StreamInfoRef)
     cancel := by rfl
 
 @[simp]
-theorem stream.Stream.total_unbuffered_read_bytes._simpLemma_ (info :
+theorem stream_h.Stream.total_unbuffered_read_bytes._simpLemma_ (info :
   backend.StreamInfoRef) (fill_buffer : backend.FillBufferFn) (write_buffer :
   backend.WriteBufferFn) (seek : backend.SeekFn) (get_size : backend.GetSizeFn)
   (control : backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof
@@ -3565,7 +3589,7 @@ theorem stream.Stream.total_unbuffered_read_bytes._simpLemma_ (info :
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3610,7 +3634,7 @@ theorem stream.Stream.total_unbuffered_read_bytes._simpLemma_ (info :
     total_unbuffered_read_bytes := by rfl
 
 @[simp]
-theorem stream.Stream.total_stream_seeks._simpLemma_ (info :
+theorem stream_h.Stream.total_stream_seeks._simpLemma_ (info :
   backend.StreamInfoRef) (fill_buffer : backend.FillBufferFn) (write_buffer :
   backend.WriteBufferFn) (seek : backend.SeekFn) (get_size : backend.GetSizeFn)
   (control : backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof
@@ -3626,7 +3650,7 @@ theorem stream.Stream.total_stream_seeks._simpLemma_ (info :
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3671,7 +3695,7 @@ theorem stream.Stream.total_stream_seeks._simpLemma_ (info :
     total_stream_seeks := by rfl
 
 @[simp]
-theorem stream.Stream.requested_buffer_size._simpLemma_ (info :
+theorem stream_h.Stream.requested_buffer_size._simpLemma_ (info :
   backend.StreamInfoRef) (fill_buffer : backend.FillBufferFn) (write_buffer :
   backend.WriteBufferFn) (seek : backend.SeekFn) (get_size : backend.GetSizeFn)
   (control : backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof
@@ -3687,7 +3711,7 @@ theorem stream.Stream.requested_buffer_size._simpLemma_ (info :
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3732,7 +3756,7 @@ theorem stream.Stream.requested_buffer_size._simpLemma_ (info :
     requested_buffer_size := by rfl
 
 @[simp]
-theorem stream.Stream.buf_start._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.buf_start._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3748,7 +3772,7 @@ theorem stream.Stream.buf_start._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3793,7 +3817,7 @@ theorem stream.Stream.buf_start._simpLemma_ (info : backend.StreamInfoRef)
     buf_start := by rfl
 
 @[simp]
-theorem stream.Stream.buf_cur._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.buf_cur._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3809,7 +3833,7 @@ theorem stream.Stream.buf_cur._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3854,7 +3878,7 @@ theorem stream.Stream.buf_cur._simpLemma_ (info : backend.StreamInfoRef)
     buf_cur := by rfl
 
 @[simp]
-theorem stream.Stream.buf_end._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.buf_end._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3870,7 +3894,7 @@ theorem stream.Stream.buf_end._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3915,7 +3939,7 @@ theorem stream.Stream.buf_end._simpLemma_ (info : backend.StreamInfoRef)
     buf_end := by rfl
 
 @[simp]
-theorem stream.Stream.buffer_mask._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.buffer_mask._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3931,7 +3955,7 @@ theorem stream.Stream.buffer_mask._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -3976,7 +4000,7 @@ theorem stream.Stream.buffer_mask._simpLemma_ (info : backend.StreamInfoRef)
     buffer_mask := by rfl
 
 @[simp]
-theorem stream.Stream.buffer._simpLemma_ (info : backend.StreamInfoRef)
+theorem stream_h.Stream.buffer._simpLemma_ (info : backend.StreamInfoRef)
   (fill_buffer : backend.FillBufferFn) (write_buffer : backend.WriteBufferFn)
   (seek : backend.SeekFn) (get_size : backend.GetSizeFn) (control :
   backend.ControlFn) (close : backend.CloseFn) (pos : Std.I64) (eof : Std.I32)
@@ -3992,7 +4016,7 @@ theorem stream.Stream.buffer._simpLemma_ (info : backend.StreamInfoRef)
   (total_unbuffered_read_bytes : Std.U64) (total_stream_seeks : Std.U64)
   (requested_buffer_size : Std.I32) (buf_start : Std.U32) (buf_cur : Std.U32)
   (buf_end : Std.U32) (buffer_mask : Std.U32) (buffer : alloc.vec.Vec Std.U8) :
-  (stream.Stream.mk
+  (stream_h.Stream.mk
     info
     fill_buffer
     write_buffer
@@ -4036,30 +4060,6 @@ theorem stream.Stream.buffer._simpLemma_ (info : backend.StreamInfoRef)
     =
     buffer := by rfl
 
-def stream_concat.Priv.streams (x : stream_concat.Priv) :=
-  match x with | stream_concat.Priv.mk x1 _ _ => x1
-
-def stream_concat.Priv.size (x : stream_concat.Priv) :=
-  match x with | stream_concat.Priv.mk _ x1 _ => x1
-
-def stream_concat.Priv.cur (x : stream_concat.Priv) :=
-  match x with | stream_concat.Priv.mk _ _ x1 => x1
-
-@[simp]
-theorem stream_concat.Priv.streams._simpLemma_ (streams : alloc.vec.Vec
-  stream.Stream) (size : Std.I64) (cur : Std.I32) :
-  (stream_concat.Priv.mk streams size cur).streams = streams := by rfl
-
-@[simp]
-theorem stream_concat.Priv.size._simpLemma_ (streams : alloc.vec.Vec
-  stream.Stream) (size : Std.I64) (cur : Std.I32) :
-  (stream_concat.Priv.mk streams size cur).size = size := by rfl
-
-@[simp]
-theorem stream_concat.Priv.cur._simpLemma_ (streams : alloc.vec.Vec
-  stream.Stream) (size : Std.I64) (cur : Std.I32) :
-  (stream_concat.Priv.mk streams size cur).cur = cur := by rfl
-
 def stream_slice.Priv.slice_start (x : stream_slice.Priv) :=
   match x with | stream_slice.Priv.mk x1 _ _ => x1
 
@@ -4071,7 +4071,7 @@ def stream_slice.Priv.inner (x : stream_slice.Priv) :=
 
 @[simp]
 theorem stream_slice.Priv.slice_start._simpLemma_ (slice_start : Std.I64)
-  (slice_max_end : Std.I64) (inner : Option stream.Stream) :
+  (slice_max_end : Std.I64) (inner : Option stream_h.Stream) :
   (stream_slice.Priv.mk
     slice_start
     slice_max_end
@@ -4081,7 +4081,7 @@ theorem stream_slice.Priv.slice_start._simpLemma_ (slice_start : Std.I64)
 
 @[simp]
 theorem stream_slice.Priv.slice_max_end._simpLemma_ (slice_start : Std.I64)
-  (slice_max_end : Std.I64) (inner : Option stream.Stream) :
+  (slice_max_end : Std.I64) (inner : Option stream_h.Stream) :
   (stream_slice.Priv.mk
     slice_start
     slice_max_end
@@ -4091,7 +4091,7 @@ theorem stream_slice.Priv.slice_max_end._simpLemma_ (slice_start : Std.I64)
 
 @[simp]
 theorem stream_slice.Priv.inner._simpLemma_ (slice_start : Std.I64)
-  (slice_max_end : Std.I64) (inner : Option stream.Stream) :
+  (slice_max_end : Std.I64) (inner : Option stream_h.Stream) :
   (stream_slice.Priv.mk slice_start slice_max_end inner).inner = inner :=
   by rfl
 
@@ -4102,7 +4102,7 @@ theorem stream_slice.Priv.inner._simpLemma_ (slice_start : Std.I64)
 inductive backend.SpecialArg where
 | Null : backend.SpecialArg
 | Bstr : alloc.vec.Vec Std.U8 → backend.SpecialArg
-| Concat : alloc.vec.Vec stream.Stream → backend.SpecialArg
+| Concat : alloc.vec.Vec stream_h.Stream → backend.SpecialArg
 
 /-- [rmpv_stream::backend::ControlArg]
     Source: 'crates/stream/src/backend.rs', lines 185:0-188:1
@@ -4194,7 +4194,7 @@ def stream_memory.stream_info_memory : Result backend.StreamInfo := do
     }
 
 /-- [rmpv_stream::stream_concat::stream_info_concat]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 250:0-263:1
+    Source: 'crates/stream/src/stream_concat.rs', lines 258:0-271:1
     Visibility: public -/
 def stream_concat.stream_info_concat : Result backend.StreamInfo := do
   let s ←
@@ -4219,11 +4219,11 @@ def stream_concat.stream_info_concat : Result backend.StreamInfo := do
       stream_origin := 0#i32
     }
 
-/-- [rmpv_stream::stream::STREAM_ORIGIN_UNSAFE]
-    Source: 'crates/stream/src/stream.rs', lines 47:0-47:45
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_UNSAFE]
+    Source: 'crates/stream/src/stream_h.rs', lines 30:0-30:45
     Visibility: public -/
 @[global_simps, irreducible]
-def stream.STREAM_ORIGIN_UNSAFE : Result Std.I32 := 4#i32 <<< 2#i32
+def stream_h.STREAM_ORIGIN_UNSAFE : Result Std.I32 := 4#i32 <<< 2#i32
 
 /-- [rmpv_stream::stream_cb::stream_info_cb]:
     Source: 'crates/stream/src/stream_cb.rs', lines 170:0-181:1
@@ -4236,7 +4236,7 @@ def stream_cb.stream_info_cb : Result backend.StreamInfo := do
         108#u8, 108#u8, 98#u8, 97#u8, 99#u8, 107#u8
         ]))
   let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
-  let i ← stream.STREAM_ORIGIN_UNSAFE
+  let i ← stream_h.STREAM_ORIGIN_UNSAFE
   ok
     {
       «name» := v,
@@ -4277,8 +4277,24 @@ def backend.stream_info_ref_copy
     Source: 'crates/stream/src/stream_null.rs', lines 7:0-9:1
     Visibility: public -/
 def stream_null.open_s
-  (_stream : stream.Stream) : Result (Std.I32 × stream.Stream) := do
+  (_stream : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
   ok (1#i32, _stream)
+
+/-- [rmpv_stream::stream_h::STREAM_OK]
+    Source: 'crates/stream/src/stream_h.rs', lines 52:0-52:29
+    Visibility: public -/
+@[global_simps, irreducible] def stream_h.STREAM_OK : Std.I32 := 1#i32
+
+/-- [rmpv_stream::stream_h::STREAM_ERROR]
+    Source: 'crates/stream/src/stream_h.rs', lines 50:0-50:32
+    Visibility: public -/
+@[global_simps, irreducible] def stream_h.STREAM_ERROR : Std.I32 := 0#i32
+
+/-- [rmpv_stream::stream_h::STREAM_UNSUPPORTED]
+    Source: 'crates/stream/src/stream_h.rs', lines 48:0-48:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_UNSUPPORTED : Std.I32 := (-1)#i32
 
 /-- [rmpv_stream::stream_cb::url_proto]:
     Source: 'crates/stream/src/stream_cb.rs', lines 105:0-109:1 -/
@@ -4309,24 +4325,8 @@ def stream_cb.probe_seek
        ok (i >= 0#i64, info1)
   else ok (false, info)
 
-/-- [rmpv_stream::stream::STREAM_OK]
-    Source: 'crates/stream/src/stream.rs', lines 69:0-69:29
-    Visibility: public -/
-@[global_simps, irreducible] def stream.STREAM_OK : Std.I32 := 1#i32
-
-/-- [rmpv_stream::stream::STREAM_ERROR]
-    Source: 'crates/stream/src/stream.rs', lines 67:0-67:32
-    Visibility: public -/
-@[global_simps, irreducible] def stream.STREAM_ERROR : Std.I32 := 0#i32
-
-/-- [rmpv_stream::stream::STREAM_UNSUPPORTED]
-    Source: 'crates/stream/src/stream.rs', lines 65:0-65:39
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_UNSUPPORTED : Std.I32 := (-1)#i32
-
 /-- [rmpv_stream::msg::mp_msg]:
-    Source: 'crates/stream/src/msg.rs', lines 107:0-122:1
+    Source: 'crates/stream/src/msg.rs', lines 136:0-151:1
     Visibility: public -/
 axiom msg.mp_msg
   :
@@ -4349,7 +4349,7 @@ axiom msg.MSGL_FATAL : Result Std.I32
 axiom client.OpenRo : Type
 
 /-- [rmpv_stream::global::mp_streamcb_lookup]:
-    Source: 'crates/stream/src/global.rs', lines 115:0-127:1
+    Source: 'crates/stream/src/global.rs', lines 118:0-130:1
     Visibility: public -/
 axiom global.mp_streamcb_lookup
   : global.MpvGlobal → Slice Std.U8 → Result (Option client.OpenRo)
@@ -4400,13 +4400,13 @@ axiom cancel.cancel_null : Result cancel.Cancel
     Source: 'crates/stream/src/stream_cb.rs', lines 112:0-166:1
     Visibility: public -/
 def stream_cb.open_cb
-  (st : stream.Stream) : Result (Std.I32 × stream.Stream) := do
+  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
   let s := alloc.vec.Vec.deref st.url
   let proto ← stream_cb.url_proto s
   let s1 := alloc.vec.Vec.deref proto
   let o ← global.mp_streamcb_lookup st.global s1
   match o with
-  | none => ok (stream.STREAM_UNSUPPORTED, st)
+  | none => ok (stream_h.STREAM_UNSUPPORTED, st)
   | some open_fn =>
     let s2 := alloc.vec.Vec.deref st.url
     let (r, info) ← client.open_ro_fn open_fn s2
@@ -4427,8 +4427,8 @@ def stream_cb.open_cb
           lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
         let i1 ← msg.MSGL_WARN
         msg.mp_msg st.log i1 s3 s4
-        ok (stream.STREAM_ERROR, st)
-      else ok (stream.STREAM_ERROR, st)
+        ok (stream_h.STREAM_ERROR, st)
+      else ok (stream_h.STREAM_ERROR, st)
     else
       let b ← client.has_read_fn info
       if b
@@ -4448,7 +4448,7 @@ def stream_cb.open_cb
             let b4 ← cancel.cancel_is_null st.cancel
             if b4
             then
-              ok (stream.STREAM_OK, stream.Stream.mk st.info
+              ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
                 backend.FillBufferFn.CbFillBuffer st.write_buffer sf
                 backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
                 st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
@@ -4462,7 +4462,7 @@ def stream_cb.open_cb
                 st.buffer_mask st.buffer)
             else
               let c1 ← cancel.mp_cancel_new_child st.cancel info1
-              ok (stream.STREAM_OK, stream.Stream.mk st.info
+              ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
                 backend.FillBufferFn.CbFillBuffer st.write_buffer sf
                 backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
                 st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
@@ -4475,7 +4475,7 @@ def stream_cb.open_cb
                 st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
                 st.buffer_mask st.buffer)
           else
-            ok (stream.STREAM_OK, stream.Stream.mk st.info
+            ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
               backend.FillBufferFn.CbFillBuffer st.write_buffer sf
               backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
               st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
@@ -4502,7 +4502,7 @@ def stream_cb.open_cb
             lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
           let i ← msg.MSGL_FATAL
           msg.mp_msg st.log i s3 s4
-          ok (stream.STREAM_ERROR, st)
+          ok (stream_h.STREAM_ERROR, st)
       else
         let s3 ←
           lift (Array.to_slice
@@ -4518,14 +4518,14 @@ def stream_cb.open_cb
           lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
         let i ← msg.MSGL_FATAL
         msg.mp_msg st.log i s3 s4
-        ok (stream.STREAM_ERROR, st)
+        ok (stream_h.STREAM_ERROR, st)
 
 /-- [rmpv_stream::backend::call_open]:
     Source: 'crates/stream/src/backend.rs', lines 219:0-225:1
     Visibility: public -/
 def backend.call_open
-  («open» : backend.OpenFn) (s : stream.Stream) :
-  Result (Std.I32 × stream.Stream)
+  («open» : backend.OpenFn) (s : stream_h.Stream) :
+  Result (Std.I32 × stream_h.Stream)
   := do
   match «open» with
   | backend.OpenFn.Null => fail panic
@@ -4535,7 +4535,7 @@ def backend.call_open
 /-- [rmpv_stream::stream_slice::check_inner]:
     Source: 'crates/stream/src/stream_slice.rs', lines 233:0-252:1 -/
 def stream_slice.check_inner
-  (st : stream.Stream) (inner : stream.Stream) : Result Std.I32 := do
+  (st : stream_h.Stream) (inner : stream_h.Stream) : Result Std.I32 := do
   if inner.is_directory
   then
     let s ←
@@ -4552,10 +4552,10 @@ def stream_slice.check_inner
         (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s1) ]))
     let i ← msg.MSGL_FATAL
     msg.mp_msg st.log i s s2
-    ok stream.STREAM_ERROR
+    ok stream_h.STREAM_ERROR
   else
     if inner.seekable
-    then ok stream.STREAM_OK
+    then ok stream_h.STREAM_OK
     else
       let s ←
         lift (Array.to_slice
@@ -4574,7 +4574,7 @@ def stream_slice.check_inner
           (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s1) ]))
       let i ← msg.MSGL_FATAL
       msg.mp_msg st.log i s s2
-      ok stream.STREAM_ERROR
+      ok stream_h.STREAM_ERROR
 
 /-- [rmpv_stream::msg::MSGL_ERR]
     Source: 'crates/stream/src/msg.rs', lines 15:0-15:28
@@ -4584,21 +4584,21 @@ axiom msg.MSGL_ERR : Result Std.I32
 /-- [rmpv_stream::stream_slice::range_error]:
     Source: 'crates/stream/src/stream_slice.rs', lines 129:0-132:1 -/
 def stream_slice.range_error
-  (st : stream.Stream) (format : Slice Std.U8) : Result Std.I32 := do
+  (st : stream_h.Stream) (format : Slice Std.U8) : Result Std.I32 := do
   let s := alloc.vec.Vec.deref st.url
   let s1 ←
     lift (Array.to_slice
       (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s) ]))
   let i ← msg.MSGL_ERR
   msg.mp_msg st.log i format s1
-  ok stream.STREAM_ERROR
+  ok stream_h.STREAM_ERROR
 
 /-- [rmpv_stream::stream_slice::split_slice_range]:
     Source: 'crates/stream/src/stream_slice.rs', lines 137:0-176:1 -/
 def stream_slice.split_slice_range
-  (st : stream.Stream) :
+  (st : stream_h.Stream) :
   Result ((core.result.Result ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8)
-    × Bool) Std.I32) × stream.Stream)
+    × Bool) Std.I32) × stream_h.Stream)
   := do
   let s := alloc.vec.Vec.deref st.url
   let b_url ← rmpv_misc.bstr.bstr0 s
@@ -4647,7 +4647,7 @@ def stream_slice.split_slice_range
               101#u8, 58#u8, 32#u8, 39#u8, 37#u8, 115#u8, 39#u8, 10#u8
               ]))
         let i ←
-          stream_slice.range_error (stream.Stream.mk st.info st.fill_buffer
+          stream_slice.range_error (stream_h.Stream.mk st.info st.fill_buffer
             st.write_buffer st.seek st.get_size st.control st.close st.pos
             st.eof st.mode st.stream_origin st.priv_ st.url path
             st.effective_url st.mime_type st.server_filename st.demuxer
@@ -4657,7 +4657,7 @@ def stream_slice.split_slice_range
             st.total_unbuffered_read_bytes st.total_stream_seeks
             st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
             st.buffer_mask st.buffer) s3
-        ok (core.result.Result.Err i, stream.Stream.mk st.info st.fill_buffer
+        ok (core.result.Result.Err i, stream_h.Stream.mk st.info st.fill_buffer
           st.write_buffer st.seek st.get_size st.control st.close st.pos 
           st.eof st.mode st.stream_origin st.priv_ st.url path st.effective_url
           st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
@@ -4686,17 +4686,17 @@ def stream_slice.split_slice_range
                   121#u8, 58#u8, 32#u8, 39#u8, 37#u8, 115#u8, 39#u8, 10#u8
                   ]))
             let i ←
-              stream_slice.range_error (stream.Stream.mk st.info st.fill_buffer
-                st.write_buffer st.seek st.get_size st.control st.close 
-                st.pos st.eof st.mode st.stream_origin st.priv_ st.url path
-                st.effective_url st.mime_type st.server_filename st.demuxer
-                st.lavf_type st.streaming st.seekable st.fast_skip
+              stream_slice.range_error (stream_h.Stream.mk st.info
+                st.fill_buffer st.write_buffer st.seek st.get_size st.control
+                st.close st.pos st.eof st.mode st.stream_origin st.priv_ 
+                st.url path st.effective_url st.mime_type st.server_filename
+                st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
                 st.is_network st.is_local_fs st.is_directory st.is_regular
                 st.access_references st.allow_partial_read st.autoprobed 
                 st.log st.global st.cancel st.total_unbuffered_read_bytes
                 st.total_stream_seeks st.requested_buffer_size st.buf_start
                 st.buf_cur st.buf_end st.buffer_mask st.buffer) s3
-            ok (core.result.Result.Err i, stream.Stream.mk st.info
+            ok (core.result.Result.Err i, stream_h.Stream.mk st.info
               st.fill_buffer st.write_buffer st.seek st.get_size st.control
               st.close st.pos st.eof st.mode st.stream_origin st.priv_ 
               st.url path st.effective_url st.mime_type st.server_filename
@@ -4707,19 +4707,19 @@ def stream_slice.split_slice_range
               st.total_stream_seeks st.requested_buffer_size st.buf_start
               st.buf_cur st.buf_end st.buffer_mask st.buffer)
           else
-            ok (core.result.Result.Ok (start1, end1, has_end), stream.Stream.mk
-              st.info st.fill_buffer st.write_buffer st.seek st.get_size
-              st.control st.close st.pos st.eof st.mode st.stream_origin
-              st.priv_ st.url path st.effective_url st.mime_type
-              st.server_filename st.demuxer st.lavf_type st.streaming
-              st.seekable st.fast_skip st.is_network st.is_local_fs
-              st.is_directory st.is_regular st.access_references
+            ok (core.result.Result.Ok (start1, end1, has_end),
+              stream_h.Stream.mk st.info st.fill_buffer st.write_buffer 
+              st.seek st.get_size st.control st.close st.pos st.eof st.mode
+              st.stream_origin st.priv_ st.url path st.effective_url
+              st.mime_type st.server_filename st.demuxer st.lavf_type
+              st.streaming st.seekable st.fast_skip st.is_network
+              st.is_local_fs st.is_directory st.is_regular st.access_references
               st.allow_partial_read st.autoprobed st.log st.global st.cancel
               st.total_unbuffered_read_bytes st.total_stream_seeks
               st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
               st.buffer_mask st.buffer)
         else
-          ok (core.result.Result.Ok (start1, end1, has_end), stream.Stream.mk
+          ok (core.result.Result.Ok (start1, end1, has_end), stream_h.Stream.mk
             st.info st.fill_buffer st.write_buffer st.seek st.get_size
             st.control st.close st.pos st.eof st.mode st.stream_origin 
             st.priv_ st.url path st.effective_url st.mime_type
@@ -4743,8 +4743,20 @@ def stream_slice.split_slice_range
     let i ← stream_slice.range_error st s2
     ok (core.result.Result.Err i, st)
 
+/-- [rmpv_stream::m_option::is_unit]:
+    Source: 'crates/stream/src/m_option.rs', lines 18:0-20:1 -/
+def m_option.is_unit
+  (r : Slice Std.U8) (long : Slice Std.U8) (short : Slice Std.U8) :
+  Result Bool
+  := do
+  let i ← rmpv_misc.bstr.bstrcasecmp0 r long
+  if i = 0#i32
+  then ok true
+  else let i1 ← rmpv_misc.bstr.bstrcasecmp0 r short
+       ok (i1 = 0#i32)
+
 /-- [rmpv_stream::m_option::byte_size_unit]:
-    Source: 'crates/stream/src/m_option.rs', lines 19:0-33:1 -/
+    Source: 'crates/stream/src/m_option.rs', lines 24:0-41:1 -/
 def m_option.byte_size_unit (r : Slice Std.U8) : Result Std.I64 := do
   let s ← lift (Array.to_slice (Array.make 1#usize [ 98#u8 ]))
   let i ← rmpv_misc.bstr.bstrcasecmp0 r s
@@ -4753,59 +4765,37 @@ def m_option.byte_size_unit (r : Slice Std.U8) : Result Std.I64 := do
   else
     let s1 ←
       lift (Array.to_slice (Array.make 3#usize [ 107#u8, 105#u8, 98#u8 ]))
-    let i1 ← rmpv_misc.bstr.bstrcasecmp0 r s1
-    if i1 = 0#i32
+    let s2 ← lift (Array.to_slice (Array.make 1#usize [ 107#u8 ]))
+    let b ← m_option.is_unit r s1 s2
+    if b
     then ok 1024#i64
     else
-      let s2 ← lift (Array.to_slice (Array.make 1#usize [ 107#u8 ]))
-      let i2 ← rmpv_misc.bstr.bstrcasecmp0 r s2
-      if i2 = 0#i32
-      then ok 1024#i64
+      let s3 ←
+        lift (Array.to_slice (Array.make 3#usize [ 109#u8, 105#u8, 98#u8 ]))
+      let s4 ← lift (Array.to_slice (Array.make 1#usize [ 109#u8 ]))
+      let b1 ← m_option.is_unit r s3 s4
+      if b1
+      then 1024#i64 * 1024#i64
       else
-        let s3 ←
-          lift (Array.to_slice (Array.make 3#usize [ 109#u8, 105#u8, 98#u8 ]))
-        let i3 ← rmpv_misc.bstr.bstrcasecmp0 r s3
-        if i3 = 0#i32
-        then 1024#i64 * 1024#i64
+        let s5 ←
+          lift (Array.to_slice (Array.make 3#usize [ 103#u8, 105#u8, 98#u8 ]))
+        let s6 ← lift (Array.to_slice (Array.make 1#usize [ 103#u8 ]))
+        let b2 ← m_option.is_unit r s5 s6
+        if b2
+        then let i1 ← 1024#i64 * 1024#i64
+             i1 * 1024#i64
         else
-          let s4 ← lift (Array.to_slice (Array.make 1#usize [ 109#u8 ]))
-          let i4 ← rmpv_misc.bstr.bstrcasecmp0 r s4
-          if i4 = 0#i32
-          then 1024#i64 * 1024#i64
-          else
-            let s5 ←
-              lift (Array.to_slice
-                (Array.make 3#usize [ 103#u8, 105#u8, 98#u8 ]))
-            let i5 ← rmpv_misc.bstr.bstrcasecmp0 r s5
-            if i5 = 0#i32
-            then let i6 ← 1024#i64 * 1024#i64
-                 i6 * 1024#i64
-            else
-              let s6 ← lift (Array.to_slice (Array.make 1#usize [ 103#u8 ]))
-              let i6 ← rmpv_misc.bstr.bstrcasecmp0 r s6
-              if i6 = 0#i32
-              then let i7 ← 1024#i64 * 1024#i64
-                   i7 * 1024#i64
-              else
-                let s7 ←
-                  lift (Array.to_slice
-                    (Array.make 3#usize [ 116#u8, 105#u8, 98#u8 ]))
-                let i7 ← rmpv_misc.bstr.bstrcasecmp0 r s7
-                if i7 = 0#i32
-                then
-                  let i8 ← 1024#i64 * 1024#i64
-                  let i9 ← i8 * 1024#i64
-                  i9 * 1024#i64
-                else
-                  let s8 ←
-                    lift (Array.to_slice (Array.make 1#usize [ 116#u8 ]))
-                  let i8 ← rmpv_misc.bstr.bstrcasecmp0 r s8
-                  if i8 = 0#i32
-                  then
-                    let i9 ← 1024#i64 * 1024#i64
-                    let i10 ← i9 * 1024#i64
-                    i10 * 1024#i64
-                  else ok 0#i64
+          let s7 ←
+            lift (Array.to_slice
+              (Array.make 3#usize [ 116#u8, 105#u8, 98#u8 ]))
+          let s8 ← lift (Array.to_slice (Array.make 1#usize [ 116#u8 ]))
+          let b3 ← m_option.is_unit r s7 s8
+          if b3
+          then
+            let i1 ← 1024#i64 * 1024#i64
+            let i2 ← i1 * 1024#i64
+            i2 * 1024#i64
+          else ok 0#i64
 
 /-- [rmpv_stream::m_option::M_OPT_OUT_OF_RANGE]
     Source: 'crates/stream/src/m_option.rs', lines 15:0-15:39
@@ -4825,7 +4815,7 @@ def m_option.M_OPT_OUT_OF_RANGE : Std.I32 := (-4)#i32
 def m_option.M_OPT_MISSING_PARAM : Std.I32 := (-2)#i32
 
 /-- [rmpv_stream::m_option::parse_byte_size]:
-    Source: 'crates/stream/src/m_option.rs', lines 38:0-100:1
+    Source: 'crates/stream/src/m_option.rs', lines 46:0-108:1
     Visibility: public -/
 def m_option.parse_byte_size
   (log : msg.MpLog) («name» : Slice Std.U8) (param : Slice Std.U8)
@@ -5000,8 +4990,8 @@ def m_option.parse_byte_size
     Source: 'crates/stream/src/stream_slice.rs', lines 181:0-229:1
     Visibility: public -/
 def stream_slice.parse_slice_range
-  (st : stream.Stream) :
-  Result ((Std.I32 × Std.I64 × Std.I64) × stream.Stream)
+  (st : stream_h.Stream) :
+  Result ((Std.I32 × Std.I64 × Std.I64) × stream_h.Stream)
   := do
   let (r, st1) ← stream_slice.split_slice_range st
   match r with
@@ -5016,7 +5006,7 @@ def stream_slice.parse_slice_range
     let s1 := alloc.vec.Vec.deref start
     let (r1, slice_start) ← m_option.parse_byte_size st1.log s s1 0#i64
     if r1 < 0#i32
-    then ok ((stream.STREAM_ERROR, 0#i64, 0#i64), st1)
+    then ok ((stream_h.STREAM_ERROR, 0#i64, 0#i64), st1)
     else
       let s2 := alloc.vec.Vec.deref «end»
       let s3 ← lift (Array.to_slice (Array.make 1#usize [ 43#u8 ]))
@@ -5032,7 +5022,7 @@ def stream_slice.parse_slice_range
         let s5 := alloc.vec.Vec.deref «end»
         let (r2, parsed) ← m_option.parse_byte_size st1.log s4 s5 0#i64
         if r2 < 0#i32
-        then ok ((stream.STREAM_ERROR, 0#i64, 0#i64), st1)
+        then ok ((stream_h.STREAM_ERROR, 0#i64, 0#i64), st1)
         else
           if max_end_is_offset
           then
@@ -5080,9 +5070,9 @@ def stream_slice.parse_slice_range
                         ]))
                   let i1 ← msg.MSGL_ERR
                   msg.mp_msg st1.log i1 s6 s8
-                  ok ((stream.STREAM_ERROR, 0#i64, 0#i64), st1)
-                else ok ((stream.STREAM_OK, slice_start, slice_max_end), st1)
-              else ok ((stream.STREAM_OK, slice_start, slice_max_end), st1)
+                  ok ((stream_h.STREAM_ERROR, 0#i64, 0#i64), st1)
+                else ok ((stream_h.STREAM_OK, slice_start, slice_max_end), st1)
+              else ok ((stream_h.STREAM_OK, slice_start, slice_max_end), st1)
           else
             if parsed != 0#i64
             then
@@ -5112,9 +5102,9 @@ def stream_slice.parse_slice_range
                       ]))
                 let i ← msg.MSGL_ERR
                 msg.mp_msg st1.log i s6 s8
-                ok ((stream.STREAM_ERROR, 0#i64, 0#i64), st1)
-              else ok ((stream.STREAM_OK, slice_start, parsed), st1)
-            else ok ((stream.STREAM_OK, slice_start, parsed), st1)
+                ok ((stream_h.STREAM_ERROR, 0#i64, 0#i64), st1)
+              else ok ((stream_h.STREAM_OK, slice_start, parsed), st1)
+            else ok ((stream_h.STREAM_OK, slice_start, parsed), st1)
       else
         if max_end_is_offset
         then
@@ -5162,9 +5152,9 @@ def stream_slice.parse_slice_range
                       ]))
                 let i1 ← msg.MSGL_ERR
                 msg.mp_msg st1.log i1 s4 s6
-                ok ((stream.STREAM_ERROR, 0#i64, 0#i64), st1)
-              else ok ((stream.STREAM_OK, slice_start, slice_max_end), st1)
-            else ok ((stream.STREAM_OK, slice_start, slice_max_end), st1)
+                ok ((stream_h.STREAM_ERROR, 0#i64, 0#i64), st1)
+              else ok ((stream_h.STREAM_OK, slice_start, slice_max_end), st1)
+            else ok ((stream_h.STREAM_OK, slice_start, slice_max_end), st1)
         else
           if 0#i64 != 0#i64
           then
@@ -5194,22 +5184,28 @@ def stream_slice.parse_slice_range
                     ]))
               let i ← msg.MSGL_ERR
               msg.mp_msg st1.log i s4 s6
-              ok ((stream.STREAM_ERROR, 0#i64, 0#i64), st1)
-            else ok ((stream.STREAM_OK, slice_start, 0#i64), st1)
-          else ok ((stream.STREAM_OK, slice_start, 0#i64), st1)
+              ok ((stream_h.STREAM_ERROR, 0#i64, 0#i64), st1)
+            else ok ((stream_h.STREAM_OK, slice_start, 0#i64), st1)
+          else ok ((stream_h.STREAM_OK, slice_start, 0#i64), st1)
   | core.result.Result.Err r1 => ok ((r1, 0#i64, 0#i64), st1)
+
+/-- [rmpv_stream::stream_h::STREAM_WRITE]
+    Source: 'crates/stream/src/stream_h.rs', lines 20:0-20:37
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_WRITE : Result Std.I32 := 1#i32 <<< 0#i32
 
 /-- [rmpv_stream::stream_concat::get_size]:
     Source: 'crates/stream/src/stream_concat.rs', lines 111:0-116:1
     Visibility: public -/
 def stream_concat.get_size
-  (s : stream.Stream) : Result (Std.I64 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
   | backend.Priv.Bstr _ => fail panic
   | backend.Priv.Cb _ => fail panic
   | backend.Priv.Concat p =>
-    ok (p.size, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+    ok (p.size, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
       s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
       s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
       s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -5235,7 +5231,7 @@ axiom client.has_size_fn : client.StreamCbInfo → Result Bool
     Source: 'crates/stream/src/stream_cb.rs', lines 67:0-80:1
     Visibility: public -/
 def stream_cb.get_size
-  (s : stream.Stream) : Result (Std.I64 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
   | backend.Priv.Bstr _ => fail panic
@@ -5246,7 +5242,7 @@ def stream_cb.get_size
       let (size, sci) ← client.size_fn p.info
       if size >= 0#i64
       then
-        ok (size, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+        ok (size, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
           s.seek s.get_size s.control s.close s.pos s.eof s.mode
           s.stream_origin (backend.Priv.Cb { p with info := sci }) s.url 
           s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -5257,7 +5253,7 @@ def stream_cb.get_size
           s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
           s.buffer)
       else
-        ok ((-1)#i64, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+        ok ((-1)#i64, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
           s.seek s.get_size s.control s.close s.pos s.eof s.mode
           s.stream_origin (backend.Priv.Cb { p with info := sci }) s.url 
           s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -5268,7 +5264,7 @@ def stream_cb.get_size
           s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
           s.buffer)
     else
-      ok ((-1)#i64, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+      ok ((-1)#i64, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
         s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
         s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -5284,13 +5280,13 @@ def stream_cb.get_size
     Source: 'crates/stream/src/stream_bstr.rs', lines 45:0-50:1
     Visibility: public -/
 def stream_bstr.bs_get_size
-  (s : stream.Stream) : Result (Std.I64 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
   | backend.Priv.Bstr p =>
     let i := alloc.vec.Vec.len p.data
     let i1 ← lift (UScalar.hcast .I64 i)
-    ok (i1, stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+    ok (i1, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
       s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
       s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
       s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -5309,11 +5305,11 @@ mutual
     Source: 'crates/stream/src/backend.rs', lines 299:0-307:1
     Visibility: public -/
 def backend.call_get_size
-  (s : stream.Stream) : Result (Std.I64 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
   match s.get_size with
   | backend.GetSizeFn.Null => fail panic
   | backend.GetSizeFn.BsGetSize =>
-    stream_bstr.bs_get_size (stream.Stream.mk s.info s.fill_buffer
+    stream_bstr.bs_get_size (stream_h.Stream.mk s.info s.fill_buffer
       s.write_buffer s.seek backend.GetSizeFn.BsGetSize s.control s.close 
       s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
       s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -5323,7 +5319,7 @@ def backend.call_get_size
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer)
   | backend.GetSizeFn.CbGetSize =>
-    stream_cb.get_size (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    stream_cb.get_size (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       s.seek backend.GetSizeFn.CbGetSize s.control s.close s.pos s.eof 
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -5333,7 +5329,7 @@ def backend.call_get_size
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
   | backend.GetSizeFn.ConcatGetSize =>
-    stream_concat.get_size (stream.Stream.mk s.info s.fill_buffer
+    stream_concat.get_size (stream_h.Stream.mk s.info s.fill_buffer
       s.write_buffer s.seek backend.GetSizeFn.ConcatGetSize s.control 
       s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path
       s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
@@ -5343,25 +5339,25 @@ def backend.call_get_size
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer)
   | backend.GetSizeFn.SliceGetSize =>
-    stream_slice.get_size (stream.Stream.mk s.info s.fill_buffer s.write_buffer
-      s.seek backend.GetSizeFn.SliceGetSize s.control s.close s.pos s.eof
-      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
-      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
-      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
-      s.access_references s.allow_partial_read s.autoprobed s.log s.global
-      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
-      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
-      s.buffer)
+    stream_slice.get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.SliceGetSize s.control 
+      s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path
+      s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+      s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_get_size]:
-    Source: 'crates/stream/src/stream.rs', lines 1228:0-1233:1
+    Source: 'crates/stream/src/stream.rs', lines 961:0-966:1
     Visibility: public -/
 def stream.stream_get_size
-  (s : stream.Stream) : Result (Std.I64 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
   match s.get_size with
   | backend.GetSizeFn.Null =>
-    ok ((-1)#i64, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+    ok ((-1)#i64, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
       s.seek backend.GetSizeFn.Null s.control s.close s.pos s.eof s.mode
       s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -5371,52 +5367,52 @@ def stream.stream_get_size
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
   | backend.GetSizeFn.BsGetSize =>
-    backend.call_get_size (stream.Stream.mk s.info s.fill_buffer s.write_buffer
-      s.seek backend.GetSizeFn.BsGetSize s.control s.close s.pos s.eof 
-      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
-      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
-      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
-      s.access_references s.allow_partial_read s.autoprobed s.log s.global
-      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
-      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
-      s.buffer)
-  | backend.GetSizeFn.CbGetSize =>
-    backend.call_get_size (stream.Stream.mk s.info s.fill_buffer s.write_buffer
-      s.seek backend.GetSizeFn.CbGetSize s.control s.close s.pos s.eof 
-      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
-      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
-      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
-      s.access_references s.allow_partial_read s.autoprobed s.log s.global
-      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
-      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
-      s.buffer)
-  | backend.GetSizeFn.ConcatGetSize =>
-    backend.call_get_size (stream.Stream.mk s.info s.fill_buffer s.write_buffer
-      s.seek backend.GetSizeFn.ConcatGetSize s.control s.close s.pos 
-      s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+    backend.call_get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.BsGetSize s.control s.close 
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
       s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
       s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
       s.is_regular s.access_references s.allow_partial_read s.autoprobed 
       s.log s.global s.cancel s.total_unbuffered_read_bytes
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer)
+  | backend.GetSizeFn.CbGetSize =>
+    backend.call_get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.CbGetSize s.control s.close 
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
+  | backend.GetSizeFn.ConcatGetSize =>
+    backend.call_get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.ConcatGetSize s.control 
+      s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path
+      s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+      s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
   | backend.GetSizeFn.SliceGetSize =>
-    backend.call_get_size (stream.Stream.mk s.info s.fill_buffer s.write_buffer
-      s.seek backend.GetSizeFn.SliceGetSize s.control s.close s.pos s.eof
-      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
-      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
-      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
-      s.access_references s.allow_partial_read s.autoprobed s.log s.global
-      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
-      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
-      s.buffer)
+    backend.call_get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.SliceGetSize s.control 
+      s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path
+      s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+      s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
 partial_fixpoint
 
 /-- [rmpv_stream::stream_slice::get_size]:
     Source: 'crates/stream/src/stream_slice.rs', lines 87:0-107:1
     Visibility: public -/
 def stream_slice.get_size
-  (s : stream.Stream) : Result (Std.I64 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
   | backend.Priv.Bstr _ => fail panic
@@ -5429,7 +5425,7 @@ def stream_slice.get_size
       let (size, inner1) ← stream.stream_get_size inner
       if size <= 0#i64
       then
-        ok (size, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+        ok (size, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
           s.seek s.get_size s.control s.close s.pos s.eof s.mode
           s.stream_origin (backend.Priv.Slicing (stream_slice.Priv.mk
           p.slice_start p.slice_max_end (some inner1))) s.url s.path
@@ -5442,7 +5438,7 @@ def stream_slice.get_size
       else
         if size <= p.slice_start
         then
-          ok (0#i64, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+          ok (0#i64, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
             s.seek s.get_size s.control s.close s.pos s.eof s.mode
             s.stream_origin (backend.Priv.Slicing (stream_slice.Priv.mk
             p.slice_start p.slice_max_end (some inner1))) s.url s.path
@@ -5465,7 +5461,7 @@ def stream_slice.get_size
               ok (inner1, i)
             else ok (inner1, size)
           let size2 ← size1 - p.slice_start
-          ok (size2, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+          ok (size2, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
             s.seek s.get_size s.control s.close s.pos s.eof s.mode
             s.stream_origin (backend.Priv.Slicing (stream_slice.Priv.mk
             p.slice_start p.slice_max_end (some s1))) s.url s.path
@@ -5501,7 +5497,7 @@ def stream_concat.seek_find_loop
         let i2 ← lift (IScalar.hcast .Usize n)
         let (s, index_mut_back) ←
           alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-            stream.Stream) p.streams i2
+            stream_h.Stream) p.streams i2
         let (size, s1) ← stream.stream_get_size s
         if size < 0#i64
         then
@@ -5531,8 +5527,8 @@ def stream_concat.seek_find
     Source: 'crates/stream/src/stream_cb.rs', lines 49:0-60:1
     Visibility: public -/
 def stream_cb.seek
-  (s : stream.Stream) (newpos : Std.I64) :
-  Result (Std.I32 × stream.Stream)
+  (s : stream_h.Stream) (newpos : Std.I64) :
+  Result (Std.I32 × stream_h.Stream)
   := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
@@ -5541,7 +5537,7 @@ def stream_cb.seek
     let (i, sci) ← client.seek_fn p.info newpos
     if i >= 0#i64
     then
-      ok (1#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+      ok (1#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         (backend.Priv.Cb { p with info := sci }) s.url s.path s.effective_url
         s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -5551,7 +5547,7 @@ def stream_cb.seek
         s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
         s.buf_end s.buffer_mask s.buffer)
     else
-      ok (0#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+      ok (0#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         (backend.Priv.Cb { p with info := sci }) s.url s.path s.effective_url
         s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -5575,8 +5571,8 @@ axiom client.read_fn
     Source: 'crates/stream/src/stream_cb.rs', lines 35:0-42:1
     Visibility: public -/
 def stream_cb.fill_buffer
-  (s : stream.Stream) (buffer : Slice Std.U8) (max_len : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (max_len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
@@ -5590,7 +5586,7 @@ def stream_cb.fill_buffer
     let (i1, sci, s2) ← client.read_fn p.info s1
     let i2 ← lift (IScalar.cast .I32 i1)
     let buffer1 := index_mut_back s2
-    ok (i2, stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+    ok (i2, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
       s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
       (backend.Priv.Cb { p with info := sci }) s.url s.path s.effective_url
       s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -5606,8 +5602,8 @@ def stream_cb.fill_buffer
     Source: 'crates/stream/src/stream_bstr.rs', lines 36:0-38:1
     Visibility: public -/
 def stream_bstr.bs_seek
-  (_s : stream.Stream) (_newpos : Std.I64) :
-  Result (Std.I32 × stream.Stream)
+  (_s : stream_h.Stream) (_newpos : Std.I64) :
+  Result (Std.I32 × stream_h.Stream)
   := do
   ok (1#i32, _s)
 
@@ -5615,15 +5611,15 @@ def stream_bstr.bs_seek
     Source: 'crates/stream/src/stream_bstr.rs', lines 18:0-33:1
     Visibility: public -/
 def stream_bstr.bs_fill_buffer
-  (s : stream.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
   | backend.Priv.Bstr p =>
     if s.pos < 0#i64
     then
-      ok (0#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+      ok (0#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
         s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -5638,7 +5634,7 @@ def stream_bstr.bs_fill_buffer
       let i2 ← lift (UScalar.cast .U64 i1)
       if i > i2
       then
-        ok (0#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+        ok (0#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
           s.seek s.get_size s.control s.close s.pos s.eof s.mode
           s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
           s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -5669,7 +5665,7 @@ def stream_bstr.bs_fill_buffer
             Std.U8) p.data { start := «at», «end» := i9 }
         let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
         let buffer1 := index_mut_back s3
-        ok (len1, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+        ok (len1, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
           s.seek s.get_size s.control s.close s.pos s.eof s.mode
           s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
           s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -5683,19 +5679,27 @@ def stream_bstr.bs_fill_buffer
   | backend.Priv.Slicing _ => fail panic
 
 /-- [rmpv_stream::stream::stream_tell]:
-    Source: 'crates/stream/src/stream.rs', lines 1083:0-1085:1
+    Source: 'crates/stream/src/stream.rs', lines 816:0-818:1
     Visibility: public -/
-def stream.stream_tell (s : stream.Stream) : Result Std.I64 := do
+def stream.stream_tell (s : stream_h.Stream) : Result Std.I64 := do
   let i ← lift (UScalar.hcast .I64 s.buf_cur)
   let i1 ← s.pos + i
   let i2 ← lift (UScalar.hcast .I64 s.buf_end)
   i1 - i2
 
+/-- [rmpv_stream::stream_h::STREAM_MAX_BUFFER_SIZE]
+    Source: 'crates/stream/src/stream_h.rs', lines 59:0-59:58
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_MAX_BUFFER_SIZE : Result Std.I32 := do
+  let i ← 512#i32 * 1024#i32
+  i * 1024#i32
+
 /-- [rmpv_stream::stream::ring_copy]:
-    Source: 'crates/stream/src/stream.rs', lines 388:0-420:1
+    Source: 'crates/stream/src/stream.rs', lines 211:0-243:1
     Visibility: public -/
 def stream.ring_copy
-  (s : stream.Stream) (dst : Slice Std.U8) (len : Std.I32) (pos : Std.I32) :
+  (s : stream_h.Stream) (dst : Slice Std.U8) (len : Std.I32) (pos : Std.I32) :
   Result (Std.I32 × (Slice Std.U8))
   := do
   massert (len >= 0#i32)
@@ -5773,25 +5777,17 @@ def stream.ring_copy
         ok (copied1, dst2)
       else ok (copied, dst1)
 
-/-- [rmpv_stream::stream::STREAM_MAX_BUFFER_SIZE]
-    Source: 'crates/stream/src/stream.rs', lines 76:0-76:58
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_MAX_BUFFER_SIZE : Result Std.I32 := do
-  let i ← 512#i32 * 1024#i32
-  i * 1024#i32
-
 /-- [rmpv_stream::msg::MSGL_DEBUG]
     Source: 'crates/stream/src/msg.rs', lines 23:0-23:30
     Visibility: public -/
 axiom msg.MSGL_DEBUG : Result Std.I32
 
 /-- [rmpv_stream::stream::stream_resize_buffer]:
-    Source: 'crates/stream/src/stream.rs', lines 428:0-485:1
+    Source: 'crates/stream/src/stream.rs', lines 251:0-308:1
     Visibility: public -/
 def stream.stream_resize_buffer
-  (s : stream.Stream) (keep : Std.I32) (new : Std.I32) :
-  Result (Bool × stream.Stream)
+  (s : stream_h.Stream) (keep : Std.I32) (new : Std.I32) :
+  Result (Bool × stream_h.Stream)
   := do
   let i ← lift (IScalar.hcast .U32 keep)
   let i1 ← lift (core.num.U32.wrapping_sub s.buf_end s.buf_cur)
@@ -5801,7 +5797,7 @@ def stream.stream_resize_buffer
     if new > s.requested_buffer_size
     then ok new
     else ok s.requested_buffer_size
-  let i2 ← stream.STREAM_MAX_BUFFER_SIZE
+  let i2 ← stream_h.STREAM_MAX_BUFFER_SIZE
   let new2 ← if new1 > i2
                then ok i2
                else ok new1
@@ -5861,8 +5857,8 @@ def stream.stream_resize_buffer
     let i14 ← lift (IScalar.hcast .U32 new_len)
     let i15 ← new3 - 1#i32
     let i16 ← lift (IScalar.hcast .U32 i15)
-    ok (true, stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
-      s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
+    ok (true, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+      s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
       s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
       s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
       s.is_local_fs s.is_directory s.is_regular s.access_references
@@ -5871,12 +5867,13 @@ def stream.stream_resize_buffer
       s.requested_buffer_size 0#u32 i13 i14 i16 nbuf1)
 
 /-- [rmpv_stream::stream::stream_drop_buffers]:
-    Source: 'crates/stream/src/stream.rs', lines 1088:0-1095:1
+    Source: 'crates/stream/src/stream.rs', lines 821:0-828:1
     Visibility: public -/
-def stream.stream_drop_buffers (s : stream.Stream) : Result stream.Stream := do
+def stream.stream_drop_buffers
+  (s : stream_h.Stream) : Result stream_h.Stream := do
   let i ← stream.stream_tell s
   let (_, s1) ←
-    stream.stream_resize_buffer (stream.Stream.mk s.info s.fill_buffer
+    stream.stream_resize_buffer (stream_h.Stream.mk s.info s.fill_buffer
       s.write_buffer s.seek s.get_size s.control s.close i 0#i32 s.mode
       s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -5888,9 +5885,9 @@ def stream.stream_drop_buffers (s : stream.Stream) : Result stream.Stream := do
   ok s1
 
 /-- [rmpv_stream::stream::read_more_wrap]:
-    Source: 'crates/stream/src/stream.rs', lines 953:0-968:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 686:0-701:1 -/
 def stream.read_more_wrap
-  (s : stream.Stream) (buf_alloc : Std.I32) : Result stream.Stream := do
+  (s : stream_h.Stream) (buf_alloc : Std.I32) : Result stream_h.Stream := do
   let i ← lift (core.num.U32.wrapping_sub s.buf_end s.buf_start)
   let i1 ← lift (IScalar.hcast .U32 buf_alloc)
   let i2 ← lift (IScalar.hcast .U32 buf_alloc)
@@ -5910,7 +5907,7 @@ def stream.read_more_wrap
       let i9 ← lift (core.num.U32.wrapping_sub s.buf_cur i8)
       let i10 ← lift (IScalar.hcast .U32 buf_alloc)
       let i11 ← lift (core.num.U32.wrapping_sub s.buf_end i10)
-      ok (stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+      ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
         s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
         s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
         s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -5919,7 +5916,7 @@ def stream.read_more_wrap
         s.total_unbuffered_read_bytes s.total_stream_seeks
         s.requested_buffer_size i7 i9 i11 s.buffer_mask s.buffer)
     else
-      ok (stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+      ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
         s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
         s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
         s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -5929,12 +5926,6 @@ def stream.read_more_wrap
         s.requested_buffer_size i4 s.buf_cur s.buf_end s.buffer_mask 
         s.buffer)
   else ok s
-
-/-- [rmpv_stream::stream::STREAM_WRITE]
-    Source: 'crates/stream/src/stream.rs', lines 37:0-37:37
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_WRITE : Result Std.I32 := 1#i32 <<< 0#i32
 
 /-- [rmpv_stream::msg::MSGL_TRACE]
     Source: 'crates/stream/src/msg.rs', lines 25:0-25:30
@@ -5957,13 +5948,13 @@ mutual
     Source: 'crates/stream/src/backend.rs', lines 258:0-266:1
     Visibility: public -/
 def backend.call_fill_buffer
-  (s : stream.Stream) (buffer : Slice Std.U8) (max_len : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (max_len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   match s.fill_buffer with
   | backend.FillBufferFn.Null => fail panic
   | backend.FillBufferFn.BsFillBuffer =>
-    stream_bstr.bs_fill_buffer (stream.Stream.mk s.info
+    stream_bstr.bs_fill_buffer (stream_h.Stream.mk s.info
       backend.FillBufferFn.BsFillBuffer s.write_buffer s.seek s.get_size
       s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url 
       s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -5973,7 +5964,7 @@ def backend.call_fill_buffer
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer) buffer max_len
   | backend.FillBufferFn.CbFillBuffer =>
-    stream_cb.fill_buffer (stream.Stream.mk s.info
+    stream_cb.fill_buffer (stream_h.Stream.mk s.info
       backend.FillBufferFn.CbFillBuffer s.write_buffer s.seek s.get_size
       s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url 
       s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -5983,7 +5974,7 @@ def backend.call_fill_buffer
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer) buffer max_len
   | backend.FillBufferFn.ConcatFillBuffer =>
-    stream_concat.fill_buffer (stream.Stream.mk s.info
+    stream_concat.fill_buffer (stream_h.Stream.mk s.info
       backend.FillBufferFn.ConcatFillBuffer s.write_buffer s.seek s.get_size
       s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url 
       s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -5993,7 +5984,7 @@ def backend.call_fill_buffer
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer) buffer max_len
   | backend.FillBufferFn.SliceFillBuffer =>
-    stream_slice.fill_buffer (stream.Stream.mk s.info
+    stream_slice.fill_buffer (stream_h.Stream.mk s.info
       backend.FillBufferFn.SliceFillBuffer s.write_buffer s.seek s.get_size
       s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url 
       s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -6008,11 +5999,13 @@ partial_fixpoint
     Source: 'crates/stream/src/backend.rs', lines 284:0-292:1
     Visibility: public -/
 def backend.call_seek
-  (s : stream.Stream) (pos : Std.I64) : Result (Std.I32 × stream.Stream) := do
+  (s : stream_h.Stream) (pos : Std.I64) :
+  Result (Std.I32 × stream_h.Stream)
+  := do
   match s.seek with
   | backend.SeekFn.Null => fail panic
   | backend.SeekFn.BsSeek =>
-    stream_bstr.bs_seek (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    stream_bstr.bs_seek (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       backend.SeekFn.BsSeek s.get_size s.control s.close s.pos s.eof 
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6022,7 +6015,7 @@ def backend.call_seek
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer) pos
   | backend.SeekFn.CbSeek =>
-    stream_cb.seek (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    stream_cb.seek (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       backend.SeekFn.CbSeek s.get_size s.control s.close s.pos s.eof 
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6032,7 +6025,7 @@ def backend.call_seek
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer) pos
   | backend.SeekFn.ConcatSeek =>
-    stream_concat.seek (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    stream_concat.seek (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       backend.SeekFn.ConcatSeek s.get_size s.control s.close s.pos s.eof 
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6042,7 +6035,7 @@ def backend.call_seek
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer) pos
   | backend.SeekFn.SliceSeek =>
-    stream_slice.seek (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    stream_slice.seek (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       backend.SeekFn.SliceSeek s.get_size s.control s.close s.pos s.eof 
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6054,11 +6047,11 @@ def backend.call_seek
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_unbuffered]:
-    Source: 'crates/stream/src/stream.rs', lines 856:0-879:1
+    Source: 'crates/stream/src/stream.rs', lines 589:0-612:1
     Visibility: public -/
 def stream.stream_read_unbuffered
-  (s : stream.Stream) (buf : Slice Std.U8) (len : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (buf : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   massert (len >= 0#i32)
   if len <= 0#i32
@@ -6082,7 +6075,7 @@ def stream.stream_read_unbuffered
         let b ← cancel.mp_cancel_test s.cancel
         if b
         then
-          ok (stream.Stream.mk s.info fbf s.write_buffer s.seek s.get_size
+          ok (stream_h.Stream.mk s.info fbf s.write_buffer s.seek s.get_size
             s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ 
             s.url s.path s.effective_url s.mime_type s.server_filename
             s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip
@@ -6093,7 +6086,7 @@ def stream.stream_read_unbuffered
             s.buf_cur s.buf_end s.buffer_mask s.buffer, buf, 0#i32)
         else
           let (res1, s2, buf2) ←
-            backend.call_fill_buffer (stream.Stream.mk s.info fbf
+            backend.call_fill_buffer (stream_h.Stream.mk s.info fbf
               s.write_buffer s.seek s.get_size s.control s.close s.pos 
               s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
               s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6105,7 +6098,7 @@ def stream.stream_read_unbuffered
               s.buffer_mask s.buffer) buf len
           ok (s2, buf2, res1)
       else
-        ok (stream.Stream.mk s.info fbf s.write_buffer s.seek s.get_size
+        ok (stream_h.Stream.mk s.info fbf s.write_buffer s.seek s.get_size
           s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ 
           s.url s.path s.effective_url s.mime_type s.server_filename 
           s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -6117,7 +6110,7 @@ def stream.stream_read_unbuffered
     massert ((res <= 0#i32) || (res <= len))
     if res <= 0#i32
     then
-      ok (0#i32, stream.Stream.mk s1.info s1.fill_buffer s1.write_buffer
+      ok (0#i32, stream_h.Stream.mk s1.info s1.fill_buffer s1.write_buffer
         s1.seek s1.get_size s1.control s1.close s1.pos 1#i32 s1.mode
         s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url s1.mime_type
         s1.server_filename s1.demuxer s1.lavf_type s1.streaming s1.seekable
@@ -6132,7 +6125,7 @@ def stream.stream_read_unbuffered
       let i2 ← lift (IScalar.hcast .U64 res)
       let i3 ←
         lift (core.num.U64.wrapping_add s1.total_unbuffered_read_bytes i2)
-      ok (res, stream.Stream.mk s1.info s1.fill_buffer s1.write_buffer 
+      ok (res, stream_h.Stream.mk s1.info s1.fill_buffer s1.write_buffer
         s1.seek s1.get_size s1.control s1.close i1 0#i32 s1.mode
         s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url s1.mime_type
         s1.server_filename s1.demuxer s1.lavf_type s1.streaming s1.seekable
@@ -6143,11 +6136,11 @@ def stream.stream_read_unbuffered
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_more]:
-    Source: 'crates/stream/src/stream.rs', lines 890:0-950:1
+    Source: 'crates/stream/src/stream.rs', lines 623:0-683:1
     Visibility: public -/
 def stream.stream_read_more
-  (s : stream.Stream) (forward : Std.I32) :
-  Result (Bool × stream.Stream)
+  (s : stream_h.Stream) (forward : Std.I32) :
+  Result (Bool × stream_h.Stream)
   := do
   massert (forward >= 0#i32)
   let i ← lift (core.num.U32.wrapping_sub s.buf_end s.buf_cur)
@@ -6205,10 +6198,10 @@ def stream.stream_read_more
         alloc.vec.Vec.index_mut (core.slice.index.SliceIndexRangeUsizeSlice
           Std.U8) buffer { start := i12, «end» := i14 }
       let (read2, s3, s4) ←
-        stream.stream_read_unbuffered (stream.Stream.mk s1.info s1.fill_buffer
-          s1.write_buffer s1.seek s1.get_size s1.control s1.close s1.pos 
-          s1.eof s1.mode s1.stream_origin s1.priv_ s1.url s1.path
-          s1.effective_url s1.mime_type s1.server_filename s1.demuxer
+        stream.stream_read_unbuffered (stream_h.Stream.mk s1.info
+          s1.fill_buffer s1.write_buffer s1.seek s1.get_size s1.control
+          s1.close s1.pos s1.eof s1.mode s1.stream_origin s1.priv_ s1.url
+          s1.path s1.effective_url s1.mime_type s1.server_filename s1.demuxer
           s1.lavf_type s1.streaming s1.seekable s1.fast_skip s1.is_network
           s1.is_local_fs s1.is_directory s1.is_regular s1.access_references
           s1.allow_partial_read s1.autoprobed s1.log s1.global s1.cancel
@@ -6219,7 +6212,7 @@ def stream.stream_read_more
       let i15 ← lift (IScalar.hcast .U32 read2)
       let i16 ← lift (core.num.U32.wrapping_add s3.buf_end i15)
       let s5 ←
-        stream.read_more_wrap (stream.Stream.mk s3.info s3.fill_buffer
+        stream.read_more_wrap (stream_h.Stream.mk s3.info s3.fill_buffer
           s3.write_buffer s3.seek s3.get_size s3.control s3.close s3.pos 
           s3.eof s3.mode s3.stream_origin s3.priv_ s3.url s3.path
           s3.effective_url s3.mime_type s3.server_filename s3.demuxer
@@ -6235,7 +6228,7 @@ def stream.stream_read_more
       let i19 ← if s5.buf_cur < s5.buf_end
                   then ok 0#i32
                   else ok s5.eof
-      ok (read2 != 0#i32, stream.Stream.mk s5.info s5.fill_buffer
+      ok (read2 != 0#i32, stream_h.Stream.mk s5.info s5.fill_buffer
         s5.write_buffer s5.seek s5.get_size s5.control s5.close s5.pos i19
         s5.mode s5.stream_origin s5.priv_ s5.url s5.path s5.effective_url
         s5.mime_type s5.server_filename s5.demuxer s5.lavf_type s5.streaming
@@ -6248,11 +6241,11 @@ def stream.stream_read_more
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_partial]:
-    Source: 'crates/stream/src/stream.rs', lines 975:0-988:1
+    Source: 'crates/stream/src/stream.rs', lines 708:0-721:1
     Visibility: public -/
 def stream.stream_read_partial
-  (s : stream.Stream) (buf : Slice Std.U8) (buf_size : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (buf : Slice Std.U8) (buf_size : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   massert (s.buf_cur <= s.buf_end)
   massert (buf_size >= 0#i32)
@@ -6273,7 +6266,7 @@ def stream.stream_read_partial
         let (res, buf1) ← stream.ring_copy s1 buf buf_size i3
         let i4 ← lift (IScalar.hcast .U32 res)
         let i5 ← lift (core.num.U32.wrapping_add s1.buf_cur i4)
-        ok (res, stream.Stream.mk s1.info s1.fill_buffer s1.write_buffer
+        ok (res, stream_h.Stream.mk s1.info s1.fill_buffer s1.write_buffer
           s1.seek s1.get_size s1.control s1.close s1.pos s1.eof s1.mode
           s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url
           s1.mime_type s1.server_filename s1.demuxer s1.lavf_type s1.streaming
@@ -6288,8 +6281,8 @@ def stream.stream_read_partial
       let (res, buf1) ← stream.ring_copy s buf buf_size i
       let i1 ← lift (IScalar.hcast .U32 res)
       let i2 ← lift (core.num.U32.wrapping_add s.buf_cur i1)
-      ok (res, stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
-        s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
+      ok (res, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
         s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
         s.is_local_fs s.is_directory s.is_regular s.access_references
@@ -6302,7 +6295,7 @@ def stream.stream_read_partial
     let (res, buf1) ← stream.ring_copy s buf buf_size i
     let i1 ← lift (IScalar.hcast .U32 res)
     let i2 ← lift (core.num.U32.wrapping_add s.buf_cur i1)
-    ok (res, stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+    ok (res, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
       s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
       s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
       s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -6314,12 +6307,12 @@ def stream.stream_read_partial
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_skip_read]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1066:4-1077:5
+    Source: 'crates/stream/src/stream.rs', lines 799:4-810:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_skip_read_loop
-  (s : stream.Stream) (len : Std.I64) (ok1 : Bool) :
-  Result (Bool × stream.Stream)
+  (s : stream_h.Stream) (len : Std.I64) (ok1 : Bool) :
+  Result (Bool × stream_h.Stream)
   := do
   if ok1
   then
@@ -6340,7 +6333,7 @@ def stream.stream_skip_read_loop
         let i1 ← lift (core.num.U32.wrapping_add s.buf_cur skip)
         let i2 ← lift (UScalar.hcast .I64 skip)
         let len1 ← len - i2
-        stream.stream_skip_read_loop (stream.Stream.mk s.info s.fill_buffer
+        stream.stream_skip_read_loop (stream_h.Stream.mk s.info s.fill_buffer
           s.write_buffer s.seek s.get_size s.control s.close s.pos s.eof 
           s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
           s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6354,19 +6347,23 @@ def stream.stream_skip_read_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_skip_read]:
-    Source: 'crates/stream/src/stream.rs', lines 1063:0-1079:1
+    Source: 'crates/stream/src/stream.rs', lines 796:0-812:1
     Visibility: public -/
 @[reducible]
 def stream.stream_skip_read
-  (s : stream.Stream) (len : Std.I64) : Result (Bool × stream.Stream) := do
+  (s : stream_h.Stream) (len : Std.I64) :
+  Result (Bool × stream_h.Stream)
+  := do
   stream.stream_skip_read_loop s len true
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_seek_unbuffered]:
-    Source: 'crates/stream/src/stream.rs', lines 1104:0-1152:1
+    Source: 'crates/stream/src/stream.rs', lines 837:0-885:1
     Visibility: public -/
 def stream.stream_seek_unbuffered
-  (s : stream.Stream) (newpos : Std.I64) : Result (Bool × stream.Stream) := do
+  (s : stream_h.Stream) (newpos : Std.I64) :
+  Result (Bool × stream_h.Stream)
+  := do
   if newpos != s.pos
   then
     let s1 ←
@@ -6394,7 +6391,7 @@ def stream.stream_seek_unbuffered
           if s.seekable
           then
             let (i2, s3) ←
-              backend.call_seek (stream.Stream.mk s.info s.fill_buffer
+              backend.call_seek (stream_h.Stream.mk s.info s.fill_buffer
                 s.write_buffer s.seek s.get_size s.control s.close s.pos 
                 s.eof s.mode s.stream_origin s.priv_ s.url s.path
                 s.effective_url s.mime_type s.server_filename s.demuxer
@@ -6429,9 +6426,9 @@ def stream.stream_seek_unbuffered
               ok (false, s4)
             else
               let s4 ← stream.stream_drop_buffers s3
-              ok (true, stream.Stream.mk s4.info s4.fill_buffer s4.write_buffer
-                s4.seek s4.get_size s4.control s4.close newpos s4.eof 
-                s4.mode s4.stream_origin s4.priv_ s4.url s4.path
+              ok (true, stream_h.Stream.mk s4.info s4.fill_buffer
+                s4.write_buffer s4.seek s4.get_size s4.control s4.close newpos
+                s4.eof s4.mode s4.stream_origin s4.priv_ s4.url s4.path
                 s4.effective_url s4.mime_type s4.server_filename s4.demuxer
                 s4.lavf_type s4.streaming s4.seekable s4.fast_skip
                 s4.is_network s4.is_local_fs s4.is_directory s4.is_regular
@@ -6453,7 +6450,7 @@ def stream.stream_seek_unbuffered
               lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
             let i2 ← msg.MSGL_ERR
             msg.mp_msg s.log i2 s3 s4
-            ok (false, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+            ok (false, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
               s.seek s.get_size s.control s.close s.pos s.eof s.mode
               s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
               s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6464,7 +6461,7 @@ def stream.stream_seek_unbuffered
               s.buf_start s.buf_cur s.buf_end s.buffer_mask s.buffer)
         else
           let (i2, s3) ←
-            backend.call_seek (stream.Stream.mk s.info s.fill_buffer
+            backend.call_seek (stream_h.Stream.mk s.info s.fill_buffer
               s.write_buffer s.seek s.get_size s.control s.close s.pos 
               s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
               s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6499,7 +6496,7 @@ def stream.stream_seek_unbuffered
             ok (false, s4)
           else
             let s4 ← stream.stream_drop_buffers s3
-            ok (true, stream.Stream.mk s4.info s4.fill_buffer s4.write_buffer
+            ok (true, stream_h.Stream.mk s4.info s4.fill_buffer s4.write_buffer
               s4.seek s4.get_size s4.control s4.close newpos s4.eof s4.mode
               s4.stream_origin s4.priv_ s4.url s4.path s4.effective_url
               s4.mime_type s4.server_filename s4.demuxer s4.lavf_type
@@ -6523,7 +6520,7 @@ def stream.stream_seek_unbuffered
           lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
         let i2 ← msg.MSGL_ERR
         msg.mp_msg s.log i2 s3 s4
-        ok (false, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+        ok (false, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
           s.seek s.get_size s.control s.close s.pos s.eof s.mode
           s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
           s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6538,7 +6535,7 @@ def stream.stream_seek_unbuffered
         if s.seekable
         then
           let (i2, s3) ←
-            backend.call_seek (stream.Stream.mk s.info s.fill_buffer
+            backend.call_seek (stream_h.Stream.mk s.info s.fill_buffer
               s.write_buffer s.seek s.get_size s.control s.close s.pos 
               s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
               s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6573,7 +6570,7 @@ def stream.stream_seek_unbuffered
             ok (false, s4)
           else
             let s4 ← stream.stream_drop_buffers s3
-            ok (true, stream.Stream.mk s4.info s4.fill_buffer s4.write_buffer
+            ok (true, stream_h.Stream.mk s4.info s4.fill_buffer s4.write_buffer
               s4.seek s4.get_size s4.control s4.close newpos s4.eof s4.mode
               s4.stream_origin s4.priv_ s4.url s4.path s4.effective_url
               s4.mime_type s4.server_filename s4.demuxer s4.lavf_type
@@ -6597,7 +6594,7 @@ def stream.stream_seek_unbuffered
             lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
           let i2 ← msg.MSGL_ERR
           msg.mp_msg s.log i2 s3 s4
-          ok (false, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+          ok (false, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
             s.seek s.get_size s.control s.close s.pos s.eof s.mode
             s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
             s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6608,7 +6605,7 @@ def stream.stream_seek_unbuffered
             s.buffer_mask s.buffer)
       else
         let (i2, s3) ←
-          backend.call_seek (stream.Stream.mk s.info s.fill_buffer
+          backend.call_seek (stream_h.Stream.mk s.info s.fill_buffer
             s.write_buffer s.seek s.get_size s.control s.close s.pos 
             s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
             s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6643,7 +6640,7 @@ def stream.stream_seek_unbuffered
           ok (false, s4)
         else
           let s4 ← stream.stream_drop_buffers s3
-          ok (true, stream.Stream.mk s4.info s4.fill_buffer s4.write_buffer
+          ok (true, stream_h.Stream.mk s4.info s4.fill_buffer s4.write_buffer
             s4.seek s4.get_size s4.control s4.close newpos s4.eof s4.mode
             s4.stream_origin s4.priv_ s4.url s4.path s4.effective_url
             s4.mime_type s4.server_filename s4.demuxer s4.lavf_type
@@ -6657,10 +6654,12 @@ def stream.stream_seek_unbuffered
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_seek]:
-    Source: 'crates/stream/src/stream.rs', lines 1159:0-1201:1
+    Source: 'crates/stream/src/stream.rs', lines 892:0-934:1
     Visibility: public -/
 def stream.stream_seek
-  (s : stream.Stream) (pos : Std.I64) : Result (Bool × stream.Stream) := do
+  (s : stream_h.Stream) (pos : Std.I64) :
+  Result (Bool × stream_h.Stream)
+  := do
   let s1 ←
     lift (Array.to_slice
       (Array.make 29#usize [
@@ -6710,7 +6709,7 @@ def stream.stream_seek
     massert ((¬ (x >= i6)) || (i7 <= s.buf_end))
     if x >= i6
     then
-      ok (true, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+      ok (true, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close s.pos 0#i32 s.mode s.stream_origin
         s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
         s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -6720,13 +6719,13 @@ def stream.stream_seek
         s.requested_buffer_size s.buf_start i7 s.buf_end s.buffer_mask
         s.buffer)
     else
-      let i8 ← stream.STREAM_WRITE
+      let i8 ← stream_h.STREAM_WRITE
       if s.mode = i8
       then
         if s.seekable
         then
           let (i9, s3) ←
-            backend.call_seek (stream.Stream.mk s.info s.fill_buffer
+            backend.call_seek (stream_h.Stream.mk s.info s.fill_buffer
               s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
               s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
               s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6738,7 +6737,7 @@ def stream.stream_seek
               s.buffer_mask s.buffer) pos1
           ok (i9 != 0#i32, s3)
         else
-          ok (false, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+          ok (false, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
             s.seek s.get_size s.control s.close s.pos 0#i32 s.mode
             s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
             s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6757,7 +6756,7 @@ def stream.stream_seek
             if i9 <= i10
             then
               let i11 ←
-                stream.stream_tell (stream.Stream.mk s.info s.fill_buffer
+                stream.stream_tell (stream_h.Stream.mk s.info s.fill_buffer
                   s.write_buffer s.seek s.get_size s.control s.close 
                   s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url s.path
                   s.effective_url s.mime_type s.server_filename s.demuxer
@@ -6768,7 +6767,7 @@ def stream.stream_seek
                   s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
                   s.buffer_mask s.buffer)
               let i12 ← pos1 - i11
-              stream.stream_skip_read (stream.Stream.mk s.info s.fill_buffer
+              stream.stream_skip_read (stream_h.Stream.mk s.info s.fill_buffer
                 s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
                 s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
                 s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6779,7 +6778,7 @@ def stream.stream_seek
                 s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
                 s.buffer_mask s.buffer) i12
             else
-              stream.stream_seek_unbuffered (stream.Stream.mk s.info
+              stream.stream_seek_unbuffered (stream_h.Stream.mk s.info
                 s.fill_buffer s.write_buffer s.seek s.get_size s.control
                 s.close s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url 
                 s.path s.effective_url s.mime_type s.server_filename 
@@ -6793,7 +6792,7 @@ def stream.stream_seek
             if s.fast_skip
             then
               let i9 ←
-                stream.stream_tell (stream.Stream.mk s.info s.fill_buffer
+                stream.stream_tell (stream_h.Stream.mk s.info s.fill_buffer
                   s.write_buffer s.seek s.get_size s.control s.close 
                   s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url s.path
                   s.effective_url s.mime_type s.server_filename s.demuxer
@@ -6804,7 +6803,7 @@ def stream.stream_seek
                   s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
                   s.buffer_mask s.buffer)
               let i10 ← pos1 - i9
-              stream.stream_skip_read (stream.Stream.mk s.info s.fill_buffer
+              stream.stream_skip_read (stream_h.Stream.mk s.info s.fill_buffer
                 s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
                 s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
                 s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6820,7 +6819,7 @@ def stream.stream_seek
               if i9 <= i10
               then
                 let i11 ←
-                  stream.stream_tell (stream.Stream.mk s.info s.fill_buffer
+                  stream.stream_tell (stream_h.Stream.mk s.info s.fill_buffer
                     s.write_buffer s.seek s.get_size s.control s.close 
                     s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url 
                     s.path s.effective_url s.mime_type s.server_filename
@@ -6831,18 +6830,18 @@ def stream.stream_seek
                     s.total_stream_seeks s.requested_buffer_size s.buf_start
                     s.buf_cur s.buf_end s.buffer_mask s.buffer)
                 let i12 ← pos1 - i11
-                stream.stream_skip_read (stream.Stream.mk s.info s.fill_buffer
-                  s.write_buffer s.seek s.get_size s.control s.close 
-                  s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url s.path
-                  s.effective_url s.mime_type s.server_filename s.demuxer
-                  s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
-                  s.is_local_fs s.is_directory s.is_regular s.access_references
-                  s.allow_partial_read s.autoprobed s.log s.global s.cancel
-                  s.total_unbuffered_read_bytes s.total_stream_seeks
-                  s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
-                  s.buffer_mask s.buffer) i12
+                stream.stream_skip_read (stream_h.Stream.mk s.info
+                  s.fill_buffer s.write_buffer s.seek s.get_size s.control
+                  s.close s.pos 0#i32 s.mode s.stream_origin s.priv_ 
+                  s.url s.path s.effective_url s.mime_type s.server_filename
+                  s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip
+                  s.is_network s.is_local_fs s.is_directory s.is_regular
+                  s.access_references s.allow_partial_read s.autoprobed 
+                  s.log s.global s.cancel s.total_unbuffered_read_bytes
+                  s.total_stream_seeks s.requested_buffer_size s.buf_start
+                  s.buf_cur s.buf_end s.buffer_mask s.buffer) i12
               else
-                stream.stream_seek_unbuffered (stream.Stream.mk s.info
+                stream.stream_seek_unbuffered (stream_h.Stream.mk s.info
                   s.fill_buffer s.write_buffer s.seek s.get_size s.control
                   s.close s.pos 0#i32 s.mode s.stream_origin s.priv_ 
                   s.url s.path s.effective_url s.mime_type s.server_filename
@@ -6853,23 +6852,24 @@ def stream.stream_seek
                   s.total_stream_seeks s.requested_buffer_size s.buf_start
                   s.buf_cur s.buf_end s.buffer_mask s.buffer) pos1
         else
-          stream.stream_seek_unbuffered (stream.Stream.mk s.info s.fill_buffer
-            s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
-            s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
-            s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
-            s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
-            s.is_regular s.access_references s.allow_partial_read s.autoprobed
-            s.log s.global s.cancel s.total_unbuffered_read_bytes
-            s.total_stream_seeks s.requested_buffer_size s.buf_start 
-            s.buf_cur s.buf_end s.buffer_mask s.buffer) pos1
+          stream.stream_seek_unbuffered (stream_h.Stream.mk s.info
+            s.fill_buffer s.write_buffer s.seek s.get_size s.control 
+            s.close s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url 
+            s.path s.effective_url s.mime_type s.server_filename s.demuxer
+            s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+            s.is_local_fs s.is_directory s.is_regular s.access_references
+            s.allow_partial_read s.autoprobed s.log s.global s.cancel
+            s.total_unbuffered_read_bytes s.total_stream_seeks
+            s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
+            s.buffer_mask s.buffer) pos1
   else
-    let i2 ← stream.STREAM_WRITE
+    let i2 ← stream_h.STREAM_WRITE
     if s.mode = i2
     then
       if s.seekable
       then
         let (i3, s3) ←
-          backend.call_seek (stream.Stream.mk s.info s.fill_buffer
+          backend.call_seek (stream_h.Stream.mk s.info s.fill_buffer
             s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
             s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
             s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6880,7 +6880,7 @@ def stream.stream_seek
             s.buf_cur s.buf_end s.buffer_mask s.buffer) pos1
         ok (i3 != 0#i32, s3)
       else
-        ok (false, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+        ok (false, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
           s.seek s.get_size s.control s.close s.pos 0#i32 s.mode
           s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
           s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -6899,7 +6899,7 @@ def stream.stream_seek
           if i3 <= i4
           then
             let i5 ←
-              stream.stream_tell (stream.Stream.mk s.info s.fill_buffer
+              stream.stream_tell (stream_h.Stream.mk s.info s.fill_buffer
                 s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
                 s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
                 s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6910,7 +6910,7 @@ def stream.stream_seek
                 s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
                 s.buffer_mask s.buffer)
             let i6 ← pos1 - i5
-            stream.stream_skip_read (stream.Stream.mk s.info s.fill_buffer
+            stream.stream_skip_read (stream_h.Stream.mk s.info s.fill_buffer
               s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
               s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
               s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6921,7 +6921,7 @@ def stream.stream_seek
               s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
               s.buffer_mask s.buffer) i6
           else
-            stream.stream_seek_unbuffered (stream.Stream.mk s.info
+            stream.stream_seek_unbuffered (stream_h.Stream.mk s.info
               s.fill_buffer s.write_buffer s.seek s.get_size s.control 
               s.close s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url 
               s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -6935,7 +6935,7 @@ def stream.stream_seek
           if s.fast_skip
           then
             let i3 ←
-              stream.stream_tell (stream.Stream.mk s.info s.fill_buffer
+              stream.stream_tell (stream_h.Stream.mk s.info s.fill_buffer
                 s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
                 s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
                 s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6946,7 +6946,7 @@ def stream.stream_seek
                 s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
                 s.buffer_mask s.buffer)
             let i4 ← pos1 - i3
-            stream.stream_skip_read (stream.Stream.mk s.info s.fill_buffer
+            stream.stream_skip_read (stream_h.Stream.mk s.info s.fill_buffer
               s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
               s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
               s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6962,7 +6962,7 @@ def stream.stream_seek
             if i3 <= i4
             then
               let i5 ←
-                stream.stream_tell (stream.Stream.mk s.info s.fill_buffer
+                stream.stream_tell (stream_h.Stream.mk s.info s.fill_buffer
                   s.write_buffer s.seek s.get_size s.control s.close 
                   s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url s.path
                   s.effective_url s.mime_type s.server_filename s.demuxer
@@ -6973,7 +6973,7 @@ def stream.stream_seek
                   s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
                   s.buffer_mask s.buffer)
               let i6 ← pos1 - i5
-              stream.stream_skip_read (stream.Stream.mk s.info s.fill_buffer
+              stream.stream_skip_read (stream_h.Stream.mk s.info s.fill_buffer
                 s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32
                 s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
                 s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -6984,7 +6984,7 @@ def stream.stream_seek
                 s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
                 s.buffer_mask s.buffer) i6
             else
-              stream.stream_seek_unbuffered (stream.Stream.mk s.info
+              stream.stream_seek_unbuffered (stream_h.Stream.mk s.info
                 s.fill_buffer s.write_buffer s.seek s.get_size s.control
                 s.close s.pos 0#i32 s.mode s.stream_origin s.priv_ s.url 
                 s.path s.effective_url s.mime_type s.server_filename 
@@ -6995,7 +6995,7 @@ def stream.stream_seek
                 s.total_stream_seeks s.requested_buffer_size s.buf_start
                 s.buf_cur s.buf_end s.buffer_mask s.buffer) pos1
       else
-        stream.stream_seek_unbuffered (stream.Stream.mk s.info s.fill_buffer
+        stream.stream_seek_unbuffered (stream_h.Stream.mk s.info s.fill_buffer
           s.write_buffer s.seek s.get_size s.control s.close s.pos 0#i32 
           s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
           s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
@@ -7021,7 +7021,7 @@ def stream_concat.fill_buffer_loop
     let i ← lift (IScalar.hcast .Usize p.cur)
     let (s, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        stream.Stream) p.streams i
+        stream_h.Stream) p.streams i
     let (res1, s1, buffer1) ← stream.stream_read_partial s buffer len
     if res1 != 0#i32
     then
@@ -7044,7 +7044,7 @@ def stream_concat.fill_buffer_loop
           let i5 ← lift (IScalar.hcast .Usize i4)
           let (s2, index_mut_back1) ←
             alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-              stream.Stream) v i5
+              stream_h.Stream) v i5
           let (_, s3) ← stream.stream_seek s2 0#i64
           let v1 := index_mut_back1 s3
           stream_concat.fill_buffer_loop buffer1 len seekable
@@ -7058,8 +7058,8 @@ partial_fixpoint
     Source: 'crates/stream/src/stream_concat.rs', lines 34:0-55:1
     Visibility: public -/
 def stream_concat.fill_buffer
-  (s : stream.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
@@ -7068,7 +7068,7 @@ def stream_concat.fill_buffer
   | backend.Priv.Concat p =>
     let (buffer1, p1, res) ←
       stream_concat.fill_buffer_loop buffer len s.seekable p 0#i32 false
-    ok (res, stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+    ok (res, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
       s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
       (backend.Priv.Concat p1) s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -7084,8 +7084,8 @@ partial_fixpoint
     Source: 'crates/stream/src/stream_concat.rs', lines 93:0-104:1
     Visibility: public -/
 def stream_concat.seek
-  (s : stream.Stream) (newpos : Std.I64) :
-  Result (Std.I32 × stream.Stream)
+  (s : stream_h.Stream) (newpos : Std.I64) :
+  Result (Std.I32 × stream_h.Stream)
   := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
@@ -7096,19 +7096,19 @@ def stream_concat.seek
     let i ← lift (IScalar.hcast .Usize p1.cur)
     let (s1, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        stream.Stream) p1.streams i
+        stream_h.Stream) p1.streams i
     let i1 ← newpos - base_pos
     let (ok1, s2) ← stream.stream_seek s1 i1
     let v := index_mut_back s2
     let i2 ← lift (IScalar.hcast .Usize p1.cur)
     let s3 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice stream.Stream)
-        v i2
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        stream_h.Stream) v i2
     let i3 ← stream.stream_tell s3
     let i4 ← base_pos + i3
     if ok1
     then
-      ok (1#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+      ok (1#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close i4 s.eof s.mode s.stream_origin
         (backend.Priv.Concat (stream_concat.Priv.mk v p1.size p1.cur)) 
         s.url s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -7119,7 +7119,7 @@ def stream_concat.seek
         s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
         s.buffer)
     else
-      ok (0#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+      ok (0#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close i4 s.eof s.mode s.stream_origin
         (backend.Priv.Concat (stream_concat.Priv.mk v p1.size p1.cur)) 
         s.url s.path s.effective_url s.mime_type s.server_filename s.demuxer
@@ -7136,8 +7136,8 @@ partial_fixpoint
     Source: 'crates/stream/src/stream_slice.rs', lines 33:0-54:1
     Visibility: public -/
 def stream_slice.fill_buffer
-  (s : stream.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
@@ -7150,7 +7150,7 @@ def stream_slice.fill_buffer
       let i ← s.pos + p.slice_start
       if i >= p.slice_max_end
       then
-        ok ((-1)#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+        ok ((-1)#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
           s.seek s.get_size s.control s.close s.pos s.eof s.mode
           s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
           s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -7171,7 +7171,7 @@ def stream_slice.fill_buffer
         | some inner =>
           let (i3, inner1, buffer1) ←
             stream.stream_read_partial inner buffer len1
-          ok (i3, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+          ok (i3, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
             s.seek s.get_size s.control s.close s.pos s.eof s.mode
             s.stream_origin (backend.Priv.Slicing (stream_slice.Priv.mk
             p.slice_start p.slice_max_end (some inner1))) s.url s.path
@@ -7188,14 +7188,14 @@ def stream_slice.fill_buffer
       | some inner =>
         let (i, inner1, buffer1) ←
           stream.stream_read_partial inner buffer len
-        ok (i, stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
-          s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
-          (backend.Priv.Slicing (stream_slice.Priv.mk p.slice_start
-          p.slice_max_end (some inner1))) s.url s.path s.effective_url
-          s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
-          s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
-          s.is_regular s.access_references s.allow_partial_read s.autoprobed
-          s.log s.global s.cancel s.total_unbuffered_read_bytes
+        ok (i, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+          s.seek s.get_size s.control s.close s.pos s.eof s.mode
+          s.stream_origin (backend.Priv.Slicing (stream_slice.Priv.mk
+          p.slice_start p.slice_max_end (some inner1))) s.url s.path
+          s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+          s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+          s.is_directory s.is_regular s.access_references s.allow_partial_read
+          s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
           s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
           s.buf_end s.buffer_mask s.buffer, buffer1)
 partial_fixpoint
@@ -7204,8 +7204,8 @@ partial_fixpoint
     Source: 'crates/stream/src/stream_slice.rs', lines 61:0-80:1
     Visibility: public -/
 def stream_slice.seek
-  (s : stream.Stream) (newpos : Std.I64) :
-  Result (Std.I32 × stream.Stream)
+  (s : stream_h.Stream) (newpos : Std.I64) :
+  Result (Std.I32 × stream_h.Stream)
   := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
@@ -7216,7 +7216,7 @@ def stream_slice.seek
     let i ← core.num.I64.MAX - p.slice_start
     if newpos > i
     then
-      ok (0#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer 
+      ok (0#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
         s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -7233,7 +7233,7 @@ def stream_slice.seek
         let (b, inner1) ← stream.stream_seek inner i1
         if b
         then
-          ok (1#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+          ok (1#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
             s.seek s.get_size s.control s.close s.pos s.eof s.mode
             s.stream_origin (backend.Priv.Slicing (stream_slice.Priv.mk
             p.slice_start p.slice_max_end (some inner1))) s.url s.path
@@ -7245,7 +7245,7 @@ def stream_slice.seek
             s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
             s.buffer_mask s.buffer)
         else
-          ok (0#i32, stream.Stream.mk s.info s.fill_buffer s.write_buffer
+          ok (0#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
             s.seek s.get_size s.control s.close s.pos s.eof s.mode
             s.stream_origin (backend.Priv.Slicing (stream_slice.Priv.mk
             p.slice_start p.slice_max_end (some inner1))) s.url s.path
@@ -7260,10 +7260,10 @@ partial_fixpoint
 
 end
 
-/-- [rmpv_stream::stream::StreamOpenArgs]
-    Source: 'crates/stream/src/stream.rs', lines 195:0-208:1
+/-- [rmpv_stream::stream_h::StreamOpenArgs]
+    Source: 'crates/stream/src/stream_h.rs', lines 178:0-191:1
     Visibility: public -/
-structure stream.StreamOpenArgs where
+structure stream_h.StreamOpenArgs where
   global : global.MpvGlobal
   cancel : cancel.Cancel
   url : alloc.vec.Vec Std.U8
@@ -7275,11 +7275,11 @@ structure stream.StreamOpenArgs where
     Source: 'crates/stream/src/stream_bstr.rs', lines 53:0-60:1
     Visibility: public -/
 def stream_bstr.stream_bstr_open2
-  (s : stream.Stream) (_args : stream.StreamOpenArgs)
+  (s : stream_h.Stream) (_args : stream_h.StreamOpenArgs)
   (data : alloc.vec.Vec Std.U8) :
-  Result (Std.I32 × stream.Stream)
+  Result (Std.I32 × stream_h.Stream)
   := do
-  ok (stream.STREAM_OK, stream.Stream.mk s.info
+  ok (stream_h.STREAM_OK, stream_h.Stream.mk s.info
     backend.FillBufferFn.BsFillBuffer s.write_buffer backend.SeekFn.BsSeek
     backend.GetSizeFn.BsGetSize s.control s.close s.pos s.eof s.mode
     s.stream_origin (backend.Priv.Bstr { data }) s.url s.path s.effective_url
@@ -7294,8 +7294,8 @@ def stream_bstr.stream_bstr_open2
     Source: 'crates/stream/src/stream_memory.rs', lines 21:0-46:1
     Visibility: public -/
 def stream_memory.open2
-  (st : stream.Stream) (args : stream.StreamOpenArgs) :
-  Result (Std.I32 × stream.Stream × stream.StreamOpenArgs)
+  (st : stream_h.Stream) (args : stream_h.StreamOpenArgs) :
+  Result (Std.I32 × stream_h.Stream × stream_h.StreamOpenArgs)
   := do
   let s := alloc.vec.Vec.deref st.url
   let s1 ← rmpv_misc.bstr.bstr0 s
@@ -7342,7 +7342,7 @@ def stream_memory.open2
       let s5 ← lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
       let i ← msg.MSGL_FATAL
       msg.mp_msg st.log i s4 s5
-      ok (stream.STREAM_ERROR, st, { args with special_arg := sa })
+      ok (stream_h.STREAM_ERROR, st, { args with special_arg := sa })
     | some decoded =>
       let (i, st1) ←
         stream_bstr.stream_bstr_open2 st { args with special_arg := sa }
@@ -7353,9 +7353,32 @@ def stream_memory.open2
       stream_bstr.stream_bstr_open2 st { args with special_arg := sa } data2
     ok (i, st1, { args with special_arg := sa })
 
+/-- [rmpv_stream::stream_h::StreamOpts]
+    Source: 'crates/stream/src/stream_h.rs', lines 63:0-68:1
+    Visibility: public -/
+structure stream_h.StreamOpts where
+  buffer_size : Std.I64
+  load_unsafe_playlists : Bool
+
+/-- [rmpv_stream::stream_h::STREAM_NO_MATCH]
+    Source: 'crates/stream/src/stream_h.rs', lines 46:0-46:36
+    Visibility: public -/
+@[global_simps, irreducible] def stream_h.STREAM_NO_MATCH : Std.I32 := (-2)#i32
+
+/-- [rmpv_stream::stream_h::STREAM_UNSAFE]
+    Source: 'crates/stream/src/stream_h.rs', lines 44:0-44:34
+    Visibility: public -/
+@[global_simps, irreducible] def stream_h.STREAM_UNSAFE : Std.I32 := (-3)#i32
+
+/-- [rmpv_stream::stream_h::STREAM_SILENT]
+    Source: 'crates/stream/src/stream_h.rs', lines 22:0-22:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_SILENT : Result Std.I32 := 1#i32 <<< 1#i32
+
 /-- [rmpv_stream::stream_concat::no_sub_streams]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 198:0-201:1 -/
-def stream_concat.no_sub_streams (st : stream.Stream) : Result Std.I32 := do
+    Source: 'crates/stream/src/stream_concat.rs', lines 206:0-209:1 -/
+def stream_concat.no_sub_streams (st : stream_h.Stream) : Result Std.I32 := do
   let s ←
     lift (Array.to_slice
       (Array.make 16#usize [
@@ -7365,53 +7388,139 @@ def stream_concat.no_sub_streams (st : stream.Stream) : Result Std.I32 := do
   let s1 ← lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
   let i ← msg.MSGL_FATAL
   msg.mp_msg st.log i s s1
-  ok stream.STREAM_ERROR
+  ok stream_h.STREAM_ERROR
 
-/-- [rmpv_stream::stream::STREAM_ORIGIN_NET]
-    Source: 'crates/stream/src/stream.rs', lines 45:0-45:42
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_NET]
+    Source: 'crates/stream/src/stream_h.rs', lines 28:0-28:42
     Visibility: public -/
 @[global_simps, irreducible]
-def stream.STREAM_ORIGIN_NET : Result Std.I32 := 3#i32 <<< 2#i32
+def stream_h.STREAM_ORIGIN_NET : Result Std.I32 := 3#i32 <<< 2#i32
 
-/-- [rmpv_stream::stream::STREAM_ORIGIN_FS]
-    Source: 'crates/stream/src/stream.rs', lines 43:0-43:41
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_FS]
+    Source: 'crates/stream/src/stream_h.rs', lines 26:0-26:41
     Visibility: public -/
 @[global_simps, irreducible]
-def stream.STREAM_ORIGIN_FS : Result Std.I32 := 2#i32 <<< 2#i32
+def stream_h.STREAM_ORIGIN_FS : Result Std.I32 := 2#i32 <<< 2#i32
 
 /-- [rmpv_stream::stream_concat::combine_origin]:
     Source: 'crates/stream/src/stream_concat.rs', lines 140:0-151:1
     Visibility: public -/
 def stream_concat.combine_origin
   (cur : Std.I32) (new : Std.I32) : Result Std.I32 := do
-  let i ← stream.STREAM_ORIGIN_UNSAFE
+  let i ← stream_h.STREAM_ORIGIN_UNSAFE
   if cur = i
   then ok i
   else
     if new = i
     then ok i
     else
-      let i1 ← stream.STREAM_ORIGIN_NET
+      let i1 ← stream_h.STREAM_ORIGIN_NET
       if cur = i1
       then ok i1
       else
         if new = i1
         then ok i1
         else
-          let i2 ← stream.STREAM_ORIGIN_FS
+          let i2 ← stream_h.STREAM_ORIGIN_FS
           if cur = i2
           then ok i2
           else if new = i2
                then ok i2
                else ok new
 
+/-- [rmpv_stream::stream_concat::open2_sub]:
+    Source: 'crates/stream/src/stream_concat.rs', lines 181:0-203:1 -/
+def stream_concat.open2_sub
+  (st : stream_h.Stream) (sub : stream_h.Stream) (n : Std.I32)
+  (not_last : Bool) (p_size : Std.I64) :
+  Result (Std.I64 × stream_h.Stream × stream_h.Stream)
+  := do
+  let (size, sub1) ← stream.stream_get_size sub
+  let (st1, sub2, size_sum) ←
+    if not_last
+    then
+      if size < 0#i64
+      then
+        do
+        let s ←
+          lift (Array.to_slice
+            (Array.make 32#usize [
+              83#u8, 117#u8, 98#u8, 32#u8, 115#u8, 116#u8, 114#u8, 101#u8,
+              97#u8, 109#u8, 32#u8, 37#u8, 100#u8, 32#u8, 104#u8, 97#u8,
+              115#u8, 32#u8, 117#u8, 110#u8, 107#u8, 110#u8, 111#u8, 119#u8,
+              110#u8, 32#u8, 115#u8, 105#u8, 122#u8, 101#u8, 46#u8, 10#u8
+              ]))
+        let s1 ←
+          lift (Array.to_slice
+            (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Int n ]))
+        let i ← msg.MSGL_WARN
+        msg.mp_msg st.log i s s1
+        ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer 
+          st.seek st.get_size st.control st.close st.pos st.eof st.mode
+          st.stream_origin st.priv_ st.url st.path st.effective_url
+          st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
+          false st.fast_skip st.is_network st.is_local_fs st.is_directory
+          st.is_regular st.access_references st.allow_partial_read
+          st.autoprobed st.log st.global st.cancel
+          st.total_unbuffered_read_bytes st.total_stream_seeks
+          st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+          st.buffer_mask st.buffer, sub1, (-1)#i64)
+      else
+        do
+        let (s, i) ←
+          if size >= 0#i64
+          then
+            do
+            let i1 ← if p_size >= 0#i64
+                       then p_size + size
+                       else ok p_size
+            ok (sub1, i1)
+          else ok (sub1, p_size)
+        ok (st, s, i)
+    else
+      do
+      let (s, i) ←
+        if size >= 0#i64
+        then
+          do
+          let i1 ← if p_size >= 0#i64
+                     then p_size + size
+                     else ok p_size
+          ok (sub1, i1)
+        else ok (sub1, p_size)
+      ok (st, s, i)
+  let st2 ←
+    if sub2.seekable
+    then ok st1
+    else
+      ok (stream_h.Stream.mk st1.info st1.fill_buffer st1.write_buffer 
+        st1.seek st1.get_size st1.control st1.close st1.pos st1.eof st1.mode
+        st1.stream_origin st1.priv_ st1.url st1.path st1.effective_url
+        st1.mime_type st1.server_filename st1.demuxer st1.lavf_type
+        st1.streaming false st1.fast_skip st1.is_network st1.is_local_fs
+        st1.is_directory st1.is_regular st1.access_references
+        st1.allow_partial_read st1.autoprobed st1.log st1.global st1.cancel
+        st1.total_unbuffered_read_bytes st1.total_stream_seeks
+        st1.requested_buffer_size st1.buf_start st1.buf_cur st1.buf_end
+        st1.buffer_mask st1.buffer)
+  let i ← stream_concat.combine_origin st2.stream_origin sub2.stream_origin
+  ok (size_sum, stream_h.Stream.mk st2.info st2.fill_buffer st2.write_buffer
+    st2.seek st2.get_size st2.control st2.close st2.pos st2.eof st2.mode i
+    st2.priv_ st2.url st2.path st2.effective_url st2.mime_type
+    st2.server_filename st2.demuxer st2.lavf_type st2.streaming st2.seekable
+    st2.fast_skip st2.is_network st2.is_local_fs st2.is_directory
+    st2.is_regular st2.access_references st2.allow_partial_read st2.autoprobed
+    st2.log st2.global st2.cancel st2.total_unbuffered_read_bytes
+    st2.total_stream_seeks st2.requested_buffer_size st2.buf_start st2.buf_cur
+    st2.buf_end st2.buffer_mask st2.buffer, sub2)
+
 /-- [rmpv_stream::stream_concat::open2_scan]: loop 0:
-    Source: 'crates/stream/src/stream_concat.rs', lines 161:4-193:5 -/
+    Source: 'crates/stream/src/stream_concat.rs', lines 161:4-175:5 -/
 @[rust_loop]
 def stream_concat.open2_scan_loop
-  (st : stream.Stream) (list : Slice stream.Stream) (size_sum : Std.I64)
+  (st : stream_h.Stream) (list : Slice stream_h.Stream) (size_sum : Std.I64)
   (ok1 : Bool) (num_streams : Std.I32) (n : Std.I32) :
-  Result (stream.Stream × (Slice stream.Stream) × Std.I64 × Bool)
+  Result (stream_h.Stream × (Slice stream_h.Stream) × Std.I64 × Bool)
   := do
   if ok1
   then
@@ -7437,101 +7546,21 @@ def stream_concat.open2_scan_loop
         let s2 := index_mut_back sub
         stream_concat.open2_scan_loop st s2 size_sum false num_streams n
       else
-        let (size, sub1) ← stream.stream_get_size sub
         let i1 ← num_streams - 1#i32
-        let (st1, size_sum1, sub2) ←
-          if n != i1
-          then
-            if size < 0#i64
-            then
-              do
-              let s ←
-                lift (Array.to_slice
-                  (Array.make 32#usize [
-                    83#u8, 117#u8, 98#u8, 32#u8, 115#u8, 116#u8, 114#u8,
-                    101#u8, 97#u8, 109#u8, 32#u8, 37#u8, 100#u8, 32#u8, 104#u8,
-                    97#u8, 115#u8, 32#u8, 117#u8, 110#u8, 107#u8, 110#u8,
-                    111#u8, 119#u8, 110#u8, 32#u8, 115#u8, 105#u8, 122#u8,
-                    101#u8, 46#u8, 10#u8
-                    ]))
-              let s1 ←
-                lift (Array.to_slice
-                  (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Int n ]))
-              let i2 ← msg.MSGL_WARN
-              msg.mp_msg st.log i2 s s1
-              ok (stream.Stream.mk st.info st.fill_buffer st.write_buffer
-                st.seek st.get_size st.control st.close st.pos st.eof 
-                st.mode st.stream_origin st.priv_ st.url st.path
-                st.effective_url st.mime_type st.server_filename st.demuxer
-                st.lavf_type st.streaming false st.fast_skip st.is_network
-                st.is_local_fs st.is_directory st.is_regular
-                st.access_references st.allow_partial_read st.autoprobed 
-                st.log st.global st.cancel st.total_unbuffered_read_bytes
-                st.total_stream_seeks st.requested_buffer_size st.buf_start
-                st.buf_cur st.buf_end st.buffer_mask st.buffer, (-1)#i64, sub1)
-            else
-              do
-              let (i2, s) ←
-                if size >= 0#i64
-                then
-                  do
-                  let i3 ←
-                    if size_sum >= 0#i64
-                    then size_sum + size
-                    else ok size_sum
-                  ok (i3, sub1)
-                else ok (size_sum, sub1)
-              ok (st, i2, s)
-          else
-            do
-            let (i2, s) ←
-              if size >= 0#i64
-              then
-                do
-                let i3 ←
-                  if size_sum >= 0#i64
-                  then size_sum + size
-                  else ok size_sum
-                ok (i3, sub1)
-              else ok (size_sum, sub1)
-            ok (st, i2, s)
-        let st2 ←
-          if sub2.seekable
-          then ok st1
-          else
-            ok (stream.Stream.mk st1.info st1.fill_buffer st1.write_buffer
-              st1.seek st1.get_size st1.control st1.close st1.pos st1.eof
-              st1.mode st1.stream_origin st1.priv_ st1.url st1.path
-              st1.effective_url st1.mime_type st1.server_filename st1.demuxer
-              st1.lavf_type st1.streaming false st1.fast_skip st1.is_network
-              st1.is_local_fs st1.is_directory st1.is_regular
-              st1.access_references st1.allow_partial_read st1.autoprobed
-              st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
-              st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
-              st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer)
-        let i2 ←
-          stream_concat.combine_origin st2.stream_origin sub2.stream_origin
+        let (size_sum1, st1, s) ←
+          stream_concat.open2_sub st sub n (n != i1) size_sum
         let n1 ← n + 1#i32
-        let s := index_mut_back sub2
-        stream_concat.open2_scan_loop (stream.Stream.mk st2.info
-          st2.fill_buffer st2.write_buffer st2.seek st2.get_size st2.control
-          st2.close st2.pos st2.eof st2.mode i2 st2.priv_ st2.url st2.path
-          st2.effective_url st2.mime_type st2.server_filename st2.demuxer
-          st2.lavf_type st2.streaming st2.seekable st2.fast_skip st2.is_network
-          st2.is_local_fs st2.is_directory st2.is_regular st2.access_references
-          st2.allow_partial_read st2.autoprobed st2.log st2.global st2.cancel
-          st2.total_unbuffered_read_bytes st2.total_stream_seeks
-          st2.requested_buffer_size st2.buf_start st2.buf_cur st2.buf_end
-          st2.buffer_mask st2.buffer) s size_sum1 ok1 num_streams n1
+        let s1 := index_mut_back s
+        stream_concat.open2_scan_loop st1 s1 size_sum1 ok1 num_streams n1
     else ok (st, list, size_sum, ok1)
   else ok (st, list, size_sum, ok1)
 partial_fixpoint
 
 /-- [rmpv_stream::stream_concat::open2_scan]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 156:0-195:1 -/
+    Source: 'crates/stream/src/stream_concat.rs', lines 156:0-177:1 -/
 def stream_concat.open2_scan
-  (st : stream.Stream) (list : Slice stream.Stream) :
-  Result ((Bool × Std.I64) × stream.Stream × (Slice stream.Stream))
+  (st : stream_h.Stream) (list : Slice stream_h.Stream) :
+  Result ((Bool × Std.I64) × stream_h.Stream × (Slice stream_h.Stream))
   := do
   let i := Slice.len list
   let num_streams ← lift (UScalar.hcast .I32 i)
@@ -7540,17 +7569,17 @@ def stream_concat.open2_scan
   ok ((ok1, size_sum), st1, list1)
 
 /-- [rmpv_stream::stream_concat::open2]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 210:0-246:1
+    Source: 'crates/stream/src/stream_concat.rs', lines 218:0-254:1
     Visibility: public -/
 def stream_concat.open2
-  (st : stream.Stream) (args : stream.StreamOpenArgs) :
-  Result (Std.I32 × stream.Stream × stream.StreamOpenArgs)
+  (st : stream_h.Stream) (args : stream_h.StreamOpenArgs) :
+  Result (Std.I32 × stream_h.Stream × stream_h.StreamOpenArgs)
   := do
   let (sa, sa1) := core.mem.replace args.special_arg backend.SpecialArg.Null
   match sa with
   | backend.SpecialArg.Null =>
     let i ←
-      stream_concat.no_sub_streams (stream.Stream.mk st.info
+      stream_concat.no_sub_streams (stream_h.Stream.mk st.info
         backend.FillBufferFn.ConcatFillBuffer st.write_buffer st.seek
         backend.GetSizeFn.ConcatGetSize st.control backend.CloseFn.ConcatClose
         st.pos st.eof st.mode st.stream_origin st.priv_ st.url st.path
@@ -7561,7 +7590,7 @@ def stream_concat.open2
         st.total_unbuffered_read_bytes st.total_stream_seeks
         st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
         st.buffer_mask st.buffer)
-    ok (i, stream.Stream.mk st.info backend.FillBufferFn.ConcatFillBuffer
+    ok (i, stream_h.Stream.mk st.info backend.FillBufferFn.ConcatFillBuffer
       st.write_buffer st.seek backend.GetSizeFn.ConcatGetSize st.control
       backend.CloseFn.ConcatClose st.pos st.eof st.mode st.stream_origin
       st.priv_ st.url st.path st.effective_url st.mime_type st.server_filename
@@ -7577,7 +7606,7 @@ def stream_concat.open2
     if b
     then
       let i ←
-        stream_concat.no_sub_streams (stream.Stream.mk st.info
+        stream_concat.no_sub_streams (stream_h.Stream.mk st.info
           backend.FillBufferFn.ConcatFillBuffer st.write_buffer st.seek
           backend.GetSizeFn.ConcatGetSize st.control
           backend.CloseFn.ConcatClose st.pos st.eof st.mode st.stream_origin
@@ -7589,7 +7618,7 @@ def stream_concat.open2
           st.total_unbuffered_read_bytes st.total_stream_seeks
           st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
           st.buffer_mask st.buffer)
-      ok (i, stream.Stream.mk st.info backend.FillBufferFn.ConcatFillBuffer
+      ok (i, stream_h.Stream.mk st.info backend.FillBufferFn.ConcatFillBuffer
         st.write_buffer st.seek backend.GetSizeFn.ConcatGetSize st.control
         backend.CloseFn.ConcatClose st.pos st.eof st.mode st.stream_origin
         st.priv_ st.url st.path st.effective_url st.mime_type
@@ -7602,7 +7631,7 @@ def stream_concat.open2
     else
       let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut list)
       let ((ok1, size), st1, s1) ←
-        stream_concat.open2_scan (stream.Stream.mk st.info
+        stream_concat.open2_scan (stream_h.Stream.mk st.info
           backend.FillBufferFn.ConcatFillBuffer st.write_buffer st.seek
           backend.GetSizeFn.ConcatGetSize st.control
           backend.CloseFn.ConcatClose st.pos st.eof st.mode 0#i32 st.priv_
@@ -7618,7 +7647,7 @@ def stream_concat.open2
         let list1 := deref_mut_back s1
         if st1.seekable
         then
-          ok (stream.STREAM_OK, stream.Stream.mk st1.info st1.fill_buffer
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
             st1.write_buffer backend.SeekFn.ConcatSeek st1.get_size st1.control
             st1.close st1.pos st1.eof st1.mode st1.stream_origin
             (backend.Priv.Concat (stream_concat.Priv.mk list1 size 0#i32))
@@ -7631,7 +7660,7 @@ def stream_concat.open2
             st1.requested_buffer_size st1.buf_start st1.buf_cur st1.buf_end
             st1.buffer_mask st1.buffer, { args with special_arg := sa1 })
         else
-          ok (stream.STREAM_OK, stream.Stream.mk st1.info st1.fill_buffer
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
             st1.write_buffer st1.seek st1.get_size st1.control st1.close
             st1.pos st1.eof st1.mode st1.stream_origin (backend.Priv.Concat
             (stream_concat.Priv.mk list1 size 0#i32)) st1.url st1.path
@@ -7645,7 +7674,7 @@ def stream_concat.open2
             { args with special_arg := sa1 })
       else
         let list1 := deref_mut_back s1
-        ok (stream.STREAM_ERROR, st1,
+        ok (stream_h.STREAM_ERROR, st1,
           { args with special_arg := (backend.SpecialArg.Concat list1) })
 
 /-- [rmpv_stream::client::close_fn]:
@@ -7656,21 +7685,21 @@ axiom client.close_fn : client.StreamCbInfo → Result client.StreamCbInfo
 /-- [rmpv_stream::stream_cb::s_close]:
     Source: 'crates/stream/src/stream_cb.rs', lines 87:0-92:1
     Visibility: public -/
-def stream_cb.s_close (s : stream.Stream) : Result stream.Stream := do
+def stream_cb.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
   | backend.Priv.Bstr _ => fail panic
   | backend.Priv.Cb p =>
     let sci ← client.close_fn p.info
-    ok (stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek s.get_size
-      s.control s.close s.pos s.eof s.mode s.stream_origin (backend.Priv.Cb
-      { p with info := sci }) s.url s.path s.effective_url s.mime_type
-      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
-      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
-      s.access_references s.allow_partial_read s.autoprobed s.log s.global
-      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
-      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
-      s.buffer)
+    ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+      s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+      (backend.Priv.Cb { p with info := sci }) s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
   | backend.Priv.Concat _ => fail panic
   | backend.Priv.Slicing _ => fail panic
 
@@ -7679,11 +7708,11 @@ mutual
 /-- [rmpv_stream::backend::call_close]:
     Source: 'crates/stream/src/backend.rs', lines 325:0-332:1
     Visibility: public -/
-def backend.call_close (s : stream.Stream) : Result stream.Stream := do
+def backend.call_close (s : stream_h.Stream) : Result stream_h.Stream := do
   match s.close with
   | backend.CloseFn.Null => fail panic
   | backend.CloseFn.CbClose =>
-    stream_cb.s_close (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    stream_cb.s_close (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       s.seek s.get_size s.control backend.CloseFn.CbClose s.pos s.eof 
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -7693,44 +7722,44 @@ def backend.call_close (s : stream.Stream) : Result stream.Stream := do
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
   | backend.CloseFn.ConcatClose =>
-    stream_concat.s_close (stream.Stream.mk s.info s.fill_buffer s.write_buffer
-      s.seek s.get_size s.control backend.CloseFn.ConcatClose s.pos s.eof
-      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
-      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
-      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
-      s.access_references s.allow_partial_read s.autoprobed s.log s.global
-      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
-      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
-      s.buffer)
+    stream_concat.s_close (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek s.get_size s.control backend.CloseFn.ConcatClose
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
   | backend.CloseFn.SliceClose =>
-    stream_slice.s_close (stream.Stream.mk s.info s.fill_buffer s.write_buffer
-      s.seek s.get_size s.control backend.CloseFn.SliceClose s.pos s.eof 
-      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
-      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
-      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
-      s.access_references s.allow_partial_read s.autoprobed s.log s.global
-      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
-      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
-      s.buffer)
+    stream_slice.s_close (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek s.get_size s.control backend.CloseFn.SliceClose
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_close]:
-    Source: 'crates/stream/src/stream.rs', lines 1246:0-1251:1
+    Source: 'crates/stream/src/stream.rs', lines 979:0-984:1
     Visibility: public -/
-def stream.stream_close (s : stream.Stream) : Result stream.Stream := do
+def stream.stream_close (s : stream_h.Stream) : Result stream_h.Stream := do
   match s.close with
   | backend.CloseFn.Null =>
-    ok (stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek s.get_size
-      s.control backend.CloseFn.Null s.pos s.eof s.mode s.stream_origin 
-      s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
-      s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
-      s.is_local_fs s.is_directory s.is_regular s.access_references
-      s.allow_partial_read s.autoprobed s.log s.global s.cancel
-      s.total_unbuffered_read_bytes s.total_stream_seeks
+    ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+      s.get_size s.control backend.CloseFn.Null s.pos s.eof s.mode
+      s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
   | backend.CloseFn.CbClose =>
-    backend.call_close (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    backend.call_close (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       s.seek s.get_size s.control backend.CloseFn.CbClose s.pos s.eof 
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -7740,7 +7769,7 @@ def stream.stream_close (s : stream.Stream) : Result stream.Stream := do
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
   | backend.CloseFn.ConcatClose =>
-    backend.call_close (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    backend.call_close (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       s.seek s.get_size s.control backend.CloseFn.ConcatClose s.pos s.eof
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -7750,7 +7779,7 @@ def stream.stream_close (s : stream.Stream) : Result stream.Stream := do
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
   | backend.CloseFn.SliceClose =>
-    backend.call_close (stream.Stream.mk s.info s.fill_buffer s.write_buffer
+    backend.call_close (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
       s.seek s.get_size s.control backend.CloseFn.SliceClose s.pos s.eof 
       s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
       s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -7772,7 +7801,7 @@ def stream_concat.s_close_loop
   then
     let (s, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        stream.Stream) p.streams n
+        stream_h.Stream) p.streams n
     let s1 ← stream.stream_close s
     let n1 ← n + 1#usize
     let v := index_mut_back s1
@@ -7783,29 +7812,30 @@ partial_fixpoint
 /-- [rmpv_stream::stream_concat::s_close]:
     Source: 'crates/stream/src/stream_concat.rs', lines 124:0-136:1
     Visibility: public -/
-def stream_concat.s_close (s : stream.Stream) : Result stream.Stream := do
+def stream_concat.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
   | backend.Priv.Bstr _ => fail panic
   | backend.Priv.Cb _ => fail panic
   | backend.Priv.Concat p =>
     let (i, i1) ← stream_concat.s_close_loop p 0#usize
-    ok (stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek s.get_size
-      s.control s.close s.pos s.eof s.mode s.stream_origin (backend.Priv.Concat
-      (stream_concat.Priv.mk (alloc.vec.Vec.new stream.Stream) i i1)) 
-      s.url s.path s.effective_url s.mime_type s.server_filename s.demuxer
-      s.lavf_type s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
-      s.is_directory s.is_regular s.access_references s.allow_partial_read
-      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
-      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
-      s.buf_end s.buffer_mask s.buffer)
+    ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+      s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+      (backend.Priv.Concat (stream_concat.Priv.mk (alloc.vec.Vec.new
+      stream_h.Stream) i i1)) s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer)
   | backend.Priv.Slicing _ => fail panic
 partial_fixpoint
 
 /-- [rmpv_stream::stream_slice::s_close]:
     Source: 'crates/stream/src/stream_slice.rs', lines 115:0-126:1
     Visibility: public -/
-def stream_slice.s_close (s : stream.Stream) : Result stream.Stream := do
+def stream_slice.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
   match s.priv_ with
   | backend.Priv.Null => fail panic
   | backend.Priv.Bstr _ => fail panic
@@ -7814,7 +7844,7 @@ def stream_slice.s_close (s : stream.Stream) : Result stream.Stream := do
   | backend.Priv.Slicing p =>
     match p.inner with
     | none =>
-      ok (stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+      ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
         s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         (backend.Priv.Slicing (stream_slice.Priv.mk p.slice_start
         p.slice_max_end none)) s.url s.path s.effective_url s.mime_type
@@ -7826,7 +7856,7 @@ def stream_slice.s_close (s : stream.Stream) : Result stream.Stream := do
         s.buffer)
     | some inner =>
       let _ ← stream.stream_close inner
-      ok (stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+      ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
         s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         (backend.Priv.Slicing (stream_slice.Priv.mk p.slice_start
         p.slice_max_end none)) s.url s.path s.effective_url s.mime_type
@@ -7841,79 +7871,62 @@ partial_fixpoint
 end
 
 /-- [rmpv_stream::stream::free_stream]:
-    Source: 'crates/stream/src/stream.rs', lines 1236:0-1241:1
+    Source: 'crates/stream/src/stream.rs', lines 969:0-974:1
     Visibility: public -/
-def stream.free_stream (s : Option stream.Stream) : Result Unit := do
+def stream.free_stream (s : Option stream_h.Stream) : Result Unit := do
   match s with
   | none => ok ()
   | some s1 => let _ ← stream.stream_close s1
                ok ()
 
-/-- [rmpv_stream::stream::STREAM_ORIGIN_DIRECT]
-    Source: 'crates/stream/src/stream.rs', lines 41:0-41:45
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_MASK]
+    Source: 'crates/stream/src/stream_h.rs', lines 32:0-32:43
     Visibility: public -/
 @[global_simps, irreducible]
-def stream.STREAM_ORIGIN_DIRECT : Result Std.I32 := 1#i32 <<< 2#i32
+def stream_h.STREAM_ORIGIN_MASK : Result Std.I32 := 7#i32 <<< 2#i32
+
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_DIRECT]
+    Source: 'crates/stream/src/stream_h.rs', lines 24:0-24:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_ORIGIN_DIRECT : Result Std.I32 := 1#i32 <<< 2#i32
 
 /-- [rmpv_stream::stream::check_origin]:
-    Source: 'crates/stream/src/stream.rs', lines 368:0-380:1
+    Source: 'crates/stream/src/stream.rs', lines 191:0-203:1
     Visibility: public -/
 def stream.check_origin (src : Std.I32) (new : Std.I32) : Result Std.I32 := do
-  let i ← stream.STREAM_ORIGIN_DIRECT
+  let i ← stream_h.STREAM_ORIGIN_DIRECT
   if src = i
   then ok new
   else
-    let i1 ← stream.STREAM_ORIGIN_UNSAFE
+    let i1 ← stream_h.STREAM_ORIGIN_UNSAFE
     if src = i1
     then ok new
     else
-      let i2 ← stream.STREAM_ORIGIN_FS
+      let i2 ← stream_h.STREAM_ORIGIN_FS
       if src = i2
       then
         if new = i2
         then ok new
         else
-          let i3 ← stream.STREAM_ORIGIN_NET
+          let i3 ← stream_h.STREAM_ORIGIN_NET
           if new = i3
           then ok new
           else ok 0#i32
       else
-        let i3 ← stream.STREAM_ORIGIN_NET
+        let i3 ← stream_h.STREAM_ORIGIN_NET
         if src = i3
         then if new = i3
              then ok new
              else ok 0#i32
         else ok 0#i32
 
-/-- [rmpv_stream::stream::StreamOpts]
-    Source: 'crates/stream/src/stream.rs', lines 80:0-85:1
-    Visibility: public -/
-structure stream.StreamOpts where
-  buffer_size : Std.I64
-  load_unsafe_playlists : Bool
-
-/-- [rmpv_stream::stream::STREAM_NO_MATCH]
-    Source: 'crates/stream/src/stream.rs', lines 63:0-63:36
-    Visibility: public -/
-@[global_simps, irreducible] def stream.STREAM_NO_MATCH : Std.I32 := (-2)#i32
-
-/-- [rmpv_stream::stream::STREAM_UNSAFE]
-    Source: 'crates/stream/src/stream.rs', lines 61:0-61:34
-    Visibility: public -/
-@[global_simps, irreducible] def stream.STREAM_UNSAFE : Std.I32 := (-3)#i32
-
-/-- [rmpv_stream::stream::STREAM_ORIGIN_MASK]
-    Source: 'crates/stream/src/stream.rs', lines 49:0-49:43
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_ORIGIN_MASK : Result Std.I32 := 7#i32 <<< 2#i32
-
 /-- [rmpv_stream::stream::instance_check]:
-    Source: 'crates/stream/src/stream.rs', lines 645:0-669:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 378:0-402:1 -/
 def stream.instance_check
-  (s : stream.Stream) (sinfo : backend.StreamInfo) (flags : Std.I32)
-  (opts : stream.StreamOpts) :
-  Result (Std.I32 × stream.Stream)
+  (s : stream_h.Stream) (sinfo : backend.StreamInfo) (flags : Std.I32)
+  (opts : stream_h.StreamOpts) :
+  Result (Std.I32 × stream_h.Stream)
   := do
   let s1 ←
     lift (Array.to_slice
@@ -7941,26 +7954,26 @@ def stream.instance_check
     let s5 ← lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
     let i4 ← msg.MSGL_ERR
     msg.mp_msg s.log i4 s4 s5
-    ok (stream.STREAM_ERROR, s)
+    ok (stream_h.STREAM_ERROR, s)
   else
-    let i4 ← stream.STREAM_WRITE
+    let i4 ← stream_h.STREAM_WRITE
     let i5 ← lift (s.mode &&& i4)
     if i5 != 0#i32
     then
       if sinfo.can_write
       then
-        let i6 ← stream.STREAM_ORIGIN_MASK
+        let i6 ← stream_h.STREAM_ORIGIN_MASK
         let i7 ← lift (flags &&& i6)
         let i8 ←
           if opts.load_unsafe_playlists
-          then stream.STREAM_ORIGIN_DIRECT
+          then stream_h.STREAM_ORIGIN_DIRECT
           else
             if sinfo.stream_origin != 0#i32
             then stream.check_origin i7 sinfo.stream_origin
             else ok i7
         if i8 = 0#i32
         then
-          ok (stream.STREAM_UNSAFE, stream.Stream.mk s.info s.fill_buffer
+          ok (stream_h.STREAM_UNSAFE, stream_h.Stream.mk s.info s.fill_buffer
             s.write_buffer s.seek s.get_size s.control s.close s.pos 
             s.eof s.mode i8 s.priv_ s.url s.path s.effective_url s.mime_type
             s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -7970,7 +7983,7 @@ def stream.instance_check
             s.total_stream_seeks s.requested_buffer_size s.buf_start 
             s.buf_cur s.buf_end s.buffer_mask s.buffer)
         else
-          ok (stream.STREAM_OK, stream.Stream.mk s.info s.fill_buffer
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk s.info s.fill_buffer
             s.write_buffer s.seek s.get_size s.control s.close s.pos 
             s.eof s.mode i8 s.priv_ s.url s.path s.effective_url s.mime_type
             s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -7992,20 +8005,20 @@ def stream.instance_check
           lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
         let i6 ← msg.MSGL_DEBUG
         msg.mp_msg s.log i6 s4 s5
-        ok (stream.STREAM_NO_MATCH, s)
+        ok (stream_h.STREAM_NO_MATCH, s)
     else
-      let i6 ← stream.STREAM_ORIGIN_MASK
+      let i6 ← stream_h.STREAM_ORIGIN_MASK
       let i7 ← lift (flags &&& i6)
       let i8 ←
         if opts.load_unsafe_playlists
-        then stream.STREAM_ORIGIN_DIRECT
+        then stream_h.STREAM_ORIGIN_DIRECT
         else
           if sinfo.stream_origin != 0#i32
           then stream.check_origin i7 sinfo.stream_origin
           else ok i7
       if i8 = 0#i32
       then
-        ok (stream.STREAM_UNSAFE, stream.Stream.mk s.info s.fill_buffer
+        ok (stream_h.STREAM_UNSAFE, stream_h.Stream.mk s.info s.fill_buffer
           s.write_buffer s.seek s.get_size s.control s.close s.pos s.eof 
           s.mode i8 s.priv_ s.url s.path s.effective_url s.mime_type
           s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -8015,7 +8028,7 @@ def stream.instance_check
           s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
           s.buffer)
       else
-        ok (stream.STREAM_OK, stream.Stream.mk s.info s.fill_buffer
+        ok (stream_h.STREAM_OK, stream_h.Stream.mk s.info s.fill_buffer
           s.write_buffer s.seek s.get_size s.control s.close s.pos s.eof 
           s.mode i8 s.priv_ s.url s.path s.effective_url s.mime_type
           s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
@@ -8025,56 +8038,66 @@ def stream.instance_check
           s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
           s.buffer)
 
-/-- [rmpv_stream::stream::STREAM_ALLOW_PARTIAL_READ]
-    Source: 'crates/stream/src/stream.rs', lines 55:0-55:50
+/-- [rmpv_stream::stream_h::stream_zeroed]:
+    Source: 'crates/stream/src/stream_h.rs', lines 196:0-246:1
+    Visibility: public -/
+def stream_h.stream_zeroed
+  (info : backend.StreamInfoRef) (url : alloc.vec.Vec Std.U8)
+  (path : alloc.vec.Vec Std.U8) (log : msg.MpLog) (g : global.MpvGlobal)
+  (cancel : cancel.Cancel) :
+  Result stream_h.Stream
+  := do
+  ok (stream_h.Stream.mk info backend.FillBufferFn.Null
+    backend.WriteBufferFn.Null backend.SeekFn.Null backend.GetSizeFn.Null
+    backend.ControlFn.Null backend.CloseFn.Null 0#i64 0#i32 0#i32 0#i32
+    backend.Priv.Null url path none none none none none false false false false
+    false false false false false false log g cancel 0#u64 0#u64 0#i32 0#u32
+    0#u32 0#u32 0#u32 (alloc.vec.Vec.new Std.U8))
+
+/-- [rmpv_stream::stream_h::STREAM_ALLOW_PARTIAL_READ]
+    Source: 'crates/stream/src/stream_h.rs', lines 38:0-38:50
     Visibility: public -/
 @[global_simps, irreducible]
-def stream.STREAM_ALLOW_PARTIAL_READ : Result Std.I32 := 1#i32 <<< 7#i32
+def stream_h.STREAM_ALLOW_PARTIAL_READ : Result Std.I32 := 1#i32 <<< 7#i32
 
-/-- [rmpv_stream::stream::STREAM_LESS_NOISE]
-    Source: 'crates/stream/src/stream.rs', lines 53:0-53:42
+/-- [rmpv_stream::stream_h::STREAM_LESS_NOISE]
+    Source: 'crates/stream/src/stream_h.rs', lines 36:0-36:42
     Visibility: public -/
 @[global_simps, irreducible]
-def stream.STREAM_LESS_NOISE : Result Std.I32 := 1#i32 <<< 6#i32
+def stream_h.STREAM_LESS_NOISE : Result Std.I32 := 1#i32 <<< 6#i32
 
-/-- [rmpv_stream::stream::STREAM_SILENT]
-    Source: 'crates/stream/src/stream.rs', lines 39:0-39:38
+/-- [rmpv_stream::stream_h::STREAM_READ]
+    Source: 'crates/stream/src/stream_h.rs', lines 18:0-18:31
     Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_SILENT : Result Std.I32 := 1#i32 <<< 1#i32
-
-/-- [rmpv_stream::stream::STREAM_READ]
-    Source: 'crates/stream/src/stream.rs', lines 35:0-35:31
-    Visibility: public -/
-@[global_simps, irreducible] def stream.STREAM_READ : Std.I32 := 0#i32
+@[global_simps, irreducible] def stream_h.STREAM_READ : Std.I32 := 0#i32
 
 /-- [rmpv_stream::msg::mp_msg_set_max_level]:
-    Source: 'crates/stream/src/msg.rs', lines 101:0-103:1
+    Source: 'crates/stream/src/msg.rs', lines 130:0-132:1
     Visibility: public -/
 axiom msg.mp_msg_set_max_level : msg.MpLog → Std.I32 → Result msg.MpLog
 
 /-- [rmpv_stream::msg::mp_log_new]:
-    Source: 'crates/stream/src/msg.rs', lines 92:0-98:1
+    Source: 'crates/stream/src/msg.rs', lines 100:0-116:1
     Visibility: public -/
 axiom msg.mp_log_new : msg.MpLog → Slice Std.U8 → Result msg.MpLog
 
 /-- [rmpv_stream::msg::mp_null_log]:
-    Source: 'crates/stream/src/msg.rs', lines 71:0-77:1
+    Source: 'crates/stream/src/msg.rs', lines 73:0-80:1
     Visibility: public -/
 axiom msg.mp_null_log : Result msg.MpLog
 
 /-- [rmpv_stream::global::get_access_references]:
-    Source: 'crates/stream/src/global.rs', lines 87:0-89:1
+    Source: 'crates/stream/src/global.rs', lines 88:0-90:1
     Visibility: public -/
 axiom global.get_access_references : global.MpvGlobal → Result Bool
 
 /-- [rmpv_stream::global::global_log]:
-    Source: 'crates/stream/src/global.rs', lines 72:0-74:1
+    Source: 'crates/stream/src/global.rs', lines 73:0-75:1
     Visibility: public -/
 axiom global.global_log : global.MpvGlobal → Result msg.MpLog
 
 /-- [rmpv_stream::global::global_share]:
-    Source: 'crates/stream/src/global.rs', lines 64:0-68:1
+    Source: 'crates/stream/src/global.rs', lines 65:0-69:1
     Visibility: public -/
 axiom global.global_share : global.MpvGlobal → Result global.MpvGlobal
 
@@ -8084,16 +8107,16 @@ axiom global.global_share : global.MpvGlobal → Result global.MpvGlobal
 axiom cancel.cancel_share : cancel.Cancel → Result cancel.Cancel
 
 /-- [rmpv_stream::stream::instance_new]:
-    Source: 'crates/stream/src/stream.rs', lines 577:0-640:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 340:0-373:1 -/
 def stream.instance_new
   (sinfo_ref : backend.StreamInfoRef) (sinfo : backend.StreamInfo)
-  (args : stream.StreamOpenArgs) (path : Std.Usize) (opts : stream.StreamOpts)
-  :
-  Result stream.Stream
+  (args : stream_h.StreamOpenArgs) (path : Std.Usize)
+  (opts : stream_h.StreamOpts) :
+  Result stream_h.Stream
   := do
   let s := alloc.vec.Vec.deref args.url
   let url ← rmpv_misc.clib.cstr s
-  let i ← stream.STREAM_SILENT
+  let i ← stream_h.STREAM_SILENT
   let i1 ← lift (args.flags &&& i)
   let log ←
     if i1 != 0#i32
@@ -8104,106 +8127,47 @@ def stream.instance_new
       let s1 := alloc.vec.Vec.deref sinfo.name
       msg.mp_log_new ml s1
   let sir ← backend.stream_info_ref_copy sinfo_ref
-  let i2 ← stream.STREAM_WRITE
-  let i3 ← lift (stream.STREAM_READ ||| i2)
-  let i4 ← lift (args.flags &&& i3)
   let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 url
   let s1 ←
     core.slice.index.Slice.index
       (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) url
       { start := path }
   let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
-  let i5 ← stream.STREAM_ALLOW_PARTIAL_READ
-  let i6 ← lift (args.flags &&& i5)
-  let b := core.option.Option.is_none args.sinfo
   let mg ← global.global_share args.global
   let c ← cancel.cancel_share args.cancel
-  let i7 ← lift (IScalar.cast .I32 opts.buffer_size)
-  let i8 ← stream.STREAM_LESS_NOISE
+  let s2 ← stream_h.stream_zeroed sir v v1 log mg c
+  let b := core.option.Option.is_none args.sinfo
+  let i2 ← stream_h.STREAM_WRITE
+  let i3 ← lift (stream_h.STREAM_READ ||| i2)
+  let i4 ← lift (args.flags &&& i3)
+  let i5 ← lift (IScalar.cast .I32 opts.buffer_size)
+  let i6 ← stream_h.STREAM_ALLOW_PARTIAL_READ
+  let i7 ← lift (args.flags &&& i6)
+  let i8 ← stream_h.STREAM_LESS_NOISE
   let i9 ← lift (args.flags &&& i8)
   let ml ←
     if i9 != 0#i32
     then do
          let i10 ← msg.MSGL_WARN
-         msg.mp_msg_set_max_level log i10
-    else ok log
-  let b1 ← global.get_access_references mg
-  ok (stream.Stream.mk sir backend.FillBufferFn.Null backend.WriteBufferFn.Null
-    backend.SeekFn.Null backend.GetSizeFn.Null backend.ControlFn.Null
-    backend.CloseFn.Null 0#i64 0#i32 i4 0#i32 backend.Priv.Null v v1 none none
-    none none none false false false false false false false b1 (i6 != 0#i32) b
-    ml mg c 0#u64 0#u64 i7 0#u32 0#u32 0#u32 0#u32 (alloc.vec.Vec.new Std.U8))
+         msg.mp_msg_set_max_level s2.log i10
+    else ok s2.log
+  let b1 ← global.get_access_references s2.global
+  ok (stream_h.Stream.mk s2.info s2.fill_buffer s2.write_buffer s2.seek
+    s2.get_size s2.control s2.close s2.pos s2.eof i4 s2.stream_origin 
+    s2.priv_ s2.url s2.path s2.effective_url s2.mime_type s2.server_filename
+    s2.demuxer s2.lavf_type s2.streaming s2.seekable s2.fast_skip s2.is_network
+    s2.is_local_fs s2.is_directory s2.is_regular b1 (i7 != 0#i32) b ml
+    s2.global s2.cancel s2.total_unbuffered_read_bytes s2.total_stream_seeks i5
+    s2.buf_start s2.buf_cur s2.buf_end s2.buffer_mask s2.buffer)
 
-/-- [rmpv_stream::stream::clone_protocols]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 537:12-540:13 -/
-@[rust_loop]
-def stream.clone_protocols_loop
-  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (copy : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (n : Std.Usize) :
-  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  := do
-  let i := alloc.vec.Vec.len list
-  if n < i
-  then
-    let v ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
-        Std.U8)) list n
-    let s := alloc.vec.Vec.deref v
-    let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
-    let copy1 ← alloc.vec.Vec.push copy v1
-    let n1 ← n + 1#usize
-    stream.clone_protocols_loop list copy1 n1
-  else ok copy
-partial_fixpoint
-
-/-- [rmpv_stream::stream::clone_protocols]:
-    Source: 'crates/stream/src/stream.rs', lines 532:0-545:1 -/
-def stream.clone_protocols
-  (protocols : Option (alloc.vec.Vec (alloc.vec.Vec Std.U8))) :
-  Result (Option (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
-  := do
-  match protocols with
-  | none => ok none
-  | some list =>
-    let copy ←
-      stream.clone_protocols_loop list (alloc.vec.Vec.new (alloc.vec.Vec
-        Std.U8)) 0#usize
-    ok (some copy)
-
-/-- [rmpv_stream::stream::has_get_protocols]:
-    Source: 'crates/stream/src/stream.rs', lines 503:0-507:1 -/
-def stream.has_get_protocols (sinfo : backend.StreamInfo) : Result Bool := do
-  ok false
-
-/-- [rmpv_stream::backend::call_get_protocols]:
-    Source: 'crates/stream/src/backend.rs', lines 247:0-251:1
+/-- [rmpv_stream::stream_h::STREAM_LOCAL_FS_ONLY]
+    Source: 'crates/stream/src/stream_h.rs', lines 34:0-34:45
     Visibility: public -/
-def backend.call_get_protocols
-  (get_protocols : backend.GetProtocolsFn) :
-  Result (Option (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
-  := do
-  fail panic
-
-/-- [rmpv_stream::stream::info_protocols]:
-    Source: 'crates/stream/src/stream.rs', lines 490:0-500:1 -/
-def stream.info_protocols
-  (sinfo : backend.StreamInfo) :
-  Result (Option (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
-  := do
-  let b ← stream.has_get_protocols sinfo
-  let (sinfo1, get_protocols) ←
-    if b
-    then
-      do
-      let get_protocols1 ← backend.call_get_protocols sinfo.get_protocols
-      ok (sinfo, get_protocols1)
-    else ok (sinfo, none)
-  match get_protocols with
-  | none => stream.clone_protocols sinfo1.protocols
-  | some _ => ok get_protocols
+@[global_simps, irreducible]
+def stream_h.STREAM_LOCAL_FS_ONLY : Result Std.I32 := 1#i32 <<< 5#i32
 
 /-- [rmpv_stream::stream::cstr_from]:
-    Source: 'crates/stream/src/stream.rs', lines 358:0-364:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 181:0-187:1 -/
 def stream.cstr_from
   (s : Slice Std.U8) («at» : Std.Usize) : Result (Slice Std.U8) := do
   let i := Slice.len s
@@ -8218,7 +8182,7 @@ def stream.cstr_from
       (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) s { start := i1 }
 
 /-- [rmpv_stream::stream::match_proto]:
-    Source: 'crates/stream/src/stream.rs', lines 341:0-354:1
+    Source: 'crates/stream/src/stream.rs', lines 164:0-177:1
     Visibility: public -/
 def stream.match_proto
   (url : Slice Std.U8) (proto : Slice Std.U8) : Result (Option Std.Usize) := do
@@ -8249,14 +8213,77 @@ def stream.match_proto
     then ok none
     else ok (some 0#usize)
 
-/-- [rmpv_stream::stream::STREAM_LOCAL_FS_ONLY]
-    Source: 'crates/stream/src/stream.rs', lines 51:0-51:45
+/-- [rmpv_stream::backend::clone_protocols]: loop 0:
+    Source: 'crates/stream/src/backend.rs', lines 389:12-392:13 -/
+@[rust_loop]
+def backend.clone_protocols_loop
+  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (copy : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (n : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let i := alloc.vec.Vec.len list
+  if n < i
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) list n
+    let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU8 v
+    let copy1 ← alloc.vec.Vec.push copy v1
+    let n1 ← n + 1#usize
+    backend.clone_protocols_loop list copy1 n1
+  else ok copy
+partial_fixpoint
+
+/-- [rmpv_stream::backend::clone_protocols]:
+    Source: 'crates/stream/src/backend.rs', lines 384:0-397:1 -/
+def backend.clone_protocols
+  (protocols : Option (alloc.vec.Vec (alloc.vec.Vec Std.U8))) :
+  Result (Option (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
+  := do
+  match protocols with
+  | none => ok none
+  | some list =>
+    let copy ←
+      backend.clone_protocols_loop list (alloc.vec.Vec.new (alloc.vec.Vec
+        Std.U8)) 0#usize
+    ok (some copy)
+
+/-- [rmpv_stream::backend::has_get_protocols]:
+    Source: 'crates/stream/src/backend.rs', lines 352:0-356:1
     Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_LOCAL_FS_ONLY : Result Std.I32 := 1#i32 <<< 5#i32
+def backend.has_get_protocols (sinfo : backend.StreamInfo) : Result Bool := do
+  ok false
+
+/-- [rmpv_stream::backend::call_get_protocols]:
+    Source: 'crates/stream/src/backend.rs', lines 247:0-251:1
+    Visibility: public -/
+def backend.call_get_protocols
+  (get_protocols : backend.GetProtocolsFn) :
+  Result (Option (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
+  := do
+  fail panic
+
+/-- [rmpv_stream::backend::info_protocols]:
+    Source: 'crates/stream/src/backend.rs', lines 338:0-348:1
+    Visibility: public -/
+def backend.info_protocols
+  (sinfo : backend.StreamInfo) :
+  Result (Option (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
+  := do
+  let b ← backend.has_get_protocols sinfo
+  let (sinfo1, get_protocols) ←
+    if b
+    then
+      do
+      let get_protocols1 ← backend.call_get_protocols sinfo.get_protocols
+      ok (sinfo, get_protocols1)
+    else ok (sinfo, none)
+  match get_protocols with
+  | none => backend.clone_protocols sinfo1.protocols
+  | some _ => ok get_protocols
 
 /-- [rmpv_stream::stream::instance_path]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 561:16-567:17 -/
+    Source: 'crates/stream/src/stream.rs', lines 324:16-330:17 -/
 @[rust_loop]
 def stream.instance_path_loop
   (url : Slice Std.U8) (path : Option Std.Usize)
@@ -8285,36 +8312,26 @@ def stream.instance_path_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::instance_path]:
-    Source: 'crates/stream/src/stream.rs', lines 549:0-573:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 312:0-336:1 -/
 def stream.instance_path
   (sinfo : backend.StreamInfo) (url : Slice Std.U8) (flags : Std.I32) :
   Result (Option Std.Usize)
   := do
-  let i ← stream.STREAM_LOCAL_FS_ONLY
+  let i ← stream_h.STREAM_LOCAL_FS_ONLY
   let i1 ← lift (flags &&& i)
   if i1 != 0#i32
   then if sinfo.local_fs
        then ok (some 0#usize)
        else ok none
   else
-    let o ← stream.info_protocols sinfo
+    let o ← backend.info_protocols sinfo
     match o with
     | none => ok (some 0#usize)
     | some protocols =>
       stream.instance_path_loop url (some 0#usize) protocols 0#usize false
 
-/-- [rmpv_stream::stream::has_seek]:
-    Source: 'crates/stream/src/stream.rs', lines 510:0-515:1 -/
-def stream.has_seek (s : stream.Stream) : Result Bool := do
-  match s.seek with
-  | backend.SeekFn.Null => ok false
-  | backend.SeekFn.BsSeek => ok true
-  | backend.SeekFn.CbSeek => ok true
-  | backend.SeekFn.ConcatSeek => ok true
-  | backend.SeekFn.SliceSeek => ok true
-
 /-- [rmpv_stream::stream::stream_list]:
-    Source: 'crates/stream/src/stream.rs', lines 216:0-223:1
+    Source: 'crates/stream/src/stream.rs', lines 39:0-46:1
     Visibility: public -/
 def stream.stream_list : Result (alloc.vec.Vec backend.StreamInfoRef) := do
   let list ←
@@ -8325,9 +8342,20 @@ def stream.stream_list : Result (alloc.vec.Vec backend.StreamInfoRef) := do
   alloc.vec.Vec.push list2 backend.StreamInfoRef.Cb
 
 /-- [rmpv_stream::global::get_stream_opts]:
-    Source: 'crates/stream/src/global.rs', lines 78:0-83:1
+    Source: 'crates/stream/src/global.rs', lines 79:0-84:1
     Visibility: public -/
-axiom global.get_stream_opts : global.MpvGlobal → Result stream.StreamOpts
+axiom global.get_stream_opts : global.MpvGlobal → Result stream_h.StreamOpts
+
+/-- [rmpv_stream::backend::has_seek]:
+    Source: 'crates/stream/src/backend.rs', lines 360:0-365:1
+    Visibility: public -/
+def backend.has_seek (s : stream_h.Stream) : Result Bool := do
+  match s.seek with
+  | backend.SeekFn.Null => ok false
+  | backend.SeekFn.BsSeek => ok true
+  | backend.SeekFn.CbSeek => ok true
+  | backend.SeekFn.ConcatSeek => ok true
+  | backend.SeekFn.SliceSeek => ok true
 
 mutual
 
@@ -8335,9 +8363,9 @@ mutual
     Source: 'crates/stream/src/backend.rs', lines 232:0-239:1
     Visibility: public -/
 def backend.call_open2
-  (open2 : backend.Open2Fn) (s : stream.Stream) (args : stream.StreamOpenArgs)
-  :
-  Result (Std.I32 × stream.Stream × stream.StreamOpenArgs)
+  (open2 : backend.Open2Fn) (s : stream_h.Stream)
+  (args : stream_h.StreamOpenArgs) :
+  Result (Std.I32 × stream_h.Stream × stream_h.StreamOpenArgs)
   := do
   match open2 with
   | backend.Open2Fn.Null => fail panic
@@ -8347,11 +8375,11 @@ def backend.call_open2
 partial_fixpoint
 
 /-- [rmpv_stream::stream::instance_open]:
-    Source: 'crates/stream/src/stream.rs', lines 672:0-682:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 405:0-415:1 -/
 def stream.instance_open
-  (s : stream.Stream) (sinfo : backend.StreamInfo)
-  (args : stream.StreamOpenArgs) :
-  Result (Std.I32 × stream.Stream × stream.StreamOpenArgs)
+  (s : stream_h.Stream) (sinfo : backend.StreamInfo)
+  (args : stream_h.StreamOpenArgs) :
+  Result (Std.I32 × stream_h.Stream × stream_h.StreamOpenArgs)
   := do
   match sinfo.open2 with
   | backend.Open2Fn.Null =>
@@ -8359,8 +8387,8 @@ def stream.instance_open
     | backend.SpecialArg.Null =>
       let (r, s1) ← backend.call_open sinfo.open s
       ok (r, s1, args)
-    | backend.SpecialArg.Bstr _ => ok (stream.STREAM_UNSUPPORTED, s, args)
-    | backend.SpecialArg.Concat _ => ok (stream.STREAM_UNSUPPORTED, s, args)
+    | backend.SpecialArg.Bstr _ => ok (stream_h.STREAM_UNSUPPORTED, s, args)
+    | backend.SpecialArg.Concat _ => ok (stream_h.STREAM_UNSUPPORTED, s, args)
   | backend.Open2Fn.MemoryOpen2 =>
     backend.call_open2 backend.Open2Fn.MemoryOpen2 s args
   | backend.Open2Fn.ConcatOpen2 =>
@@ -8370,32 +8398,32 @@ def stream.instance_open
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_create_instance]:
-    Source: 'crates/stream/src/stream.rs', lines 690:0-745:1
+    Source: 'crates/stream/src/stream.rs', lines 423:0-478:1
     Visibility: public -/
 def stream.stream_create_instance
-  (sinfo : backend.StreamInfoRef) (args : stream.StreamOpenArgs) :
-  Result ((Std.I32 × (Option stream.Stream)) × stream.StreamOpenArgs)
+  (sinfo : backend.StreamInfoRef) (args : stream_h.StreamOpenArgs) :
+  Result ((Std.I32 × (Option stream_h.Stream)) × stream_h.StreamOpenArgs)
   := do
   let sinfo1 ← backend.stream_info sinfo
   let s := alloc.vec.Vec.deref args.url
   let o ← stream.instance_path sinfo1 s args.flags
   match o with
-  | none => ok ((stream.STREAM_NO_MATCH, none), args)
+  | none => ok ((stream_h.STREAM_NO_MATCH, none), args)
   | some path =>
     let opts ← global.get_stream_opts args.global
     let s1 ← stream.instance_new sinfo sinfo1 args path opts
     let (check, s2) ← stream.instance_check s1 sinfo1 args.flags opts
-    if check != stream.STREAM_OK
+    if check != stream_h.STREAM_OK
     then ok ((check, none), args)
     else
       let (r, s3, args1) ← stream.instance_open s2 sinfo1 args
-      if r != stream.STREAM_OK
+      if r != stream_h.STREAM_OK
       then ok ((r, none), args1)
       else
         let (b, s4) ← stream.stream_resize_buffer s3 0#i32 0#i32
         if b
         then
-          let b1 ← stream.has_seek s4
+          let b1 ← backend.has_seek s4
           massert (s4.seekable = b1)
           let o1 ←
             match s4.mime_type with
@@ -8447,11 +8475,11 @@ def stream.stream_create_instance
             lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
           let i ← msg.MSGL_DEBUG
           msg.mp_msg s4.log i s5 s6
-          ok ((stream.STREAM_OK, some (stream.Stream.mk s4.info s4.fill_buffer
-            s4.write_buffer s4.seek s4.get_size s4.control s4.close s4.pos
-            s4.eof s4.mode s4.stream_origin s4.priv_ s4.url s4.path
-            s4.effective_url o1 o2 s4.demuxer s4.lavf_type s4.streaming
-            s4.seekable s4.fast_skip s4.is_network s4.is_local_fs
+          ok ((stream_h.STREAM_OK, some (stream_h.Stream.mk s4.info
+            s4.fill_buffer s4.write_buffer s4.seek s4.get_size s4.control
+            s4.close s4.pos s4.eof s4.mode s4.stream_origin s4.priv_ 
+            s4.url s4.path s4.effective_url o1 o2 s4.demuxer s4.lavf_type
+            s4.streaming s4.seekable s4.fast_skip s4.is_network s4.is_local_fs
             s4.is_directory s4.is_regular s4.access_references
             s4.allow_partial_read s4.autoprobed s4.log s4.global s4.cancel
             s4.total_unbuffered_read_bytes s4.total_stream_seeks
@@ -8459,16 +8487,16 @@ def stream.stream_create_instance
             s4.buffer_mask s4.buffer)), args1)
         else
           stream.free_stream (some s4)
-          ok ((stream.STREAM_ERROR, none), args1)
+          ok ((stream_h.STREAM_ERROR, none), args1)
 partial_fixpoint
 
 /-- [rmpv_stream::stream::create_autoprobe]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 754:4-762:5 -/
+    Source: 'crates/stream/src/stream.rs', lines 487:4-495:5 -/
 @[rust_loop]
 def stream.create_autoprobe_loop
-  (args : stream.StreamOpenArgs) (list : alloc.vec.Vec backend.StreamInfoRef)
-  (r : Std.I32) (ret : Option stream.Stream) (i : Std.Usize) (done1 : Bool) :
-  Result (stream.StreamOpenArgs × Std.I32 × (Option stream.Stream))
+  (args : stream_h.StreamOpenArgs) (list : alloc.vec.Vec backend.StreamInfoRef)
+  (r : Std.I32) (ret : Option stream_h.Stream) (i : Std.Usize) (done1 : Bool) :
+  Result (stream_h.StreamOpenArgs × Std.I32 × (Option stream_h.Stream))
   := do
   if done1
   then ok (args, r, ret)
@@ -8481,14 +8509,15 @@ def stream.create_autoprobe_loop
           backend.StreamInfoRef) list i
       let ((r1, ret1), args1) ← stream.stream_create_instance sir args
       let (args2, done2) ←
-        if r1 != stream.STREAM_NO_MATCH
+        if r1 != stream_h.STREAM_NO_MATCH
         then
-          if r1 != stream.STREAM_UNSUPPORTED
+          if r1 != stream_h.STREAM_UNSUPPORTED
           then
             do
-            let b ← if r1 != stream.STREAM_UNSAFE
-                      then ok true
-                      else ok done1
+            let b ←
+              if r1 != stream_h.STREAM_UNSAFE
+              then ok true
+              else ok done1
             ok (args1, b)
           else ok (args1, done1)
         else ok (args1, done1)
@@ -8498,24 +8527,24 @@ def stream.create_autoprobe_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::create_autoprobe]:
-    Source: 'crates/stream/src/stream.rs', lines 748:0-764:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 481:0-497:1 -/
 def stream.create_autoprobe
-  (args : stream.StreamOpenArgs) :
-  Result ((Std.I32 × (Option stream.Stream)) × stream.StreamOpenArgs)
+  (args : stream_h.StreamOpenArgs) :
+  Result ((Std.I32 × (Option stream_h.Stream)) × stream_h.StreamOpenArgs)
   := do
   let list ← stream.stream_list
   let (args1, r, ret) ←
-    stream.create_autoprobe_loop args list stream.STREAM_NO_MATCH none 0#usize
-      false
+    stream.create_autoprobe_loop args list stream_h.STREAM_NO_MATCH none
+      0#usize false
   ok ((r, ret), args1)
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_create_with_args]:
-    Source: 'crates/stream/src/stream.rs', lines 767:0-811:1
+    Source: 'crates/stream/src/stream.rs', lines 500:0-544:1
     Visibility: public -/
 def stream.stream_create_with_args
-  (args : stream.StreamOpenArgs) :
-  Result ((Std.I32 × (Option stream.Stream)) × stream.StreamOpenArgs)
+  (args : stream_h.StreamOpenArgs) :
+  Result ((Std.I32 × (Option stream_h.Stream)) × stream_h.StreamOpenArgs)
   := do
   let (args1, (r, ret)) ←
     match args.sinfo with
@@ -8530,7 +8559,7 @@ def stream.stream_create_with_args
   let b := core.option.Option.is_none ret
   if b
   then
-    let i ← stream.STREAM_SILENT
+    let i ← stream_h.STREAM_SILENT
     let i1 ← lift (args1.flags &&& i)
     if i1 = 0#i32
     then
@@ -8545,7 +8574,7 @@ def stream.stream_create_with_args
               33#u8, 115#u8, 116#u8, 114#u8, 101#u8, 97#u8, 109#u8
               ]))
         let log ← msg.mp_log_new ml s
-        if r = stream.STREAM_UNSAFE
+        if r = stream_h.STREAM_UNSAFE
         then
           let s1 ←
             lift (Array.to_slice
@@ -8572,7 +8601,7 @@ def stream.stream_create_with_args
           msg.mp_msg log i2 s1 s2
           ok ((r, ret), args1)
         else
-          if r = stream.STREAM_NO_MATCH
+          if r = stream_h.STREAM_NO_MATCH
           then
             let s1 ←
               lift (Array.to_slice
@@ -8608,7 +8637,7 @@ def stream.stream_create_with_args
             msg.mp_msg log i2 s4 s5
             ok ((r, ret), args1)
           else
-            if r = stream.STREAM_UNSUPPORTED
+            if r = stream_h.STREAM_UNSUPPORTED
             then
               let s1 ←
                 lift (Array.to_slice
@@ -8667,11 +8696,11 @@ partial_fixpoint
     Source: 'crates/stream/src/stream_slice.rs', lines 256:0-291:1
     Visibility: public -/
 def stream_slice.open2
-  (st : stream.Stream) (args : stream.StreamOpenArgs) :
-  Result (Std.I32 × stream.Stream × stream.StreamOpenArgs)
+  (st : stream_h.Stream) (args : stream_h.StreamOpenArgs) :
+  Result (Std.I32 × stream_h.Stream × stream_h.StreamOpenArgs)
   := do
   let ((parse_ret, slice_start, slice_max_end), st1) ←
-    stream_slice.parse_slice_range (stream.Stream.mk st.info
+    stream_slice.parse_slice_range (stream_h.Stream.mk st.info
       backend.FillBufferFn.SliceFillBuffer st.write_buffer
       backend.SeekFn.SliceSeek backend.GetSizeFn.SliceGetSize st.control
       backend.CloseFn.SliceClose st.pos st.eof st.mode st.stream_origin
@@ -8682,11 +8711,10 @@ def stream_slice.open2
       st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
       st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
       st.buffer_mask st.buffer)
-  if parse_ret != stream.STREAM_OK
+  if parse_ret != stream_h.STREAM_OK
   then ok (parse_ret, st1, args)
   else
-    let s := alloc.vec.Vec.deref st1.path
-    let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+    let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 st1.path
     let (url, v1) := core.mem.replace args.url v
     let ((inner_ret, inner), args1) ←
       stream.stream_create_with_args { args with url := v1 }
@@ -8694,15 +8722,15 @@ def stream_slice.open2
     | none => ok (inner_ret, st1, { args1 with url })
     | some inner1 =>
       let i ← stream_slice.check_inner st1 inner1
-      if i != stream.STREAM_OK
+      if i != stream_h.STREAM_OK
       then
         stream.free_stream inner
-        ok (stream.STREAM_ERROR, st1, { args1 with url })
+        ok (stream_h.STREAM_ERROR, st1, { args1 with url })
       else
         if slice_start != 0#i64
         then
           let (_, st2) ←
-            stream_slice.seek (stream.Stream.mk st1.info st1.fill_buffer
+            stream_slice.seek (stream_h.Stream.mk st1.info st1.fill_buffer
               st1.write_buffer st1.seek st1.get_size st1.control st1.close
               st1.pos st1.eof st1.mode inner1.stream_origin
               (backend.Priv.Slicing (stream_slice.Priv.mk slice_start
@@ -8714,9 +8742,9 @@ def stream_slice.open2
               st1.cancel st1.total_unbuffered_read_bytes st1.total_stream_seeks
               st1.requested_buffer_size st1.buf_start st1.buf_cur st1.buf_end
               st1.buffer_mask st1.buffer) 0#i64
-          ok (stream.STREAM_OK, st2, { args1 with url })
+          ok (stream_h.STREAM_OK, st2, { args1 with url })
         else
-          ok (stream.STREAM_OK, stream.Stream.mk st1.info st1.fill_buffer
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
             st1.write_buffer st1.seek st1.get_size st1.control st1.close
             st1.pos st1.eof st1.mode inner1.stream_origin (backend.Priv.Slicing
             (stream_slice.Priv.mk slice_start slice_max_end inner)) st1.url
@@ -8736,8 +8764,8 @@ end
     Source: 'crates/stream/src/backend.rs', lines 273:0-277:1
     Visibility: public -/
 def backend.call_write_buffer
-  (s : stream.Stream) (_buffer : Slice Std.U8) (_len : Std.I32) :
-  Result (Std.I32 × stream.Stream)
+  (s : stream_h.Stream) (_buffer : Slice Std.U8) (_len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream)
   := do
   fail panic
 
@@ -8745,10 +8773,22 @@ def backend.call_write_buffer
     Source: 'crates/stream/src/backend.rs', lines 314:0-318:1
     Visibility: public -/
 def backend.call_control
-  (s : stream.Stream) (_cmd : Std.I32) (_arg : backend.ControlArg) :
-  Result (Std.I32 × stream.Stream × backend.ControlArg)
+  (s : stream_h.Stream) (_cmd : Std.I32) (_arg : backend.ControlArg) :
+  Result (Std.I32 × stream_h.Stream × backend.ControlArg)
   := do
   fail panic
+
+/-- [rmpv_stream::backend::has_write_buffer]:
+    Source: 'crates/stream/src/backend.rs', lines 369:0-373:1
+    Visibility: public -/
+def backend.has_write_buffer (s : stream_h.Stream) : Result Bool := do
+  ok false
+
+/-- [rmpv_stream::backend::has_control]:
+    Source: 'crates/stream/src/backend.rs', lines 377:0-381:1
+    Visibility: public -/
+def backend.has_control (s : stream_h.Stream) : Result Bool := do
+  ok false
 
 /-- [rmpv_stream::client::ReadFn]
     Source: 'crates/stream/src/client.rs', lines 19:0-19:58
@@ -8786,18 +8826,18 @@ axiom client.OpenRoFn : Type
 axiom client.info_zero : Result client.StreamCbInfo
 
 /-- [rmpv_stream::global::CustomProtocol]
-    Source: 'crates/stream/src/global.rs', lines 19:0-22:1 -/
+    Source: 'crates/stream/src/global.rs', lines 20:0-23:1 -/
 axiom global.CustomProtocol : Type
 
 /-- [rmpv_stream::global::Inner]
-    Source: 'crates/stream/src/global.rs', lines 24:0-29:1 -/
+    Source: 'crates/stream/src/global.rs', lines 25:0-30:1 -/
 axiom global.Inner : Type
 
 /-- [rmpv_stream::global::mpv_global_new]:
-    Source: 'crates/stream/src/global.rs', lines 51:0-60:1
+    Source: 'crates/stream/src/global.rs', lines 52:0-61:1
     Visibility: public -/
 axiom global.mpv_global_new
-  : stream.StreamOpts → Bool → Bool → Result global.MpvGlobal
+  : stream_h.StreamOpts → Bool → Bool → Result global.MpvGlobal
 
 /-- [rmpv_stream::msg::MSGL_INFO]
     Source: 'crates/stream/src/msg.rs', lines 19:0-19:29
@@ -8810,82 +8850,44 @@ axiom msg.MSGL_INFO : Result Std.I32
 axiom msg.MSGL_MAX : Result Std.I32
 
 /-- [rmpv_stream::msg::Message]
-    Source: 'crates/stream/src/msg.rs', lines 42:0-49:1
+    Source: 'crates/stream/src/msg.rs', lines 44:0-51:1
     Visibility: public -/
 axiom msg.Message : Type
 
 /-- [rmpv_stream::msg::CAPTURED]
-    Source: '/rustc/library/std/src/thread/local.rs', lines 284:25-285:100; this code is generated from a macro invocation at: 'crates/stream/src/msg.rs', lines 51:0-53:1 -/
+    Source: '/rustc/library/std/src/thread/local.rs', lines 284:25-285:100; this code is generated from a macro invocation at: 'crates/stream/src/msg.rs', lines 53:0-55:1 -/
 axiom msg.CAPTURED
   :
   Result (std.thread.local.LocalKey (core.cell.RefCell (Option (alloc.vec.Vec
     msg.Message))))
 
 /-- [rmpv_stream::msg::capture]:
-    Source: 'crates/stream/src/msg.rs', lines 56:0-58:1
+    Source: 'crates/stream/src/msg.rs', lines 58:0-60:1
     Visibility: public -/
 axiom msg.capture : Bool → Result Unit
 
 /-- [rmpv_stream::msg::take_captured]:
-    Source: 'crates/stream/src/msg.rs', lines 62:0-67:1
+    Source: 'crates/stream/src/msg.rs', lines 64:0-69:1
     Visibility: public -/
 axiom msg.take_captured : Result (alloc.vec.Vec msg.Message)
 
 /-- [rmpv_stream::msg::mp_log_root]:
-    Source: 'crates/stream/src/msg.rs', lines 81:0-87:1
+    Source: 'crates/stream/src/msg.rs', lines 84:0-91:1
     Visibility: public -/
 axiom msg.mp_log_root : Result msg.MpLog
 
+/-- [rmpv_stream::msg::join_prefix]:
+    Source: 'crates/stream/src/msg.rs', lines 119:0-127:1 -/
+axiom msg.join_prefix
+  : Slice Std.U8 → Slice Std.U8 → Result (alloc.vec.Vec Std.U8)
+
 /-- [rmpv_stream::msg::mp_log_share]:
-    Source: 'crates/stream/src/msg.rs', lines 126:0-132:1
+    Source: 'crates/stream/src/msg.rs', lines 155:0-162:1
     Visibility: public -/
 axiom msg.mp_log_share : msg.MpLog → Result msg.MpLog
 
-/-- [rmpv_stream::stream::STREAM_BUFFER_SIZE]
-    Source: 'crates/stream/src/stream.rs', lines 30:0-30:41
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_BUFFER_SIZE : Std.I32 := 2048#i32
-
-/-- [rmpv_stream::stream::STREAM_MAX_READ_SIZE]
-    Source: 'crates/stream/src/stream.rs', lines 32:0-32:51
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_MAX_READ_SIZE : Result Std.I32 := core.num.I32.MAX - 1#i32
-
-/-- [rmpv_stream::stream::STREAM_READ_FILE_FLAGS_DEFAULT]
-    Source: 'crates/stream/src/stream.rs', lines 57:0-58:82
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_READ_FILE_FLAGS_DEFAULT : Result Std.I32 := do
-  let i ← stream.STREAM_ORIGIN_DIRECT
-  let i1 ← lift (i ||| stream.STREAM_READ)
-  let i2 ← stream.STREAM_LOCAL_FS_ONLY
-  let i3 ← lift (i1 ||| i2)
-  let i4 ← stream.STREAM_LESS_NOISE
-  ok (i3 ||| i4)
-
-/-- [rmpv_stream::stream::STREAM_EOF]
-    Source: 'crates/stream/src/stream.rs', lines 71:0-71:33
-    Visibility: public -/
-@[global_simps, irreducible] def stream.STREAM_EOF : Std.I32 := (-256)#i32
-
-/-- [rmpv_stream::stream::STREAM_MIN_BUFFER_SIZE]
-    Source: 'crates/stream/src/stream.rs', lines 74:0-74:63
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream.STREAM_MIN_BUFFER_SIZE : Result Std.I32 :=
-  stream.STREAM_BUFFER_SIZE * 2#i32
-
-/-- [rmpv_stream::stream::stream_opts_default]:
-    Source: 'crates/stream/src/stream.rs', lines 89:0-94:1
-    Visibility: public -/
-def stream.stream_opts_default : Result stream.StreamOpts := do
-  let i ← 128#i64 * 1024#i64
-  ok { buffer_size := i, load_unsafe_playlists := false }
-
 /-- [rmpv_stream::stream::hex2dec]:
-    Source: 'crates/stream/src/stream.rs', lines 227:0-238:1
+    Source: 'crates/stream/src/stream.rs', lines 50:0-61:1
     Visibility: public -/
 def stream.hex2dec (c : Std.U8) : Result Std.I32 := do
   if c >= 48#u8
@@ -8951,7 +8953,7 @@ def stream.hex2dec (c : Std.U8) : Result Std.I32 := do
       else ok (-1)#i32
 
 /-- [rmpv_stream::stream::url_put]:
-    Source: 'crates/stream/src/stream.rs', lines 270:0-275:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 93:0-98:1 -/
 def stream.url_put
   (url : Slice Std.U8) (o : Std.I32) (c : Std.U8) :
   Result (Std.I32 × (Slice Std.U8))
@@ -8968,7 +8970,7 @@ def stream.url_put
   ok (i2, url1)
 
 /-- [rmpv_stream::stream::mp_url_unescape_inplace]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 247:4-265:5
+    Source: 'crates/stream/src/stream.rs', lines 71:4-88:5
     Visibility: public -/
 @[rust_loop]
 def stream.mp_url_unescape_inplace_loop
@@ -9004,45 +9006,48 @@ def stream.mp_url_unescape_inplace_loop
         let i8 ← lift (IScalar.hcast .Usize i7)
         let i9 ← rmpv_misc.clib.cstr_at url i8
         let lsd ← stream.hex2dec i9
-        if msd >= 0#i32
-        then
-          if lsd >= 0#i32
+        let (url1, o1) ←
+          if msd >= 0#i32
           then
-            let i10 ← 16#i32 * msd
-            let i11 ← i10 + lsd
-            let i12 ← lift (IScalar.hcast .U8 i11)
-            let (o1, url1) ← stream.url_put url o i12
-            let i13 ← i + 3#i32
-            stream.mp_url_unescape_inplace_loop url1 len i13 o1
+            if lsd >= 0#i32
+            then
+              do
+              let i10 ← 16#i32 * msd
+              let i11 ← i10 + lsd
+              let i12 ← lift (IScalar.hcast .U8 i11)
+              let (o2, url2) ← stream.url_put url o i12
+              ok (url2, o2)
+            else
+              do
+              let i10 ← lift (IScalar.hcast .Usize i)
+              let i11 ← rmpv_misc.clib.cstr_at url i10
+              let (o2, url2) ← stream.url_put url o i11
+              let i12 ← lift (IScalar.hcast .Usize i4)
+              let i13 ← rmpv_misc.clib.cstr_at url2 i12
+              let (o3, url3) ← stream.url_put url2 o2 i13
+              let i14 ← lift (IScalar.hcast .Usize i7)
+              let i15 ← rmpv_misc.clib.cstr_at url3 i14
+              let (o4, url4) ← stream.url_put url3 o3 i15
+              ok (url4, o4)
           else
+            do
             let i10 ← lift (IScalar.hcast .Usize i)
             let i11 ← rmpv_misc.clib.cstr_at url i10
-            let (o1, url1) ← stream.url_put url o i11
+            let (o2, url2) ← stream.url_put url o i11
             let i12 ← lift (IScalar.hcast .Usize i4)
-            let i13 ← rmpv_misc.clib.cstr_at url1 i12
-            let (o2, url2) ← stream.url_put url1 o1 i13
+            let i13 ← rmpv_misc.clib.cstr_at url2 i12
+            let (o3, url3) ← stream.url_put url2 o2 i13
             let i14 ← lift (IScalar.hcast .Usize i7)
-            let i15 ← rmpv_misc.clib.cstr_at url2 i14
-            let (o3, url3) ← stream.url_put url2 o2 i15
-            let i16 ← i + 3#i32
-            stream.mp_url_unescape_inplace_loop url3 len i16 o3
-        else
-          let i10 ← lift (IScalar.hcast .Usize i)
-          let i11 ← rmpv_misc.clib.cstr_at url i10
-          let (o1, url1) ← stream.url_put url o i11
-          let i12 ← lift (IScalar.hcast .Usize i4)
-          let i13 ← rmpv_misc.clib.cstr_at url1 i12
-          let (o2, url2) ← stream.url_put url1 o1 i13
-          let i14 ← lift (IScalar.hcast .Usize i7)
-          let i15 ← rmpv_misc.clib.cstr_at url2 i14
-          let (o3, url3) ← stream.url_put url2 o2 i15
-          let i16 ← i + 3#i32
-          stream.mp_url_unescape_inplace_loop url3 len i16 o3
+            let i15 ← rmpv_misc.clib.cstr_at url3 i14
+            let (o4, url4) ← stream.url_put url3 o3 i15
+            ok (url4, o4)
+        let i10 ← i + 3#i32
+        stream.mp_url_unescape_inplace_loop url1 len i10 o1
   else ok url
 partial_fixpoint
 
 /-- [rmpv_stream::stream::mp_url_unescape_inplace]:
-    Source: 'crates/stream/src/stream.rs', lines 243:0-266:1
+    Source: 'crates/stream/src/stream.rs', lines 67:0-89:1
     Visibility: public -/
 def stream.mp_url_unescape_inplace
   (url : Slice Std.U8) : Result (Slice Std.U8) := do
@@ -9051,7 +9056,7 @@ def stream.mp_url_unescape_inplace
   stream.mp_url_unescape_inplace_loop url len 0#i32 0#i32
 
 /-- [rmpv_stream::stream::cstr_prefix]:
-    Source: 'crates/stream/src/stream.rs', lines 287:0-289:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 110:0-112:1 -/
 def stream.cstr_prefix
   (s : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
   let s1 ←
@@ -9060,7 +9065,7 @@ def stream.cstr_prefix
   alloc.slice.Slice.to_vec core.clone.CloneU8 s1
 
 /-- [rmpv_stream::stream::mp_url_unescape]:
-    Source: 'crates/stream/src/stream.rs', lines 279:0-284:1
+    Source: 'crates/stream/src/stream.rs', lines 102:0-107:1
     Visibility: public -/
 def stream.mp_url_unescape
   (url : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
@@ -9075,7 +9080,7 @@ def stream.mp_url_unescape
   stream.cstr_prefix s4 len
 
 /-- [rmpv_stream::stream::HEX_DIGITS]
-    Source: 'crates/stream/src/stream.rs', lines 292:0-292:51 -/
+    Source: 'crates/stream/src/stream.rs', lines 115:0-115:51 -/
 @[global_simps, irreducible]
 def stream.HEX_DIGITS : Array Std.U8 16#usize :=
   Array.make 16#usize [
@@ -9084,7 +9089,7 @@ def stream.HEX_DIGITS : Array Std.U8 16#usize :=
     ]
 
 /-- [rmpv_stream::stream::URL_DEFAULT_OK]
-    Source: 'crates/stream/src/stream.rs', lines 295:0-296:75 -/
+    Source: 'crates/stream/src/stream.rs', lines 118:0-119:75 -/
 @[global_simps, irreducible]
 def stream.URL_DEFAULT_OK : Array Std.U8 66#usize :=
   Array.make 66#usize [
@@ -9098,7 +9103,7 @@ def stream.URL_DEFAULT_OK : Array Std.U8 66#usize :=
     ]
 
 /-- [rmpv_stream::stream::url_escape_as_is]:
-    Source: 'crates/stream/src/stream.rs', lines 325:0-336:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 148:0-159:1 -/
 def stream.url_escape_as_is
   (c : Std.U8) (ok1 : Option (Slice Std.U8)) (negate : Bool) :
   Result Bool
@@ -9128,7 +9133,7 @@ def stream.url_escape_as_is
         ok (core.option.Option.is_some o1)
 
 /-- [rmpv_stream::stream::mp_url_escape]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 309:4-319:5
+    Source: 'crates/stream/src/stream.rs', lines 132:4-142:5
     Visibility: public -/
 @[rust_loop]
 def stream.mp_url_escape_loop
@@ -9161,7 +9166,7 @@ def stream.mp_url_escape_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::mp_url_escape]:
-    Source: 'crates/stream/src/stream.rs', lines 300:0-322:1
+    Source: 'crates/stream/src/stream.rs', lines 123:0-145:1
     Visibility: public -/
 def stream.mp_url_escape
   (url : Slice Std.U8) (ok1 : Option (Slice Std.U8)) :
@@ -9177,23 +9182,13 @@ def stream.mp_url_escape
   let url1 ← rmpv_misc.clib.cstr url
   stream.mp_url_escape_loop ok1 (alloc.vec.Vec.new Std.U8) negate url1 0#usize
 
-/-- [rmpv_stream::stream::has_write_buffer]:
-    Source: 'crates/stream/src/stream.rs', lines 518:0-522:1 -/
-def stream.has_write_buffer (s : stream.Stream) : Result Bool := do
-  ok false
-
-/-- [rmpv_stream::stream::has_control]:
-    Source: 'crates/stream/src/stream.rs', lines 525:0-529:1 -/
-def stream.has_control (s : stream.Stream) : Result Bool := do
-  ok false
-
 /-- [rmpv_stream::stream::stream_create]:
-    Source: 'crates/stream/src/stream.rs', lines 815:0-826:1
+    Source: 'crates/stream/src/stream.rs', lines 548:0-559:1
     Visibility: public -/
 def stream.stream_create
   (url : Slice Std.U8) (flags : Std.I32) (c : cancel.Cancel)
   (g : global.MpvGlobal) :
-  Result (Option stream.Stream)
+  Result (Option stream_h.Stream)
   := do
   let mg ← global.global_share g
   let c1 ← cancel.cancel_share c
@@ -9212,14 +9207,14 @@ def stream.stream_create
   ok s1
 
 /-- [rmpv_stream::stream::open_output_stream]:
-    Source: 'crates/stream/src/stream.rs', lines 830:0-848:1
+    Source: 'crates/stream/src/stream.rs', lines 563:0-581:1
     Visibility: public -/
 def stream.open_output_stream
   (filename : Slice Std.U8) (g : global.MpvGlobal) :
-  Result (Option stream.Stream)
+  Result (Option stream_h.Stream)
   := do
-  let i ← stream.STREAM_ORIGIN_DIRECT
-  let i1 ← stream.STREAM_WRITE
+  let i ← stream_h.STREAM_ORIGIN_DIRECT
+  let i1 ← stream_h.STREAM_WRITE
   let i2 ← lift (i ||| i1)
   let c ← cancel.cancel_null
   let s ← stream.stream_create filename i2 c g
@@ -9230,11 +9225,16 @@ def stream.open_output_stream
                     ok none
                else ok s
 
+/-- [rmpv_stream::stream_h::STREAM_EOF]
+    Source: 'crates/stream/src/stream_h.rs', lines 54:0-54:33
+    Visibility: public -/
+@[global_simps, irreducible] def stream_h.STREAM_EOF : Std.I32 := (-256)#i32
+
 /-- [rmpv_stream::stream::stream_read_char_fallback]:
-    Source: 'crates/stream/src/stream.rs', lines 1002:0-1009:1
+    Source: 'crates/stream/src/stream.rs', lines 735:0-742:1
     Visibility: public -/
 def stream.stream_read_char_fallback
-  (s : stream.Stream) : Result (Std.I32 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
   let c := Array.repeat 1#usize 0#u8
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut c)
   let (i, s2, s3) ← stream.stream_read_partial s s1 1#i32
@@ -9244,13 +9244,13 @@ def stream.stream_read_char_fallback
     let i1 ← Array.index_usize c1 0#usize
     let i2 ← lift (UScalar.hcast .I32 i1)
     ok (i2, s2)
-  else ok (stream.STREAM_EOF, s2)
+  else ok (stream_h.STREAM_EOF, s2)
 
 /-- [rmpv_stream::stream::stream_read_char]:
-    Source: 'crates/stream/src/stream.rs', lines 991:0-999:1
+    Source: 'crates/stream/src/stream.rs', lines 724:0-732:1
     Visibility: public -/
 def stream.stream_read_char
-  (s : stream.Stream) : Result (Std.I32 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
   if s.buf_cur < s.buf_end
   then
     let i ← lift (s.buf_cur &&& s.buffer_mask)
@@ -9260,7 +9260,7 @@ def stream.stream_read_char
         s.buffer i1
     let i2 ← lift (core.num.U32.wrapping_add s.buf_cur 1#u32)
     let i3 ← lift (UScalar.hcast .I32 c)
-    ok (i3, stream.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+    ok (i3, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
       s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
       s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
       s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
@@ -9272,13 +9272,13 @@ def stream.stream_read_char
   else stream.stream_read_char_fallback s
 
 /-- [rmpv_stream::stream::stream_read]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1016:4-1024:5
+    Source: 'crates/stream/src/stream.rs', lines 749:4-757:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_read_loop
-  (s : stream.Stream) (mem : Slice Std.U8) (len : Std.I32) («at» : Std.Usize)
-  (eof : Bool) :
-  Result (stream.Stream × (Slice Std.U8) × Std.I32)
+  (s : stream_h.Stream) (mem : Slice Std.U8) (len : Std.I32)
+  («at» : Std.Usize) (eof : Bool) :
+  Result (stream_h.Stream × (Slice Std.U8) × Std.I32)
   := do
   if eof
   then ok (s, mem, len)
@@ -9304,22 +9304,22 @@ def stream.stream_read_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read]:
-    Source: 'crates/stream/src/stream.rs', lines 1012:0-1026:1
+    Source: 'crates/stream/src/stream.rs', lines 745:0-759:1
     Visibility: public -/
 def stream.stream_read
-  (s : stream.Stream) (mem : Slice Std.U8) (total : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (mem : Slice Std.U8) (total : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   let (s1, mem1, len) ← stream.stream_read_loop s mem total 0#usize false
   let i ← total - len
   ok (i, s1, mem1)
 
 /-- [rmpv_stream::stream::stream_peek]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1030:4-1030:46
+    Source: 'crates/stream/src/stream.rs', lines 763:4-763:46
     Visibility: public -/
 @[rust_loop]
 def stream.stream_peek_loop
-  (s : stream.Stream) (forward_size : Std.I32) : Result stream.Stream := do
+  (s : stream_h.Stream) (forward_size : Std.I32) : Result stream_h.Stream := do
   let (b, s1) ← stream.stream_read_more s forward_size
   if b
   then stream.stream_peek_loop s1 forward_size
@@ -9327,11 +9327,11 @@ def stream.stream_peek_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_peek]:
-    Source: 'crates/stream/src/stream.rs', lines 1029:0-1032:1
+    Source: 'crates/stream/src/stream.rs', lines 762:0-765:1
     Visibility: public -/
 def stream.stream_peek
-  (s : stream.Stream) (forward_size : Std.I32) :
-  Result (Std.I32 × stream.Stream)
+  (s : stream_h.Stream) (forward_size : Std.I32) :
+  Result (Std.I32 × stream_h.Stream)
   := do
   let s1 ← stream.stream_peek_loop s forward_size
   let i ← lift (core.num.U32.wrapping_sub s1.buf_end s1.buf_cur)
@@ -9339,11 +9339,11 @@ def stream.stream_peek
   ok (i1, s1)
 
 /-- [rmpv_stream::stream::stream_read_peek]:
-    Source: 'crates/stream/src/stream.rs', lines 1035:0-1038:1
+    Source: 'crates/stream/src/stream.rs', lines 768:0-771:1
     Visibility: public -/
 def stream.stream_read_peek
-  (s : stream.Stream) (buf : Slice Std.U8) (buf_size : Std.I32) :
-  Result (Std.I32 × stream.Stream × (Slice Std.U8))
+  (s : stream_h.Stream) (buf : Slice Std.U8) (buf_size : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
   := do
   let (_, s1) ← stream.stream_peek s buf_size
   let i ← lift (UScalar.hcast .I32 s1.buf_cur)
@@ -9351,13 +9351,13 @@ def stream.stream_read_peek
   ok (i1, s1, buf1)
 
 /-- [rmpv_stream::stream::stream_write_buffer]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1049:4-1058:5
+    Source: 'crates/stream/src/stream.rs', lines 782:4-791:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_write_buffer_loop
-  (s : stream.Stream) (buf : Slice Std.U8) (len : Std.I32) («at» : Std.Usize)
-  (failed : Bool) :
-  Result (stream.Stream × Bool)
+  (s : stream_h.Stream) (buf : Slice Std.U8) (len : Std.I32)
+  («at» : Std.Usize) (failed : Bool) :
+  Result (stream_h.Stream × Bool)
   := do
   if failed
   then ok (s, failed)
@@ -9377,7 +9377,7 @@ def stream.stream_write_buffer_loop
         let i2 ← lift (IScalar.hcast .Usize w)
         let at1 ← «at» + i2
         let len1 ← len - w
-        stream.stream_write_buffer_loop (stream.Stream.mk s2.info
+        stream.stream_write_buffer_loop (stream_h.Stream.mk s2.info
           s2.fill_buffer s2.write_buffer s2.seek s2.get_size s2.control
           s2.close i1 s2.eof s2.mode s2.stream_origin s2.priv_ s2.url 
           s2.path s2.effective_url s2.mime_type s2.server_filename s2.demuxer
@@ -9391,13 +9391,13 @@ def stream.stream_write_buffer_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_write_buffer]:
-    Source: 'crates/stream/src/stream.rs', lines 1041:0-1060:1
+    Source: 'crates/stream/src/stream.rs', lines 774:0-793:1
     Visibility: public -/
 def stream.stream_write_buffer
-  (s : stream.Stream) (buf : Slice Std.U8) (len : Std.I32) :
-  Result (Std.I32 × stream.Stream)
+  (s : stream_h.Stream) (buf : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream)
   := do
-  let b ← stream.has_write_buffer s
+  let b ← backend.has_write_buffer s
   if b
   then
     let (s1, failed) ←
@@ -9408,12 +9408,12 @@ def stream.stream_write_buffer
   else ok ((-1)#i32, s)
 
 /-- [rmpv_stream::stream::stream_rebase_position]:
-    Source: 'crates/stream/src/stream.rs', lines 1098:0-1101:1
+    Source: 'crates/stream/src/stream.rs', lines 831:0-834:1
     Visibility: public -/
 def stream.stream_rebase_position
-  (s : stream.Stream) : Result stream.Stream := do
+  (s : stream_h.Stream) : Result stream_h.Stream := do
   let s1 ← stream.stream_drop_buffers s
-  ok (stream.Stream.mk s1.info s1.fill_buffer s1.write_buffer s1.seek
+  ok (stream_h.Stream.mk s1.info s1.fill_buffer s1.write_buffer s1.seek
     s1.get_size s1.control s1.close 0#i64 s1.eof s1.mode s1.stream_origin
     s1.priv_ s1.url s1.path s1.effective_url s1.mime_type s1.server_filename
     s1.demuxer s1.lavf_type s1.streaming s1.seekable s1.fast_skip s1.is_network
@@ -9424,10 +9424,12 @@ def stream.stream_rebase_position
     s1.buffer)
 
 /-- [rmpv_stream::stream::stream_seek_skip]:
-    Source: 'crates/stream/src/stream.rs', lines 1204:0-1216:1
+    Source: 'crates/stream/src/stream.rs', lines 937:0-949:1
     Visibility: public -/
 def stream.stream_seek_skip
-  (s : stream.Stream) (pos : Std.I64) : Result (Bool × stream.Stream) := do
+  (s : stream_h.Stream) (pos : Std.I64) :
+  Result (Bool × stream_h.Stream)
+  := do
   let i ← stream.stream_tell s
   let cur_pos ← lift (IScalar.hcast .U64 i)
   let i1 ← lift (IScalar.hcast .U64 pos)
@@ -9447,19 +9449,19 @@ def stream.stream_seek_skip
       else stream.stream_seek s pos
 
 /-- [rmpv_stream::stream::stream_control]:
-    Source: 'crates/stream/src/stream.rs', lines 1219:0-1225:1
+    Source: 'crates/stream/src/stream.rs', lines 952:0-958:1
     Visibility: public -/
 def stream.stream_control
-  (s : stream.Stream) (cmd : Std.I32) (arg : backend.ControlArg) :
-  Result (Std.I32 × stream.Stream × backend.ControlArg)
+  (s : stream_h.Stream) (cmd : Std.I32) (arg : backend.ControlArg) :
+  Result (Std.I32 × stream_h.Stream × backend.ControlArg)
   := do
-  let b ← stream.has_control s
+  let b ← backend.has_control s
   if b
   then backend.call_control s cmd arg
-  else ok (stream.STREAM_UNSUPPORTED, s, arg)
+  else ok (stream_h.STREAM_UNSUPPORTED, s, arg)
 
 /-- [rmpv_stream::stream::BOM]
-    Source: 'crates/stream/src/stream.rs', lines 1254:0-1254:82 -/
+    Source: 'crates/stream/src/stream.rs', lines 987:0-987:82 -/
 @[global_simps, irreducible]
 def stream.BOM : Array (Array Std.U8 3#usize) 3#usize :=
   Array.make 3#usize [
@@ -9469,7 +9471,7 @@ def stream.BOM : Array (Array Std.U8 3#usize) 3#usize :=
     ]
 
 /-- [rmpv_stream::stream::stream_skip_bom]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1263:4-1269:5
+    Source: 'crates/stream/src/stream.rs', lines 996:4-1002:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_skip_bom_loop
@@ -9491,10 +9493,10 @@ def stream.stream_skip_bom_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_skip_bom]:
-    Source: 'crates/stream/src/stream.rs', lines 1257:0-1275:1
+    Source: 'crates/stream/src/stream.rs', lines 990:0-1008:1
     Visibility: public -/
 def stream.stream_skip_bom
-  (s : stream.Stream) : Result (Std.I32 × stream.Stream) := do
+  (s : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
   let buf := Array.repeat 4#usize 0#u8
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut buf)
   let (len, s2, s3) ← stream.stream_read_peek s s1 4#i32
@@ -9518,100 +9520,155 @@ def stream.stream_skip_bom
     ok (found, s5)
   else ok (found, s2)
 
+/-- [rmpv_stream::stream_h::STREAM_MAX_READ_SIZE]
+    Source: 'crates/stream/src/stream_h.rs', lines 15:0-15:51
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_MAX_READ_SIZE : Result Std.I32 := core.num.I32.MAX - 1#i32
+
+/-- [rmpv_stream::stream::min_int]:
+    Source: 'crates/stream/src/stream.rs', lines 1072:0-1074:1 -/
+def stream.min_int (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
+  if a > b
+  then ok b
+  else ok a
+
+/-- [rmpv_stream::stream::read_complete_bufsize]:
+    Source: 'crates/stream/src/stream.rs', lines 1079:0-1090:1 -/
+def stream.read_complete_bufsize
+  (s : stream_h.Stream) (size : Std.I64) (max_size : Std.I32) :
+  Result Std.I32
+  := do
+  let bufsize ←
+    if size > 0#i64
+    then
+      do
+      let i ← lift (IScalar.cast .I64 1#i32)
+      let i1 ← size + i
+      ok (IScalar.cast .I32 i1)
+    else ok 1000#i32
+  if s.allow_partial_read
+  then let i ← max_size + 1#i32
+       stream.min_int bufsize i
+  else ok bufsize
+
+/-- [rmpv_stream::stream::read_complete_state]:
+    Source: 'crates/stream/src/stream.rs', lines 1053:0-1069:1 -/
+def stream.read_complete_state
+  (allow_partial_read : Bool) (total_read : Std.I32) (bufsize : Std.I32)
+  (max_size : Std.I32) :
+  Result Std.I32
+  := do
+  if total_read >= max_size
+  then
+    if allow_partial_read
+    then ok 1#i32
+    else
+      if total_read < bufsize
+      then ok 2#i32
+      else if bufsize > max_size
+           then ok 3#i32
+           else ok 0#i32
+  else
+    if total_read < bufsize
+    then ok 2#i32
+    else if bufsize > max_size
+         then ok 3#i32
+         else ok 0#i32
+
 /-- [rmpv_stream::stream::stream_read_complete]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1307:4-1327:5
+    Source: 'crates/stream/src/stream.rs', lines 1030:4-1038:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_read_complete_loop0
-  (s : stream.Stream) (max_size : Std.I32) (bufsize : Std.I32)
-  (total_read : Std.I32) (buf : alloc.vec.Vec Std.U8) (done1 : Bool)
-  (failed : Bool) :
-  Result (stream.Stream × Std.I32 × (alloc.vec.Vec Std.U8) × Bool)
+  (sir : backend.StreamInfoRef) (fbf : backend.FillBufferFn)
+  (wbf : backend.WriteBufferFn) (sf : backend.SeekFn) (gsf : backend.GetSizeFn)
+  (cf : backend.ControlFn) (cf1 : backend.CloseFn) (i : Std.I64) (i1 : Std.I32)
+  (i2 : Std.I32) (i3 : Std.I32) (p : backend.Priv) (v : alloc.vec.Vec Std.U8)
+  (v1 : alloc.vec.Vec Std.U8) (o : Option (alloc.vec.Vec Std.U8))
+  (o1 : Option (alloc.vec.Vec Std.U8)) (o2 : Option (alloc.vec.Vec Std.U8))
+  (o3 : Option (alloc.vec.Vec Std.U8)) (o4 : Option (alloc.vec.Vec Std.U8))
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool) (b4 : Bool) (b5 : Bool)
+  (b6 : Bool) (b7 : Bool) (b8 : Bool) (b9 : Bool) (ml : msg.MpLog)
+  (mg : global.MpvGlobal) (c : cancel.Cancel) (i4 : Std.U64) (i5 : Std.U64)
+  (i6 : Std.I32) (i7 : Std.U32) (i8 : Std.U32) (i9 : Std.U32) (i10 : Std.U32)
+  (v2 : alloc.vec.Vec Std.U8) (max_size : Std.I32) (bufsize : Std.I32)
+  (total_read : Std.I32) (buf : alloc.vec.Vec Std.U8) (state : Std.I32) :
+  Result (backend.StreamInfoRef × backend.FillBufferFn ×
+    backend.WriteBufferFn × backend.SeekFn × backend.GetSizeFn ×
+    backend.ControlFn × backend.CloseFn × Std.I64 × Std.I32 × Std.I32 ×
+    Std.I32 × backend.Priv × (alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8)
+    × (Option (alloc.vec.Vec Std.U8)) × (Option (alloc.vec.Vec Std.U8)) ×
+    (Option (alloc.vec.Vec Std.U8)) × (Option (alloc.vec.Vec Std.U8)) ×
+    (Option (alloc.vec.Vec Std.U8)) × Bool × Bool × Bool × Bool × Bool ×
+    Bool × Bool × Bool × Bool × Bool × msg.MpLog × global.MpvGlobal ×
+    cancel.Cancel × Std.U64 × Std.U64 × Std.I32 × Std.U32 × Std.U32 ×
+    Std.U32 × Std.U32 × (alloc.vec.Vec Std.U8) × Std.I32 × (alloc.vec.Vec
+    Std.U8) × Std.I32)
   := do
-  if done1
-  then ok (s, total_read, buf, failed)
-  else
-    let i ← lift (IScalar.hcast .Usize bufsize)
-    let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i 0#u8
-    let i1 ← lift (IScalar.hcast .Usize total_read)
-    let (s1, index_mut_back) ←
+  if state = 0#i32
+  then
+    let i11 ← lift (IScalar.hcast .Usize bufsize)
+    let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i11 0#u8
+    let i12 ← lift (IScalar.hcast .Usize total_read)
+    let (s, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexRangeFromUsizeSlice
-        Std.U8) buf1 { start := i1 }
-    let i2 ← bufsize - total_read
-    let (readsize, s2, s3) ← stream.stream_read s s1 i2
+        Std.U8) buf1 { start := i12 }
+    let i13 ← bufsize - total_read
+    let (readsize, s1, s2) ←
+      stream.stream_read (stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i i1 i2
+        i3 p v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i4 i5 i6
+        i7 i8 i9 i10 v2) s i13
     let total_read1 ← total_read + readsize
-    if total_read1 >= max_size
+    let state1 ←
+      stream.read_complete_state s1.allow_partial_read total_read1 bufsize
+        max_size
+    if state1 = 0#i32
     then
-      if s2.allow_partial_read
-      then
-        let buf2 := index_mut_back s3
-        stream.stream_read_complete_loop0 s2 max_size bufsize max_size buf2
-          true failed
-      else
-        if total_read1 < bufsize
-        then
-          let buf2 := index_mut_back s3
-          stream.stream_read_complete_loop0 s2 max_size bufsize total_read1
-            buf2 true failed
-        else
-          if bufsize > max_size
-          then
-            let buf2 := index_mut_back s3
-            stream.stream_read_complete_loop0 s2 max_size bufsize total_read1
-              buf2 true true
-          else
-            let i3 ← bufsize >>> 1#i32
-            let grown ← bufsize + i3
-            let i4 ← max_size + 1#i32
-            if grown > i4
-            then
-              let buf2 := index_mut_back s3
-              stream.stream_read_complete_loop0 s2 max_size i4 total_read1 buf2
-                done1 failed
-            else
-              let buf2 := index_mut_back s3
-              stream.stream_read_complete_loop0 s2 max_size grown total_read1
-                buf2 done1 failed
+      let i14 ← bufsize >>> 1#i32
+      let i15 ← bufsize + i14
+      let i16 ← max_size + 1#i32
+      let bufsize1 ← stream.min_int i15 i16
+      let buf2 := index_mut_back s2
+      stream.stream_read_complete_loop0 s1.info s1.fill_buffer s1.write_buffer
+        s1.seek s1.get_size s1.control s1.close s1.pos s1.eof s1.mode
+        s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url s1.mime_type
+        s1.server_filename s1.demuxer s1.lavf_type s1.streaming s1.seekable
+        s1.fast_skip s1.is_network s1.is_local_fs s1.is_directory s1.is_regular
+        s1.access_references s1.allow_partial_read s1.autoprobed s1.log
+        s1.global s1.cancel s1.total_unbuffered_read_bytes
+        s1.total_stream_seeks s1.requested_buffer_size s1.buf_start s1.buf_cur
+        s1.buf_end s1.buffer_mask s1.buffer max_size bufsize1 total_read1 buf2
+        state1
     else
-      if total_read1 < bufsize
-      then
-        let buf2 := index_mut_back s3
-        stream.stream_read_complete_loop0 s2 max_size bufsize total_read1 buf2
-          true failed
-      else
-        if bufsize > max_size
-        then
-          let buf2 := index_mut_back s3
-          stream.stream_read_complete_loop0 s2 max_size bufsize total_read1
-            buf2 true true
-        else
-          let i3 ← bufsize >>> 1#i32
-          let grown ← bufsize + i3
-          let i4 ← max_size + 1#i32
-          if grown > i4
-          then
-            let buf2 := index_mut_back s3
-            stream.stream_read_complete_loop0 s2 max_size i4 total_read1 buf2
-              done1 failed
-          else
-            let buf2 := index_mut_back s3
-            stream.stream_read_complete_loop0 s2 max_size grown total_read1
-              buf2 done1 failed
+      let buf2 := index_mut_back s2
+      stream.stream_read_complete_loop0 s1.info s1.fill_buffer s1.write_buffer
+        s1.seek s1.get_size s1.control s1.close s1.pos s1.eof s1.mode
+        s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url s1.mime_type
+        s1.server_filename s1.demuxer s1.lavf_type s1.streaming s1.seekable
+        s1.fast_skip s1.is_network s1.is_local_fs s1.is_directory s1.is_regular
+        s1.access_references s1.allow_partial_read s1.autoprobed s1.log
+        s1.global s1.cancel s1.total_unbuffered_read_bytes
+        s1.total_stream_seeks s1.requested_buffer_size s1.buf_start s1.buf_cur
+        s1.buf_end s1.buffer_mask s1.buffer max_size bufsize total_read1 buf2
+        state1
+  else
+    ok (sir, fbf, wbf, sf, gsf, cf, cf1, i, i1, i2, i3, p, v, v1, o, o1, o2,
+      o3, o4, b, b1, b2, b3, b4, b5, b6, b7, b8, b9, ml, mg, c, i4, i5, i6, i7,
+      i8, i9, i10, v2, total_read, buf, state)
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_complete]: loop 1:
-    Source: 'crates/stream/src/stream.rs', lines 1307:4-1327:5
+    Source: 'crates/stream/src/stream.rs', lines 1030:4-1038:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_read_complete_loop1
-  (s : stream.Stream) (max_size : Std.I32) (bufsize : Std.I32)
-  (total_read : Std.I32) (buf : alloc.vec.Vec Std.U8) (done1 : Bool)
-  (failed : Bool) :
-  Result (stream.Stream × Std.I32 × (alloc.vec.Vec Std.U8) × Bool)
+  (s : stream_h.Stream) (max_size : Std.I32) (bufsize : Std.I32)
+  (total_read : Std.I32) (buf : alloc.vec.Vec Std.U8) (state : Std.I32) :
+  Result (stream_h.Stream × Std.I32 × (alloc.vec.Vec Std.U8) × Std.I32)
   := do
-  if done1
-  then ok (s, total_read, buf, failed)
-  else
+  if state = 0#i32
+  then
     let i ← lift (IScalar.hcast .Usize bufsize)
     let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i 0#u8
     let i1 ← lift (IScalar.hcast .Usize total_read)
@@ -9621,74 +9678,34 @@ def stream.stream_read_complete_loop1
     let i2 ← bufsize - total_read
     let (readsize, s2, s3) ← stream.stream_read s s1 i2
     let total_read1 ← total_read + readsize
-    if total_read1 >= max_size
+    let state1 ←
+      stream.read_complete_state s2.allow_partial_read total_read1 bufsize
+        max_size
+    if state1 = 0#i32
     then
-      if s2.allow_partial_read
-      then
-        let buf2 := index_mut_back s3
-        stream.stream_read_complete_loop1 s2 max_size bufsize max_size buf2
-          true failed
-      else
-        if total_read1 < bufsize
-        then
-          let buf2 := index_mut_back s3
-          stream.stream_read_complete_loop1 s2 max_size bufsize total_read1
-            buf2 true failed
-        else
-          if bufsize > max_size
-          then
-            let buf2 := index_mut_back s3
-            stream.stream_read_complete_loop1 s2 max_size bufsize total_read1
-              buf2 true true
-          else
-            let i3 ← bufsize >>> 1#i32
-            let grown ← bufsize + i3
-            let i4 ← max_size + 1#i32
-            if grown > i4
-            then
-              let buf2 := index_mut_back s3
-              stream.stream_read_complete_loop1 s2 max_size i4 total_read1 buf2
-                done1 failed
-            else
-              let buf2 := index_mut_back s3
-              stream.stream_read_complete_loop1 s2 max_size grown total_read1
-                buf2 done1 failed
+      let i3 ← bufsize >>> 1#i32
+      let i4 ← bufsize + i3
+      let i5 ← max_size + 1#i32
+      let bufsize1 ← stream.min_int i4 i5
+      let buf2 := index_mut_back s3
+      stream.stream_read_complete_loop1 s2 max_size bufsize1 total_read1 buf2
+        state1
     else
-      if total_read1 < bufsize
-      then
-        let buf2 := index_mut_back s3
-        stream.stream_read_complete_loop1 s2 max_size bufsize total_read1 buf2
-          true failed
-      else
-        if bufsize > max_size
-        then
-          let buf2 := index_mut_back s3
-          stream.stream_read_complete_loop1 s2 max_size bufsize total_read1
-            buf2 true true
-        else
-          let i3 ← bufsize >>> 1#i32
-          let grown ← bufsize + i3
-          let i4 ← max_size + 1#i32
-          if grown > i4
-          then
-            let buf2 := index_mut_back s3
-            stream.stream_read_complete_loop1 s2 max_size i4 total_read1 buf2
-              done1 failed
-          else
-            let buf2 := index_mut_back s3
-            stream.stream_read_complete_loop1 s2 max_size grown total_read1
-              buf2 done1 failed
+      let buf2 := index_mut_back s3
+      stream.stream_read_complete_loop1 s2 max_size bufsize total_read1 buf2
+        state1
+  else ok (s, total_read, buf, state)
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_complete]:
-    Source: 'crates/stream/src/stream.rs', lines 1283:0-1333:1
+    Source: 'crates/stream/src/stream.rs', lines 1016:0-1047:1
     Visibility: public -/
 def stream.stream_read_complete
-  (s : stream.Stream) (max_size : Std.I32) :
-  Result ((Option (alloc.vec.Vec Std.U8)) × stream.Stream)
+  (s : stream_h.Stream) (max_size : Std.I32) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × stream_h.Stream)
   := do
   massert (max_size >= 0#i32)
-  let i ← stream.STREAM_MAX_READ_SIZE
+  let i ← stream_h.STREAM_MAX_READ_SIZE
   massert (max_size <= i)
   if s.is_directory
   then ok (none, s)
@@ -9701,63 +9718,67 @@ def stream.stream_read_complete
     then
       if s1.allow_partial_read
       then
-        let bufsize ←
-          if size > 0#i64
-          then
-            do
-            let i4 ← lift (IScalar.cast .I64 1#i32)
-            let i5 ← size + i4
-            ok (IScalar.cast .I32 i5)
-          else ok 1000#i32
-        let bufsize1 ←
-          if s1.allow_partial_read
-          then
-            do
-            let i4 ← max_size + 1#i32
-            if bufsize > i4
-            then ok i4
-            else ok bufsize
-          else ok bufsize
-        let (s2, total_read, buf, failed) ←
-          stream.stream_read_complete_loop0 s1 max_size bufsize1 0#i32
-            (alloc.vec.Vec.new Std.U8) false false
-        if failed
-        then ok (none, s2)
+        let bufsize ← stream.read_complete_bufsize s1 size max_size
+        let (sir, fbf, wbf, sf, gsf, cf, cf1, i4, i5, i6, i7, p, v, v1, o, o1,
+          o2, o3, o4, b, b1, b2, b3, b4, b5, b6, b7, b8, b9, ml, mg, c, i8, i9,
+          i10, i11, i12, i13, i14, v2, total_read, buf, state) ←
+          stream.stream_read_complete_loop0 s1.info s1.fill_buffer
+            s1.write_buffer s1.seek s1.get_size s1.control s1.close s1.pos
+            s1.eof s1.mode s1.stream_origin s1.priv_ s1.url s1.path
+            s1.effective_url s1.mime_type s1.server_filename s1.demuxer
+            s1.lavf_type s1.streaming s1.seekable s1.fast_skip s1.is_network
+            s1.is_local_fs s1.is_directory s1.is_regular s1.access_references
+            s1.allow_partial_read s1.autoprobed s1.log s1.global s1.cancel
+            s1.total_unbuffered_read_bytes s1.total_stream_seeks
+            s1.requested_buffer_size s1.buf_start s1.buf_cur s1.buf_end
+            s1.buffer_mask s1.buffer max_size bufsize 0#i32 (alloc.vec.Vec.new
+            Std.U8) 0#i32
+        if state = 3#i32
+        then
+          ok (none, stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i4 i5 i6 i7 p
+            v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i8 i9 i10
+            i11 i12 i13 i14 v2)
         else
-          let i4 ← lift (IScalar.hcast .Usize total_read)
-          let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i4 0#u8
-          ok (some buf1, s2)
+          let total_read1 ←
+            if state = 1#i32
+            then ok max_size
+            else ok total_read
+          let i15 ← lift (IScalar.hcast .Usize total_read1)
+          let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i15 0#u8
+          ok (some buf1, stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i4 i5 i6
+            i7 p v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i8 i9
+            i10 i11 i12 i13 i14 v2)
       else ok (none, s1)
     else
-      let bufsize ←
-        if size > 0#i64
-        then
-          do
-          let i4 ← lift (IScalar.cast .I64 1#i32)
-          let i5 ← size + i4
-          ok (IScalar.cast .I32 i5)
-        else ok 1000#i32
-      let bufsize1 ←
-        if s1.allow_partial_read
-        then
-          do
-          let i4 ← max_size + 1#i32
-          if bufsize > i4
-          then ok i4
-          else ok bufsize
-        else ok bufsize
-      let (s2, total_read, buf, failed) ←
-        stream.stream_read_complete_loop1 s1 max_size bufsize1 0#i32
-          (alloc.vec.Vec.new Std.U8) false false
-      if failed
+      let bufsize ← stream.read_complete_bufsize s1 size max_size
+      let (s2, total_read, buf, state) ←
+        stream.stream_read_complete_loop1 s1 max_size bufsize 0#i32
+          (alloc.vec.Vec.new Std.U8) 0#i32
+      if state = 3#i32
       then ok (none, s2)
       else
-        let i4 ← lift (IScalar.hcast .Usize total_read)
+        let total_read1 ←
+          if state = 1#i32
+          then ok max_size
+          else ok total_read
+        let i4 ← lift (IScalar.hcast .Usize total_read1)
         let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i4 0#u8
         ok (some buf1, s2)
 
+/-- [rmpv_stream::stream_h::STREAM_READ_FILE_FLAGS_DEFAULT]
+    Source: 'crates/stream/src/stream_h.rs', lines 40:0-41:82
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_READ_FILE_FLAGS_DEFAULT : Result Std.I32 := do
+  let i ← stream_h.STREAM_ORIGIN_DIRECT
+  let i1 ← lift (i ||| stream_h.STREAM_READ)
+  let i2 ← stream_h.STREAM_LOCAL_FS_ONLY
+  let i3 ← lift (i1 ||| i2)
+  let i4 ← stream_h.STREAM_LESS_NOISE
+  ok (i3 ||| i4)
+
 /-- [rmpv_stream::stream::stream_read_file2]:
-    Source: 'crates/stream/src/stream.rs', lines 1343:0-1368:1
+    Source: 'crates/stream/src/stream.rs', lines 1100:0-1125:1
     Visibility: public -/
 def stream.stream_read_file2
   (filename : Slice Std.U8) (flags : Std.I32) (g : global.MpvGlobal)
@@ -9792,17 +9813,17 @@ def stream.stream_read_file2
     ok res
 
 /-- [rmpv_stream::stream::stream_read_file]:
-    Source: 'crates/stream/src/stream.rs', lines 1337:0-1339:1
+    Source: 'crates/stream/src/stream.rs', lines 1094:0-1096:1
     Visibility: public -/
 def stream.stream_read_file
   (filename : Slice Std.U8) (g : global.MpvGlobal) (max_size : Std.I32) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  let i ← stream.STREAM_READ_FILE_FLAGS_DEFAULT
+  let i ← stream_h.STREAM_READ_FILE_FLAGS_DEFAULT
   stream.stream_read_file2 filename i g max_size
 
 /-- [rmpv_stream::stream::proto_list_append]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1391:12-1396:13 -/
+    Source: 'crates/stream/src/stream.rs', lines 1148:12-1153:13 -/
 @[rust_loop]
 def stream.proto_list_append_loop
   (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
@@ -9821,8 +9842,7 @@ def stream.proto_list_append_loop
       if i1 != 0#u8
       then
         do
-        let s1 := alloc.vec.Vec.deref v
-        let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+        let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU8 v
         alloc.vec.Vec.push list v1
       else ok list
     let j1 ← j + 1#usize
@@ -9831,19 +9851,19 @@ def stream.proto_list_append_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::proto_list_append]:
-    Source: 'crates/stream/src/stream.rs', lines 1387:0-1400:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1144:0-1157:1 -/
 def stream.proto_list_append
   (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
   (stream_info : backend.StreamInfo) :
   Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
   := do
-  let o ← stream.info_protocols stream_info
+  let o ← backend.info_protocols stream_info
   match o with
   | none => ok list
   | some protocols => stream.proto_list_append_loop list protocols 0#usize
 
 /-- [rmpv_stream::stream::stream_get_proto_list]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1376:4-1382:5
+    Source: 'crates/stream/src/stream.rs', lines 1133:4-1139:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_get_proto_list_loop
@@ -9862,7 +9882,7 @@ def stream.stream_get_proto_list_loop
       if safe_only
       then
         do
-        let i2 ← stream.STREAM_ORIGIN_UNSAFE
+        let i2 ← stream_h.STREAM_ORIGIN_UNSAFE
         let i3 ← lift (stream_info.stream_origin &&& i2)
         if i3 != 0#i32
         then ok list
@@ -9874,7 +9894,7 @@ def stream.stream_get_proto_list_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_get_proto_list]:
-    Source: 'crates/stream/src/stream.rs', lines 1372:0-1384:1
+    Source: 'crates/stream/src/stream.rs', lines 1129:0-1141:1
     Visibility: public -/
 def stream.stream_get_proto_list
   (safe_only : Bool) : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8)) := do
@@ -9883,7 +9903,7 @@ def stream.stream_get_proto_list
     Std.U8)) infos 0#usize
 
 /-- [rmpv_stream::stream::print_protos]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1407:4-1411:5 -/
+    Source: 'crates/stream/src/stream.rs', lines 1164:4-1168:5 -/
 @[rust_loop]
 def stream.print_protos_loop
   (log : msg.MpLog) (list : Slice (alloc.vec.Vec Std.U8)) (count : Std.I32)
@@ -9912,7 +9932,7 @@ def stream.print_protos_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::print_protos]:
-    Source: 'crates/stream/src/stream.rs', lines 1404:0-1413:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1161:0-1170:1 -/
 @[reducible]
 def stream.print_protos
   (log : msg.MpLog) (list : Slice (alloc.vec.Vec Std.U8)) :
@@ -9921,7 +9941,7 @@ def stream.print_protos
   stream.print_protos_loop log list 0#i32 0#usize
 
 /-- [rmpv_stream::stream::stream_print_proto_list]:
-    Source: 'crates/stream/src/stream.rs', lines 1416:0-1426:1
+    Source: 'crates/stream/src/stream.rs', lines 1173:0-1183:1
     Visibility: public -/
 def stream.stream_print_proto_list (log : msg.MpLog) : Result Unit := do
   let s ←
@@ -9949,7 +9969,7 @@ def stream.stream_print_proto_list (log : msg.MpLog) : Result Unit := do
   msg.mp_msg log i s3 s4
 
 /-- [rmpv_stream::stream::has_proto_in]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1447:12-1452:13 -/
+    Source: 'crates/stream/src/stream.rs', lines 1204:12-1209:13 -/
 @[rust_loop]
 def stream.has_proto_in_loop
   (proto : Slice Std.U8) (matched : Bool)
@@ -9976,16 +9996,16 @@ def stream.has_proto_in_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::has_proto_in]:
-    Source: 'crates/stream/src/stream.rs', lines 1442:0-1457:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1199:0-1214:1 -/
 def stream.has_proto_in
   (stream_info : backend.StreamInfo) (proto : Slice Std.U8) : Result Bool := do
-  let o ← stream.info_protocols stream_info
+  let o ← backend.info_protocols stream_info
   match o with
   | none => ok false
   | some protocols => stream.has_proto_in_loop proto false protocols 0#usize
 
 /-- [rmpv_stream::stream::stream_has_proto]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1433:4-1437:5
+    Source: 'crates/stream/src/stream.rs', lines 1190:4-1194:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_has_proto_loop
@@ -10010,19 +10030,19 @@ def stream.stream_has_proto_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_has_proto]:
-    Source: 'crates/stream/src/stream.rs', lines 1429:0-1439:1
+    Source: 'crates/stream/src/stream.rs', lines 1186:0-1196:1
     Visibility: public -/
 def stream.stream_has_proto (proto : Slice Std.U8) : Result Bool := do
   let infos ← stream.stream_list
   stream.stream_has_proto_loop proto infos 0#usize false
 
 /-- [rmpv_stream::stream_concat::stream_concat_open]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 269:0-289:1
+    Source: 'crates/stream/src/stream_concat.rs', lines 277:0-297:1
     Visibility: public -/
 def stream_concat.stream_concat_open
   (g : global.MpvGlobal) (c : cancel.Cancel)
-  (streams : alloc.vec.Vec stream.Stream) :
-  Result ((Option stream.Stream) × (alloc.vec.Vec stream.Stream))
+  (streams : alloc.vec.Vec stream_h.Stream) :
+  Result ((Option stream_h.Stream) × (alloc.vec.Vec stream_h.Stream))
   := do
   let mg ← global.global_share g
   let c1 ← cancel.cancel_share c
@@ -10032,9 +10052,9 @@ def stream_concat.stream_concat_open
         99#u8, 111#u8, 110#u8, 99#u8, 97#u8, 116#u8, 58#u8, 47#u8, 47#u8
         ]))
   let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
-  let i ← stream.STREAM_SILENT
-  let i1 ← lift (stream.STREAM_READ ||| i)
-  let i2 ← stream.STREAM_ORIGIN_DIRECT
+  let i ← stream_h.STREAM_SILENT
+  let i1 ← lift (stream_h.STREAM_READ ||| i)
+  let i2 ← stream_h.STREAM_ORIGIN_DIRECT
   let i3 ← lift (i1 ||| i2)
   let ((_, s1), sargs) ←
     stream.stream_create_with_args
@@ -10047,16 +10067,36 @@ def stream_concat.stream_concat_open
         special_arg := (backend.SpecialArg.Concat streams)
       }
   match sargs.special_arg with
-  | backend.SpecialArg.Null => ok (s1, alloc.vec.Vec.new stream.Stream)
-  | backend.SpecialArg.Bstr _ => ok (s1, alloc.vec.Vec.new stream.Stream)
+  | backend.SpecialArg.Null => ok (s1, alloc.vec.Vec.new stream_h.Stream)
+  | backend.SpecialArg.Bstr _ => ok (s1, alloc.vec.Vec.new stream_h.Stream)
   | backend.SpecialArg.Concat list => ok (s1, list)
+
+/-- [rmpv_stream::stream_h::STREAM_BUFFER_SIZE]
+    Source: 'crates/stream/src/stream_h.rs', lines 13:0-13:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_BUFFER_SIZE : Std.I32 := 2048#i32
+
+/-- [rmpv_stream::stream_h::STREAM_MIN_BUFFER_SIZE]
+    Source: 'crates/stream/src/stream_h.rs', lines 57:0-57:63
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_MIN_BUFFER_SIZE : Result Std.I32 :=
+  stream_h.STREAM_BUFFER_SIZE * 2#i32
+
+/-- [rmpv_stream::stream_h::stream_opts_default]:
+    Source: 'crates/stream/src/stream_h.rs', lines 72:0-77:1
+    Visibility: public -/
+def stream_h.stream_opts_default : Result stream_h.StreamOpts := do
+  let i ← 128#i64 * 1024#i64
+  ok { buffer_size := i, load_unsafe_playlists := false }
 
 /-- [rmpv_stream::stream_memory::stream_memory_open]:
     Source: 'crates/stream/src/stream_memory.rs', lines 73:0-90:1
     Visibility: public -/
 def stream_memory.stream_memory_open
   (g : global.MpvGlobal) (data : Slice Std.U8) (len : Std.I32) :
-  Result stream.Stream
+  Result stream_h.Stream
   := do
   massert (len >= 0#i32)
   let mg ← global.global_share g
@@ -10067,9 +10107,9 @@ def stream_memory.stream_memory_open
         109#u8, 101#u8, 109#u8, 111#u8, 114#u8, 121#u8, 58#u8, 47#u8, 47#u8
         ]))
   let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
-  let i ← stream.STREAM_SILENT
-  let i1 ← lift (stream.STREAM_READ ||| i)
-  let i2 ← stream.STREAM_ORIGIN_DIRECT
+  let i ← stream_h.STREAM_SILENT
+  let i1 ← lift (stream_h.STREAM_READ ||| i)
+  let i2 ← stream_h.STREAM_ORIGIN_DIRECT
   let i3 ← lift (i1 ||| i2)
   let i4 ← lift (IScalar.hcast .Usize len)
   let s1 ←
