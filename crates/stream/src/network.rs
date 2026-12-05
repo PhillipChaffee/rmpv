@@ -1,11 +1,10 @@
 //! Port of `stream/network.c`: the network options, ICY (Shoutcast and
 //! Icecast) metadata, and the `Content-Disposition` header.
 //!
-//! Of its `struct stream *s` the C reads two things: the log, which the port
-//! does not have, and through `s->global` the `--metadata-codepage` option
-//! (`demux_opts.meta_cp`). A function that reads the option takes it as the
-//! C string `meta_cp` in the place of `s`; one that only logs takes nothing.
-//! `meta_cp` must not be NULL, which mpv's option never is.
+//! Of its `struct stream *s` the C reads two things: the log, for the
+//! character set functions of `misc/`, whose ports do not log, and through
+//! `s->global` the `--metadata-codepage` option (`demux_opts.meta_cp`).
+//! `header_to_utf8` only logs through `s`, so it takes none.
 
 use rmpv_misc::bstr::{
     bstr_case_startswith, bstr_cut, bstr_eatstart0, bstr_find, bstr_getline, bstr_lstrip,
@@ -15,34 +14,36 @@ use rmpv_misc::bstr::{
 use rmpv_misc::charset_conv::{mp_charset_guess, mp_charset_is_utf8, mp_iconv_to_utf8};
 use rmpv_misc::cprintf::CArg;
 
+use crate::global::get_meta_cp;
+use crate::stream::{Stream, mp_url_unescape};
 use crate::tags::{MpTags, mp_tags_new, mp_tags_set_bstr};
 
 /// `struct mp_network_opts`. A `char *` is a C string without its
-/// terminator, empty for NULL.
+/// terminator, or `None` for NULL.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]
 pub struct MpNetworkOpts {
     /// `--cookies`.
     pub cookies_enabled: bool,
     /// `--cookies-file`.
-    pub cookies_file: Vec<u8>,
+    pub cookies_file: Option<Vec<u8>>,
     /// `--user-agent`.
-    pub useragent: Vec<u8>,
+    pub useragent: Option<Vec<u8>>,
     /// `--referrer`.
-    pub referrer: Vec<u8>,
+    pub referrer: Option<Vec<u8>>,
     /// `--http-header-fields`.
     pub http_header_fields: Vec<Vec<u8>>,
     /// `--tls-verify`.
     pub tls_verify: bool,
     /// `--tls-ca-file`.
-    pub tls_ca_file: Vec<u8>,
+    pub tls_ca_file: Option<Vec<u8>>,
     /// `--tls-cert-file`.
-    pub tls_cert_file: Vec<u8>,
+    pub tls_cert_file: Option<Vec<u8>>,
     /// `--tls-key-file`.
-    pub tls_key_file: Vec<u8>,
+    pub tls_key_file: Option<Vec<u8>>,
     /// `--network-timeout`, a `double`, as its bit pattern.
     pub timeout: u64,
     /// `--http-proxy`.
-    pub http_proxy: Vec<u8>,
+    pub http_proxy: Option<Vec<u8>>,
 }
 
 /// The bit pattern of the `double` 60.
@@ -54,16 +55,16 @@ const TIMEOUT_60: u64 = 0x404e_0000_0000_0000;
 pub fn mp_network_conf_defaults() -> MpNetworkOpts {
     MpNetworkOpts {
         cookies_enabled: false,
-        cookies_file: Vec::new(),
-        useragent: b"libmpv".to_vec(),
-        referrer: Vec::new(),
+        cookies_file: None,
+        useragent: Some(b"libmpv".to_vec()),
+        referrer: None,
         http_header_fields: Vec::new(),
         tls_verify: false,
-        tls_ca_file: Vec::new(),
-        tls_cert_file: Vec::new(),
-        tls_key_file: Vec::new(),
+        tls_ca_file: None,
+        tls_cert_file: None,
+        tls_key_file: None,
         timeout: TIMEOUT_60,
-        http_proxy: Vec::new(),
+        http_proxy: None,
     }
 }
 
@@ -272,18 +273,18 @@ pub fn mp_icy_process<C, F: MpIcyWriteFn<C>>(
 
 /// `mp_icy_get_metadata`: the tags of the headers and the last metadata
 /// block, if they changed since the last call.
-pub fn mp_icy_get_metadata(i: &mut MpIcy, meta_cp: &[u8]) -> Option<MpTags> {
+pub fn mp_icy_get_metadata(i: &mut MpIcy, s: &Stream) -> Option<MpTags> {
     if !i.dirty {
         return None;
     }
     i.dirty = false;
-    mp_parse_icy_metadata(meta_cp, &i.headers, &i.packet)
+    mp_parse_icy_metadata(s, &i.headers, &i.packet)
 }
 
 /// `mp_parse_icy_metadata`: `None` where the C returns NULL, when both
 /// `headers` and `packet` are empty.
 #[must_use]
-pub fn mp_parse_icy_metadata(meta_cp: &[u8], headers: &[u8], packet: &[u8]) -> Option<MpTags> {
+pub fn mp_parse_icy_metadata(s: &Stream, headers: &[u8], packet: &[u8]) -> Option<MpTags> {
     if headers.is_empty() && packet.is_empty() {
         return None;
     }
@@ -310,7 +311,8 @@ pub fn mp_parse_icy_metadata(meta_cp: &[u8], headers: &[u8], packet: &[u8]) -> O
             packet = bstr_splice(packet, 0, end);
         }
 
-        let charset = mp_charset_guess(packet, meta_cp, 0);
+        let meta_cp = get_meta_cp(&s.global);
+        let charset = mp_charset_guess(packet, &meta_cp, 0);
         let conv = if mp_charset_is_utf8(charset) {
             None
         } else {
@@ -326,51 +328,12 @@ pub fn mp_parse_icy_metadata(meta_cp: &[u8], headers: &[u8], packet: &[u8]) -> O
 }
 
 /// `header_to_utf8`: `text` in UTF-8, read in the character set `cp` (a C
-/// string) or a guessed one. `None` where the C returns `text` itself.
+/// string) or a guessed one. `None` where the C returns `text` itself. The
+/// C reads only the log of `s`.
 #[must_use]
-pub fn header_to_utf8(text: &[u8], cp: &[u8]) -> Option<Vec<u8>> {
+pub fn header_to_utf8(_s: &Stream, text: &[u8], cp: &[u8]) -> Option<Vec<u8>> {
     let charset = mp_charset_guess(text, cp, 0);
     mp_iconv_to_utf8(text, charset, 0)
-}
-
-/// `hex2dec` of `stream/stream.c`: the value of a hexadecimal digit, or -1.
-fn hex2dec(c: u8) -> i32 {
-    if c >= b'0' && c <= b'9' {
-        return (c - b'0') as i32;
-    }
-    if c >= b'A' && c <= b'F' {
-        return 10 + (c - b'A') as i32;
-    }
-    if c >= b'a' && c <= b'f' {
-        return 10 + (c - b'a') as i32;
-    }
-    -1
-}
-
-/// `mp_url_unescape` of `stream/stream.c` on a `url` without a NUL byte.
-/// The result can hold a NUL byte, from `%00`; as a C string it ends there.
-fn mp_url_unescape(url: &[u8]) -> Vec<u8> {
-    let len = url.len() as i32;
-    let mut out = Vec::new();
-    let mut i: i32 = 0;
-    while i < len {
-        if url[i as usize] != b'%' || i > len - 3 {
-            out.push(url[i as usize]);
-            i += 1;
-        } else {
-            let msd = hex2dec(url[i as usize + 1]);
-            let lsd = hex2dec(url[i as usize + 2]);
-            if msd >= 0 && lsd >= 0 {
-                out.push((16 * msd + lsd) as u8);
-            } else {
-                out.push(url[i as usize]);
-                out.push(url[i as usize + 1]);
-                out.push(url[i as usize + 2]);
-            }
-            i += 3;
-        }
-    }
-    out
 }
 
 /// One parameter of the header in `mp_parse_content_disposition`: the one
@@ -443,7 +406,7 @@ fn disposition_filenames(value: &[u8]) -> (Vec<u8>, Vec<u8>) {
 
 /// The file name an RFC 5987 `filename*` value `ext` names, in UTF-8. Empty
 /// if `ext` does not have the two `'` of `charset'language'value`.
-fn disposition_ext_name(ext: &[u8]) -> Vec<u8> {
+fn disposition_ext_name(s: &Stream, ext: &[u8]) -> Vec<u8> {
     let (found, charset, rest) = bstr_split_tok(ext, b"'");
     if !found {
         return Vec::new();
@@ -454,7 +417,7 @@ fn disposition_ext_name(ext: &[u8]) -> Vec<u8> {
     }
     let unescaped = mp_url_unescape(&bstrto0(rest));
     let decoded = bstr0(&unescaped);
-    match header_to_utf8(decoded, &bstrto0(charset)) {
+    match header_to_utf8(s, decoded, &bstrto0(charset)) {
         Some(conv) => conv,
         None => decoded.to_vec(),
     }
@@ -466,12 +429,13 @@ fn disposition_ext_name(ext: &[u8]) -> Vec<u8> {
 /// `None` where the C returns NULL. The result is what the C copies with
 /// `bstrto0`; as a C string it ends at its first NUL byte.
 #[must_use]
-pub fn mp_parse_content_disposition(meta_cp: &[u8], value: &[u8]) -> Option<Vec<u8>> {
+pub fn mp_parse_content_disposition(s: &Stream, value: &[u8]) -> Option<Vec<u8>> {
     let (plain, ext) = disposition_filenames(value);
 
-    let mut name = disposition_ext_name(&ext);
+    let mut name = disposition_ext_name(s, &ext);
     if name.is_empty() && !plain.is_empty() {
-        name = match header_to_utf8(&plain, meta_cp) {
+        let meta_cp = get_meta_cp(&s.global);
+        name = match header_to_utf8(s, &plain, &meta_cp) {
             Some(conv) => conv,
             None => plain,
         };

@@ -615,9 +615,7 @@ fn texts(lines: &[LogLine]) -> Vec<(c_int, String)> {
         .collect()
 }
 
-/// `stream_print_proto_list`. The C lists the protocols of every backend;
-/// the port's lines must be the C's lines for the ported backends, in the
-/// same order, between the same first and last lines.
+/// `stream_print_proto_list`.
 #[test]
 fn stream_print_proto_list_c() {
     let w = World::new();
@@ -625,19 +623,7 @@ fn stream_print_proto_list_c() {
     c!(dt_stream_print_proto_list(w.env.c));
     stream::stream_print_proto_list(&global_log(&w.env.r));
     let c_lines = texts(&w.env.c_logs());
-    let r_lines = texts(&Env::r_logs());
-    let ported = [" memory://\n", " hex://\n", " null://\n", " slice://\n"];
-    let total = |n: usize| format!("Total: {n} protocols\n");
-    let mut expected: Vec<(c_int, String)> = c_lines
-        .iter()
-        .filter(|(_, text)| !text.starts_with(' ') || ported.contains(&text.as_str()))
-        .cloned()
-        .collect();
-    assert_eq!(expected.pop().map(|l| l.1), Some(total(c_lines.len() - 4)));
-    assert_eq!(
-        r_lines.last().map(|l| l.1.clone()),
-        Some(total(r_lines.len() - 4))
-    );
-    assert_eq!(expected[..], r_lines[..r_lines.len() - 1]);
+    assert!(c_lines.len() > 20, "{c_lines:?}");
+    assert_eq!(c_lines, texts(&Env::r_logs()));
     println!("difftest stream_print_proto_list: 1 input agrees");
 }

@@ -14,18 +14,47 @@ use std::sync::{Arc, Mutex, PoisonError};
 use rmpv_misc::clib::cstr;
 
 use crate::client::{OpenRo, OpenRoFn};
+use crate::msg::{MSGL_DEBUG, mp_msg};
 use crate::msg::{MpLog, mp_log_root, mp_log_share, mp_null_log};
-use crate::stream::StreamOpts;
+use crate::network::{MpNetworkOpts, mp_network_conf_defaults};
+use crate::stream::{StreamOpts, stream_opts_default};
 
 struct CustomProtocol {
     protocol: Vec<u8>,
     open_fn: OpenRoFn,
 }
 
+/// The options `stream/` reads from a global, by option group.
+#[cfg_attr(not(aeneas), derive(Debug, Clone))]
+pub struct Options {
+    /// `stream_conf`.
+    pub stream_opts: StreamOpts,
+    /// `--access-references` of `demux_conf`.
+    pub access_references: bool,
+    /// `--metadata-codepage` of `demux_conf`, a C string.
+    pub meta_cp: Vec<u8>,
+    /// `mp_network_conf`.
+    pub network_opts: MpNetworkOpts,
+    /// `--stream-lavf-o` of `stream_lavf_conf`: `avopts` without its NULL,
+    /// so a key, its value, the next key and so on.
+    pub stream_lavf_avopts: Vec<Vec<u8>>,
+}
+
+/// mpv's defaults for [`Options`].
+#[must_use]
+pub fn options_default() -> Options {
+    Options {
+        stream_opts: stream_opts_default(),
+        access_references: true,
+        meta_cp: b"auto".to_vec(),
+        network_opts: mp_network_conf_defaults(),
+        stream_lavf_avopts: Vec::new(),
+    }
+}
+
 struct Inner {
     log: MpLog,
-    stream_opts: StreamOpts,
-    access_references: bool,
+    options: Options,
     custom_protocols: Mutex<Vec<CustomProtocol>>,
 }
 
@@ -39,8 +68,7 @@ pub struct MpvGlobal {
 impl fmt::Debug for MpvGlobal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MpvGlobal")
-            .field("stream_opts", &self.inner.stream_opts)
-            .field("access_references", &self.inner.access_references)
+            .field("options", &self.inner.options)
             .finish_non_exhaustive()
     }
 }
@@ -50,11 +78,20 @@ impl fmt::Debug for MpvGlobal {
 /// every message, as mpv's does when no client and no terminal listens.
 #[must_use]
 pub fn mpv_global_new(stream_opts: StreamOpts, access_references: bool, silent: bool) -> MpvGlobal {
+    let mut options = options_default();
+    options.stream_opts = stream_opts;
+    options.access_references = access_references;
+    mpv_global_with(options, silent)
+}
+
+/// A global with the given options. With `silent` its log drops every
+/// message.
+#[must_use]
+pub fn mpv_global_with(options: Options, silent: bool) -> MpvGlobal {
     MpvGlobal {
         inner: Arc::new(Inner {
             log: if silent { mp_null_log() } else { mp_log_root() },
-            stream_opts,
-            access_references,
+            options,
             custom_protocols: Mutex::new(Vec::new()),
         }),
     }
@@ -78,15 +115,60 @@ pub fn global_log(g: &MpvGlobal) -> MpLog {
 #[must_use]
 pub fn get_stream_opts(g: &MpvGlobal) -> StreamOpts {
     StreamOpts {
-        buffer_size: g.inner.stream_opts.buffer_size,
-        load_unsafe_playlists: g.inner.stream_opts.load_unsafe_playlists,
+        buffer_size: g.inner.options.stream_opts.buffer_size,
+        load_unsafe_playlists: g.inner.options.stream_opts.load_unsafe_playlists,
     }
 }
 
 /// `access_references` of `mp_get_config_group(.., global, &demux_conf)`.
 #[must_use]
 pub fn get_access_references(g: &MpvGlobal) -> bool {
-    g.inner.access_references
+    g.inner.options.access_references
+}
+
+/// `meta_cp` of `mp_get_config_group(.., global, &demux_conf)`.
+#[must_use]
+pub fn get_meta_cp(g: &MpvGlobal) -> Vec<u8> {
+    g.inner.options.meta_cp.clone()
+}
+
+/// `mp_get_config_group(.., global, &mp_network_conf)`.
+#[must_use]
+pub fn get_network_opts(g: &MpvGlobal) -> MpNetworkOpts {
+    g.inner.options.network_opts.clone()
+}
+
+/// `avopts` of `mp_get_config_group(.., global, &stream_lavf_conf)`,
+/// without the NULL at its end.
+#[must_use]
+pub fn get_stream_lavf_avopts(g: &MpvGlobal) -> Vec<Vec<u8>> {
+    g.inner.options.stream_lavf_avopts.clone()
+}
+
+/// Stand-in for `mp_get_user_path` of `options/path.c` on a `path` that is
+/// not NULL.
+///
+/// It knows `~/`, which is `$HOME`. The forms that start with `~~` name
+/// mpv's configuration directories, which are not ported; such a path is
+/// returned as it is.
+#[must_use]
+pub fn mp_get_user_path(g: &MpvGlobal, path: &[u8]) -> Vec<u8> {
+    let path = cstr(path);
+    let Some(rest) = path.strip_prefix(b"~/") else {
+        return path.to_vec();
+    };
+    let home = rmpv_misc::os::getenv("HOME").unwrap_or_default();
+    let res = rmpv_misc::path_utils::mp_path_join_bstr(cstr(&home), rest);
+    mp_msg(
+        &g.inner.log,
+        MSGL_DEBUG,
+        b"user path: '%s' -> '%s'\n",
+        &[
+            rmpv_misc::cprintf::CArg::Str(Some(path)),
+            rmpv_misc::cprintf::CArg::Str(Some(&res)),
+        ],
+    );
+    res
 }
 
 /// What `mpv_stream_cb_add_ro` does to the list: registers `open_fn` for

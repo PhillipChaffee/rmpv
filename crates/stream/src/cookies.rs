@@ -3,12 +3,14 @@
 //!
 //! The C keeps the cookies in a linked list that it builds by prepending.
 //! The port keeps them in a `Vec` in file order, so the head of the C list
-//! is the last element. The C logs the file name and a failed read; the port
-//! does not log, and takes no `mp_log`. It takes no `mpv_global` either: the
-//! C only hands it to `stream_read_file2`.
+//! is the last element. The talloc parents are dropped.
 
-use rmpv_misc::clib::{cstr, cstr_at, strndup};
+use rmpv_misc::clib::{cstr_at, strndup};
 use rmpv_misc::cprintf::{CArg, vsnprintf};
+
+use crate::global::MpvGlobal;
+use crate::msg::{MSGL_V, MpLog, mp_msg};
+use crate::stream::{STREAM_LOCAL_FS_ONLY, STREAM_READ_FILE_FLAGS_DEFAULT, stream_read_file2};
 
 /// `cookie_list_t` without its `next` pointer.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq, Default))]
@@ -26,7 +28,7 @@ pub struct CookieListType {
 }
 
 /// The largest cookie file `load_cookies_from` reads, in bytes.
-const MAX_FILE_SIZE: usize = 1_000_000;
+const MAX_FILE_SIZE: i32 = 1_000_000;
 
 /// Whether the `char` `c` is greater than 31. `char` is signed in the pinned
 /// build, so a byte from 0x80 up is negative and is not.
@@ -107,29 +109,28 @@ pub fn load_cookies_from_data(data: &[u8]) -> Vec<CookieListType> {
     list
 }
 
-/// Stand-in for `stream_read_file2(filename, ctx, flags, global, 1000000)`
-/// on the path of a local file: its bytes, or `None` if it cannot be read
-/// (a directory cannot) or is larger than `MAX_FILE_SIZE`.
-///
-/// The C opens `filename` through the stream layer, which also takes URLs.
-/// Aeneas is told to keep this function opaque.
-fn read_cookie_file(filename: &[u8]) -> Option<Vec<u8>> {
-    use std::os::unix::ffi::OsStrExt as _;
-    let path = std::ffi::OsStr::from_bytes(filename);
-    let data = std::fs::read(path).ok()?;
-    if data.len() > MAX_FILE_SIZE {
-        return None;
-    }
-    Some(data)
-}
-
 /// `load_cookies_from`: the cookies in the file `filename`, a C string, in
 /// file order. Empty where the C returns NULL.
 #[must_use]
-pub fn load_cookies_from(filename: &[u8]) -> Vec<CookieListType> {
-    match read_cookie_file(cstr(filename)) {
+pub fn load_cookies_from(g: &MpvGlobal, log: &MpLog, filename: &[u8]) -> Vec<CookieListType> {
+    mp_msg(
+        log,
+        MSGL_V,
+        b"Loading cookie file: %s\n",
+        &[CArg::Str(Some(filename))],
+    );
+    let data = stream_read_file2(
+        filename,
+        STREAM_READ_FILE_FLAGS_DEFAULT & !STREAM_LOCAL_FS_ONLY,
+        g,
+        MAX_FILE_SIZE,
+    );
+    match data {
         Some(data) => load_cookies_from_data(&data),
-        None => Vec::new(),
+        None => {
+            mp_msg(log, MSGL_V, b"Error reading\n", &[]);
+            Vec::new()
+        }
     }
 }
 
@@ -172,9 +173,9 @@ pub fn cookies_lavf_list(list: &[CookieListType]) -> Vec<u8> {
 /// expects them. `file` is a C string; empty stands for NULL too, and both
 /// give the empty result.
 #[must_use]
-pub fn cookies_lavf(file: &[u8]) -> Vec<u8> {
+pub fn cookies_lavf(g: &MpvGlobal, log: &MpLog, file: &[u8]) -> Vec<u8> {
     let list = if cstr_at(file, 0) != 0 {
-        load_cookies_from(file)
+        load_cookies_from(g, log, file)
     } else {
         Vec::new()
     };

@@ -33,6 +33,7 @@ macro_rules! lc {
 pub mod cookies;
 pub mod ffi;
 pub mod harness;
+pub mod lavf;
 pub mod network;
 
 use rmpv_misc_difftest::input::Rng;

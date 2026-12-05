@@ -13,6 +13,11 @@ publish.workspace = true
 
 [dependencies]
 rmpv-misc = { version = "0.1.0", path = "../misc" }
+# The system calls of src/os.rs on plain descriptor numbers, without
+# `unsafe` here. 0.26 is the last release whose calls take a number; later
+# ones take an owned or borrowed descriptor, which safe code cannot make
+# from the number in an fd:// URL.
+nix = { version = "=0.26.4", default-features = false, features = ["fs", "poll"] }
 
 # The workspace lint table (full-lint's managed block in the root Cargo.toml),
 # with the relaxations the port needs. A crate cannot inherit the workspace

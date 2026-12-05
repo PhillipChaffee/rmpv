@@ -11,21 +11,34 @@
 
 #![forbid(unsafe_code)]
 
+pub mod aes;
+pub mod av_common;
+pub mod avio;
 pub mod cancel;
+pub mod cdouble;
 pub mod client;
 pub mod global;
 pub mod m_option;
 pub mod msg;
+pub mod os;
 
 pub mod backend;
 pub mod cookies;
 pub mod network;
 pub mod stream;
+pub mod stream_aes_ctr;
+pub mod stream_avdevice;
 pub mod stream_bstr;
 pub mod stream_cb;
 pub mod stream_concat;
+pub mod stream_edl;
+pub mod stream_env;
+pub mod stream_file;
 pub mod stream_h;
+pub mod stream_lavf;
 pub mod stream_memory;
+pub mod stream_mf;
+pub mod stream_mpv;
 pub mod stream_null;
 pub mod stream_slice;
 pub mod tags;

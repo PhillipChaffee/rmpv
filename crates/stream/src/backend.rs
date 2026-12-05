@@ -6,8 +6,13 @@
 //! functions below. `void *priv` is an enum of the backends' `struct priv`.
 //! A backend added to the port adds its variants and its arms here.
 
-use crate::stream::{Stream, StreamOpenArgs};
-use crate::{stream_bstr, stream_cb, stream_concat, stream_memory, stream_null, stream_slice};
+use crate::avio::AvioContext;
+use crate::stream::{Stream, StreamAvseek, StreamOpenArgs};
+use crate::tags::MpTags;
+use crate::{
+    stream_aes_ctr, stream_avdevice, stream_bstr, stream_cb, stream_concat, stream_edl, stream_env,
+    stream_file, stream_lavf, stream_memory, stream_mf, stream_mpv, stream_null, stream_slice,
+};
 
 /// `int (*fill_buffer)(struct stream *s, void *buffer, int max_len)`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
@@ -22,14 +27,23 @@ pub enum FillBufferFn {
     ConcatFillBuffer,
     /// `fill_buffer` of `stream_slice.c`.
     SliceFillBuffer,
+    /// `fill_buffer` of `stream_file.c`.
+    FileFillBuffer,
+    /// `fill_buffer` of `stream_aes_ctr.c`.
+    AesCtrFillBuffer,
+    /// `fill_buffer` of `stream_lavf.c`.
+    LavfFillBuffer,
 }
 
-/// `int (*write_buffer)(struct stream *s, void *buffer, int len)`. No ported
-/// backend writes yet.
+/// `int (*write_buffer)(struct stream *s, void *buffer, int len)`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
 pub enum WriteBufferFn {
     /// The NULL pointer.
     Null,
+    /// `write_buffer` of `stream_file.c`.
+    FileWriteBuffer,
+    /// `write_buffer` of `stream_lavf.c`.
+    LavfWriteBuffer,
 }
 
 /// `int (*seek)(struct stream *s, int64_t pos)`.
@@ -45,6 +59,12 @@ pub enum SeekFn {
     ConcatSeek,
     /// `seek` of `stream_slice.c`.
     SliceSeek,
+    /// `seek` of `stream_file.c`.
+    FileSeek,
+    /// `seek` of `stream_aes_ctr.c`.
+    AesCtrSeek,
+    /// `seek` of `stream_lavf.c`.
+    LavfSeek,
 }
 
 /// `int64_t (*get_size)(struct stream *s)`.
@@ -60,14 +80,21 @@ pub enum GetSizeFn {
     ConcatGetSize,
     /// `get_size` of `stream_slice.c`.
     SliceGetSize,
+    /// `get_size` of `stream_file.c`.
+    FileGetSize,
+    /// `get_size` of `stream_aes_ctr.c`.
+    AesCtrGetSize,
+    /// `get_size` of `stream_lavf.c`.
+    LavfGetSize,
 }
 
-/// `int (*control)(struct stream *s, int cmd, void *arg)`. No ported
-/// backend has one yet.
+/// `int (*control)(struct stream *s, int cmd, void *arg)`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
 pub enum ControlFn {
     /// The NULL pointer.
     Null,
+    /// `control` of `stream_lavf.c`.
+    LavfControl,
 }
 
 /// `void (*close)(struct stream *s)`.
@@ -81,6 +108,12 @@ pub enum CloseFn {
     ConcatClose,
     /// `s_close` of `stream_slice.c`.
     SliceClose,
+    /// `s_close` of `stream_file.c`.
+    FileClose,
+    /// `s_close` of `stream_aes_ctr.c`.
+    AesCtrClose,
+    /// `close_f` of `stream_lavf.c`.
+    LavfCloseF,
 }
 
 /// `int (*open)(struct stream *st)` of a `stream_info_t`.
@@ -92,6 +125,16 @@ pub enum OpenFn {
     NullOpenS,
     /// `open_cb` of `stream_cb.c`.
     CbOpenCb,
+    /// `open_mpv` of `stream_mpv.c`.
+    MpvOpenMpv,
+    /// `open_f` of `stream_avdevice.c`.
+    AvdeviceOpenF,
+    /// `mf_stream_open` of `stream_mf.c`.
+    MfStreamOpen,
+    /// `s_open` of `stream_edl.c`.
+    EdlSOpen,
+    /// `open_f` of `stream_lavf.c`.
+    LavfOpenF,
 }
 
 /// `int (*open2)(struct stream *st, const struct stream_open_args *args)`.
@@ -105,14 +148,23 @@ pub enum Open2Fn {
     ConcatOpen2,
     /// `open2` of `stream_slice.c`.
     SliceOpen2,
+    /// `open_f` of `stream_file.c`.
+    FileOpenF,
+    /// `open2` of `stream_aes_ctr.c`.
+    AesCtrOpen2,
+    /// `open2` of `stream_env.c`.
+    EnvOpen2,
 }
 
-/// `char **(*get_protocols)(void)`. Only `stream_lavf.c` has one, and it is
-/// not ported yet.
+/// `char **(*get_protocols)(void)`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
 pub enum GetProtocolsFn {
     /// The NULL pointer.
     Null,
+    /// `get_safe_protocols` of `stream_lavf.c`.
+    LavfGetSafeProtocols,
+    /// `get_unsafe_protocols` of `stream_lavf.c`.
+    LavfGetUnsafeProtocols,
 }
 
 /// `const stream_info_t *`: which of the `stream_info_*` tables.
@@ -128,6 +180,26 @@ pub enum StreamInfoRef {
     Cb,
     /// `&stream_info_concat`.
     Concat,
+    /// `&stream_info_mpv`.
+    Mpv,
+    /// `&stream_info_avdevice`.
+    Avdevice,
+    /// `&stream_info_mf`.
+    Mf,
+    /// `&stream_info_edl`.
+    Edl,
+    /// `&stream_info_file`.
+    File,
+    /// `&stream_info_aes_ctr`.
+    AesCtr,
+    /// `&stream_info_fd`.
+    Fd,
+    /// `&stream_info_ffmpeg`.
+    Ffmpeg,
+    /// `&stream_info_ffmpeg_unsafe`.
+    FfmpegUnsafe,
+    /// `&stream_info_env`.
+    Env,
 }
 
 /// `stream_info_t`.
@@ -164,6 +236,12 @@ pub enum Priv {
     Concat(stream_concat::Priv),
     /// `struct priv` of `stream_slice.c`.
     Slicing(stream_slice::Priv),
+    /// `struct priv` of `stream_file.c`.
+    File(stream_file::Priv),
+    /// `struct priv` of `stream_aes_ctr.c`.
+    AesCtr(stream_aes_ctr::Priv),
+    /// The `AVIOContext *` that is the `priv` of `stream_lavf.c`.
+    Lavf(AvioContext),
 }
 
 /// `void *special_arg` of `struct stream_open_args`, by what the backend
@@ -179,12 +257,37 @@ pub enum SpecialArg {
     Concat(Vec<Stream>),
 }
 
-/// `void *arg` of `stream_control`, by command. No ported backend reads
-/// one yet.
+/// `void *arg` of `stream_control`, by command.
 #[cfg_attr(not(aeneas), derive(Debug))]
 pub enum ControlArg {
     /// The NULL pointer.
     Null,
+    /// `struct stream_avseek *` for `STREAM_CTRL_AVSEEK`.
+    Avseek(StreamAvseek),
+    /// `struct mp_tags **` for `STREAM_CTRL_GET_METADATA`: the tags the call
+    /// stored, `None` for NULL.
+    Metadata(Option<MpTags>),
+}
+
+/// `stream_list` of `stream.c`, as the pinned build compiles it.
+#[must_use]
+pub fn stream_list() -> Vec<StreamInfoRef> {
+    let mut list = Vec::new();
+    list.push(StreamInfoRef::Mpv);
+    list.push(StreamInfoRef::Avdevice);
+    list.push(StreamInfoRef::Memory);
+    list.push(StreamInfoRef::Null);
+    list.push(StreamInfoRef::Mf);
+    list.push(StreamInfoRef::Edl);
+    list.push(StreamInfoRef::File);
+    list.push(StreamInfoRef::Slicing);
+    list.push(StreamInfoRef::AesCtr);
+    list.push(StreamInfoRef::Fd);
+    list.push(StreamInfoRef::Cb);
+    list.push(StreamInfoRef::Ffmpeg);
+    list.push(StreamInfoRef::FfmpegUnsafe);
+    list.push(StreamInfoRef::Env);
+    list
 }
 
 /// `*sinfo`: the table a `const stream_info_t *` points to.
@@ -196,6 +299,16 @@ pub fn stream_info(sinfo: &StreamInfoRef) -> StreamInfo {
         StreamInfoRef::Slicing => stream_slice::stream_info_slice(),
         StreamInfoRef::Cb => stream_cb::stream_info_cb(),
         StreamInfoRef::Concat => stream_concat::stream_info_concat(),
+        StreamInfoRef::Mpv => stream_mpv::stream_info_mpv(),
+        StreamInfoRef::Avdevice => stream_avdevice::stream_info_avdevice(),
+        StreamInfoRef::Mf => stream_mf::stream_info_mf(),
+        StreamInfoRef::Edl => stream_edl::stream_info_edl(),
+        StreamInfoRef::File => stream_file::stream_info_file(),
+        StreamInfoRef::AesCtr => stream_aes_ctr::stream_info_aes_ctr(),
+        StreamInfoRef::Fd => stream_file::stream_info_fd(),
+        StreamInfoRef::Ffmpeg => stream_lavf::stream_info_ffmpeg(),
+        StreamInfoRef::FfmpegUnsafe => stream_lavf::stream_info_ffmpeg_unsafe(),
+        StreamInfoRef::Env => stream_env::stream_info_env(),
     }
 }
 
@@ -208,6 +321,16 @@ pub fn stream_info_ref_copy(sinfo: &StreamInfoRef) -> StreamInfoRef {
         StreamInfoRef::Slicing => StreamInfoRef::Slicing,
         StreamInfoRef::Cb => StreamInfoRef::Cb,
         StreamInfoRef::Concat => StreamInfoRef::Concat,
+        StreamInfoRef::Mpv => StreamInfoRef::Mpv,
+        StreamInfoRef::Avdevice => StreamInfoRef::Avdevice,
+        StreamInfoRef::Mf => StreamInfoRef::Mf,
+        StreamInfoRef::Edl => StreamInfoRef::Edl,
+        StreamInfoRef::File => StreamInfoRef::File,
+        StreamInfoRef::AesCtr => StreamInfoRef::AesCtr,
+        StreamInfoRef::Fd => StreamInfoRef::Fd,
+        StreamInfoRef::Ffmpeg => StreamInfoRef::Ffmpeg,
+        StreamInfoRef::FfmpegUnsafe => StreamInfoRef::FfmpegUnsafe,
+        StreamInfoRef::Env => StreamInfoRef::Env,
     }
 }
 
@@ -221,6 +344,11 @@ pub fn call_open(open: &OpenFn, s: &mut Stream) -> i32 {
         OpenFn::Null => unreachable!("call through a NULL open"),
         OpenFn::NullOpenS => stream_null::open_s(s),
         OpenFn::CbOpenCb => stream_cb::open_cb(s),
+        OpenFn::MpvOpenMpv => stream_mpv::open_mpv(s),
+        OpenFn::AvdeviceOpenF => stream_avdevice::open_f(s),
+        OpenFn::MfStreamOpen => stream_mf::mf_stream_open(s),
+        OpenFn::EdlSOpen => stream_edl::s_open(s),
+        OpenFn::LavfOpenF => stream_lavf::open_f(s),
     }
 }
 
@@ -235,6 +363,9 @@ pub fn call_open2(open2: &Open2Fn, s: &mut Stream, args: &mut StreamOpenArgs) ->
         Open2Fn::MemoryOpen2 => stream_memory::open2(s, args),
         Open2Fn::ConcatOpen2 => stream_concat::open2(s, args),
         Open2Fn::SliceOpen2 => stream_slice::open2(s, args),
+        Open2Fn::FileOpenF => stream_file::open_f(s, args),
+        Open2Fn::AesCtrOpen2 => stream_aes_ctr::open2(s, args),
+        Open2Fn::EnvOpen2 => stream_env::open2(s, args),
     }
 }
 
@@ -247,6 +378,8 @@ pub fn call_open2(open2: &Open2Fn, s: &mut Stream, args: &mut StreamOpenArgs) ->
 pub fn call_get_protocols(get_protocols: &GetProtocolsFn) -> Option<Vec<Vec<u8>>> {
     match get_protocols {
         GetProtocolsFn::Null => unreachable!("call through a NULL get_protocols"),
+        GetProtocolsFn::LavfGetSafeProtocols => Some(stream_lavf::get_safe_protocols()),
+        GetProtocolsFn::LavfGetUnsafeProtocols => Some(stream_lavf::get_unsafe_protocols()),
     }
 }
 
@@ -262,6 +395,9 @@ pub fn call_fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 
         FillBufferFn::CbFillBuffer => stream_cb::fill_buffer(s, buffer, max_len),
         FillBufferFn::ConcatFillBuffer => stream_concat::fill_buffer(s, buffer, max_len),
         FillBufferFn::SliceFillBuffer => stream_slice::fill_buffer(s, buffer, max_len),
+        FillBufferFn::FileFillBuffer => stream_file::fill_buffer(s, buffer, max_len),
+        FillBufferFn::AesCtrFillBuffer => stream_aes_ctr::fill_buffer(s, buffer, max_len),
+        FillBufferFn::LavfFillBuffer => stream_lavf::fill_buffer(s, buffer, max_len),
     }
 }
 
@@ -270,9 +406,11 @@ pub fn call_fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 
 /// # Panics
 ///
 /// If `write_buffer` is NULL.
-pub fn call_write_buffer(s: &mut Stream, _buffer: &[u8], _len: i32) -> i32 {
+pub fn call_write_buffer(s: &mut Stream, buffer: &[u8], len: i32) -> i32 {
     match s.write_buffer {
         WriteBufferFn::Null => unreachable!("call through a NULL write_buffer"),
+        WriteBufferFn::FileWriteBuffer => stream_file::write_buffer(s, buffer, len),
+        WriteBufferFn::LavfWriteBuffer => stream_lavf::write_buffer(s, buffer, len),
     }
 }
 
@@ -288,6 +426,9 @@ pub fn call_seek(s: &mut Stream, pos: i64) -> i32 {
         SeekFn::CbSeek => stream_cb::seek(s, pos),
         SeekFn::ConcatSeek => stream_concat::seek(s, pos),
         SeekFn::SliceSeek => stream_slice::seek(s, pos),
+        SeekFn::FileSeek => stream_file::seek(s, pos),
+        SeekFn::AesCtrSeek => stream_aes_ctr::seek(s, pos),
+        SeekFn::LavfSeek => stream_lavf::seek(s, pos),
     }
 }
 
@@ -303,6 +444,9 @@ pub fn call_get_size(s: &mut Stream) -> i64 {
         GetSizeFn::CbGetSize => stream_cb::get_size(s),
         GetSizeFn::ConcatGetSize => stream_concat::get_size(s),
         GetSizeFn::SliceGetSize => stream_slice::get_size(s),
+        GetSizeFn::FileGetSize => stream_file::get_size(s),
+        GetSizeFn::AesCtrGetSize => stream_aes_ctr::get_size(s),
+        GetSizeFn::LavfGetSize => stream_lavf::get_size(s),
     }
 }
 
@@ -311,9 +455,10 @@ pub fn call_get_size(s: &mut Stream) -> i64 {
 /// # Panics
 ///
 /// If `control` is NULL.
-pub fn call_control(s: &mut Stream, _cmd: i32, _arg: &mut ControlArg) -> i32 {
+pub fn call_control(s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
     match s.control {
         ControlFn::Null => unreachable!("call through a NULL control"),
+        ControlFn::LavfControl => stream_lavf::control(s, cmd, arg),
     }
 }
 
@@ -328,6 +473,9 @@ pub fn call_close(s: &mut Stream) {
         CloseFn::CbClose => stream_cb::s_close(s),
         CloseFn::ConcatClose => stream_concat::s_close(s),
         CloseFn::SliceClose => stream_slice::s_close(s),
+        CloseFn::FileClose => stream_file::s_close(s),
+        CloseFn::AesCtrClose => stream_aes_ctr::s_close(s),
+        CloseFn::LavfCloseF => stream_lavf::close_f(s),
     }
 }
 
@@ -352,6 +500,7 @@ pub fn info_protocols(sinfo: &StreamInfo) -> Option<Vec<Vec<u8>>> {
 pub fn has_get_protocols(sinfo: &StreamInfo) -> bool {
     match sinfo.get_protocols {
         GetProtocolsFn::Null => false,
+        _ => true,
     }
 }
 
@@ -369,6 +518,7 @@ pub fn has_seek(s: &Stream) -> bool {
 pub fn has_write_buffer(s: &Stream) -> bool {
     match s.write_buffer {
         WriteBufferFn::Null => false,
+        _ => true,
     }
 }
 
@@ -377,6 +527,7 @@ pub fn has_write_buffer(s: &Stream) -> bool {
 pub fn has_control(s: &Stream) -> bool {
     match s.control {
         ControlFn::Null => false,
+        _ => true,
     }
 }
 

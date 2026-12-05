@@ -137,6 +137,10 @@ fn load_cookies_from_data() {
         let want = in_file_order(c::load_cookies_from(&env, &hex_url(&data)));
         let got = cookies::load_cookies_from_data(&data);
         assert_eq!(want, got, "{data:?}");
+        if rng.chance(8) {
+            let read = cookies::load_cookies_from(&env.r.global, &env.r.log, &hex_url(&data));
+            assert_eq!(want, read, "{data:?}, read from hex://");
+        }
         cookies_seen += got.len();
     });
     assert!(cookies_seen > N / 2, "only {cookies_seen} cookies parsed");
@@ -166,11 +170,15 @@ fn both_agree(env: &Env, file: &[u8]) {
     let want = c::load_cookies_from(env, file);
     assert_eq!(
         in_file_order(want),
-        cookies::load_cookies_from(file),
+        cookies::load_cookies_from(&env.r.global, &env.r.log, file),
         "{file:?}"
     );
     let want = c::cookies_lavf(env, Some(file));
-    assert_eq!(want, cookies::cookies_lavf(file), "{file:?}");
+    assert_eq!(
+        want,
+        cookies::cookies_lavf(&env.r.global, &env.r.log, file),
+        "{file:?}"
+    );
 }
 
 /// `load_cookies_from` and `cookies_lavf` on files: 2,000 generated ones,
@@ -193,7 +201,7 @@ fn cookies_lavf() {
         text.resize(size, b'\n');
         std::fs::write(&path, &text).expect("write the cookie file");
         both_agree(&env, &file);
-        let cookies = cookies::load_cookies_from(&file).len();
+        let cookies = cookies::load_cookies_from(&env.r.global, &env.r.log, &file).len();
         assert_eq!(
             cookies,
             if size == 1_000_000 {
@@ -215,12 +223,18 @@ fn cookies_lavf() {
     );
 
     assert_eq!(c::cookies_lavf(&env, None), b"");
-    assert_eq!(c::cookies_lavf(&env, Some(b"")), cookies::cookies_lavf(b""));
+    assert_eq!(
+        c::cookies_lavf(&env, Some(b"")),
+        cookies::cookies_lavf(&env.r.global, &env.r.log, b"")
+    );
     // A file name is a C string: it ends at a NUL byte.
     let mut longer = file.clone();
     longer.extend_from_slice(b"\0x");
-    assert_eq!(cookies::cookies_lavf(&file), cookies::cookies_lavf(&longer));
-    assert_ne!(cookies::cookies_lavf(&file), b"");
+    assert_eq!(
+        cookies::cookies_lavf(&env.r.global, &env.r.log, &file),
+        cookies::cookies_lavf(&env.r.global, &env.r.log, &longer)
+    );
+    assert_ne!(cookies::cookies_lavf(&env.r.global, &env.r.log, &file), b"");
 
     std::fs::remove_dir_all(&dir).expect("remove the scratch directory");
 }

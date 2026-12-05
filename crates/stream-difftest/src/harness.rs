@@ -282,6 +282,7 @@ impl Env {
             });
             assert!(streamcb_register(&r, b"dtcb", open_fn));
         }
+        crate::lavf::install();
         msg::capture(true);
         let env = Self {
             c,
@@ -413,6 +414,16 @@ pub const fn sinfo_ref(sinfo: i32) -> Option<StreamInfoRef> {
         2 => Some(StreamInfoRef::Slicing),
         3 => Some(StreamInfoRef::Cb),
         4 => Some(StreamInfoRef::Concat),
+        5 => Some(StreamInfoRef::Mpv),
+        6 => Some(StreamInfoRef::Avdevice),
+        7 => Some(StreamInfoRef::Mf),
+        8 => Some(StreamInfoRef::Edl),
+        9 => Some(StreamInfoRef::File),
+        10 => Some(StreamInfoRef::AesCtr),
+        11 => Some(StreamInfoRef::Fd),
+        12 => Some(StreamInfoRef::Ffmpeg),
+        13 => Some(StreamInfoRef::FfmpegUnsafe),
+        14 => Some(StreamInfoRef::Env),
         _ => None,
     }
 }

@@ -70,3 +70,50 @@ pub fn mp_cancel_new_child(parent: &Cancel, info: &StreamCbInfo) -> Cancel {
     }
     Cancel { ptr: Some(c) }
 }
+
+/// `mp_cancel_new`. The talloc parent is dropped.
+#[must_use]
+pub fn mp_cancel_new() -> Cancel {
+    Cancel {
+        ptr: Some(thread_tools::mp_cancel_new()),
+    }
+}
+
+/// `mp_cancel_set_parent(slave, parent)`.
+///
+/// # Panics
+///
+/// If `slave` is NULL, where the C dereferences it.
+pub fn mp_cancel_set_parent(slave: &Cancel, parent: &Cancel) {
+    match slave.ptr.as_ref() {
+        Some(slave) => thread_tools::mp_cancel_set_parent(slave, parent.ptr.as_ref()),
+        None => unreachable!("mp_cancel_set_parent on NULL"),
+    }
+}
+
+/// `mp_cancel_get_fd`.
+///
+/// # Panics
+///
+/// If `c` is NULL, where the C dereferences it.
+#[must_use]
+pub fn mp_cancel_get_fd(c: &Cancel) -> i32 {
+    match c.ptr.as_deref() {
+        Some(c) => thread_tools::mp_cancel_get_fd(c),
+        None => unreachable!("mp_cancel_get_fd on NULL"),
+    }
+}
+
+/// `mp_cancel_wait(c, timeout)`, with the timeout in milliseconds where
+/// the C has a `double` of seconds: Aeneas takes no floating point.
+///
+/// # Panics
+///
+/// If `c` is NULL, where the C dereferences it.
+#[must_use]
+pub fn mp_cancel_wait(c: &Cancel, timeout_ms: i32) -> bool {
+    match c.ptr.as_deref() {
+        Some(c) => thread_tools::mp_cancel_wait(c, f64::from(timeout_ms) / 1000.0),
+        None => unreachable!("mp_cancel_wait on NULL"),
+    }
+}

@@ -14,5 +14,6 @@ fn main() {
         "network_shim",
         "static_network",
         "static_cookies",
+        "lavf_shim",
     ]);
 }

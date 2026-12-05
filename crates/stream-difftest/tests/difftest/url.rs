@@ -196,52 +196,42 @@ fn combine_origin_c() {
     });
 }
 
-/// The protocols of the backends that are ported, which is all the port's
-/// list can hold: `stream_list` in the port has only their entries.
-const PORTED: [&[u8]; 4] = [b"memory", b"hex", b"null", b"slice"];
-
 #[test]
 fn stream_get_proto_list_c() {
+    rmpv_stream_difftest::lavf::install();
+    let mut protocols = 0;
     for safe_only in [false, true] {
         let c_all = take_cstr(c!(dt_stream_get_proto_list(safe_only)));
-        let c_ported: Vec<Vec<u8>> = c_all
+        let c_list: Vec<Vec<u8>> = c_all
             .split(|&b| b == b'\n')
-            .filter(|name| PORTED.contains(name))
+            .filter(|name| !name.is_empty())
             .map(<[u8]>::to_vec)
             .collect();
         assert_eq!(
-            c_ported,
+            c_list,
             stream_get_proto_list(safe_only),
-            "stream_get_proto_list({safe_only}), the ported backends' part"
+            "stream_get_proto_list({safe_only})"
         );
+        protocols += c_list.len();
     }
-    println!("difftest stream_get_proto_list: 2 inputs agree");
+    println!("difftest stream_get_proto_list: 2 inputs agree ({protocols} protocols)");
 }
 
 #[test]
 fn stream_has_proto_c() {
-    let c_all = take_cstr(c!(dt_stream_get_proto_list(false)));
-    let unported: Vec<&[u8]> = c_all
-        .split(|&b| b == b'\n')
-        .filter(|name| !name.is_empty() && !PORTED.contains(name))
-        .collect();
+    rmpv_stream_difftest::lavf::install();
+    let known = stream_get_proto_list(false);
     run("stream_has_proto", 0x5107, N, |rng| {
         let proto: Vec<u8> = match rng.below(3) {
-            0 => rng.pick(&PORTED).to_vec(),
+            0 => known[rng.below(known.len())].clone(),
             1 => {
-                let mut p = rng.pick(&PORTED).to_vec();
+                let mut p = known[rng.below(known.len())].clone();
                 p.extend_from_slice(&text(rng, 1));
                 p.retain(|&b| b != 0);
                 p
             }
             _ => url_text(rng, 8),
         };
-        // A protocol of a backend that is not ported yet is in the C's list
-        // only, and so is the empty protocol, which is stream_file's. They
-        // are left out until those backends are ported.
-        if proto.is_empty() || unported.contains(&&proto[..]) {
-            return;
-        }
         let c_proto = cstring(&proto);
         assert_eq!(
             c!(stream_has_proto(c_proto.as_ptr().cast())),

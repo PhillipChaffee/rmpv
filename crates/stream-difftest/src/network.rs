@@ -6,6 +6,11 @@ use std::ptr::null_mut;
 use rmpv_misc_difftest::ffi::{Bstr, ta_free};
 use rmpv_misc_difftest::input::cstring;
 use rmpv_misc_difftest::{copy_cstr, copy_out};
+use rmpv_stream::backend::StreamInfoRef;
+use rmpv_stream::cancel::cancel_null;
+use rmpv_stream::global::{mpv_global_with, options_default};
+use rmpv_stream::msg::mp_null_log;
+use rmpv_stream::stream::{Stream, stream_zeroed};
 
 /// `struct dt_network_opts` of `shim/network_shim.c`.
 #[repr(C)]
@@ -78,8 +83,15 @@ unsafe extern "C" {
 
 /// An `mpv_global` with mpv's default options and a `struct stream` that
 /// points to it.
+///
+/// `r` is the port's side: a stream whose global has the same
+/// `--metadata-codepage` and a log that discards.
 #[derive(Debug)]
-pub struct Env(*mut c_void);
+pub struct Env {
+    c: *mut c_void,
+    /// The port's stream.
+    pub r: Stream,
+}
 
 impl Env {
     /// A global whose `--metadata-codepage` is `meta_cp`.
@@ -92,29 +104,40 @@ impl Env {
         let cp = cstring(meta_cp);
         let env = lc!(dt_net_env_new(cp.as_ptr().cast()));
         assert!(!env.is_null(), "--metadata-codepage={meta_cp:?} refused");
-        Self(env)
+        let mut options = options_default();
+        options.meta_cp = meta_cp.to_vec();
+        let g = mpv_global_with(options, true);
+        let r = stream_zeroed(
+            StreamInfoRef::Null,
+            Vec::new(),
+            Vec::new(),
+            mp_null_log(),
+            g,
+            cancel_null(),
+        );
+        Self { c: env, r }
     }
 
     fn stream(&self) -> *mut c_void {
-        lc!(dt_net_env_stream(self.0))
+        lc!(dt_net_env_stream(self.c))
     }
 
     /// The `struct mpv_global *`.
     #[must_use]
     pub fn global(&self) -> *mut c_void {
-        lc!(dt_net_env_global(self.0))
+        lc!(dt_net_env_global(self.c))
     }
 
     /// The `struct mp_log *`, which discards what is logged.
     #[must_use]
     pub fn log(&self) -> *mut c_void {
-        lc!(dt_net_env_log(self.0))
+        lc!(dt_net_env_log(self.c))
     }
 }
 
 impl Drop for Env {
     fn drop(&mut self) {
-        lc!(ta_free(self.0));
+        lc!(ta_free(self.c));
     }
 }
 

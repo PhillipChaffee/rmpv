@@ -211,7 +211,13 @@ void dt_env_free(struct dt_env *env)
     free(env);
 }
 
-// sinfo: -1 NULL, 0 memory, 1 null, 2 slice, 3 cb, 4 concat.
+extern const stream_info_t stream_info_mpv, stream_info_avdevice, stream_info_mf,
+    stream_info_edl, stream_info_file, stream_info_aes_ctr, stream_info_fd, stream_info_ffmpeg,
+    stream_info_ffmpeg_unsafe, stream_info_env;
+
+// sinfo: -1 NULL, 0 memory, 1 null, 2 slice, 3 cb, 4 concat, 5 mpv,
+// 6 avdevice, 7 mf, 8 edl, 9 file, 10 aes-ctr, 11 fd, 12 ffmpeg,
+// 13 ffmpeg (unsafe), 14 env.
 const stream_info_t *dt_sinfo(int sinfo)
 {
     switch (sinfo) {
@@ -220,6 +226,16 @@ const stream_info_t *dt_sinfo(int sinfo)
     case 2: return &stream_info_slice;
     case 3: return &stream_info_cb;
     case 4: return dt_concat_info();
+    case 5: return &stream_info_mpv;
+    case 6: return &stream_info_avdevice;
+    case 7: return &stream_info_mf;
+    case 8: return &stream_info_edl;
+    case 9: return &stream_info_file;
+    case 10: return &stream_info_aes_ctr;
+    case 11: return &stream_info_fd;
+    case 12: return &stream_info_ffmpeg;
+    case 13: return &stream_info_ffmpeg_unsafe;
+    case 14: return &stream_info_env;
     }
     return NULL;
 }

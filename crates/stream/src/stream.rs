@@ -19,7 +19,7 @@ use crate::backend::{
     CloseFn, ControlArg, FillBufferFn, GetSizeFn, Open2Fn, SpecialArg, StreamInfo, StreamInfoRef,
     call_close, call_control, call_fill_buffer, call_get_size, call_open, call_open2, call_seek,
     call_write_buffer, has_control, has_seek, has_write_buffer, info_protocols, stream_info,
-    stream_info_ref_copy,
+    stream_info_ref_copy, stream_list,
 };
 use crate::cancel::{Cancel, cancel_null, cancel_share, mp_cancel_test};
 use crate::global::{MpvGlobal, get_access_references, get_stream_opts, global_log, global_share};
@@ -27,23 +27,6 @@ use crate::msg::{
     MSGL_DEBUG, MSGL_ERR, MSGL_INFO, MSGL_TRACE, MSGL_V, MSGL_WARN, MpLog, mp_log_new, mp_msg,
     mp_msg_set_max_level, mp_null_log,
 };
-
-/// `stream_list`, with the entries whose backend is ported, in the C's
-/// order.
-///
-/// `stream_info_mpv`, `stream_info_avdevice`, `stream_info_mf`,
-/// `stream_info_edl`, `stream_info_file`, `stream_info_aes_ctr`,
-/// `stream_info_fd`, `stream_info_ffmpeg`, `stream_info_ffmpeg_unsafe` and
-/// `stream_info_env` are missing until their files are.
-#[must_use]
-pub fn stream_list() -> Vec<StreamInfoRef> {
-    let mut list = Vec::new();
-    list.push(StreamInfoRef::Memory);
-    list.push(StreamInfoRef::Null);
-    list.push(StreamInfoRef::Slicing);
-    list.push(StreamInfoRef::Cb);
-    list
-}
 
 /// `hex2dec`: -1 if `c` is not a hexadecimal digit.
 #[must_use]

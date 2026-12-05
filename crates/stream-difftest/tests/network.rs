@@ -153,15 +153,14 @@ impl MpIcyWriteFn<Vec<Vec<u8>>> for Collect {
 fn mp_network_conf() {
     let want = c::network_defaults();
     let got = network::mp_network_conf_defaults();
-    let string = |s: &Option<Vec<u8>>| s.clone().unwrap_or_default();
     assert_eq!(want.cookies_enabled, got.cookies_enabled);
-    assert_eq!(string(&want.strings[0]), got.cookies_file);
-    assert_eq!(string(&want.strings[1]), got.useragent);
-    assert_eq!(string(&want.strings[2]), got.referrer);
-    assert_eq!(string(&want.strings[3]), got.tls_ca_file);
-    assert_eq!(string(&want.strings[4]), got.tls_cert_file);
-    assert_eq!(string(&want.strings[5]), got.tls_key_file);
-    assert_eq!(string(&want.strings[6]), got.http_proxy);
+    assert_eq!(want.strings[0], got.cookies_file);
+    assert_eq!(want.strings[1], got.useragent);
+    assert_eq!(want.strings[2], got.referrer);
+    assert_eq!(want.strings[3], got.tls_ca_file);
+    assert_eq!(want.strings[4], got.tls_cert_file);
+    assert_eq!(want.strings[5], got.tls_key_file);
+    assert_eq!(want.strings[6], got.http_proxy);
     assert!(want.http_header_fields_null && got.http_header_fields.is_empty());
     assert_eq!(want.tls_verify, got.tls_verify);
     assert_eq!(want.timeout, got.timeout);
@@ -220,7 +219,7 @@ fn icy_step(
             let (cp, env) = &envs[rng.below(envs.len())];
             log.push(format!("get_metadata {cp:?}"));
             let w = want.get_metadata(env);
-            let g = network::mp_icy_get_metadata(got, cp).map(tags_of);
+            let g = network::mp_icy_get_metadata(got, &env.r).map(tags_of);
             assert_eq!(w, g, "{log:#?}");
         }
         _ => {
@@ -311,7 +310,7 @@ fn mp_parse_icy_metadata() {
             icy_packet(rng)
         };
         let want = c::parse_icy_metadata(env, &headers, &packet);
-        let got = network::mp_parse_icy_metadata(cp, &headers, &packet).map(tags_of);
+        let got = network::mp_parse_icy_metadata(&env.r, &headers, &packet).map(tags_of);
         assert_eq!(want, got, "{cp:?} {headers:?} {packet:?}");
     });
 }
@@ -377,7 +376,11 @@ fn header_to_utf8() {
             rng.pick(&CODEPAGES).to_vec()
         };
         let want = c::header_to_utf8(&env, &text, &cp);
-        assert_eq!(want, network::header_to_utf8(&text, &cp), "{text:?} {cp:?}");
+        assert_eq!(
+            want,
+            network::header_to_utf8(&env.r, &text, &cp),
+            "{text:?} {cp:?}"
+        );
     });
 }
 
@@ -476,7 +479,7 @@ fn mp_parse_content_disposition() {
         let (cp, env) = &envs[rng.below(envs.len())];
         let value = disposition(rng);
         let want = c::parse_content_disposition(env, &value);
-        let got = network::mp_parse_content_disposition(cp, &value);
+        let got = network::mp_parse_content_disposition(&env.r, &value);
         assert_eq!(want, got, "{cp:?} {value:?}");
         named += usize::from(want.is_some());
     });

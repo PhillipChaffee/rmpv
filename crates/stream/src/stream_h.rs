@@ -53,6 +53,24 @@ pub const STREAM_OK: i32 = 1;
 /// `STREAM_EOF`.
 pub const STREAM_EOF: i32 = -256;
 
+/// `STREAM_CTRL_AVSEEK`.
+pub const STREAM_CTRL_AVSEEK: i32 = 0;
+/// `STREAM_CTRL_HAS_AVSEEK`.
+pub const STREAM_CTRL_HAS_AVSEEK: i32 = 1;
+/// `STREAM_CTRL_GET_METADATA`.
+pub const STREAM_CTRL_GET_METADATA: i32 = 2;
+
+/// `struct stream_avseek`.
+#[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
+pub struct StreamAvseek {
+    /// `stream_index`.
+    pub stream_index: i32,
+    /// `timestamp`.
+    pub timestamp: i64,
+    /// `flags`.
+    pub flags: i32,
+}
+
 /// `STREAM_MIN_BUFFER_SIZE`.
 pub const STREAM_MIN_BUFFER_SIZE: i32 = STREAM_BUFFER_SIZE * 2;
 /// `STREAM_MAX_BUFFER_SIZE`.
