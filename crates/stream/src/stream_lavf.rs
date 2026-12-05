@@ -8,7 +8,6 @@
 
 use rmpv_misc::bstr::{bstr_eatstart0, bstr_equals0, bstr0};
 use rmpv_misc::clib::{cstr_at, strcmp, strlen, strncmp};
-use rmpv_misc::cprintf::{CArg, vsnprintf};
 use rmpv_misc::path_utils::mp_split_proto;
 
 use crate::av_common::{
@@ -27,6 +26,7 @@ use crate::global::MpvGlobal;
 use crate::host::Host;
 use crate::msg::{MSGL_ERR, MSGL_V, MpLog};
 use crate::network::{MpNetworkOpts, mp_parse_icy_metadata};
+use crate::printf::{conv_lld, conv_s, done, put, text_new};
 use crate::stream::{
     STREAM_CTRL_AVSEEK, STREAM_CTRL_GET_METADATA, STREAM_CTRL_HAS_AVSEEK, STREAM_ERROR, STREAM_OK,
     STREAM_ORIGIN_NET, STREAM_ORIGIN_UNSAFE, STREAM_UNSUPPORTED, STREAM_WRITE, Stream,
@@ -252,11 +252,15 @@ fn setup_file<H: Host>(
     }
 }
 
-/// `talloc_asprintf_append(s, format, arg)` with one string argument.
-fn append_format(s: &mut Vec<u8>, format: &[u8], arg: &[u8]) {
-    match vsnprintf(format, &[CArg::Str(Some(arg))]) {
-        Ok(text) => s.extend_from_slice(&text),
-        Err(_) => {}
+/// `talloc_asprintf_append(s, "<pre>%s<post>", arg)`.
+fn append_format(s: &mut Vec<u8>, pre: &[u8], arg: &[u8], post: &[u8]) {
+    let mut t = text_new();
+    put(&mut t, pre);
+    put(&mut t, conv_s(arg, -1));
+    put(&mut t, post);
+    match done(t) {
+        Some(text) => s.extend_from_slice(&text),
+        None => {}
     }
 }
 
@@ -264,12 +268,12 @@ fn append_format(s: &mut Vec<u8>, format: &[u8], arg: &[u8]) {
 fn setup_headers(dict: &mut AvDictionary, opts: &MpNetworkOpts) {
     let mut cust_headers = Vec::new();
     match &opts.referrer {
-        Some(referrer) => append_format(&mut cust_headers, b"Referer: %s\r\n", referrer),
+        Some(referrer) => append_format(&mut cust_headers, b"Referer: ", referrer, b"\r\n"),
         None => {}
     }
     let mut n = 0;
     while n < opts.http_header_fields.len() {
-        append_format(&mut cust_headers, b"%s\r\n", &opts.http_header_fields[n]);
+        append_format(&mut cust_headers, b"", &opts.http_header_fields[n], b"\r\n");
         n += 1;
     }
     if strlen(&cust_headers) != 0 {
@@ -298,10 +302,9 @@ fn setup_timeout<H: Host>(
                 &[],
             );
         } else {
-            match vsnprintf(b"%lld", &[CArg::Long(h.double_micros(opts.timeout))]) {
-                Ok(buf) => av_dict_set(dict, b"timeout", &buf),
-                Err(_) => {}
-            }
+            // `snprintf(buf, sizeof(buf), "%lld", ..)`, which cannot fail.
+            let buf = conv_lld(h.double_micros(opts.timeout));
+            av_dict_set(dict, b"timeout", &buf);
         }
     }
 }

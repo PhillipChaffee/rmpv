@@ -9,8 +9,8 @@
 
 use rmpv_misc::bstr::{
     bstr_case_startswith, bstr_cut, bstr_eatstart0, bstr_find, bstr_getline, bstr_lstrip,
-    bstr_splice, bstr_split_tok, bstr_strip, bstr_strip_linebreaks, bstr_validate_utf8,
-    bstr_xappend_asprintf, bstr0, bstrcasecmp0, bstrchr, bstrrchr, bstrto0, bstrtoll,
+    bstr_splice, bstr_split_tok, bstr_strip, bstr_strip_linebreaks, bstr_validate_utf8, bstr0,
+    bstrcasecmp0, bstrchr, bstrrchr, bstrto0, bstrtoll,
 };
 use rmpv_misc::charset_conv::{
     MP_ICONV_ALLOW_CUTOFF, mp_charset_guess, mp_charset_is_utf8, mp_iconv_to_utf8, ms_bom_guess,
@@ -20,6 +20,7 @@ use rmpv_misc::cprintf::CArg;
 
 use crate::host::Host;
 use crate::msg::{MSGL_V, MpLog};
+use crate::printf::{conv_s, done, put, text_new};
 use crate::stream::{Stream, mp_url_unescape};
 use crate::tags::{MpTags, mp_tags_new, mp_tags_set_bstr};
 
@@ -158,17 +159,17 @@ pub fn mp_icy_add_header(i: &mut MpIcy, line: &[u8]) {
         }
         return;
     }
-    // The C ignores the result too.
-    let _ = bstr_xappend_asprintf(
-        &mut i.headers,
-        b"%.*s: %.*s\n",
-        &[
-            CArg::Int(name.len() as i32),
-            CArg::Str(Some(name)),
-            CArg::Int(val.len() as i32),
-            CArg::Str(Some(val)),
-        ],
-    );
+    // `bstr_xappend_asprintf(i, &i->headers, "%.*s: %.*s\n", BSTR_P(name),
+    // BSTR_P(val))`.
+    let mut t = text_new();
+    put(&mut t, conv_s(name, name.len() as i32));
+    put(&mut t, b": ");
+    put(&mut t, conv_s(val, val.len() as i32));
+    put(&mut t, b"\n");
+    match done(t) {
+        Some(text) => i.headers.extend_from_slice(&text),
+        None => {}
+    }
     i.dirty = true;
 }
 
@@ -240,8 +241,14 @@ fn icy_meta(i: &mut MpIcy, buf: &[u8], len: usize, pos: usize) -> usize {
     if i.meta_pending == 0 {
         i.meta_buf[i.meta_pos] = 0;
         i.packet = Vec::new();
-        // The C ignores the result too.
-        let _ = bstr_xappend_asprintf(&mut i.packet, b"%s\n", &[CArg::Str(Some(&i.meta_buf))]);
+        // `bstr_xappend_asprintf(i, &i->packet, "%s\n", i->meta_buf)`.
+        let mut t = text_new();
+        put(&mut t, conv_s(&i.meta_buf, -1));
+        put(&mut t, b"\n");
+        match done(t) {
+            Some(text) => i.packet.extend_from_slice(&text),
+            None => {}
+        }
         i.dirty = true;
         i.state = IcyState::Data;
         i.data_read = 0;

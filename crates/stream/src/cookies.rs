@@ -6,11 +6,12 @@
 //! is the last element. The talloc parents are dropped.
 
 use rmpv_misc::clib::{cstr_at, strndup};
-use rmpv_misc::cprintf::{CArg, vsnprintf};
+use rmpv_misc::cprintf::CArg;
 
 use crate::global::MpvGlobal;
 use crate::host::Host;
 use crate::msg::{MSGL_V, MpLog};
+use crate::printf::{conv_s, done, put, text_new};
 use crate::stream::{STREAM_LOCAL_FS_ONLY, STREAM_READ_FILE_FLAGS_DEFAULT, stream_read_file2};
 
 /// `cookie_list_t` without its `next` pointer.
@@ -158,19 +159,22 @@ pub fn cookies_lavf_list(list: &[CookieListType]) -> Vec<u8> {
         } else {
             &NOT_SECURE
         };
-        let line = vsnprintf(
-            b"%s=%s; path=%s; domain=%s; %s\n",
-            &[
-                CArg::Str(Some(&cookie.name)),
-                CArg::Str(Some(&cookie.value)),
-                CArg::Str(Some(&cookie.path)),
-                CArg::Str(Some(&cookie.domain)),
-                CArg::Str(Some(secure)),
-            ],
-        );
-        // `talloc_asprintf_append_buffer`. The format cannot fail.
-        if let Ok(text) = line {
-            res.extend_from_slice(&text);
+        // `talloc_asprintf_append_buffer(res, "%s=%s; path=%s; domain=%s;
+        // %s\n", ..)`.
+        let mut t = text_new();
+        put(&mut t, conv_s(&cookie.name, -1));
+        put(&mut t, b"=");
+        put(&mut t, conv_s(&cookie.value, -1));
+        put(&mut t, b"; path=");
+        put(&mut t, conv_s(&cookie.path, -1));
+        put(&mut t, b"; domain=");
+        put(&mut t, conv_s(&cookie.domain, -1));
+        put(&mut t, b"; ");
+        put(&mut t, conv_s(secure, -1));
+        put(&mut t, b"\n");
+        match done(t) {
+            Some(text) => res.extend_from_slice(&text),
+            None => {}
         }
     }
     res

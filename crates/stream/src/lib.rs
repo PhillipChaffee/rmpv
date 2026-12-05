@@ -27,6 +27,7 @@ pub mod real;
 pub mod backend;
 pub mod cookies;
 pub mod network;
+pub mod printf;
 pub mod stream;
 pub mod stream_aes_ctr;
 pub mod stream_avdevice;
