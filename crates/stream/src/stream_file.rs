@@ -359,54 +359,75 @@ fn open_path(st: &Stream, filename: &[u8], m: i32, write: bool) -> (i32, i32) {
 /// what the C returns.
 fn open_descriptor(st: &mut Stream, p: &mut Priv, strict_fs: bool) -> i32 {
     let write = st.mode == STREAM_WRITE;
+    let url = if strict_fs {
+        Vec::new()
+    } else {
+        url_to_path(st)
+    };
+
+    let is_fdclose = strncmp(&url, b"fdclose://", 10) == 0;
+    if strncmp(&url, b"fd://", 5) == 0 || is_fdclose {
+        open_fd_into(st, p, is_fdclose)
+    } else if !strict_fs && strcmp(&st.path, b"-") == 0 {
+        open_stdio(st, p, write);
+        STREAM_OK
+    } else {
+        open_path_into(st, p, write)
+    }
+}
+
+/// Sets `st.path` from a `file://` URL and returns a copy of the URL.
+fn url_to_path(st: &mut Stream) -> Vec<u8> {
+    match mp_file_url_to_filename(bstr0(&st.url)) {
+        Some(filename) => st.path = filename,
+        None => {}
+    }
+    st.url.clone()
+}
+
+/// The `fd://` and `fdclose://` branch of `open_f`.
+fn open_fd_into(st: &mut Stream, p: &mut Priv, is_fdclose: bool) -> i32 {
+    st.is_local_fs = false;
+    let (r, fd) = open_fd_url(st);
+    p.fd = fd;
+    if r != STREAM_OK {
+        return r;
+    }
+    if is_fdclose {
+        p.close = true;
+    }
+    STREAM_OK
+}
+
+/// The `-` branch of `open_f`: standard output or standard input.
+fn open_stdio(st: &mut Stream, p: &mut Priv, write: bool) {
+    st.is_local_fs = false;
+    if write {
+        mp_msg(&st.log, MSGL_INFO, b"Writing to stdout...\n", &[]);
+        p.fd = 1;
+    } else {
+        mp_msg(&st.log, MSGL_INFO, b"Reading from stdin...\n", &[]);
+        p.fd = 0;
+    }
+}
+
+/// The path branch of `open_f`: opens `st.path`.
+fn open_path_into(st: &Stream, p: &mut Priv, write: bool) -> i32 {
     let m = O_CLOEXEC
         | if write {
             O_RDWR | O_CREAT | O_TRUNC
         } else {
             O_RDONLY
         };
-
-    let url = if strict_fs {
-        Vec::new()
-    } else {
-        match mp_file_url_to_filename(bstr0(&st.url)) {
-            Some(filename) => st.path = filename,
-            None => {}
-        }
-        st.url.clone()
-    };
-
-    let is_fdclose = strncmp(&url, b"fdclose://", 10) == 0;
-    if strncmp(&url, b"fd://", 5) == 0 || is_fdclose {
-        st.is_local_fs = false;
-        let (r, fd) = open_fd_url(st);
-        p.fd = fd;
-        if r != STREAM_OK {
-            return r;
-        }
-        if is_fdclose {
-            p.close = true;
-        }
-    } else if !strict_fs && strcmp(&st.path, b"-") == 0 {
-        st.is_local_fs = false;
-        if write {
-            mp_msg(&st.log, MSGL_INFO, b"Writing to stdout...\n", &[]);
-            p.fd = 1;
-        } else {
-            mp_msg(&st.log, MSGL_INFO, b"Reading from stdin...\n", &[]);
-            p.fd = 0;
-        }
-    } else {
-        if bstr_startswith0(bstr0(&st.url), b"appending://") {
-            p.appending = true;
-        }
-        let (r, fd) = open_path(st, &st.path, m, write);
-        p.fd = fd;
-        if r != STREAM_OK {
-            return r;
-        }
-        p.close = true;
+    if bstr_startswith0(bstr0(&st.url), b"appending://") {
+        p.appending = true;
     }
+    let (r, fd) = open_path(st, &st.path, m, write);
+    p.fd = fd;
+    if r != STREAM_OK {
+        return r;
+    }
+    p.close = true;
     STREAM_OK
 }
 

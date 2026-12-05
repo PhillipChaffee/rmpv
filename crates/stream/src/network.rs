@@ -4,7 +4,7 @@
 //! Of its `struct stream *s` the C reads two things: the log, for the
 //! character set functions of `misc/`, and through `s->global` the
 //! `--metadata-codepage` option (`demux_opts.meta_cp`). The port of
-//! `mp_charset_guess` in `rmpv_misc` does not log, so [`charset_guess`]
+//! `mp_charset_guess` in `rmpv_misc` does not log, so `charset_guess`
 //! logs what the C function does.
 
 use rmpv_misc::bstr::{
