@@ -8,7 +8,7 @@ Rust half of the statements "this Rust function equals that C function".
 | --- | --- |
 | `translate.sh` | Runs Charon and Aeneas on the crate and writes the file below. |
 | `StreamRec/RmpvStream.lean` | The translation with `-loops-to-rec`: a Rust loop is a recursive Lean function. |
-| `StreamChecks.lean` | Fails the build if `Stream` or `StreamOpenArgs` depends on an axiom beyond `propext`, `Classical.choice` and `Quot.sound`. |
+| `StreamChecks.lean` | Fails the build if the file declares an axiom, or if one of its declarations (`Stream` and `StreamOpenArgs` among them) depends on one beyond `propext`, `Classical.choice` and `Quot.sound`. |
 | `probe/` | The two candidate shapes for C's function pointers, on `ring_copy`, `stream_read_more` and `stream_read_partial`. |
 
 The Lean file is generated. Do not edit it; change the crate and run
@@ -29,9 +29,8 @@ first: `mkdir .lake && ln -s /home/user/spike-aeneas/lean/.lake/packages
 .lake/packages`.
 
 `lake build` must end without an error and without `declaration uses
-'sorry'`, and the file must hold no `axiom` for a function of the modules
-listed under "What has a body". It also builds `StreamChecks.lean`, which
-fails if `Stream` or `StreamOpenArgs` depends on an axiom again.
+'sorry'`. It also builds `StreamChecks.lean`, which fails if an axiom
+comes back and names it.
 
 ## What has a body
 
@@ -59,6 +58,7 @@ loops and early returns became:
 | `cookies` | `cookies_lavf_list`, `parse_line`, `col_dup`, `load_cookies_from_data`, `load_cookies_from`, `cookies_lavf` |
 | `backend` | The `call_*` functions that stand for calls through a C function pointer, and `stream_info`. |
 | `m_option` | `parse_byte_size` |
+| `printf` | `conv_s`, `conv_lld`, `text_new`, `put`, `done`: the `printf` output of the calls whose format has only `%s`, `%.*s` and `%lld`. |
 | `aes` | `av_aes_init`, `av_aes_crypt`: the AES of libavutil that `stream_aes_ctr.c` calls, in plain Rust. |
 | `av_common` | `av_dict_set` (libavutil's `AVDictionary` as a list), `mp_set_avdict`, `mp_avdict_print_unset` |
 | `tags` | `mp_tags_new`, `mp_tags_set_bstr` |
@@ -78,58 +78,53 @@ accepts as `partial_fixpoint`. That is why only the `-loops-to-rec`
 translation is made: with a loop combinator inside such a group Lean cannot
 show that the functions are well defined.
 
-## What is opaque, and why
+## The world outside `stream/`
 
-The file has 111 axioms. None is a function of a ported C file, and none
-is a type a `Stream` holds: `#print axioms rmpv_stream.stream_h.Stream`
-lists only `propext`, `Classical.choice` and `Quot.sound`, which
-`StreamChecks.lean` checks. The modules below are opaque, but the types of
-the fields of a `Stream` that they define are translated (`include` in
-`translate.sh`): `msg.MpLog` is plain data, and `cancel.Cancel`,
-`client.StreamCbInfo`, `global.MpvGlobal` and `avio.AvioContext` are
-handles, structures with the number of an entry in a table of the module
-`handle`, which holds what Aeneas cannot take and which only the opaque
-functions reach. The destructor of each handle releases its entry; the four
-are axioms (`...Insts.CoreOpsDropDrop.drop`) that no translated function
-calls. The axioms are:
+The file has no axiom. What the port calls outside `stream/` (mpv's
+logger, `mp_cancel`, the options and protocol list of `struct mpv_global`,
+a libmpv client's callbacks, the system calls, libavformat, the two
+operations on a `double` of `stream_lavf.c`, and `talloc_free` of a stream)
+is a method of the trait `rmpv_stream::host::Host`. Aeneas makes the trait
+a structure with a field per method, and a function that reaches the
+outside world takes an instance of it before the C's parameters:
 
-- `msg` (`mp_msg`, `mp_log_new`, `mp_msg_set_max_level`, `mp_null_log`, the
-  `MSGL_*` levels): mpv's logger, `common/msg.c`. A call out of `stream/`
-  on the C side too. The module keeps captured messages in a thread-local
-  `RefCell`, which is where the axioms for `core.cell.RefCell` and
-  `std.thread.local.LocalKey` come from.
-- `cancel` (`mp_cancel_test`, `mp_cancel_new_child`, the pointer helpers):
-  `mp_cancel` of `misc/thread_tools.c`, which `rmpv-misc` ports with a
-  mutex and keeps out of its own translation.
-- `global` (`get_stream_opts`, `get_access_references`, `global_log`,
-  `mp_streamcb_lookup`): `struct mpv_global`, the option system and the
-  protocol list of `player/client.c`.
-- `client` (`read_fn`, `seek_fn`, `size_fn`, `close_fn`, `open_ro_fn`, the
-  `has_*` tests, and the types `Callbacks` and `OpenRo`): the callbacks of
-  a libmpv client, which are boxed closures. A call through
-  `mpv_stream_cb_info` is a call to unknown code on the C side too.
-- `os` (`open`, `fstat`, `read`, `write`, `lseek_set`, `poll_in`, `getenv`, ...):
-  the system calls of `stream_file.c` and `stream_env.c`, made through the
-  `nix` crate.
-- `avio` (`avio_open2`, `avio_read_partial`, `avio_seek`, `av_opt_get`,
-  the protocol and demuxer lists, ...): libavformat, which `stream_lavf.c`
-  calls. What stands for the library (`avlib`: traits used as `dyn` types)
-  is excluded; only `avio` names it.
-- `cdouble`: the two operations on a `double` of `stream_lavf.c`
-  (`--network-timeout` times 1e6, and the test that it is positive).
-- `alloc.vec.Vec.capacity` and `alloc.vec.Vec.reserve_exact`, which
-  `rmpv_misc::bstr` calls and Aeneas has no model of.
-- From `rmpv-misc`: `cprintf` and `cfloat` are opaque and the threaded
-  modules are excluded, as in `pilot/misc-lean`. `cprintf::CArg` is kept
-  as a type so that a log call, which passes its `printf` arguments as a
-  slice of `CArg`, translates.
+```lean
+def stream.stream_read_unbuffered
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream)
+  (buf : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × H × stream_h.Stream × (Slice Std.U8))
+```
 
-`cancel::cancel_from`, `cancel::cancel_get` and
-`global::streamcb_register` exist only without `--cfg aeneas`: their
-signatures name `MpCancel`, which is excluded, or a closure type. Only
-tests call them. The tables of `handle` and the functions that reach them
-are in a module `table` of each opaque module, which `translate.sh`
-excludes for the same reason.
+A method that changes the world returns the new `H` with its result, and
+so does every function that calls one. A statement about such a function
+holds for every host, or for the host that satisfies what the statement
+assumes about it, so it has no axiom to discharge for the world outside.
+
+The handle types a `Stream` holds (`cancel.Cancel`, `client.StreamCbInfo`,
+`global.MpvGlobal`, `avio.AvioContext`) are structures with a number in
+them and without a destructor; the C's pointer is that number. The
+`MSGL_*` levels are constants with bodies, and `msg.MpLog` is plain data.
+
+`translate.sh` excludes `rmpv_stream::real`, the host the program runs
+(`RealHost`), with the tables behind the handle numbers and the traits that
+stand for libavformat: it holds closures, `dyn` objects, locks and floating
+point. No translated function names it.
+
+From `rmpv-misc`, `cprintf`, `cfloat` and `os` stay opaque and the threaded
+modules are excluded, as in `pilot/misc-lean`. No translated function
+reaches the opaque modules any more; `cprintf::CArg` is kept as a type so
+that a log call, which passes its `printf` arguments as a slice of `CArg`,
+translates.
+
+Before the trait the file had 111 axioms: 105 for the modules `msg`,
+`cancel`, `global`, `client`, `os`, `avio` and `cdouble` (the opaque
+functions, the `MSGL_*` levels, and the destructors of the four handle
+types), 2 for `cprintf` (`vsnprintf`, which the port called directly and
+through `bstr_xappend_asprintf`, and its error type), 2 for
+`alloc.vec.Vec.capacity` and `alloc.vec.Vec.reserve_exact` (which
+`resize_append` of `rmpv_misc::bstr` called), and 2 for
+`core.cell.RefCell` and `std.thread.local.LocalKey` (the thread-local of
+the logger).
 
 ## The probe
 
