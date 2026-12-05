@@ -355,8 +355,7 @@ fn read_url(rng: &mut Rng, held: c_int) -> (Vec<u8>, Target) {
             (out, Target::Shared)
         }
         16 => {
-            let mut out = rng.pick(&[&b"fd://"[..], b"fdclose://"]).to_vec();
-            out.extend_from_slice(rng.pick(&[
+            let number = rng.pick(&[
                 &b""[..],
                 b"x",
                 b"-1",
@@ -368,7 +367,16 @@ fn read_url(rng: &mut Rng, held: c_int) -> (Vec<u8>, Target) {
                 b"4294967296",
                 b"0x",
                 b"1e3",
-            ]));
+            ]);
+            // 4294967296 is descriptor 0 as an `int`: `fdclose://` would
+            // close the test process's standard input, and the next file
+            // any thread opened would take its number.
+            let mut out = if number == b"4294967296" {
+                b"fd://".to_vec()
+            } else {
+                rng.pick(&[&b"fd://"[..], b"fdclose://"]).to_vec()
+            };
+            out.extend_from_slice(number);
             (out, Target::Shared)
         }
         _ => {
