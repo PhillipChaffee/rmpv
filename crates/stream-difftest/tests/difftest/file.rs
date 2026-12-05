@@ -313,13 +313,7 @@ fn read_url(rng: &mut Rng, held: c_int) -> (Vec<u8>, Target) {
         10 => {
             // A file of /proc reports size 0 but has bytes; the two sides
             // read it one after the other, so its bytes must not change.
-            let path = rng.pick(&[
-                &b"/dev/null"[..],
-                b"/dev/zero",
-                b"/proc/version",
-                b"",
-                b".",
-            ]);
+            let path = rng.pick(&[&b"/dev/null"[..], b"/dev/zero", b"/proc/version", b"", b"."]);
             (spelled(rng, path), Target::Plain)
         }
         11 => {
