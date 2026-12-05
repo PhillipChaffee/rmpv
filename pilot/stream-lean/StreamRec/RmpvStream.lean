@@ -37,6 +37,47 @@ axiom core.cell.RefCell (T : Type _) : Type
 @[rust_type "std::thread::local::LocalKey"]
 axiom std.thread.local.LocalKey (T : Type _) : Type
 
+/-- [alloc::vec::{alloc::vec::Vec<T>}::capacity]:
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 1444:4-1444:41
+    Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::capacity]
+    Visibility: public -/
+@[rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::capacity"]
+axiom alloc.vec.Vec.capacity
+  {T : Type _} (A : Type _) : alloc.vec.Vec T → Result Std.Usize
+
+/-- [alloc::vec::{alloc::vec::Vec<T>}::reserve_exact]:
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 1498:4-1498:54
+    Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::reserve_exact]
+    Visibility: public -/
+@[rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::reserve_exact"]
+axiom alloc.vec.Vec.reserve_exact
+  {T : Type _} (A : Type _) :
+  alloc.vec.Vec T → Std.Usize → Result (alloc.vec.Vec T)
+
+/-- [rmpv_misc::bstr::BSTR_DECODE_OUT_OF_RANGE]
+    Source: 'crates/misc/src/bstr.rs', lines 17:0-17:39
+    Name pattern: [rmpv_misc::bstr::BSTR_DECODE_OUT_OF_RANGE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::bstr::BSTR_DECODE_OUT_OF_RANGE"]
+def rmpv_misc.bstr.BSTR_DECODE_OUT_OF_RANGE : Std.I32 := (-1)#i32
+
+/-- [rmpv_misc::bstr::BSTR_DECODE_TRUNCATED_SEQUENCE]
+    Source: 'crates/misc/src/bstr.rs', lines 20:0-20:45
+    Name pattern: [rmpv_misc::bstr::BSTR_DECODE_TRUNCATED_SEQUENCE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::bstr::BSTR_DECODE_TRUNCATED_SEQUENCE"]
+def rmpv_misc.bstr.BSTR_DECODE_TRUNCATED_SEQUENCE : Std.I32 := (-2)#i32
+
+/-- [rmpv_misc::bstr::BSTR_DECODE_OVERLONG_ENCODING]
+    Source: 'crates/misc/src/bstr.rs', lines 23:0-23:44
+    Name pattern: [rmpv_misc::bstr::BSTR_DECODE_OVERLONG_ENCODING]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::bstr::BSTR_DECODE_OVERLONG_ENCODING"]
+def rmpv_misc.bstr.BSTR_DECODE_OVERLONG_ENCODING : Std.I32 := (-3)#i32
+
 /-- [rmpv_misc::clib::strndup]: loop 0:
     Source: 'crates/misc/src/clib.rs', lines 156:4-158:5
     Name pattern: [rmpv_misc::clib::strndup]
@@ -143,6 +184,73 @@ def rmpv_misc.clib.cstr (s : Slice Std.U8) : Result (Slice Std.U8) := do
 def rmpv_misc.bstr.bstr0 (s : Slice Std.U8) : Result (Slice Std.U8) := do
   rmpv_misc.clib.cstr s
 
+/-- [rmpv_misc::clib::memcmp]: loop 0:
+    Source: 'crates/misc/src/clib.rs', lines 41:4-48:1
+    Name pattern: [rmpv_misc::clib::memcmp]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::clib::memcmp"]
+def rmpv_misc.clib.memcmp_loop
+  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) (i : Std.Usize) :
+  Result Std.I32
+  := do
+  if i < n
+  then
+    let i1 ← Slice.index_usize a i
+    let i2 ← Slice.index_usize b i
+    if i1 != i2
+    then
+      let i3 ← lift (UScalar.hcast .I32 i1)
+      let i4 ← lift (UScalar.hcast .I32 i2)
+      i3 - i4
+    else let i3 ← i + 1#usize
+         rmpv_misc.clib.memcmp_loop a b n i3
+  else ok 0#i32
+partial_fixpoint
+
+/-- [rmpv_misc::clib::memcmp]:
+    Source: 'crates/misc/src/clib.rs', lines 39:0-39:50
+    Name pattern: [rmpv_misc::clib::memcmp]
+    Visibility: public -/
+@[reducible, rust_fun "rmpv_misc::clib::memcmp"]
+def rmpv_misc.clib.memcmp
+  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) : Result Std.I32 := do
+  rmpv_misc.clib.memcmp_loop a b n 0#usize
+
+/-- [rmpv_misc::bstr::bstrcmp]:
+    Source: 'crates/misc/src/bstr.rs', lines 55:0-55:47
+    Name pattern: [rmpv_misc::bstr::bstrcmp]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstrcmp"]
+def rmpv_misc.bstr.bstrcmp
+  (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Std.I32 := do
+  let b ← core.slice.Slice.is_empty str1
+  let ret ←
+    if b
+    then ok 0#i32
+    else
+      do
+      let b1 ← core.slice.Slice.is_empty str2
+      if b1
+      then ok 0#i32
+      else
+        let i := Slice.len str1
+        let i1 := Slice.len str2
+        let i2 ← lift (core.cmp.impls.OrdUsize.min i i1)
+        rmpv_misc.clib.memcmp str1 str2 i2
+  if ret = 0#i32
+  then
+    let i := Slice.len str1
+    let i1 := Slice.len str2
+    if i = i1
+    then ok 0#i32
+    else
+      let i2 := Slice.len str1
+      let i3 := Slice.len str2
+      if i2 > i3
+      then ok 1#i32
+      else ok (-1)#i32
+  else ok ret
+
 /-- [rmpv_misc::clib::tolower]:
     Source: 'crates/misc/src/clib.rs', lines 52:0-52:27
     Name pattern: [rmpv_misc::clib::tolower]
@@ -239,37 +347,101 @@ def rmpv_misc.bstr.bstrcasecmp
       else ok (-1)#i32
   else ok ret
 
-/-- [rmpv_misc::clib::memcmp]: loop 0:
-    Source: 'crates/misc/src/clib.rs', lines 41:4-48:1
-    Name pattern: [rmpv_misc::clib::memcmp]
+/-- [rmpv_misc::clib::memchr]: loop 0:
+    Source: 'crates/misc/src/clib.rs', lines 130:4-137:1
+    Name pattern: [rmpv_misc::clib::memchr]
     Visibility: public -/
-@[rust_loop, rust_fun "rmpv_misc::clib::memcmp"]
-def rmpv_misc.clib.memcmp_loop
-  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) (i : Std.Usize) :
-  Result Std.I32
+@[rust_loop, rust_fun "rmpv_misc::clib::memchr"]
+def rmpv_misc.clib.memchr_loop
+  (s : Slice Std.U8) (c : Std.U8) (n : Std.Usize) (i : Std.Usize) :
+  Result (Option Std.Usize)
   := do
   if i < n
   then
-    let i1 ← Slice.index_usize a i
-    let i2 ← Slice.index_usize b i
-    if i1 != i2
-    then
-      let i3 ← lift (UScalar.hcast .I32 i1)
-      let i4 ← lift (UScalar.hcast .I32 i2)
-      i3 - i4
-    else let i3 ← i + 1#usize
-         rmpv_misc.clib.memcmp_loop a b n i3
-  else ok 0#i32
+    let i1 ← Slice.index_usize s i
+    if i1 = c
+    then ok (some i)
+    else let i2 ← i + 1#usize
+         rmpv_misc.clib.memchr_loop s c n i2
+  else ok none
 partial_fixpoint
 
-/-- [rmpv_misc::clib::memcmp]:
-    Source: 'crates/misc/src/clib.rs', lines 39:0-39:50
-    Name pattern: [rmpv_misc::clib::memcmp]
+/-- [rmpv_misc::clib::memchr]:
+    Source: 'crates/misc/src/clib.rs', lines 128:0-128:57
+    Name pattern: [rmpv_misc::clib::memchr]
     Visibility: public -/
-@[reducible, rust_fun "rmpv_misc::clib::memcmp"]
-def rmpv_misc.clib.memcmp
-  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) : Result Std.I32 := do
-  rmpv_misc.clib.memcmp_loop a b n 0#usize
+@[reducible, rust_fun "rmpv_misc::clib::memchr"]
+def rmpv_misc.clib.memchr
+  (s : Slice Std.U8) (c : Std.U8) (n : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  rmpv_misc.clib.memchr_loop s c n 0#usize
+
+/-- [rmpv_misc::bstr::bstrchr]:
+    Source: 'crates/misc/src/bstr.rs', lines 94:0-94:39
+    Name pattern: [rmpv_misc::bstr::bstrchr]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstrchr"]
+def rmpv_misc.bstr.bstrchr
+  (s : Slice Std.U8) (c : Std.I32) : Result Std.I32 := do
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok (-1)#i32
+  else
+    let i ← lift (IScalar.hcast .U8 c)
+    let i1 := Slice.len s
+    let o ← rmpv_misc.clib.memchr s i i1
+    match o with
+    | none => ok (-1)#i32
+    | some pos => ok (UScalar.hcast .I32 pos)
+
+/-- [rmpv_misc::clib::memrchr]: loop 0:
+    Source: 'crates/misc/src/clib.rs', lines 143:4-150:1
+    Name pattern: [rmpv_misc::clib::memrchr]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::clib::memrchr"]
+def rmpv_misc.clib.memrchr_loop
+  (s : Slice Std.U8) (c : Std.U8) (i : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← Slice.index_usize s i1
+    if i2 = c
+    then ok (some i1)
+    else rmpv_misc.clib.memrchr_loop s c i1
+  else ok none
+partial_fixpoint
+
+/-- [rmpv_misc::clib::memrchr]:
+    Source: 'crates/misc/src/clib.rs', lines 141:0-141:58
+    Name pattern: [rmpv_misc::clib::memrchr]
+    Visibility: public -/
+@[reducible, rust_fun "rmpv_misc::clib::memrchr"]
+def rmpv_misc.clib.memrchr
+  (s : Slice Std.U8) (c : Std.U8) (n : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  rmpv_misc.clib.memrchr_loop s c n
+
+/-- [rmpv_misc::bstr::bstrrchr]:
+    Source: 'crates/misc/src/bstr.rs', lines 106:0-106:40
+    Name pattern: [rmpv_misc::bstr::bstrrchr]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstrrchr"]
+def rmpv_misc.bstr.bstrrchr
+  (s : Slice Std.U8) (c : Std.I32) : Result Std.I32 := do
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok (-1)#i32
+  else
+    let i ← lift (IScalar.hcast .U8 c)
+    let i1 := Slice.len s
+    let o ← rmpv_misc.clib.memrchr s i i1
+    match o with
+    | none => ok (-1)#i32
+    | some pos => ok (UScalar.hcast .I32 pos)
 
 /-- [rmpv_misc::bstr::bstr_startswith]:
     Source: 'crates/misc/src/bstr.rs', lines 669:0-669:55
@@ -427,6 +599,36 @@ def rmpv_misc.bstr.bstr_lstrip (s : Slice Std.U8) : Result (Slice Std.U8) := do
   let i ← rmpv_misc.bstr.bstr_lstrip_loop s 0#usize
   core.slice.index.Slice.index (core.slice.index.SliceIndexRangeFromUsizeSlice
     Std.U8) s { start := i }
+
+/-- [rmpv_misc::bstr::bstr_strip]: loop 0:
+    Source: 'crates/misc/src/bstr.rs', lines 171:4-173:5
+    Name pattern: [rmpv_misc::bstr::bstr_strip]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::bstr::bstr_strip"]
+def rmpv_misc.bstr.bstr_strip_loop
+  (s : Slice Std.U8) (len : Std.Usize) : Result Std.Usize := do
+  if len != 0#usize
+  then
+    let i ← len - 1#usize
+    let i1 ← Slice.index_usize s i
+    let b ← rmpv_misc.ctype.mp_isspace i1
+    if b
+    then rmpv_misc.bstr.bstr_strip_loop s i
+    else ok len
+  else ok len
+partial_fixpoint
+
+/-- [rmpv_misc::bstr::bstr_strip]:
+    Source: 'crates/misc/src/bstr.rs', lines 168:0-168:36
+    Name pattern: [rmpv_misc::bstr::bstr_strip]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_strip"]
+def rmpv_misc.bstr.bstr_strip (s : Slice Std.U8) : Result (Slice Std.U8) := do
+  let s1 ← rmpv_misc.bstr.bstr_lstrip s
+  let len := Slice.len s1
+  let len1 ← rmpv_misc.bstr.bstr_strip_loop s1 len
+  core.slice.index.Slice.index (core.slice.index.SliceIndexRangeToUsizeSlice
+    Std.U8) s1 { «end» := len1 }
 
 /-- [rmpv_misc::bstr::bstr_cut]:
     Source: 'crates/misc/src/bstr.rs', lines 653:0-653:42
@@ -794,6 +996,96 @@ def rmpv_misc.bstr.bstrtoll
   let s3 ← rmpv_misc.bstr.bstr_cut s1 i1
   ok (r.value, s3)
 
+/-- [rmpv_misc::bstr::bstr_splitchar]:
+    Source: 'crates/misc/src/bstr.rs', lines 267:0-267:56
+    Name pattern: [rmpv_misc::bstr::bstr_splitchar]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_splitchar"]
+def rmpv_misc.bstr.bstr_splitchar
+  (s : Slice Std.U8) (c : Std.U8) :
+  Result ((Slice Std.U8) × (Slice Std.U8))
+  := do
+  let i ← lift (UScalar.hcast .I8 c)
+  let i1 ← lift (IScalar.cast .I32 i)
+  let pos ← rmpv_misc.bstr.bstrchr s i1
+  let pos1 ←
+    if pos < 0#i32
+    then let i2 := Slice.len s
+         ok (UScalar.hcast .I32 i2)
+    else ok pos
+  let i2 ← pos1 + 1#i32
+  let rest ← rmpv_misc.bstr.bstr_cut s i2
+  let s1 ← rmpv_misc.bstr.bstr_splice s 0#i32 i2
+  ok (s1, rest)
+
+/-- [rmpv_misc::bstr::bstr_getline]:
+    Source: 'crates/misc/src/bstr.rs', lines 280:0-280:47
+    Name pattern: [rmpv_misc::bstr::bstr_getline]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_getline"]
+def rmpv_misc.bstr.bstr_getline
+  (s : Slice Std.U8) : Result ((Slice Std.U8) × (Slice Std.U8)) := do
+  rmpv_misc.bstr.bstr_splitchar s 10#u8
+
+/-- [rmpv_misc::bstr::bstr_endswith]:
+    Source: 'crates/misc/src/bstr.rs', lines 684:0-684:53
+    Name pattern: [rmpv_misc::bstr::bstr_endswith]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_endswith"]
+def rmpv_misc.bstr.bstr_endswith
+  (s : Slice Std.U8) (suffix : Slice Std.U8) : Result Bool := do
+  let i := Slice.len s
+  let i1 := Slice.len suffix
+  if i < i1
+  then ok false
+  else
+    let i2 := Slice.len s
+    let i3 := Slice.len suffix
+    let i4 ← i2 - i3
+    let s1 ←
+      core.slice.index.Slice.index
+        (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) s
+        { start := i4 }
+    let i5 := Slice.len suffix
+    let i6 ← rmpv_misc.clib.memcmp s1 suffix i5
+    ok (i6 = 0#i32)
+
+/-- [rmpv_misc::bstr::bstr_endswith0]:
+    Source: 'crates/misc/src/bstr.rs', lines 693:0-693:54
+    Name pattern: [rmpv_misc::bstr::bstr_endswith0]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_endswith0"]
+def rmpv_misc.bstr.bstr_endswith0
+  (s : Slice Std.U8) (suffix : Slice Std.U8) : Result Bool := do
+  let s1 ← rmpv_misc.bstr.bstr0 suffix
+  rmpv_misc.bstr.bstr_endswith s s1
+
+/-- [rmpv_misc::bstr::bstr_strip_linebreaks]:
+    Source: 'crates/misc/src/bstr.rs', lines 286:0-286:47
+    Name pattern: [rmpv_misc::bstr::bstr_strip_linebreaks]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_strip_linebreaks"]
+def rmpv_misc.bstr.bstr_strip_linebreaks
+  (s : Slice Std.U8) : Result (Slice Std.U8) := do
+  let s1 ← lift (Array.to_slice (Array.make 2#usize [ 13#u8, 10#u8 ]))
+  let b ← rmpv_misc.bstr.bstr_endswith0 s s1
+  if b
+  then
+    let i := Slice.len s
+    let i1 ← lift (core.num.Usize.wrapping_sub i 2#usize)
+    let i2 ← lift (UScalar.hcast .I32 i1)
+    rmpv_misc.bstr.bstr_splice s 0#i32 i2
+  else
+    let s2 ← lift (Array.to_slice (Array.make 1#usize [ 10#u8 ]))
+    let b1 ← rmpv_misc.bstr.bstr_endswith0 s s2
+    if b1
+    then
+      let i := Slice.len s
+      let i1 ← lift (core.num.Usize.wrapping_sub i 1#usize)
+      let i2 ← lift (UScalar.hcast .I32 i1)
+      rmpv_misc.bstr.bstr_splice s 0#i32 i2
+    else ok s
+
 /-- [rmpv_misc::bstr::bstr_eatstart]:
     Source: 'crates/misc/src/bstr.rs', lines 299:0-299:72
     Name pattern: [rmpv_misc::bstr::bstr_eatstart]
@@ -811,6 +1103,514 @@ def rmpv_misc.bstr.bstr_eatstart
     let s1 ← rmpv_misc.bstr.bstr_cut s i1
     ok (true, s1)
   else ok (false, s)
+
+/-- [rmpv_misc::common::mp_log2]:
+    Source: 'crates/misc/src/common.rs', lines 7:0-7:29
+    Name pattern: [rmpv_misc::common::mp_log2]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::common::mp_log2"]
+def rmpv_misc.common.mp_log2 (v : Std.U32) : Result Std.U32 := do
+  if v = 0#u32
+  then ok 0#u32
+  else let i ← lift (core.num.U32.leading_zeros v)
+       31#u32 - i
+
+/-- [rmpv_misc::bstr::bstr_parse_utf8_code_length]:
+    Source: 'crates/misc/src/bstr.rs', lines 337:0-337:48
+    Name pattern: [rmpv_misc::bstr::bstr_parse_utf8_code_length]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_parse_utf8_code_length"]
+def rmpv_misc.bstr.bstr_parse_utf8_code_length
+  (b : Std.U8) : Result Std.I32 := do
+  if b < 128#u8
+  then ok 1#i32
+  else
+    let i ← lift (b ^^^ 255#u8)
+    let i1 ← lift (UScalar.cast .U32 i)
+    let i2 ← rmpv_misc.common.mp_log2 i1
+    let i3 ← lift (UScalar.hcast .I32 i2)
+    let bytes ← 7#i32 - i3
+    if bytes >= 2#i32
+    then if bytes <= 4#i32
+         then ok bytes
+         else ok (-1)#i32
+    else ok (-1)#i32
+
+/-- [rmpv_misc::bstr::check_decoded_utf8]:
+    Source: 'crates/misc/src/bstr.rs', lines 390:0-390:56
+    Name pattern: [rmpv_misc::bstr::check_decoded_utf8] -/
+@[rust_fun "rmpv_misc::bstr::check_decoded_utf8"]
+def rmpv_misc.bstr.check_decoded_utf8
+  (codepoint : Std.U32) (bytes : Std.I32) : Result Std.I32 := do
+  if codepoint > 1114111#u32
+  then ok rmpv_misc.bstr.BSTR_DECODE_OUT_OF_RANGE
+  else
+    if codepoint >= 55296#u32
+    then
+      if codepoint <= 57343#u32
+      then ok rmpv_misc.bstr.BSTR_DECODE_OUT_OF_RANGE
+      else
+        let min ←
+          if bytes = 2#i32
+          then ok 128#u32
+          else do
+               let i ← 5#i32 * bytes
+               let i1 ← i - 4#i32
+               1#u32 <<< i1
+        if codepoint < min
+        then ok rmpv_misc.bstr.BSTR_DECODE_OVERLONG_ENCODING
+        else ok (UScalar.hcast .I32 codepoint)
+    else
+      let min ←
+        if bytes = 2#i32
+        then ok 128#u32
+        else do
+             let i ← 5#i32 * bytes
+             let i1 ← i - 4#i32
+             1#u32 <<< i1
+      if codepoint < min
+      then ok rmpv_misc.bstr.BSTR_DECODE_OVERLONG_ENCODING
+      else ok (UScalar.hcast .I32 codepoint)
+
+/-- [rmpv_misc::bstr::decode_utf8_sequence]: loop 0:
+    Source: 'crates/misc/src/bstr.rs', lines 373:4-381:5
+    Name pattern: [rmpv_misc::bstr::decode_utf8_sequence] -/
+@[rust_loop, rust_fun "rmpv_misc::bstr::decode_utf8_sequence"]
+def rmpv_misc.bstr.decode_utf8_sequence_loop
+  (s : Slice Std.U8) (bytes : Std.I32) (codepoint : Std.U32) (pos : Std.Usize)
+  (n : Std.I32) (truncated : Bool) :
+  Result (Std.U32 × Std.Usize × Bool)
+  := do
+  if truncated
+  then ok (codepoint, pos, truncated)
+  else
+    if n < bytes
+    then
+      let i := Slice.len s
+      if pos = i
+      then
+        rmpv_misc.bstr.decode_utf8_sequence_loop s bytes codepoint pos n true
+      else
+        let i1 ← Slice.index_usize s pos
+        let i2 ← lift (UScalar.cast .U32 i1)
+        let i3 ← lift (i2 &&& 192#u32)
+        if i3 != 128#u32
+        then
+          rmpv_misc.bstr.decode_utf8_sequence_loop s bytes codepoint pos n true
+        else
+          let i4 ← codepoint <<< 6#i32
+          let i5 ← lift (UScalar.cast .U32 i1)
+          let i6 ← lift (~~~ 192#u32)
+          let i7 ← lift (i5 &&& i6)
+          let codepoint1 ← lift (i4 ||| i7)
+          let pos1 ← pos + 1#usize
+          let n1 ← n + 1#i32
+          rmpv_misc.bstr.decode_utf8_sequence_loop s bytes codepoint1 pos1 n1
+            truncated
+    else ok (codepoint, pos, truncated)
+partial_fixpoint
+
+/-- [rmpv_misc::bstr::decode_utf8_sequence]:
+    Source: 'crates/misc/src/bstr.rs', lines 364:0-364:61
+    Name pattern: [rmpv_misc::bstr::decode_utf8_sequence] -/
+@[rust_fun "rmpv_misc::bstr::decode_utf8_sequence"]
+def rmpv_misc.bstr.decode_utf8_sequence
+  (s : Slice Std.U8) (first : Std.U32) : Result (Std.I32 × Std.Usize) := do
+  let i ← lift (UScalar.cast .U8 first)
+  let bytes ← rmpv_misc.bstr.bstr_parse_utf8_code_length i
+  if bytes < 1#i32
+  then ok (rmpv_misc.bstr.BSTR_DECODE_OUT_OF_RANGE, 1#usize)
+  else
+    let i1 ← 127#u32 >>> bytes
+    let codepoint ← lift (first &&& i1)
+    let (codepoint1, pos, truncated) ←
+      rmpv_misc.bstr.decode_utf8_sequence_loop s bytes codepoint 1#usize 1#i32
+        false
+    if truncated
+    then ok (rmpv_misc.bstr.BSTR_DECODE_TRUNCATED_SEQUENCE, pos)
+    else
+      let i2 ← rmpv_misc.bstr.check_decoded_utf8 codepoint1 bytes
+      ok (i2, pos)
+
+/-- [rmpv_misc::bstr::bstr_decode_partial_utf8]:
+    Source: 'crates/misc/src/bstr.rs', lines 349:0-349:57
+    Name pattern: [rmpv_misc::bstr::bstr_decode_partial_utf8]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_decode_partial_utf8"]
+def rmpv_misc.bstr.bstr_decode_partial_utf8
+  (s : Slice Std.U8) : Result (Std.I32 × (Slice Std.U8)) := do
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok ((-1)#i32, s)
+  else
+    let i ← Slice.index_usize s 0#usize
+    let first ← lift (UScalar.cast .U32 i)
+    if first < 128#u32
+    then
+      let i1 ← lift (UScalar.hcast .I32 first)
+      let s1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) s
+          { start := 1#usize }
+      ok (i1, s1)
+    else
+      let (res, pos) ← rmpv_misc.bstr.decode_utf8_sequence s first
+      let s1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) s
+          { start := pos }
+      ok (res, s1)
+
+/-- [rmpv_misc::bstr::bstr_decode_utf8]:
+    Source: 'crates/misc/src/bstr.rs', lines 413:0-413:49
+    Name pattern: [rmpv_misc::bstr::bstr_decode_utf8]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_decode_utf8"]
+def rmpv_misc.bstr.bstr_decode_utf8
+  (s : Slice Std.U8) : Result (Std.I32 × (Slice Std.U8)) := do
+  let (res, next) ← rmpv_misc.bstr.bstr_decode_partial_utf8 s
+  if res >= 0#i32
+  then ok (res, next)
+  else ok (res, s)
+
+/-- [rmpv_misc::bstr::validate_cutoff]: loop 0:
+    Source: 'crates/misc/src/bstr.rs', lines 437:4-448:1
+    Name pattern: [rmpv_misc::bstr::validate_cutoff] -/
+@[rust_loop, rust_fun "rmpv_misc::bstr::validate_cutoff"]
+def rmpv_misc.bstr.validate_cutoff_loop
+  (s : Slice Std.U8) (bytes : Std.I32) (n : Std.I32) : Result Std.I32 := do
+  if n < bytes
+  then
+    let i ← lift (IScalar.hcast .Usize n)
+    let i1 := Slice.len s
+    if i >= i1
+    then
+      let i2 ← lift (IScalar.hcast .Usize bytes)
+      let i3 := Slice.len s
+      let i4 ← lift (core.num.Usize.wrapping_sub i2 i3)
+      let i5 ← lift (core.num.Usize.wrapping_sub 0#usize i4)
+      lift (UScalar.hcast .I32 i5)
+    else
+      let i2 ← lift (IScalar.hcast .Usize n)
+      let i3 ← Slice.index_usize s i2
+      let tmp ← lift (UScalar.hcast .I32 i3)
+      let i4 ← lift (tmp &&& 192#i32)
+      if i4 != 128#i32
+      then ok 0#i32
+      else let n1 ← n + 1#i32
+           rmpv_misc.bstr.validate_cutoff_loop s bytes n1
+  else ok 0#i32
+partial_fixpoint
+
+/-- [rmpv_misc::bstr::validate_cutoff]:
+    Source: 'crates/misc/src/bstr.rs', lines 435:0-435:47
+    Name pattern: [rmpv_misc::bstr::validate_cutoff] -/
+@[reducible, rust_fun "rmpv_misc::bstr::validate_cutoff"]
+def rmpv_misc.bstr.validate_cutoff
+  (s : Slice Std.U8) (bytes : Std.I32) : Result Std.I32 := do
+  rmpv_misc.bstr.validate_cutoff_loop s bytes 1#i32
+
+/-- [rmpv_misc::bstr::bstr_validate_utf8]: loop 0:
+    Source: 'crates/misc/src/bstr.rs', lines 454:4-470:1
+    Name pattern: [rmpv_misc::bstr::bstr_validate_utf8]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::bstr::bstr_validate_utf8"]
+def rmpv_misc.bstr.bstr_validate_utf8_loop
+  (s : Slice Std.U8) : Result Std.I32 := do
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok 0#i32
+  else
+    let (res, next) ← rmpv_misc.bstr.bstr_decode_utf8 s
+    if res < 0#i32
+    then
+      let i ← Slice.index_usize next 0#usize
+      let codepoint ← lift (UScalar.cast .U32 i)
+      let i1 ← lift (UScalar.cast .U8 codepoint)
+      let bytes ← rmpv_misc.bstr.bstr_parse_utf8_code_length i1
+      if bytes > 1#i32
+      then
+        let i2 := Slice.len next
+        if i2 < 6#usize
+        then
+          let cutoff ← rmpv_misc.bstr.validate_cutoff next bytes
+          if cutoff != 0#i32
+          then ok cutoff
+          else ok (-8)#i32
+        else ok (-8)#i32
+      else ok (-8)#i32
+    else rmpv_misc.bstr.bstr_validate_utf8_loop next
+partial_fixpoint
+
+/-- [rmpv_misc::bstr::bstr_validate_utf8]:
+    Source: 'crates/misc/src/bstr.rs', lines 452:0-452:42
+    Name pattern: [rmpv_misc::bstr::bstr_validate_utf8]
+    Visibility: public -/
+@[reducible, rust_fun "rmpv_misc::bstr::bstr_validate_utf8"]
+def rmpv_misc.bstr.bstr_validate_utf8 (s : Slice Std.U8) : Result Std.I32 := do
+  rmpv_misc.bstr.bstr_validate_utf8_loop s
+
+/-- [rmpv_misc::bstr::resize_append]:
+    Source: 'crates/misc/src/bstr.rs', lines 504:0-504:52
+    Name pattern: [rmpv_misc::bstr::resize_append] -/
+@[rust_fun "rmpv_misc::bstr::resize_append"]
+def rmpv_misc.bstr.resize_append
+  (s : alloc.vec.Vec Std.U8) (append_min : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let size ← alloc.vec.Vec.capacity alloc.alloc.Global s
+  let i := alloc.vec.Vec.len s
+  massert (i <= size)
+  let i1 := alloc.vec.Vec.len s
+  let i2 ← size - i1
+  if append_min > i2
+  then
+    let append_min1 ← if append_min < size
+                        then ok size
+                        else ok append_min
+    let i3 ← core.num.Usize.MAX / 2#usize
+    massert (size < i3)
+    massert (append_min1 < i3)
+    let i4 ← size + append_min1
+    let i5 := alloc.vec.Vec.len s
+    let i6 ← i4 - i5
+    alloc.vec.Vec.reserve_exact alloc.alloc.Global s i6
+  else ok s
+
+/-- [rmpv_misc::bstr::bstr_xappend]:
+    Source: 'crates/misc/src/bstr.rs', lines 520:0-520:51
+    Name pattern: [rmpv_misc::bstr::bstr_xappend]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_xappend"]
+def rmpv_misc.bstr.bstr_xappend
+  (s : alloc.vec.Vec Std.U8) (append : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let b ← core.slice.Slice.is_empty append
+  if b
+  then ok s
+  else
+    let i := Slice.len append
+    let i1 ← i + 1#usize
+    let s1 ← rmpv_misc.bstr.resize_append s i1
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 s1 append
+
+/-- [rmpv_misc::common::mp_append_utf8_bstr]: loop 0:
+    Source: 'crates/misc/src/common.rs', lines 41:8-45:9
+    Name pattern: [rmpv_misc::common::mp_append_utf8_bstr]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::common::mp_append_utf8_bstr"]
+def rmpv_misc.common.mp_append_utf8_bstr_loop
+  (codepoint : Std.U32) (data : Array Std.U8 8#usize) (n : Std.Usize)
+  (shift : Std.U32) :
+  Result ((Array Std.U8 8#usize) × Std.Usize)
+  := do
+  if shift >= 6#u32
+  then
+    let shift1 ← shift - 6#u32
+    let i ← codepoint >>> shift1
+    let i1 ← lift (i &&& 63#u32)
+    let i2 ← lift (128#u32 ||| i1)
+    let i3 ← lift (UScalar.cast .U8 i2)
+    let a ← Array.update data n i3
+    let n1 ← n + 1#usize
+    rmpv_misc.common.mp_append_utf8_bstr_loop codepoint a n1 shift1
+  else ok (data, n)
+partial_fixpoint
+
+/-- [rmpv_misc::common::mp_append_utf8_bstr]:
+    Source: 'crates/misc/src/common.rs', lines 30:0-30:61
+    Name pattern: [rmpv_misc::common::mp_append_utf8_bstr]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::common::mp_append_utf8_bstr"]
+def rmpv_misc.common.mp_append_utf8_bstr
+  (buf : alloc.vec.Vec Std.U8) (codepoint : Std.U32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let data := Array.repeat 8#usize 0#u8
+  if codepoint < 128#u32
+  then
+    let i ← lift (UScalar.cast .U8 codepoint)
+    let data1 ← Array.update data 0#usize i
+    let n ← 0#usize + 1#usize
+    let s ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) data1
+        { «end» := n }
+    rmpv_misc.bstr.bstr_xappend buf s
+  else
+    let i ← lift (codepoint ||| 1#u32)
+    let i1 ← rmpv_misc.common.mp_log2 i
+    let i2 ← i1 + 4#u32
+    let bytes ← i2 / 5#u32
+    let i3 ← bytes - 1#u32
+    let shift ← i3 * 6#u32
+    let i4 ← 256#u32 >>> bytes
+    let i5 ← 256#u32 - i4
+    let i6 ← codepoint >>> shift
+    let i7 ← lift (i5 ||| i6)
+    let i8 ← lift (UScalar.cast .U8 i7)
+    let a ← Array.update data 0#usize i8
+    let n ← 0#usize + 1#usize
+    let (data1, n1) ←
+      rmpv_misc.common.mp_append_utf8_bstr_loop codepoint a n shift
+    let s ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) data1
+        { «end» := n1 }
+    rmpv_misc.bstr.bstr_xappend buf s
+
+/-- [rmpv_misc::bstr::bstr_sanitize_utf8_latin1]: loop 0:
+    Source: 'crates/misc/src/bstr.rs', lines 480:4-491:5
+    Name pattern: [rmpv_misc::bstr::bstr_sanitize_utf8_latin1]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::bstr::bstr_sanitize_utf8_latin1"]
+def rmpv_misc.bstr.bstr_sanitize_utf8_latin1_loop
+  (s : Slice Std.U8) (new : alloc.vec.Vec Std.U8) (replaced : Bool)
+  (left : Slice Std.U8) (first_ok : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U8) × Bool × Std.Usize)
+  := do
+  let b ← core.slice.Slice.is_empty left
+  if b
+  then ok (new, replaced, first_ok)
+  else
+    let (r, next) ← rmpv_misc.bstr.bstr_decode_utf8 left
+    if r < 0#i32
+    then
+      let i := Slice.len s
+      let i1 := Slice.len next
+      let pos ← i - i1
+      let s1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
+          { start := first_ok, «end» := pos }
+      let new1 ← rmpv_misc.bstr.bstr_xappend new s1
+      let i2 ← Slice.index_usize next 0#usize
+      let i3 ← lift (UScalar.cast .U32 i2)
+      let new2 ← rmpv_misc.common.mp_append_utf8_bstr new1 i3
+      let left1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) next
+          { start := 1#usize }
+      let first_ok1 ← pos + 1#usize
+      rmpv_misc.bstr.bstr_sanitize_utf8_latin1_loop s new2 true left1 first_ok1
+    else
+      rmpv_misc.bstr.bstr_sanitize_utf8_latin1_loop s new replaced next
+        first_ok
+partial_fixpoint
+
+/-- [rmpv_misc::bstr::bstr_sanitize_utf8_latin1]:
+    Source: 'crates/misc/src/bstr.rs', lines 475:0-475:61
+    Name pattern: [rmpv_misc::bstr::bstr_sanitize_utf8_latin1]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_sanitize_utf8_latin1"]
+def rmpv_misc.bstr.bstr_sanitize_utf8_latin1
+  (s : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
+  let (new, replaced, first_ok) ←
+    rmpv_misc.bstr.bstr_sanitize_utf8_latin1_loop s (alloc.vec.Vec.new Std.U8)
+      false s 0#usize
+  if replaced
+  then
+    let i := Slice.len s
+    if first_ok != i
+    then
+      let s1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) s
+          { start := first_ok }
+      let new1 ← rmpv_misc.bstr.bstr_xappend new s1
+      ok (some new1)
+    else ok (some new)
+  else ok none
+
+/-- [rmpv_misc::cprintf::PrintfError]
+    Source: 'crates/misc/src/cprintf.rs', lines 69:0-69:20
+    Name pattern: [rmpv_misc::cprintf::PrintfError]
+    Visibility: public -/
+@[rust_type "rmpv_misc::cprintf::PrintfError"]
+axiom rmpv_misc.cprintf.PrintfError : Type
+
+/-- [rmpv_misc::cprintf::CArg]
+    Source: 'crates/misc/src/cprintf.rs', lines 34:0-34:17
+    Name pattern: [rmpv_misc::cprintf::CArg]
+    Visibility: public -/
+@[discriminant isize, rust_type "rmpv_misc::cprintf::CArg"]
+inductive rmpv_misc.cprintf.CArg where
+| Int : Std.I32 → rmpv_misc.cprintf.CArg
+| UInt : Std.U32 → rmpv_misc.cprintf.CArg
+| Long : Std.I64 → rmpv_misc.cprintf.CArg
+| ULong : Std.U64 → rmpv_misc.cprintf.CArg
+| Double : Std.U64 → rmpv_misc.cprintf.CArg
+| Str : Option (Slice Std.U8) → rmpv_misc.cprintf.CArg
+| Ptr : Std.Usize → rmpv_misc.cprintf.CArg
+
+/-- [rmpv_misc::cprintf::vsnprintf]:
+    Source: 'crates/misc/src/cprintf.rs', lines 312:0-312:79
+    Name pattern: [rmpv_misc::cprintf::vsnprintf]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::cprintf::vsnprintf"]
+axiom rmpv_misc.cprintf.vsnprintf
+  :
+  Slice Std.U8 → Slice rmpv_misc.cprintf.CArg → Result (core.result.Result
+    (alloc.vec.Vec Std.U8) rmpv_misc.cprintf.PrintfError)
+
+/-- [rmpv_misc::bstr::bstr_xappend_vasprintf]:
+    Source: 'crates/misc/src/bstr.rs', lines 555:0-559:29
+    Name pattern: [rmpv_misc::bstr::bstr_xappend_vasprintf]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_xappend_vasprintf"]
+def rmpv_misc.bstr.bstr_xappend_vasprintf
+  (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8)
+  (args : Slice rmpv_misc.cprintf.CArg) :
+  Result ((core.result.Result Std.I32 rmpv_misc.cprintf.PrintfError) ×
+    (alloc.vec.Vec Std.U8))
+  := do
+  let r ← rmpv_misc.cprintf.vsnprintf fmt args
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let size := alloc.vec.Vec.len val
+    let i ← size + 1#usize
+    let s1 ← rmpv_misc.bstr.resize_append s i
+    let s2 := alloc.vec.Vec.deref val
+    let s3 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 s1 s2
+    let i1 ← lift (UScalar.hcast .I32 size)
+    ok (core.result.Result.Ok i1, s3)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Std.I32 (core.convert.FromSame rmpv_misc.cprintf.PrintfError) residual
+    ok (r1, s)
+
+/-- [rmpv_misc::bstr::bstr_xappend_asprintf]:
+    Source: 'crates/misc/src/bstr.rs', lines 539:0-543:29
+    Name pattern: [rmpv_misc::bstr::bstr_xappend_asprintf]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_xappend_asprintf"]
+def rmpv_misc.bstr.bstr_xappend_asprintf
+  (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8)
+  (args : Slice rmpv_misc.cprintf.CArg) :
+  Result ((core.result.Result Std.I32 rmpv_misc.cprintf.PrintfError) ×
+    (alloc.vec.Vec Std.U8))
+  := do
+  rmpv_misc.bstr.bstr_xappend_vasprintf s fmt args
+
+/-- [rmpv_misc::bstr::bstr_case_startswith]:
+    Source: 'crates/misc/src/bstr.rs', lines 575:0-575:60
+    Name pattern: [rmpv_misc::bstr::bstr_case_startswith]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_case_startswith"]
+def rmpv_misc.bstr.bstr_case_startswith
+  (s : Slice Std.U8) («prefix» : Slice Std.U8) : Result Bool := do
+  let i := Slice.len «prefix»
+  let i1 ← lift (UScalar.hcast .I32 i)
+  let start ← rmpv_misc.bstr.bstr_splice s 0#i32 i1
+  let i2 := Slice.len start
+  let i3 := Slice.len «prefix»
+  if i2 = i3
+  then let i4 ← rmpv_misc.bstr.bstrcasecmp start «prefix»
+       ok (i4 = 0#i32)
+  else ok false
 
 /-- [rmpv_misc::bstr::h_to_i]:
     Source: 'crates/misc/src/bstr.rs', lines 590:0-590:27
@@ -935,6 +1735,30 @@ def rmpv_misc.bstr.bstr_startswith0
   let s1 ← rmpv_misc.bstr.bstr0 «prefix»
   rmpv_misc.bstr.bstr_startswith s s1
 
+/-- [rmpv_misc::bstr::bstr_equals]:
+    Source: 'crates/misc/src/bstr.rs', lines 706:0-706:52
+    Name pattern: [rmpv_misc::bstr::bstr_equals]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_equals"]
+def rmpv_misc.bstr.bstr_equals
+  (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Bool := do
+  let i := Slice.len str1
+  let i1 := Slice.len str2
+  if i != i1
+  then ok false
+  else let i2 ← rmpv_misc.bstr.bstrcmp str1 str2
+       ok (i2 = 0#i32)
+
+/-- [rmpv_misc::bstr::bstr_equals0]:
+    Source: 'crates/misc/src/bstr.rs', lines 716:0-716:53
+    Name pattern: [rmpv_misc::bstr::bstr_equals0]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_equals0"]
+def rmpv_misc.bstr.bstr_equals0
+  (str1 : Slice Std.U8) (str2 : Slice Std.U8) : Result Bool := do
+  let s ← rmpv_misc.bstr.bstr0 str2
+  rmpv_misc.bstr.bstr_equals str1 s
+
 /-- [rmpv_misc::bstr::bstrcasecmp0]:
     Source: 'crates/misc/src/bstr.rs', lines 722:0-722:52
     Name pattern: [rmpv_misc::bstr::bstrcasecmp0]
@@ -966,6 +1790,224 @@ def rmpv_misc.bstr.bstr_eatstart0
   := do
   let s1 ← rmpv_misc.bstr.bstr0 «prefix»
   rmpv_misc.bstr.bstr_eatstart s s1
+
+/-- [rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF]
+    Source: 'crates/misc/src/charset_conv.rs', lines 14:0-14:36
+    Name pattern: [rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF"]
+def rmpv_misc.charset_conv.MP_ICONV_ALLOW_CUTOFF : Std.I32 := 2#i32
+
+/-- [rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK]
+    Source: 'crates/misc/src/charset_conv.rs', lines 16:0-16:36
+    Name pattern: [rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK"]
+def rmpv_misc.charset_conv.MP_NO_LATIN1_FALLBACK : Std.I32 := 8#i32
+
+/-- [rmpv_misc::clib::strcasecmp]:
+    Source: 'crates/misc/src/clib.rs', lines 78:0-78:44
+    Name pattern: [rmpv_misc::clib::strcasecmp]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::clib::strcasecmp"]
+def rmpv_misc.clib.strcasecmp
+  (a : Slice Std.U8) (b : Slice Std.U8) : Result Std.I32 := do
+  rmpv_misc.clib.strncasecmp a b core.num.Usize.MAX
+
+/-- [rmpv_misc::charset_conv::mp_charset_is_utf8]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 21:0-21:49
+    Name pattern: [rmpv_misc::charset_conv::mp_charset_is_utf8]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::charset_conv::mp_charset_is_utf8"]
+def rmpv_misc.charset_conv.mp_charset_is_utf8
+  (user_cp : Slice Std.U8) : Result Bool := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 117#u8, 116#u8, 102#u8, 56#u8 ]))
+  let i ← rmpv_misc.clib.strcasecmp user_cp s
+  if i = 0#i32
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 117#u8, 116#u8, 102#u8, 45#u8, 56#u8 ]))
+    let i1 ← rmpv_misc.clib.strcasecmp user_cp s1
+    ok (i1 = 0#i32)
+
+/-- [rmpv_misc::charset_conv::BOM_UTF8]
+    Source: 'crates/misc/src/charset_conv.rs', lines 35:0-35:24
+    Name pattern: [rmpv_misc::charset_conv::BOM_UTF8] -/
+@[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF8"]
+def rmpv_misc.charset_conv.BOM_UTF8 : Array Std.U8 3#usize :=
+  Array.make 3#usize [ 239#u8, 187#u8, 191#u8 ]
+
+/-- [rmpv_misc::charset_conv::BOM_UTF16LE]
+    Source: 'crates/misc/src/charset_conv.rs', lines 36:0-36:27
+    Name pattern: [rmpv_misc::charset_conv::BOM_UTF16LE] -/
+@[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF16LE"]
+def rmpv_misc.charset_conv.BOM_UTF16LE : Array Std.U8 2#usize :=
+  Array.make 2#usize [ 255#u8, 254#u8 ]
+
+/-- [rmpv_misc::charset_conv::BOM_UTF16BE]
+    Source: 'crates/misc/src/charset_conv.rs', lines 37:0-37:27
+    Name pattern: [rmpv_misc::charset_conv::BOM_UTF16BE] -/
+@[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF16BE"]
+def rmpv_misc.charset_conv.BOM_UTF16BE : Array Std.U8 2#usize :=
+  Array.make 2#usize [ 254#u8, 255#u8 ]
+
+/-- [rmpv_misc::charset_conv::ENC_UTF8]
+    Source: 'crates/misc/src/charset_conv.rs', lines 38:0-38:24
+    Name pattern: [rmpv_misc::charset_conv::ENC_UTF8] -/
+@[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF8"]
+def rmpv_misc.charset_conv.ENC_UTF8 : Array Std.U8 5#usize :=
+  Array.make 5#usize [ 117#u8, 116#u8, 102#u8, 45#u8, 56#u8 ]
+
+/-- [rmpv_misc::charset_conv::ENC_UTF16LE]
+    Source: 'crates/misc/src/charset_conv.rs', lines 39:0-39:27
+    Name pattern: [rmpv_misc::charset_conv::ENC_UTF16LE] -/
+@[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF16LE"]
+def rmpv_misc.charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
+  Array.make 8#usize [
+    117#u8, 116#u8, 102#u8, 45#u8, 49#u8, 54#u8, 108#u8, 101#u8
+    ]
+
+/-- [rmpv_misc::charset_conv::ENC_UTF16BE]
+    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-40:27
+    Name pattern: [rmpv_misc::charset_conv::ENC_UTF16BE] -/
+@[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF16BE"]
+def rmpv_misc.charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
+  Array.make 8#usize [
+    117#u8, 116#u8, 102#u8, 45#u8, 49#u8, 54#u8, 98#u8, 101#u8
+    ]
+
+/-- [rmpv_misc::charset_conv::ENC_UTF8_BROKEN]
+    Source: 'crates/misc/src/charset_conv.rs', lines 41:0-41:32
+    Name pattern: [rmpv_misc::charset_conv::ENC_UTF8_BROKEN] -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::charset_conv::ENC_UTF8_BROKEN"]
+def rmpv_misc.charset_conv.ENC_UTF8_BROKEN : Array Std.U8 12#usize :=
+  Array.make 12#usize [
+    85#u8, 84#u8, 70#u8, 45#u8, 56#u8, 45#u8, 66#u8, 82#u8, 79#u8, 75#u8,
+    69#u8, 78#u8
+    ]
+
+/-- [rmpv_misc::charset_conv::utf_bom]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 44:0-44:37
+    Name pattern: [rmpv_misc::charset_conv::utf_bom] -/
+@[rust_fun "rmpv_misc::charset_conv::utf_bom"]
+def rmpv_misc.charset_conv.utf_bom
+  (n : Std.Usize) : Result (Slice Std.U8) := do
+  if n = 0#usize
+  then ok (Array.to_slice rmpv_misc.charset_conv.BOM_UTF8)
+  else
+    if n = 1#usize
+    then ok (Array.to_slice rmpv_misc.charset_conv.BOM_UTF16LE)
+    else ok (Array.to_slice rmpv_misc.charset_conv.BOM_UTF16BE)
+
+/-- [rmpv_misc::charset_conv::utf_enc]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 55:0-55:37
+    Name pattern: [rmpv_misc::charset_conv::utf_enc] -/
+@[rust_fun "rmpv_misc::charset_conv::utf_enc"]
+def rmpv_misc.charset_conv.utf_enc
+  (n : Std.Usize) : Result (Slice Std.U8) := do
+  if n = 0#usize
+  then ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF8)
+  else
+    if n = 1#usize
+    then ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF16LE)
+    else ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF16BE)
+
+/-- [rmpv_misc::charset_conv::ms_bom_guess]: loop 0:
+    Source: 'crates/misc/src/charset_conv.rs', lines 70:4-77:1
+    Name pattern: [rmpv_misc::charset_conv::ms_bom_guess]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::charset_conv::ms_bom_guess"]
+def rmpv_misc.charset_conv.ms_bom_guess_loop
+  (buf : Slice Std.U8) (n : Std.Usize) : Result (Option (Slice Std.U8)) := do
+  if n < 3#usize
+  then
+    let s ← rmpv_misc.charset_conv.utf_bom n
+    let b ← rmpv_misc.bstr.bstr_startswith0 buf s
+    if b
+    then let s1 ← rmpv_misc.charset_conv.utf_enc n
+         ok (some s1)
+    else let n1 ← n + 1#usize
+         rmpv_misc.charset_conv.ms_bom_guess_loop buf n1
+  else ok none
+partial_fixpoint
+
+/-- [rmpv_misc::charset_conv::ms_bom_guess]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 68:0-68:56
+    Name pattern: [rmpv_misc::charset_conv::ms_bom_guess]
+    Visibility: public -/
+@[reducible, rust_fun "rmpv_misc::charset_conv::ms_bom_guess"]
+def rmpv_misc.charset_conv.ms_bom_guess
+  (buf : Slice Std.U8) : Result (Option (Slice Std.U8)) := do
+  rmpv_misc.charset_conv.ms_bom_guess_loop buf 0#usize
+
+/-- [rmpv_misc::charset_conv::mp_charset_guess]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 83:0-83:82
+    Name pattern: [rmpv_misc::charset_conv::mp_charset_guess]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::charset_conv::mp_charset_guess"]
+def rmpv_misc.charset_conv.mp_charset_guess
+  (buf : Slice Std.U8) (user_cp : Slice Std.U8) (flags : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  let user_cp1 ← rmpv_misc.bstr.bstr0 user_cp
+  let i ← rmpv_misc.clib.cstr_at user_cp1 0#usize
+  if i = 43#u8
+  then
+    core.slice.index.Slice.index
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) user_cp1
+      { start := 1#usize }
+  else
+    let o ← rmpv_misc.charset_conv.ms_bom_guess buf
+    match o with
+    | none =>
+      let r ← rmpv_misc.bstr.bstr_validate_utf8 buf
+      if r >= 0#i32
+      then ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF8)
+      else
+        if r > (-8)#i32
+        then
+          let i1 ←
+            lift (flags &&& rmpv_misc.charset_conv.MP_ICONV_ALLOW_CUTOFF)
+          if i1 != 0#i32
+          then ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF8)
+          else
+            let s ←
+              lift (Array.to_slice
+                (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+            let i2 ← rmpv_misc.clib.strcasecmp user_cp1 s
+            if i2 = 0#i32
+            then ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF8_BROKEN)
+            else ok user_cp1
+        else
+          let s ←
+            lift (Array.to_slice
+              (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+          let i1 ← rmpv_misc.clib.strcasecmp user_cp1 s
+          if i1 = 0#i32
+          then ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF8_BROKEN)
+          else ok user_cp1
+    | some bom_cp => ok bom_cp
+
+/-- [rmpv_misc::charset_conv::mp_iconv_to_utf8]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 108:0-108:77
+    Name pattern: [rmpv_misc::charset_conv::mp_iconv_to_utf8]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::charset_conv::mp_iconv_to_utf8"]
+def rmpv_misc.charset_conv.mp_iconv_to_utf8
+  (buf : Slice Std.U8) (cp : Slice Std.U8) (flags : Std.I32) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let i ← lift (flags &&& rmpv_misc.charset_conv.MP_NO_LATIN1_FALLBACK)
+  if i != 0#i32
+  then ok none
+  else rmpv_misc.bstr.bstr_sanitize_utf8_latin1 buf
 
 /-- [rmpv_misc::clib::strncmp]: loop 0:
     Source: 'crates/misc/src/clib.rs', lines 86:4-98:1
@@ -1039,17 +2081,6 @@ def rmpv_misc.clib.strchr
   (s : Slice Std.U8) (c : Std.U8) : Result (Option Std.Usize) := do
   rmpv_misc.clib.strchr_loop s c 0#usize
 
-/-- [rmpv_misc::common::mp_log2]:
-    Source: 'crates/misc/src/common.rs', lines 7:0-7:29
-    Name pattern: [rmpv_misc::common::mp_log2]
-    Visibility: public -/
-@[rust_fun "rmpv_misc::common::mp_log2"]
-def rmpv_misc.common.mp_log2 (v : Std.U32) : Result Std.U32 := do
-  if v = 0#u32
-  then ok 0#u32
-  else let i ← lift (core.num.U32.leading_zeros v)
-       31#u32 - i
-
 /-- [rmpv_misc::common::mp_round_next_power_of_2]:
     Source: 'crates/misc/src/common.rs', lines 13:0-13:46
     Name pattern: [rmpv_misc::common::mp_round_next_power_of_2]
@@ -1070,20 +2101,6 @@ def rmpv_misc.common.mp_round_next_power_of_2
       if l = 32#u32
       then ok 0#u32
       else 1#u32 <<< l
-
-/-- [rmpv_misc::cprintf::CArg]
-    Source: 'crates/misc/src/cprintf.rs', lines 34:0-34:17
-    Name pattern: [rmpv_misc::cprintf::CArg]
-    Visibility: public -/
-@[discriminant isize, rust_type "rmpv_misc::cprintf::CArg"]
-inductive rmpv_misc.cprintf.CArg where
-| Int : Std.I32 → rmpv_misc.cprintf.CArg
-| UInt : Std.U32 → rmpv_misc.cprintf.CArg
-| Long : Std.I64 → rmpv_misc.cprintf.CArg
-| ULong : Std.U64 → rmpv_misc.cprintf.CArg
-| Double : Std.U64 → rmpv_misc.cprintf.CArg
-| Str : Option (Slice Std.U8) → rmpv_misc.cprintf.CArg
-| Ptr : Std.Usize → rmpv_misc.cprintf.CArg
 
 /-- [rmpv_misc::ctype::mp_isupper]:
     Source: 'crates/misc/src/ctype.rs', lines 21:0-21:32
@@ -1218,8 +2235,1092 @@ def rmpv_misc.path_utils.mp_split_proto
         { «end» := 0#usize }
     ok (s, out_url)
 
+/-- [rmpv_stream::aes::SBOX]
+    Source: 'crates/stream/src/aes.rs', lines 10:0-27:2 -/
+@[global_simps, irreducible]
+def aes.SBOX : Array Std.U8 256#usize :=
+  Array.make 256#usize [
+    99#u8, 124#u8, 119#u8, 123#u8, 242#u8, 107#u8, 111#u8, 197#u8, 48#u8, 1#u8,
+    103#u8, 43#u8, 254#u8, 215#u8, 171#u8, 118#u8, 202#u8, 130#u8, 201#u8,
+    125#u8, 250#u8, 89#u8, 71#u8, 240#u8, 173#u8, 212#u8, 162#u8, 175#u8,
+    156#u8, 164#u8, 114#u8, 192#u8, 183#u8, 253#u8, 147#u8, 38#u8, 54#u8,
+    63#u8, 247#u8, 204#u8, 52#u8, 165#u8, 229#u8, 241#u8, 113#u8, 216#u8,
+    49#u8, 21#u8, 4#u8, 199#u8, 35#u8, 195#u8, 24#u8, 150#u8, 5#u8, 154#u8,
+    7#u8, 18#u8, 128#u8, 226#u8, 235#u8, 39#u8, 178#u8, 117#u8, 9#u8, 131#u8,
+    44#u8, 26#u8, 27#u8, 110#u8, 90#u8, 160#u8, 82#u8, 59#u8, 214#u8, 179#u8,
+    41#u8, 227#u8, 47#u8, 132#u8, 83#u8, 209#u8, 0#u8, 237#u8, 32#u8, 252#u8,
+    177#u8, 91#u8, 106#u8, 203#u8, 190#u8, 57#u8, 74#u8, 76#u8, 88#u8, 207#u8,
+    208#u8, 239#u8, 170#u8, 251#u8, 67#u8, 77#u8, 51#u8, 133#u8, 69#u8, 249#u8,
+    2#u8, 127#u8, 80#u8, 60#u8, 159#u8, 168#u8, 81#u8, 163#u8, 64#u8, 143#u8,
+    146#u8, 157#u8, 56#u8, 245#u8, 188#u8, 182#u8, 218#u8, 33#u8, 16#u8,
+    255#u8, 243#u8, 210#u8, 205#u8, 12#u8, 19#u8, 236#u8, 95#u8, 151#u8, 68#u8,
+    23#u8, 196#u8, 167#u8, 126#u8, 61#u8, 100#u8, 93#u8, 25#u8, 115#u8, 96#u8,
+    129#u8, 79#u8, 220#u8, 34#u8, 42#u8, 144#u8, 136#u8, 70#u8, 238#u8, 184#u8,
+    20#u8, 222#u8, 94#u8, 11#u8, 219#u8, 224#u8, 50#u8, 58#u8, 10#u8, 73#u8,
+    6#u8, 36#u8, 92#u8, 194#u8, 211#u8, 172#u8, 98#u8, 145#u8, 149#u8, 228#u8,
+    121#u8, 231#u8, 200#u8, 55#u8, 109#u8, 141#u8, 213#u8, 78#u8, 169#u8,
+    108#u8, 86#u8, 244#u8, 234#u8, 101#u8, 122#u8, 174#u8, 8#u8, 186#u8,
+    120#u8, 37#u8, 46#u8, 28#u8, 166#u8, 180#u8, 198#u8, 232#u8, 221#u8,
+    116#u8, 31#u8, 75#u8, 189#u8, 139#u8, 138#u8, 112#u8, 62#u8, 181#u8,
+    102#u8, 72#u8, 3#u8, 246#u8, 14#u8, 97#u8, 53#u8, 87#u8, 185#u8, 134#u8,
+    193#u8, 29#u8, 158#u8, 225#u8, 248#u8, 152#u8, 17#u8, 105#u8, 217#u8,
+    142#u8, 148#u8, 155#u8, 30#u8, 135#u8, 233#u8, 206#u8, 85#u8, 40#u8,
+    223#u8, 140#u8, 161#u8, 137#u8, 13#u8, 191#u8, 230#u8, 66#u8, 104#u8,
+    65#u8, 153#u8, 45#u8, 15#u8, 176#u8, 84#u8, 187#u8, 22#u8
+    ]
+
+/-- [rmpv_stream::aes::AvAes]
+    Source: 'crates/stream/src/aes.rs', lines 32:0-37:1
+    Visibility: public -/
+structure aes.AvAes where
+  round_key : alloc.vec.Vec Std.U8
+  rounds : Std.I32
+
+/-- [rmpv_stream::aes::xtime]:
+    Source: 'crates/stream/src/aes.rs', lines 40:0-47:1 -/
+def aes.xtime (b : Std.U8) : Result Std.U8 := do
+  let i ← lift (b &&& 127#u8)
+  let doubled ← i <<< 1#i32
+  let i1 ← lift (b &&& 128#u8)
+  if i1 != 0#u8
+  then ok (doubled ^^^ 27#u8)
+  else ok doubled
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 0:
+    Source: 'crates/stream/src/aes.rs', lines 62:4-65:5
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop0
+  (key : Slice Std.U8) (nk : Std.Usize) (w : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 ← 4#usize * nk
+  if i < i1
+  then
+    let i2 ← Slice.index_usize key i
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) w
+        i
+    let i3 ← i + 1#usize
+    let w1 := index_mut_back i2
+    aes.av_aes_init_loop0 key nk w1 i3
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 2:
+    Source: 'crates/stream/src/aes.rs', lines 88:8-91:9
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop1_loop0
+  (nk : Std.Usize) (w : alloc.vec.Vec Std.U8) («at» : Std.Usize)
+  (t : Array Std.U8 4#usize) (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if k < 4#usize
+  then
+    let i ← 4#usize * nk
+    let i1 ← «at» - i
+    let i2 ← i1 + k
+    let i3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i2
+    let i4 ← Array.index_usize t k
+    let i5 ← «at» + k
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) w
+        i5
+    let i6 ← lift (i3 ^^^ i4)
+    let k1 ← k + 1#usize
+    let w1 := index_mut_back i6
+    aes.av_aes_init_loop1_loop0 nk w1 «at» t k1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 1:
+    Source: 'crates/stream/src/aes.rs', lines 68:4-93:5
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop1
+  (nk : Std.Usize) (total : Std.Usize) (w : alloc.vec.Vec Std.U8)
+  (rcon : Std.U8) (word : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← 4#usize * word
+  if i < total
+  then
+    let i1 ← i - 4#usize
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i1
+    let i3 ← i - 3#usize
+    let i4 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i3
+    let i5 ← i - 2#usize
+    let i6 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i5
+    let i7 ← i - 1#usize
+    let i8 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i7
+    let i9 ← word % nk
+    let (rcon1, t) ←
+      if i9 = 0#usize
+      then
+        do
+        let i10 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 1#usize
+        let i11 ← lift (UScalar.cast .Usize i10)
+        let i12 ← Array.index_usize aes.SBOX i11
+        let i13 ← lift (i12 ^^^ rcon)
+        let i14 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 2#usize
+        let i15 ← lift (UScalar.cast .Usize i14)
+        let i16 ← Array.index_usize aes.SBOX i15
+        let i17 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 3#usize
+        let i18 ← lift (UScalar.cast .Usize i17)
+        let i19 ← Array.index_usize aes.SBOX i18
+        let i20 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 0#usize
+        let i21 ← lift (UScalar.cast .Usize i20)
+        let i22 ← Array.index_usize aes.SBOX i21
+        let rcon2 ← aes.xtime rcon
+        ok (rcon2, (Array.make 4#usize [ i13, i16, i19, i22 ] : Array Std.U8
+          4#usize))
+      else
+        do
+        let a ←
+          if nk > 6#usize
+          then
+            if i9 = 4#usize
+            then
+              do
+              let i10 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  0#usize
+              let i11 ← lift (UScalar.cast .Usize i10)
+              let i12 ← Array.index_usize aes.SBOX i11
+              let i13 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  1#usize
+              let i14 ← lift (UScalar.cast .Usize i13)
+              let i15 ← Array.index_usize aes.SBOX i14
+              let i16 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  2#usize
+              let i17 ← lift (UScalar.cast .Usize i16)
+              let i18 ← Array.index_usize aes.SBOX i17
+              let i19 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  3#usize
+              let i20 ← lift (UScalar.cast .Usize i19)
+              let i21 ← Array.index_usize aes.SBOX i20
+              ok (Array.make 4#usize [ i12, i15, i18, i21 ] : Array Std.U8
+                4#usize)
+            else
+              ok (Array.make 4#usize [ i2, i4, i6, i8 ] : Array Std.U8 4#usize)
+          else
+            ok (Array.make 4#usize [ i2, i4, i6, i8 ] : Array Std.U8 4#usize)
+        ok (rcon, a)
+    let w1 ← aes.av_aes_init_loop1_loop0 nk w i t 0#usize
+    let word1 ← word + 1#usize
+    aes.av_aes_init_loop1 nk total w1 rcon1 word1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 3:
+    Source: 'crates/stream/src/aes.rs', lines 62:4-65:5
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop2
+  (key : Slice Std.U8) (nk : Std.Usize) (w : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 ← 4#usize * nk
+  if i < i1
+  then
+    let i2 ← Slice.index_usize key i
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) w
+        i
+    let i3 ← i + 1#usize
+    let w1 := index_mut_back i2
+    aes.av_aes_init_loop2 key nk w1 i3
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 5:
+    Source: 'crates/stream/src/aes.rs', lines 88:8-91:9
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop3_loop0
+  (nk : Std.Usize) (w : alloc.vec.Vec Std.U8) («at» : Std.Usize)
+  (t : Array Std.U8 4#usize) (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if k < 4#usize
+  then
+    let i ← 4#usize * nk
+    let i1 ← «at» - i
+    let i2 ← i1 + k
+    let i3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i2
+    let i4 ← Array.index_usize t k
+    let i5 ← «at» + k
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) w
+        i5
+    let i6 ← lift (i3 ^^^ i4)
+    let k1 ← k + 1#usize
+    let w1 := index_mut_back i6
+    aes.av_aes_init_loop3_loop0 nk w1 «at» t k1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 4:
+    Source: 'crates/stream/src/aes.rs', lines 68:4-93:5
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop3
+  (nk : Std.Usize) (total : Std.Usize) (w : alloc.vec.Vec Std.U8)
+  (rcon : Std.U8) (word : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← 4#usize * word
+  if i < total
+  then
+    let i1 ← i - 4#usize
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i1
+    let i3 ← i - 3#usize
+    let i4 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i3
+    let i5 ← i - 2#usize
+    let i6 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i5
+    let i7 ← i - 1#usize
+    let i8 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i7
+    let i9 ← word % nk
+    let (rcon1, t) ←
+      if i9 = 0#usize
+      then
+        do
+        let i10 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 1#usize
+        let i11 ← lift (UScalar.cast .Usize i10)
+        let i12 ← Array.index_usize aes.SBOX i11
+        let i13 ← lift (i12 ^^^ rcon)
+        let i14 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 2#usize
+        let i15 ← lift (UScalar.cast .Usize i14)
+        let i16 ← Array.index_usize aes.SBOX i15
+        let i17 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 3#usize
+        let i18 ← lift (UScalar.cast .Usize i17)
+        let i19 ← Array.index_usize aes.SBOX i18
+        let i20 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 0#usize
+        let i21 ← lift (UScalar.cast .Usize i20)
+        let i22 ← Array.index_usize aes.SBOX i21
+        let rcon2 ← aes.xtime rcon
+        ok (rcon2, (Array.make 4#usize [ i13, i16, i19, i22 ] : Array Std.U8
+          4#usize))
+      else
+        do
+        let a ←
+          if nk > 6#usize
+          then
+            if i9 = 4#usize
+            then
+              do
+              let i10 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  0#usize
+              let i11 ← lift (UScalar.cast .Usize i10)
+              let i12 ← Array.index_usize aes.SBOX i11
+              let i13 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  1#usize
+              let i14 ← lift (UScalar.cast .Usize i13)
+              let i15 ← Array.index_usize aes.SBOX i14
+              let i16 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  2#usize
+              let i17 ← lift (UScalar.cast .Usize i16)
+              let i18 ← Array.index_usize aes.SBOX i17
+              let i19 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  3#usize
+              let i20 ← lift (UScalar.cast .Usize i19)
+              let i21 ← Array.index_usize aes.SBOX i20
+              ok (Array.make 4#usize [ i12, i15, i18, i21 ] : Array Std.U8
+                4#usize)
+            else
+              ok (Array.make 4#usize [ i2, i4, i6, i8 ] : Array Std.U8 4#usize)
+          else
+            ok (Array.make 4#usize [ i2, i4, i6, i8 ] : Array Std.U8 4#usize)
+        ok (rcon, a)
+    let w1 ← aes.av_aes_init_loop3_loop0 nk w i t 0#usize
+    let word1 ← word + 1#usize
+    aes.av_aes_init_loop3 nk total w1 rcon1 word1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 6:
+    Source: 'crates/stream/src/aes.rs', lines 62:4-65:5
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop4
+  (key : Slice Std.U8) (nk : Std.Usize) (w : alloc.vec.Vec Std.U8)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 ← 4#usize * nk
+  if i < i1
+  then
+    let i2 ← Slice.index_usize key i
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) w
+        i
+    let i3 ← i + 1#usize
+    let w1 := index_mut_back i2
+    aes.av_aes_init_loop4 key nk w1 i3
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 8:
+    Source: 'crates/stream/src/aes.rs', lines 88:8-91:9
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop5_loop0
+  (nk : Std.Usize) (w : alloc.vec.Vec Std.U8) («at» : Std.Usize)
+  (t : Array Std.U8 4#usize) (k : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if k < 4#usize
+  then
+    let i ← 4#usize * nk
+    let i1 ← «at» - i
+    let i2 ← i1 + k
+    let i3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i2
+    let i4 ← Array.index_usize t k
+    let i5 ← «at» + k
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) w
+        i5
+    let i6 ← lift (i3 ^^^ i4)
+    let k1 ← k + 1#usize
+    let w1 := index_mut_back i6
+    aes.av_aes_init_loop5_loop0 nk w1 «at» t k1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]: loop 7:
+    Source: 'crates/stream/src/aes.rs', lines 68:4-93:5
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_init_loop5
+  (nk : Std.Usize) (total : Std.Usize) (w : alloc.vec.Vec Std.U8)
+  (rcon : Std.U8) (word : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← 4#usize * word
+  if i < total
+  then
+    let i1 ← i - 4#usize
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i1
+    let i3 ← i - 3#usize
+    let i4 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i3
+    let i5 ← i - 2#usize
+    let i6 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i5
+    let i7 ← i - 1#usize
+    let i8 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) w i7
+    let i9 ← word % nk
+    let (rcon1, t) ←
+      if i9 = 0#usize
+      then
+        do
+        let i10 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 1#usize
+        let i11 ← lift (UScalar.cast .Usize i10)
+        let i12 ← Array.index_usize aes.SBOX i11
+        let i13 ← lift (i12 ^^^ rcon)
+        let i14 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 2#usize
+        let i15 ← lift (UScalar.cast .Usize i14)
+        let i16 ← Array.index_usize aes.SBOX i15
+        let i17 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 3#usize
+        let i18 ← lift (UScalar.cast .Usize i17)
+        let i19 ← Array.index_usize aes.SBOX i18
+        let i20 ←
+          Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ]) 0#usize
+        let i21 ← lift (UScalar.cast .Usize i20)
+        let i22 ← Array.index_usize aes.SBOX i21
+        let rcon2 ← aes.xtime rcon
+        ok (rcon2, (Array.make 4#usize [ i13, i16, i19, i22 ] : Array Std.U8
+          4#usize))
+      else
+        do
+        let a ←
+          if nk > 6#usize
+          then
+            if i9 = 4#usize
+            then
+              do
+              let i10 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  0#usize
+              let i11 ← lift (UScalar.cast .Usize i10)
+              let i12 ← Array.index_usize aes.SBOX i11
+              let i13 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  1#usize
+              let i14 ← lift (UScalar.cast .Usize i13)
+              let i15 ← Array.index_usize aes.SBOX i14
+              let i16 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  2#usize
+              let i17 ← lift (UScalar.cast .Usize i16)
+              let i18 ← Array.index_usize aes.SBOX i17
+              let i19 ←
+                Array.index_usize (Array.make 4#usize [ i2, i4, i6, i8 ])
+                  3#usize
+              let i20 ← lift (UScalar.cast .Usize i19)
+              let i21 ← Array.index_usize aes.SBOX i20
+              ok (Array.make 4#usize [ i12, i15, i18, i21 ] : Array Std.U8
+                4#usize)
+            else
+              ok (Array.make 4#usize [ i2, i4, i6, i8 ] : Array Std.U8 4#usize)
+          else
+            ok (Array.make 4#usize [ i2, i4, i6, i8 ] : Array Std.U8 4#usize)
+        ok (rcon, a)
+    let w1 ← aes.av_aes_init_loop5_loop0 nk w i t 0#usize
+    let word1 ← word + 1#usize
+    aes.av_aes_init_loop5 nk total w1 rcon1 word1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_init]:
+    Source: 'crates/stream/src/aes.rs', lines 53:0-98:1
+    Visibility: public -/
+def aes.av_aes_init
+  (key : Slice Std.U8) (key_bits : Std.I32) : Result (Option aes.AvAes) := do
+  if key_bits != 128#i32
+  then
+    if key_bits != 192#i32
+    then
+      if key_bits != 256#i32
+      then ok none
+      else
+        let i ← key_bits / 32#i32
+        let nk ← lift (IScalar.hcast .Usize i)
+        let i1 ← nk + 6#usize
+        let rounds ← lift (UScalar.hcast .I32 i1)
+        let i2 ← lift (IScalar.hcast .Usize rounds)
+        let i3 ← i2 + 1#usize
+        let total ← 16#usize * i3
+        let w ← alloc.vec.from_elem core.clone.CloneU8 0#u8 total
+        let w1 ← aes.av_aes_init_loop0 key nk w 0#usize
+        let w2 ← aes.av_aes_init_loop1 nk total w1 1#u8 nk
+        ok (some { round_key := w2, rounds })
+    else
+      let i ← key_bits / 32#i32
+      let nk ← lift (IScalar.hcast .Usize i)
+      let i1 ← nk + 6#usize
+      let rounds ← lift (UScalar.hcast .I32 i1)
+      let i2 ← lift (IScalar.hcast .Usize rounds)
+      let i3 ← i2 + 1#usize
+      let total ← 16#usize * i3
+      let w ← alloc.vec.from_elem core.clone.CloneU8 0#u8 total
+      let w1 ← aes.av_aes_init_loop2 key nk w 0#usize
+      let w2 ← aes.av_aes_init_loop3 nk total w1 1#u8 nk
+      ok (some { round_key := w2, rounds })
+  else
+    let i ← key_bits / 32#i32
+    let nk ← lift (IScalar.hcast .Usize i)
+    let i1 ← nk + 6#usize
+    let rounds ← lift (UScalar.hcast .I32 i1)
+    let i2 ← lift (IScalar.hcast .Usize rounds)
+    let i3 ← i2 + 1#usize
+    let total ← 16#usize * i3
+    let w ← alloc.vec.from_elem core.clone.CloneU8 0#u8 total
+    let w1 ← aes.av_aes_init_loop4 key nk w 0#usize
+    let w2 ← aes.av_aes_init_loop5 nk total w1 1#u8 nk
+    ok (some { round_key := w2, rounds })
+
+/-- [rmpv_stream::aes::add_round_key]: loop 0:
+    Source: 'crates/stream/src/aes.rs', lines 103:4-106:5 -/
+@[rust_loop]
+def aes.add_round_key_loop
+  (a : aes.AvAes) (state : Array Std.U8 16#usize) (round : Std.Usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 16#usize)
+  := do
+  if i < 16#usize
+  then
+    let i1 ← 16#usize * round
+    let i2 ← i1 + i
+    let i3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        a.round_key i2
+    let i4 ← Array.index_usize state i
+    let i5 ← lift (i4 ^^^ i3)
+    let a1 ← Array.update state i i5
+    let i6 ← i + 1#usize
+    aes.add_round_key_loop a a1 round i6
+  else ok state
+partial_fixpoint
+
+/-- [rmpv_stream::aes::add_round_key]:
+    Source: 'crates/stream/src/aes.rs', lines 101:0-107:1 -/
+@[reducible]
+def aes.add_round_key
+  (a : aes.AvAes) (state : Array Std.U8 16#usize) (round : Std.Usize) :
+  Result (Array Std.U8 16#usize)
+  := do
+  aes.add_round_key_loop a state round 0#usize
+
+/-- [rmpv_stream::aes::sub_shift]: loop 0:
+    Source: 'crates/stream/src/aes.rs', lines 114:4-119:5 -/
+@[rust_loop]
+def aes.sub_shift_loop
+  (state : Array Std.U8 16#usize) (out : Array Std.U8 16#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U8 16#usize)
+  := do
+  if i < 16#usize
+  then
+    let r ← i % 4#usize
+    let c ← i / 4#usize
+    let i1 ← c + r
+    let i2 ← i1 % 4#usize
+    let i3 ← 4#usize * i2
+    let i4 ← i3 + r
+    let i5 ← Array.index_usize state i4
+    let i6 ← lift (UScalar.cast .Usize i5)
+    let i7 ← Array.index_usize aes.SBOX i6
+    let a ← Array.update out i i7
+    let i8 ← i + 1#usize
+    aes.sub_shift_loop state a i8
+  else ok out
+partial_fixpoint
+
+/-- [rmpv_stream::aes::sub_shift]:
+    Source: 'crates/stream/src/aes.rs', lines 111:0-121:1 -/
+def aes.sub_shift
+  (state : Array Std.U8 16#usize) : Result (Array Std.U8 16#usize) := do
+  let out := Array.repeat 16#usize 0#u8
+  aes.sub_shift_loop state out 0#usize
+
+/-- [rmpv_stream::aes::mix_columns]: loop 0:
+    Source: 'crates/stream/src/aes.rs', lines 127:4-138:5 -/
+@[rust_loop]
+def aes.mix_columns_loop
+  (state : Array Std.U8 16#usize) (out : Array Std.U8 16#usize) (c : Std.Usize)
+  :
+  Result (Array Std.U8 16#usize)
+  := do
+  if c < 4#usize
+  then
+    let i ← 4#usize * c
+    let a0 ← Array.index_usize state i
+    let i1 ← i + 1#usize
+    let a1 ← Array.index_usize state i1
+    let i2 ← i + 2#usize
+    let a2 ← Array.index_usize state i2
+    let i3 ← i + 3#usize
+    let a3 ← Array.index_usize state i3
+    let i4 ← lift (a0 ^^^ a1)
+    let i5 ← lift (i4 ^^^ a2)
+    let all ← lift (i5 ^^^ a3)
+    let i6 ← lift (a0 ^^^ all)
+    let i7 ← lift (a0 ^^^ a1)
+    let i8 ← aes.xtime i7
+    let i9 ← lift (i6 ^^^ i8)
+    let out1 ← Array.update out i i9
+    let i10 ← lift (a1 ^^^ all)
+    let i11 ← lift (a1 ^^^ a2)
+    let i12 ← aes.xtime i11
+    let i13 ← i + 1#usize
+    let i14 ← lift (i10 ^^^ i12)
+    let out2 ← Array.update out1 i13 i14
+    let i15 ← lift (a2 ^^^ all)
+    let i16 ← lift (a2 ^^^ a3)
+    let i17 ← aes.xtime i16
+    let i18 ← i + 2#usize
+    let i19 ← lift (i15 ^^^ i17)
+    let out3 ← Array.update out2 i18 i19
+    let i20 ← lift (a3 ^^^ all)
+    let i21 ← lift (a3 ^^^ a0)
+    let i22 ← aes.xtime i21
+    let i23 ← i + 3#usize
+    let i24 ← lift (i20 ^^^ i22)
+    let a ← Array.update out3 i23 i24
+    let c1 ← c + 1#usize
+    aes.mix_columns_loop state a c1
+  else ok out
+partial_fixpoint
+
+/-- [rmpv_stream::aes::mix_columns]:
+    Source: 'crates/stream/src/aes.rs', lines 124:0-140:1 -/
+def aes.mix_columns
+  (state : Array Std.U8 16#usize) : Result (Array Std.U8 16#usize) := do
+  let out := Array.repeat 16#usize 0#u8
+  aes.mix_columns_loop state out 0#usize
+
+/-- [rmpv_stream::aes::encrypt_block]: loop 0:
+    Source: 'crates/stream/src/aes.rs', lines 147:4-151:5 -/
+@[rust_loop]
+def aes.encrypt_block_loop
+  (a : aes.AvAes) (state : Array Std.U8 16#usize) (round : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U8) × Std.I32 × (Array Std.U8 16#usize))
+  := do
+  let i ← lift (IScalar.hcast .Usize a.rounds)
+  if round < i
+  then
+    let a1 ← aes.sub_shift state
+    let state1 ← aes.mix_columns a1
+    let state2 ← aes.add_round_key a state1 round
+    let round1 ← round + 1#usize
+    aes.encrypt_block_loop a state2 round1
+  else ok (a.round_key, a.rounds, state)
+partial_fixpoint
+
+/-- [rmpv_stream::aes::encrypt_block]:
+    Source: 'crates/stream/src/aes.rs', lines 143:0-155:1 -/
+def aes.encrypt_block
+  (a : aes.AvAes) (block : Array Std.U8 16#usize) :
+  Result (Array Std.U8 16#usize)
+  := do
+  let block1 ← aes.add_round_key a block 0#usize
+  let (v, i, state) ← aes.encrypt_block_loop a block1 1#usize
+  let state1 ← aes.sub_shift state
+  let i1 ← lift (IScalar.hcast .Usize i)
+  aes.add_round_key { round_key := v, rounds := i } state1 i1
+
+/-- [rmpv_stream::aes::av_aes_crypt]: loop 1:
+    Source: 'crates/stream/src/aes.rs', lines 164:8-167:9
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_crypt_loop0_loop0
+  (buf : Slice Std.U8) (n : Std.Usize) (block : Array Std.U8 16#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 16#usize)
+  := do
+  if i < 16#usize
+  then
+    let i1 ← 16#usize * n
+    let i2 ← i1 + i
+    let i3 ← Slice.index_usize buf i2
+    let a ← Array.update block i i3
+    let i4 ← i + 1#usize
+    aes.av_aes_crypt_loop0_loop0 buf n a i4
+  else ok block
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_crypt]: loop 2:
+    Source: 'crates/stream/src/aes.rs', lines 170:8-173:9
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_crypt_loop0_loop1
+  (buf : Slice Std.U8) (n : Std.Usize) (i : Std.Usize)
+  (out : Array Std.U8 16#usize) :
+  Result (Slice Std.U8)
+  := do
+  if i < 16#usize
+  then
+    let i1 ← Array.index_usize out i
+    let i2 ← 16#usize * n
+    let i3 ← i2 + i
+    let s ← Slice.update buf i3 i1
+    let i4 ← i + 1#usize
+    aes.av_aes_crypt_loop0_loop1 s n i4 out
+  else ok buf
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_crypt]: loop 0:
+    Source: 'crates/stream/src/aes.rs', lines 161:4-175:5
+    Visibility: public -/
+@[rust_loop]
+def aes.av_aes_crypt_loop0
+  (a : aes.AvAes) (buf : Slice Std.U8) (count : Std.I32) (n : Std.Usize) :
+  Result (Slice Std.U8)
+  := do
+  let i ← lift (IScalar.hcast .Usize count)
+  if n < i
+  then
+    let block := Array.repeat 16#usize 0#u8
+    let block1 ← aes.av_aes_crypt_loop0_loop0 buf n block 0#usize
+    let out ← aes.encrypt_block a block1
+    let buf1 ← aes.av_aes_crypt_loop0_loop1 buf n 0#usize out
+    let n1 ← n + 1#usize
+    aes.av_aes_crypt_loop0 a buf1 count n1
+  else ok buf
+partial_fixpoint
+
+/-- [rmpv_stream::aes::av_aes_crypt]:
+    Source: 'crates/stream/src/aes.rs', lines 159:0-176:1
+    Visibility: public -/
+@[reducible]
+def aes.av_aes_crypt
+  (a : aes.AvAes) (buf : Slice Std.U8) (count : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  aes.av_aes_crypt_loop0 a buf count 0#usize
+
+/-- [rmpv_stream::av_common::AvDictionaryEntry]
+    Source: 'crates/stream/src/av_common.rs', lines 15:0-20:1
+    Visibility: public -/
+structure av_common.AvDictionaryEntry where
+  key : alloc.vec.Vec Std.U8
+  value : alloc.vec.Vec Std.U8
+
+/-- [rmpv_stream::av_common::AvDictionary]
+    Source: 'crates/stream/src/av_common.rs', lines 24:0-27:1
+    Visibility: public -/
+structure av_common.AvDictionary where
+  elems : alloc.vec.Vec av_common.AvDictionaryEntry
+
+/-- [rmpv_stream::av_common::av_dict_new]:
+    Source: 'crates/stream/src/av_common.rs', lines 31:0-33:1
+    Visibility: public -/
+def av_common.av_dict_new : Result av_common.AvDictionary := do
+  ok { elems := (alloc.vec.Vec.new av_common.AvDictionaryEntry) }
+
+/-- [rmpv_stream::av_common::without_entry]: loop 0:
+    Source: 'crates/stream/src/av_common.rs', lines 64:4-71:5 -/
+@[rust_loop]
+def av_common.without_entry_loop
+  (elems : Slice av_common.AvDictionaryEntry) (found : Std.Usize)
+  (last : Std.Usize) (out : alloc.vec.Vec av_common.AvDictionaryEntry)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec av_common.AvDictionaryEntry)
+  := do
+  if i < last
+  then
+    let «from» ← if i = found
+                     then ok last
+                     else ok i
+    let ade ← Slice.index_usize elems «from»
+    let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 ade.key
+    let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU8 ade.value
+    let out1 ←
+      alloc.vec.Vec.push out ({ key := v, value := v1 } :
+        av_common.AvDictionaryEntry)
+    let i1 ← i + 1#usize
+    av_common.without_entry_loop elems found last out1 i1
+  else ok out
+partial_fixpoint
+
+/-- [rmpv_stream::av_common::without_entry]:
+    Source: 'crates/stream/src/av_common.rs', lines 60:0-73:1 -/
+def av_common.without_entry
+  (elems : Slice av_common.AvDictionaryEntry) (found : Std.Usize) :
+  Result (alloc.vec.Vec av_common.AvDictionaryEntry)
+  := do
+  let i := Slice.len elems
+  let last ← i - 1#usize
+  av_common.without_entry_loop elems found last (alloc.vec.Vec.new
+    av_common.AvDictionaryEntry) 0#usize
+
+/-- [rmpv_stream::av_common::av_dict_set]: loop 0:
+    Source: 'crates/stream/src/av_common.rs', lines 43:4-48:5
+    Visibility: public -/
+@[rust_loop]
+def av_common.av_dict_set_loop
+  (v : alloc.vec.Vec av_common.AvDictionaryEntry) (key : Slice Std.U8)
+  (found : Std.Usize) (i : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i1 := alloc.vec.Vec.len v
+  if found = i1
+  then
+    let i2 := alloc.vec.Vec.len v
+    if i < i2
+    then
+      let ade ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          av_common.AvDictionaryEntry) v i
+      let s := alloc.vec.Vec.deref ade.key
+      let i3 ← rmpv_misc.clib.strcasecmp s key
+      let found1 ← if i3 = 0#i32
+                     then ok i
+                     else ok found
+      let i4 ← i + 1#usize
+      av_common.av_dict_set_loop v key found1 i4
+    else ok found
+  else ok found
+partial_fixpoint
+
+/-- [rmpv_stream::av_common::av_dict_set]:
+    Source: 'crates/stream/src/av_common.rs', lines 40:0-56:1
+    Visibility: public -/
+def av_common.av_dict_set
+  (m : av_common.AvDictionary) (key : Slice Std.U8) (value : Slice Std.U8) :
+  Result av_common.AvDictionary
+  := do
+  let found := alloc.vec.Vec.len m.elems
+  let found1 ← av_common.av_dict_set_loop m.elems key found 0#usize
+  let i := alloc.vec.Vec.len m.elems
+  let v ←
+    if found1 < i
+    then let s := alloc.vec.Vec.deref m.elems
+         av_common.without_entry s found1
+    else ok m.elems
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 key
+  let v2 ← alloc.slice.Slice.to_vec core.clone.CloneU8 value
+  let v3 ←
+    alloc.vec.Vec.push v ({ key := v1, value := v2 } :
+      av_common.AvDictionaryEntry)
+  ok { elems := v3 }
+
+/-- [rmpv_stream::av_common::mp_set_avdict]: loop 0:
+    Source: 'crates/stream/src/av_common.rs', lines 79:4-82:5
+    Visibility: public -/
+@[rust_loop]
+def av_common.mp_set_avdict_loop
+  (dict : av_common.AvDictionary) (kv : Slice (alloc.vec.Vec Std.U8))
+  (n : Std.Usize) :
+  Result av_common.AvDictionary
+  := do
+  let i ← n * 2#usize
+  let i1 ← i + 1#usize
+  let i2 := Slice.len kv
+  if i1 < i2
+  then
+    let v ← Slice.index_usize kv i
+    let s := alloc.vec.Vec.deref v
+    let i3 ← i + 1#usize
+    let v1 ← Slice.index_usize kv i3
+    let s1 := alloc.vec.Vec.deref v1
+    let dict1 ← av_common.av_dict_set dict s s1
+    let n1 ← n + 1#usize
+    av_common.mp_set_avdict_loop dict1 kv n1
+  else ok dict
+partial_fixpoint
+
+/-- [rmpv_stream::av_common::mp_set_avdict]:
+    Source: 'crates/stream/src/av_common.rs', lines 77:0-83:1
+    Visibility: public -/
+@[reducible]
+def av_common.mp_set_avdict
+  (dict : av_common.AvDictionary) (kv : Slice (alloc.vec.Vec Std.U8)) :
+  Result av_common.AvDictionary
+  := do
+  av_common.mp_set_avdict_loop dict kv 0#usize
+
+/-- [rmpv_stream::msg::MpLog]
+    Source: 'crates/stream/src/msg.rs', lines 31:0-40:1
+    Visibility: public -/
+axiom msg.MpLog : Type
+
+/-- [rmpv_stream::msg::mp_msg]:
+    Source: 'crates/stream/src/msg.rs', lines 136:0-151:1
+    Visibility: public -/
+axiom msg.mp_msg
+  :
+  msg.MpLog → Std.I32 → Slice Std.U8 → Slice rmpv_misc.cprintf.CArg →
+    Result Unit
+
+/-- [rmpv_stream::av_common::mp_avdict_print_unset]: loop 0:
+    Source: 'crates/stream/src/av_common.rs', lines 88:4-99:5
+    Visibility: public -/
+@[rust_loop]
+def av_common.mp_avdict_print_unset_loop
+  (log : msg.MpLog) (msgl : Std.I32) (dict : av_common.AvDictionary)
+  (n : Std.Usize) :
+  Result Unit
+  := do
+  let i := alloc.vec.Vec.len dict.elems
+  if n < i
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 31#usize [
+          67#u8, 111#u8, 117#u8, 108#u8, 100#u8, 32#u8, 110#u8, 111#u8, 116#u8,
+          32#u8, 115#u8, 101#u8, 116#u8, 32#u8, 65#u8, 86#u8, 79#u8, 112#u8,
+          116#u8, 105#u8, 111#u8, 110#u8, 32#u8, 37#u8, 115#u8, 61#u8, 39#u8,
+          37#u8, 115#u8, 39#u8, 10#u8
+          ]))
+    let ade ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        av_common.AvDictionaryEntry) dict.elems n
+    let s1 := alloc.vec.Vec.deref ade.key
+    let s2 := alloc.vec.Vec.deref ade.value
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CArg.Str (some s1), rmpv_misc.cprintf.CArg.Str
+          (some s2)
+          ]))
+    msg.mp_msg log msgl s s3
+    let n1 ← n + 1#usize
+    av_common.mp_avdict_print_unset_loop log msgl dict n1
+  else ok ()
+partial_fixpoint
+
+/-- [rmpv_stream::av_common::mp_avdict_print_unset]:
+    Source: 'crates/stream/src/av_common.rs', lines 86:0-100:1
+    Visibility: public -/
+@[reducible]
+def av_common.mp_avdict_print_unset
+  (log : msg.MpLog) (msgl : Std.I32) (dict : av_common.AvDictionary) :
+  Result Unit
+  := do
+  av_common.mp_avdict_print_unset_loop log msgl dict 0#usize
+
+/-- [rmpv_stream::avio::AVERROR_PROTOCOL_NOT_FOUND]
+    Source: 'crates/stream/src/avio.rs', lines 21:0-21:57
+    Visibility: public -/
+axiom avio.AVERROR_PROTOCOL_NOT_FOUND : Result Std.I32
+
+/-- [rmpv_stream::avio::AVIO_FLAG_READ]
+    Source: 'crates/stream/src/avio.rs', lines 23:0-23:34
+    Visibility: public -/
+axiom avio.AVIO_FLAG_READ : Result Std.I32
+
+/-- [rmpv_stream::avio::AVIO_FLAG_WRITE]
+    Source: 'crates/stream/src/avio.rs', lines 25:0-25:35
+    Visibility: public -/
+axiom avio.AVIO_FLAG_WRITE : Result Std.I32
+
+/-- [rmpv_stream::avio::AVIO_SEEKABLE_NORMAL]
+    Source: 'crates/stream/src/avio.rs', lines 27:0-27:40
+    Visibility: public -/
+axiom avio.AVIO_SEEKABLE_NORMAL : Result Std.I32
+
+/-- [rmpv_stream::avio::SEEK_SET]
+    Source: 'crates/stream/src/avio.rs', lines 29:0-29:28
+    Visibility: public -/
+axiom avio.SEEK_SET : Result Std.I32
+
+/-- [rmpv_stream::avio::AvioContext]
+    Source: 'crates/stream/src/avio.rs', lines 32:0-34:1
+    Visibility: public -/
+axiom avio.AvioContext : Type
+
+/-- [rmpv_stream::avio::mp_get_lavf_protocols]:
+    Source: 'crates/stream/src/avio.rs', lines 46:0-48:1
+    Visibility: public -/
+axiom avio.mp_get_lavf_protocols
+  : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+
+/-- [rmpv_stream::avio::mp_get_lavf_demuxers]:
+    Source: 'crates/stream/src/avio.rs', lines 53:0-55:1
+    Visibility: public -/
+axiom avio.mp_get_lavf_demuxers : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+
+/-- [rmpv_stream::cancel::Cancel]
+    Source: 'crates/stream/src/cancel.rs', lines 16:0-18:1
+    Visibility: public -/
+axiom cancel.Cancel : Type
+
+/-- [rmpv_stream::avio::avio_open2]:
+    Source: 'crates/stream/src/avio.rs', lines 60:0-74:1
+    Visibility: public -/
+axiom avio.avio_open2
+  :
+  Slice Std.U8 → Std.I32 → cancel.Cancel → av_common.AvDictionary →
+    Result ((Std.I32 × (Option avio.AvioContext)) × av_common.AvDictionary)
+
+/-- [rmpv_stream::avio::avio_read_partial]:
+    Source: 'crates/stream/src/avio.rs', lines 77:0-79:1
+    Visibility: public -/
+axiom avio.avio_read_partial
+  :
+  avio.AvioContext → Slice Std.U8 → Std.I32 → Result (Std.I32 ×
+    avio.AvioContext × (Slice Std.U8))
+
+/-- [rmpv_stream::avio::avio_write]:
+    Source: 'crates/stream/src/avio.rs', lines 82:0-84:1
+    Visibility: public -/
+axiom avio.avio_write
+  : avio.AvioContext → Slice Std.U8 → Std.I32 → Result avio.AvioContext
+
+/-- [rmpv_stream::avio::avio_flush]:
+    Source: 'crates/stream/src/avio.rs', lines 87:0-89:1
+    Visibility: public -/
+axiom avio.avio_flush : avio.AvioContext → Result avio.AvioContext
+
+/-- [rmpv_stream::avio::avio_error]:
+    Source: 'crates/stream/src/avio.rs', lines 93:0-95:1
+    Visibility: public -/
+axiom avio.avio_error : avio.AvioContext → Result Std.I32
+
+/-- [rmpv_stream::avio::avio_seek]:
+    Source: 'crates/stream/src/avio.rs', lines 98:0-100:1
+    Visibility: public -/
+axiom avio.avio_seek
+  :
+  avio.AvioContext → Std.I64 → Std.I32 → Result (Std.I64 ×
+    avio.AvioContext)
+
+/-- [rmpv_stream::avio::avio_size]:
+    Source: 'crates/stream/src/avio.rs', lines 103:0-105:1
+    Visibility: public -/
+axiom avio.avio_size
+  : avio.AvioContext → Result (Std.I64 × avio.AvioContext)
+
+/-- [rmpv_stream::avio::avio_close]:
+    Source: 'crates/stream/src/avio.rs', lines 108:0-110:1
+    Visibility: public -/
+axiom avio.avio_close : avio.AvioContext → Result Std.I32
+
+/-- [rmpv_stream::avio::avio_seek_time]:
+    Source: 'crates/stream/src/avio.rs', lines 113:0-115:1
+    Visibility: public -/
+axiom avio.avio_seek_time
+  :
+  avio.AvioContext → Std.I32 → Std.I64 → Std.I32 → Result (Std.I64 ×
+    avio.AvioContext)
+
+/-- [rmpv_stream::avio::avio_has_av_class]:
+    Source: 'crates/stream/src/avio.rs', lines 119:0-121:1
+    Visibility: public -/
+axiom avio.avio_has_av_class : avio.AvioContext → Result Bool
+
+/-- [rmpv_stream::avio::av_opt_get]:
+    Source: 'crates/stream/src/avio.rs', lines 125:0-128:1
+    Visibility: public -/
+axiom avio.av_opt_get
+  :
+  avio.AvioContext → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8))
+    × avio.AvioContext)
+
+/-- [rmpv_stream::avio::av_opt_set]:
+    Source: 'crates/stream/src/avio.rs', lines 131:0-133:1
+    Visibility: public -/
+axiom avio.av_opt_set
+  :
+  avio.AvioContext → Slice Std.U8 → Slice Std.U8 → Result (Std.I32 ×
+    avio.AvioContext)
+
+/-- [rmpv_stream::avio::avio_seekable]:
+    Source: 'crates/stream/src/avio.rs', lines 137:0-139:1
+    Visibility: public -/
+axiom avio.avio_seekable : avio.AvioContext → Result Std.I32
+
+/-- [rmpv_stream::avio::avio_has_read_seek]:
+    Source: 'crates/stream/src/avio.rs', lines 143:0-145:1
+    Visibility: public -/
+axiom avio.avio_has_read_seek : avio.AvioContext → Result Bool
+
+/-- [rmpv_stream::avio::avio_protocol_name]:
+    Source: 'crates/stream/src/avio.rs', lines 150:0-152:1
+    Visibility: public -/
+axiom avio.avio_protocol_name
+  :
+  avio.AvioContext → Result ((Option (alloc.vec.Vec Std.U8)) ×
+    avio.AvioContext)
+
 /-- [rmpv_stream::backend::FillBufferFn]
-    Source: 'crates/stream/src/backend.rs', lines 14:0-25:1
+    Source: 'crates/stream/src/backend.rs', lines 19:0-36:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.FillBufferFn where
@@ -1228,16 +3329,21 @@ inductive backend.FillBufferFn where
 | CbFillBuffer : backend.FillBufferFn
 | ConcatFillBuffer : backend.FillBufferFn
 | SliceFillBuffer : backend.FillBufferFn
+| FileFillBuffer : backend.FillBufferFn
+| AesCtrFillBuffer : backend.FillBufferFn
+| LavfFillBuffer : backend.FillBufferFn
 
 /-- [rmpv_stream::backend::WriteBufferFn]
-    Source: 'crates/stream/src/backend.rs', lines 30:0-33:1
+    Source: 'crates/stream/src/backend.rs', lines 40:0-47:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.WriteBufferFn where
 | Null : backend.WriteBufferFn
+| FileWriteBuffer : backend.WriteBufferFn
+| LavfWriteBuffer : backend.WriteBufferFn
 
 /-- [rmpv_stream::backend::SeekFn]
-    Source: 'crates/stream/src/backend.rs', lines 37:0-48:1
+    Source: 'crates/stream/src/backend.rs', lines 51:0-68:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.SeekFn where
@@ -1246,9 +3352,12 @@ inductive backend.SeekFn where
 | CbSeek : backend.SeekFn
 | ConcatSeek : backend.SeekFn
 | SliceSeek : backend.SeekFn
+| FileSeek : backend.SeekFn
+| AesCtrSeek : backend.SeekFn
+| LavfSeek : backend.SeekFn
 
 /-- [rmpv_stream::backend::GetSizeFn]
-    Source: 'crates/stream/src/backend.rs', lines 52:0-63:1
+    Source: 'crates/stream/src/backend.rs', lines 72:0-89:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.GetSizeFn where
@@ -1257,16 +3366,20 @@ inductive backend.GetSizeFn where
 | CbGetSize : backend.GetSizeFn
 | ConcatGetSize : backend.GetSizeFn
 | SliceGetSize : backend.GetSizeFn
+| FileGetSize : backend.GetSizeFn
+| AesCtrGetSize : backend.GetSizeFn
+| LavfGetSize : backend.GetSizeFn
 
 /-- [rmpv_stream::backend::ControlFn]
-    Source: 'crates/stream/src/backend.rs', lines 68:0-71:1
+    Source: 'crates/stream/src/backend.rs', lines 93:0-98:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.ControlFn where
 | Null : backend.ControlFn
+| LavfControl : backend.ControlFn
 
 /-- [rmpv_stream::backend::CloseFn]
-    Source: 'crates/stream/src/backend.rs', lines 75:0-84:1
+    Source: 'crates/stream/src/backend.rs', lines 102:0-117:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.CloseFn where
@@ -1274,18 +3387,26 @@ inductive backend.CloseFn where
 | CbClose : backend.CloseFn
 | ConcatClose : backend.CloseFn
 | SliceClose : backend.CloseFn
+| FileClose : backend.CloseFn
+| AesCtrClose : backend.CloseFn
+| LavfCloseF : backend.CloseFn
 
 /-- [rmpv_stream::backend::OpenFn]
-    Source: 'crates/stream/src/backend.rs', lines 88:0-95:1
+    Source: 'crates/stream/src/backend.rs', lines 121:0-138:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.OpenFn where
 | Null : backend.OpenFn
 | NullOpenS : backend.OpenFn
 | CbOpenCb : backend.OpenFn
+| MpvOpenMpv : backend.OpenFn
+| AvdeviceOpenF : backend.OpenFn
+| MfStreamOpen : backend.OpenFn
+| EdlSOpen : backend.OpenFn
+| LavfOpenF : backend.OpenFn
 
 /-- [rmpv_stream::backend::Open2Fn]
-    Source: 'crates/stream/src/backend.rs', lines 99:0-108:1
+    Source: 'crates/stream/src/backend.rs', lines 142:0-157:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.Open2Fn where
@@ -1293,16 +3414,21 @@ inductive backend.Open2Fn where
 | MemoryOpen2 : backend.Open2Fn
 | ConcatOpen2 : backend.Open2Fn
 | SliceOpen2 : backend.Open2Fn
+| FileOpenF : backend.Open2Fn
+| AesCtrOpen2 : backend.Open2Fn
+| EnvOpen2 : backend.Open2Fn
 
 /-- [rmpv_stream::backend::GetProtocolsFn]
-    Source: 'crates/stream/src/backend.rs', lines 113:0-116:1
+    Source: 'crates/stream/src/backend.rs', lines 161:0-168:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.GetProtocolsFn where
 | Null : backend.GetProtocolsFn
+| LavfGetSafeProtocols : backend.GetProtocolsFn
+| LavfGetUnsafeProtocols : backend.GetProtocolsFn
 
 /-- [rmpv_stream::backend::StreamInfoRef]
-    Source: 'crates/stream/src/backend.rs', lines 120:0-131:1
+    Source: 'crates/stream/src/backend.rs', lines 172:0-203:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.StreamInfoRef where
@@ -1311,9 +3437,19 @@ inductive backend.StreamInfoRef where
 | Slicing : backend.StreamInfoRef
 | Cb : backend.StreamInfoRef
 | Concat : backend.StreamInfoRef
+| Mpv : backend.StreamInfoRef
+| Avdevice : backend.StreamInfoRef
+| Mf : backend.StreamInfoRef
+| Edl : backend.StreamInfoRef
+| File : backend.StreamInfoRef
+| AesCtr : backend.StreamInfoRef
+| Fd : backend.StreamInfoRef
+| Ffmpeg : backend.StreamInfoRef
+| FfmpegUnsafe : backend.StreamInfoRef
+| Env : backend.StreamInfoRef
 
 /-- [rmpv_stream::backend::StreamInfo]
-    Source: 'crates/stream/src/backend.rs', lines 135:0-152:1
+    Source: 'crates/stream/src/backend.rs', lines 207:0-224:1
     Visibility: public -/
 structure backend.StreamInfo where
   «name» : alloc.vec.Vec Std.U8
@@ -1325,15 +3461,22 @@ structure backend.StreamInfo where
   local_fs : Bool
   stream_origin : Std.I32
 
+/-- [rmpv_stream::stream_file::Priv]
+    Source: 'crates/stream/src/stream_file.rs', lines 55:0-70:1
+    Visibility: public -/
+structure stream_file.Priv where
+  fd : Std.I32
+  close : Bool
+  use_poll : Bool
+  regular_file : Bool
+  appending : Bool
+  orig_size : Std.I64
+  cancel : cancel.Cancel
+
 /-- [rmpv_stream::client::StreamCbInfo]
     Source: 'crates/stream/src/client.rs', lines 34:0-45:1
     Visibility: public -/
 axiom client.StreamCbInfo : Type
-
-/-- [rmpv_stream::cancel::Cancel]
-    Source: 'crates/stream/src/cancel.rs', lines 16:0-18:1
-    Visibility: public -/
-axiom cancel.Cancel : Type
 
 /-- [rmpv_stream::stream_cb::Priv]
     Source: 'crates/stream/src/stream_cb.rs', lines 23:0-28:1
@@ -1348,20 +3491,15 @@ structure stream_cb.Priv where
 structure stream_bstr.Priv where
   data : alloc.vec.Vec Std.U8
 
-/-- [rmpv_stream::msg::MpLog]
-    Source: 'crates/stream/src/msg.rs', lines 31:0-40:1
-    Visibility: public -/
-axiom msg.MpLog : Type
-
 /-- [rmpv_stream::global::MpvGlobal]
-    Source: 'crates/stream/src/global.rs', lines 34:0-36:1
+    Source: 'crates/stream/src/global.rs', lines 63:0-65:1
     Visibility: public -/
 axiom global.MpvGlobal : Type
 
 mutual
 
 /-- [rmpv_stream::backend::Priv]
-    Source: 'crates/stream/src/backend.rs', lines 156:0-167:1
+    Source: 'crates/stream/src/backend.rs', lines 228:0-245:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.Priv where
@@ -1370,6 +3508,19 @@ inductive backend.Priv where
 | Cb : stream_cb.Priv → backend.Priv
 | Concat : stream_concat.Priv → backend.Priv
 | Slicing : stream_slice.Priv → backend.Priv
+| File : stream_file.Priv → backend.Priv
+| AesCtr : stream_aes_ctr.Priv → backend.Priv
+| Lavf : avio.AvioContext → backend.Priv
+
+/-- [rmpv_stream::stream_aes_ctr::Priv]
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 26:0-33:1
+    Visibility: public -/
+inductive stream_aes_ctr.Priv where
+| mk :
+  Option stream_h.Stream →
+  Option aes.AvAes →
+  Array Std.U8 16#usize →
+  stream_aes_ctr.Priv
 
 /-- [rmpv_stream::stream_concat::Priv]
     Source: 'crates/stream/src/stream_concat.rs', lines 20:0-27:1
@@ -1382,7 +3533,7 @@ inductive stream_concat.Priv where
   stream_concat.Priv
 
 /-- [rmpv_stream::stream_h::Stream]
-    Source: 'crates/stream/src/stream_h.rs', lines 86:0-174:1
+    Source: 'crates/stream/src/stream_h.rs', lines 104:0-192:1
     Visibility: public -/
 inductive stream_h.Stream where
 | mk :
@@ -1435,6 +3586,30 @@ inductive stream_slice.Priv where
 | mk : Std.I64 → Std.I64 → Option stream_h.Stream → stream_slice.Priv
 
 end
+
+def stream_aes_ctr.Priv.inner (x : stream_aes_ctr.Priv) :=
+  match x with | stream_aes_ctr.Priv.mk x1 _ _ => x1
+
+def stream_aes_ctr.Priv.aes (x : stream_aes_ctr.Priv) :=
+  match x with | stream_aes_ctr.Priv.mk _ x1 _ => x1
+
+def stream_aes_ctr.Priv.iv (x : stream_aes_ctr.Priv) :=
+  match x with | stream_aes_ctr.Priv.mk _ _ x1 => x1
+
+@[simp]
+theorem stream_aes_ctr.Priv.inner._simpLemma_ (inner : Option stream_h.Stream)
+  (aes : Option aes.AvAes) (iv : Array Std.U8 16#usize) :
+  (stream_aes_ctr.Priv.mk inner aes iv).inner = inner := by rfl
+
+@[simp]
+theorem stream_aes_ctr.Priv.aes._simpLemma_ (inner : Option stream_h.Stream)
+  (aes : Option aes.AvAes) (iv : Array Std.U8 16#usize) :
+  (stream_aes_ctr.Priv.mk inner aes iv).aes = aes := by rfl
+
+@[simp]
+theorem stream_aes_ctr.Priv.iv._simpLemma_ (inner : Option stream_h.Stream)
+  (aes : Option aes.AvAes) (iv : Array Std.U8 16#usize) :
+  (stream_aes_ctr.Priv.mk inner aes iv).iv = iv := by rfl
 
 def stream_concat.Priv.streams (x : stream_concat.Priv) :=
   match x with | stream_concat.Priv.mk x1 _ _ => x1
@@ -4096,7 +6271,7 @@ theorem stream_slice.Priv.inner._simpLemma_ (slice_start : Std.I64)
   by rfl
 
 /-- [rmpv_stream::backend::SpecialArg]
-    Source: 'crates/stream/src/backend.rs', lines 172:0-180:1
+    Source: 'crates/stream/src/backend.rs', lines 250:0-258:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.SpecialArg where
@@ -4104,12 +6279,50 @@ inductive backend.SpecialArg where
 | Bstr : alloc.vec.Vec Std.U8 → backend.SpecialArg
 | Concat : alloc.vec.Vec stream_h.Stream → backend.SpecialArg
 
+/-- [rmpv_stream::tags::MpTags]
+    Source: 'crates/stream/src/tags.rs', lines 9:0-14:1
+    Visibility: public -/
+structure tags.MpTags where
+  keys : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  values : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_stream::stream_h::StreamAvseek]
+    Source: 'crates/stream/src/stream_h.rs', lines 65:0-72:1
+    Visibility: public -/
+structure stream_h.StreamAvseek where
+  stream_index : Std.I32
+  timestamp : Std.I64
+  flags : Std.I32
+
 /-- [rmpv_stream::backend::ControlArg]
-    Source: 'crates/stream/src/backend.rs', lines 185:0-188:1
+    Source: 'crates/stream/src/backend.rs', lines 262:0-270:1
     Visibility: public -/
 @[discriminant isize]
 inductive backend.ControlArg where
 | Null : backend.ControlArg
+| Avseek : stream_h.StreamAvseek → backend.ControlArg
+| Metadata : Option tags.MpTags → backend.ControlArg
+
+/-- [rmpv_stream::backend::stream_list]:
+    Source: 'crates/stream/src/backend.rs', lines 274:0-291:1
+    Visibility: public -/
+def backend.stream_list : Result (alloc.vec.Vec backend.StreamInfoRef) := do
+  let list ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new backend.StreamInfoRef)
+      backend.StreamInfoRef.Mpv
+  let list1 ← alloc.vec.Vec.push list backend.StreamInfoRef.Avdevice
+  let list2 ← alloc.vec.Vec.push list1 backend.StreamInfoRef.Memory
+  let list3 ← alloc.vec.Vec.push list2 backend.StreamInfoRef.Null
+  let list4 ← alloc.vec.Vec.push list3 backend.StreamInfoRef.Mf
+  let list5 ← alloc.vec.Vec.push list4 backend.StreamInfoRef.Edl
+  let list6 ← alloc.vec.Vec.push list5 backend.StreamInfoRef.File
+  let list7 ← alloc.vec.Vec.push list6 backend.StreamInfoRef.Slicing
+  let list8 ← alloc.vec.Vec.push list7 backend.StreamInfoRef.AesCtr
+  let list9 ← alloc.vec.Vec.push list8 backend.StreamInfoRef.Fd
+  let list10 ← alloc.vec.Vec.push list9 backend.StreamInfoRef.Cb
+  let list11 ← alloc.vec.Vec.push list10 backend.StreamInfoRef.Ffmpeg
+  let list12 ← alloc.vec.Vec.push list11 backend.StreamInfoRef.FfmpegUnsafe
+  alloc.vec.Vec.push list12 backend.StreamInfoRef.Env
 
 /-- [rmpv_stream::stream_slice::stream_info_slice]:
     Source: 'crates/stream/src/stream_slice.rs', lines 295:0-308:1
@@ -4163,6 +6376,66 @@ def stream_null.stream_info_null : Result backend.StreamInfo := do
       stream_origin := 0#i32
     }
 
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_NET]
+    Source: 'crates/stream/src/stream_h.rs', lines 28:0-28:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_ORIGIN_NET : Result Std.I32 := 3#i32 <<< 2#i32
+
+/-- [rmpv_stream::stream_mpv::stream_info_mpv]:
+    Source: 'crates/stream/src/stream_mpv.rs', lines 15:0-28:1
+    Visibility: public -/
+def stream_mpv.stream_info_mpv : Result backend.StreamInfo := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 109#u8, 112#u8, 118#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ←
+    lift (Array.to_slice (Array.make 3#usize [ 109#u8, 112#u8, 118#u8 ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let i ← stream_h.STREAM_ORIGIN_NET
+  ok
+    {
+      «name» := v1,
+      «open» := backend.OpenFn.MpvOpenMpv,
+      open2 := backend.Open2Fn.Null,
+      protocols := (some protocols),
+      get_protocols := backend.GetProtocolsFn.Null,
+      can_write := false,
+      local_fs := false,
+      stream_origin := i
+    }
+
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_FS]
+    Source: 'crates/stream/src/stream_h.rs', lines 26:0-26:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_ORIGIN_FS : Result Std.I32 := 2#i32 <<< 2#i32
+
+/-- [rmpv_stream::stream_mf::stream_info_mf]:
+    Source: 'crates/stream/src/stream_mf.rs', lines 15:0-28:1
+    Visibility: public -/
+def stream_mf.stream_info_mf : Result backend.StreamInfo := do
+  let s ← lift (Array.to_slice (Array.make 2#usize [ 109#u8, 102#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ← lift (Array.to_slice (Array.make 2#usize [ 109#u8, 102#u8 ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let i ← stream_h.STREAM_ORIGIN_FS
+  ok
+    {
+      «name» := v1,
+      «open» := backend.OpenFn.MfStreamOpen,
+      open2 := backend.Open2Fn.Null,
+      protocols := (some protocols),
+      get_protocols := backend.GetProtocolsFn.Null,
+      can_write := false,
+      local_fs := false,
+      stream_origin := i
+    }
+
 /-- [rmpv_stream::stream_memory::stream_info_memory]:
     Source: 'crates/stream/src/stream_memory.rs', lines 50:0-64:1
     Visibility: public -/
@@ -4193,6 +6466,175 @@ def stream_memory.stream_info_memory : Result backend.StreamInfo := do
       stream_origin := 0#i32
     }
 
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_UNSAFE]
+    Source: 'crates/stream/src/stream_h.rs', lines 30:0-30:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_ORIGIN_UNSAFE : Result Std.I32 := 4#i32 <<< 2#i32
+
+/-- [rmpv_stream::stream_lavf::stream_info_ffmpeg_unsafe]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 731:0-742:1
+    Visibility: public -/
+def stream_lavf.stream_info_ffmpeg_unsafe : Result backend.StreamInfo := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 102#u8, 102#u8, 109#u8, 112#u8, 101#u8, 103#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let i ← stream_h.STREAM_ORIGIN_UNSAFE
+  ok
+    {
+      «name» := v,
+      «open» := backend.OpenFn.LavfOpenF,
+      open2 := backend.Open2Fn.Null,
+      protocols := none,
+      get_protocols := backend.GetProtocolsFn.LavfGetUnsafeProtocols,
+      can_write := true,
+      local_fs := false,
+      stream_origin := i
+    }
+
+/-- [rmpv_stream::stream_lavf::stream_info_ffmpeg]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 715:0-726:1
+    Visibility: public -/
+def stream_lavf.stream_info_ffmpeg : Result backend.StreamInfo := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 102#u8, 102#u8, 109#u8, 112#u8, 101#u8, 103#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let i ← stream_h.STREAM_ORIGIN_NET
+  ok
+    {
+      «name» := v,
+      «open» := backend.OpenFn.LavfOpenF,
+      open2 := backend.Open2Fn.Null,
+      protocols := none,
+      get_protocols := backend.GetProtocolsFn.LavfGetSafeProtocols,
+      can_write := true,
+      local_fs := false,
+      stream_origin := i
+    }
+
+/-- [rmpv_stream::stream_file::stream_info_fd]:
+    Source: 'crates/stream/src/stream_file.rs', lines 509:0-523:1
+    Visibility: public -/
+def stream_file.stream_info_fd : Result backend.StreamInfo := do
+  let s ← lift (Array.to_slice (Array.make 2#usize [ 102#u8, 100#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        102#u8, 100#u8, 99#u8, 108#u8, 111#u8, 115#u8, 101#u8
+        ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let protocols1 ← alloc.vec.Vec.push protocols v1
+  let s2 ← lift (Array.to_slice (Array.make 2#usize [ 102#u8, 100#u8 ]))
+  let v2 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+  let i ← stream_h.STREAM_ORIGIN_UNSAFE
+  ok
+    {
+      «name» := v2,
+      «open» := backend.OpenFn.Null,
+      open2 := backend.Open2Fn.FileOpenF,
+      protocols := (some protocols1),
+      get_protocols := backend.GetProtocolsFn.Null,
+      can_write := true,
+      local_fs := false,
+      stream_origin := i
+    }
+
+/-- [rmpv_stream::stream_file::stream_info_file]:
+    Source: 'crates/stream/src/stream_file.rs', lines 490:0-505:1
+    Visibility: public -/
+def stream_file.stream_info_file : Result backend.StreamInfo := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 102#u8, 105#u8, 108#u8, 101#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let protocols1 ← alloc.vec.Vec.push protocols (alloc.vec.Vec.new Std.U8)
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        97#u8, 112#u8, 112#u8, 101#u8, 110#u8, 100#u8, 105#u8, 110#u8, 103#u8
+        ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let protocols2 ← alloc.vec.Vec.push protocols1 v1
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 102#u8, 105#u8, 108#u8, 101#u8 ]))
+  let v2 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+  let i ← stream_h.STREAM_ORIGIN_FS
+  ok
+    {
+      «name» := v2,
+      «open» := backend.OpenFn.Null,
+      open2 := backend.Open2Fn.FileOpenF,
+      protocols := (some protocols2),
+      get_protocols := backend.GetProtocolsFn.Null,
+      can_write := true,
+      local_fs := true,
+      stream_origin := i
+    }
+
+/-- [rmpv_stream::stream_h::STREAM_ORIGIN_DIRECT]
+    Source: 'crates/stream/src/stream_h.rs', lines 24:0-24:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_ORIGIN_DIRECT : Result Std.I32 := 1#i32 <<< 2#i32
+
+/-- [rmpv_stream::stream_env::stream_info_env]:
+    Source: 'crates/stream/src/stream_env.rs', lines 38:0-51:1
+    Visibility: public -/
+def stream_env.stream_info_env : Result backend.StreamInfo := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 101#u8, 110#u8, 118#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ←
+    lift (Array.to_slice (Array.make 3#usize [ 101#u8, 110#u8, 118#u8 ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let i ← stream_h.STREAM_ORIGIN_DIRECT
+  ok
+    {
+      «name» := v1,
+      «open» := backend.OpenFn.Null,
+      open2 := backend.Open2Fn.EnvOpen2,
+      protocols := (some protocols),
+      get_protocols := backend.GetProtocolsFn.Null,
+      can_write := false,
+      local_fs := false,
+      stream_origin := i
+    }
+
+/-- [rmpv_stream::stream_edl::stream_info_edl]:
+    Source: 'crates/stream/src/stream_edl.rs', lines 15:0-28:1
+    Visibility: public -/
+def stream_edl.stream_info_edl : Result backend.StreamInfo := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 101#u8, 100#u8, 108#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ←
+    lift (Array.to_slice (Array.make 3#usize [ 101#u8, 100#u8, 108#u8 ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let i ← stream_h.STREAM_ORIGIN_FS
+  ok
+    {
+      «name» := v1,
+      «open» := backend.OpenFn.EdlSOpen,
+      open2 := backend.Open2Fn.Null,
+      protocols := (some protocols),
+      get_protocols := backend.GetProtocolsFn.Null,
+      can_write := false,
+      local_fs := false,
+      stream_origin := i
+    }
+
 /-- [rmpv_stream::stream_concat::stream_info_concat]:
     Source: 'crates/stream/src/stream_concat.rs', lines 258:0-271:1
     Visibility: public -/
@@ -4219,12 +6661,6 @@ def stream_concat.stream_info_concat : Result backend.StreamInfo := do
       stream_origin := 0#i32
     }
 
-/-- [rmpv_stream::stream_h::STREAM_ORIGIN_UNSAFE]
-    Source: 'crates/stream/src/stream_h.rs', lines 30:0-30:45
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_ORIGIN_UNSAFE : Result Std.I32 := 4#i32 <<< 2#i32
-
 /-- [rmpv_stream::stream_cb::stream_info_cb]:
     Source: 'crates/stream/src/stream_cb.rs', lines 170:0-181:1
     Visibility: public -/
@@ -4249,8 +6685,72 @@ def stream_cb.stream_info_cb : Result backend.StreamInfo := do
       stream_origin := i
     }
 
+/-- [rmpv_stream::stream_avdevice::stream_info_avdevice]:
+    Source: 'crates/stream/src/stream_avdevice.rs', lines 15:0-29:1
+    Visibility: public -/
+def stream_avdevice.stream_info_avdevice : Result backend.StreamInfo := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 8#usize [
+        97#u8, 118#u8, 100#u8, 101#u8, 118#u8, 105#u8, 99#u8, 101#u8
+        ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ← lift (Array.to_slice (Array.make 2#usize [ 97#u8, 118#u8 ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let protocols1 ← alloc.vec.Vec.push protocols v1
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 8#usize [
+        97#u8, 118#u8, 100#u8, 101#u8, 118#u8, 105#u8, 99#u8, 101#u8
+        ]))
+  let v2 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+  let i ← stream_h.STREAM_ORIGIN_UNSAFE
+  ok
+    {
+      «name» := v2,
+      «open» := backend.OpenFn.AvdeviceOpenF,
+      open2 := backend.Open2Fn.Null,
+      protocols := (some protocols1),
+      get_protocols := backend.GetProtocolsFn.Null,
+      can_write := false,
+      local_fs := false,
+      stream_origin := i
+    }
+
+/-- [rmpv_stream::stream_aes_ctr::stream_info_aes_ctr]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 329:0-342:1
+    Visibility: public -/
+def stream_aes_ctr.stream_info_aes_ctr : Result backend.StreamInfo := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        97#u8, 101#u8, 115#u8, 45#u8, 99#u8, 116#u8, 114#u8
+        ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        97#u8, 101#u8, 115#u8, 45#u8, 99#u8, 116#u8, 114#u8
+        ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  ok
+    {
+      «name» := v1,
+      «open» := backend.OpenFn.Null,
+      open2 := backend.Open2Fn.AesCtrOpen2,
+      protocols := (some protocols),
+      get_protocols := backend.GetProtocolsFn.Null,
+      can_write := false,
+      local_fs := false,
+      stream_origin := 0#i32
+    }
+
 /-- [rmpv_stream::backend::stream_info]:
-    Source: 'crates/stream/src/backend.rs', lines 192:0-200:1
+    Source: 'crates/stream/src/backend.rs', lines 295:0-313:1
     Visibility: public -/
 def backend.stream_info
   (sinfo : backend.StreamInfoRef) : Result backend.StreamInfo := do
@@ -4260,9 +6760,19 @@ def backend.stream_info
   | backend.StreamInfoRef.Slicing => stream_slice.stream_info_slice
   | backend.StreamInfoRef.Cb => stream_cb.stream_info_cb
   | backend.StreamInfoRef.Concat => stream_concat.stream_info_concat
+  | backend.StreamInfoRef.Mpv => stream_mpv.stream_info_mpv
+  | backend.StreamInfoRef.Avdevice => stream_avdevice.stream_info_avdevice
+  | backend.StreamInfoRef.Mf => stream_mf.stream_info_mf
+  | backend.StreamInfoRef.Edl => stream_edl.stream_info_edl
+  | backend.StreamInfoRef.File => stream_file.stream_info_file
+  | backend.StreamInfoRef.AesCtr => stream_aes_ctr.stream_info_aes_ctr
+  | backend.StreamInfoRef.Fd => stream_file.stream_info_fd
+  | backend.StreamInfoRef.Ffmpeg => stream_lavf.stream_info_ffmpeg
+  | backend.StreamInfoRef.FfmpegUnsafe => stream_lavf.stream_info_ffmpeg_unsafe
+  | backend.StreamInfoRef.Env => stream_env.stream_info_env
 
 /-- [rmpv_stream::backend::stream_info_ref_copy]:
-    Source: 'crates/stream/src/backend.rs', lines 204:0-212:1
+    Source: 'crates/stream/src/backend.rs', lines 317:0-335:1
     Visibility: public -/
 def backend.stream_info_ref_copy
   (sinfo : backend.StreamInfoRef) : Result backend.StreamInfoRef := do
@@ -4272,13 +6782,16 @@ def backend.stream_info_ref_copy
   | backend.StreamInfoRef.Slicing => ok backend.StreamInfoRef.Slicing
   | backend.StreamInfoRef.Cb => ok backend.StreamInfoRef.Cb
   | backend.StreamInfoRef.Concat => ok backend.StreamInfoRef.Concat
-
-/-- [rmpv_stream::stream_null::open_s]:
-    Source: 'crates/stream/src/stream_null.rs', lines 7:0-9:1
-    Visibility: public -/
-def stream_null.open_s
-  (_stream : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
-  ok (1#i32, _stream)
+  | backend.StreamInfoRef.Mpv => ok backend.StreamInfoRef.Mpv
+  | backend.StreamInfoRef.Avdevice => ok backend.StreamInfoRef.Avdevice
+  | backend.StreamInfoRef.Mf => ok backend.StreamInfoRef.Mf
+  | backend.StreamInfoRef.Edl => ok backend.StreamInfoRef.Edl
+  | backend.StreamInfoRef.File => ok backend.StreamInfoRef.File
+  | backend.StreamInfoRef.AesCtr => ok backend.StreamInfoRef.AesCtr
+  | backend.StreamInfoRef.Fd => ok backend.StreamInfoRef.Fd
+  | backend.StreamInfoRef.Ffmpeg => ok backend.StreamInfoRef.Ffmpeg
+  | backend.StreamInfoRef.FfmpegUnsafe => ok backend.StreamInfoRef.FfmpegUnsafe
+  | backend.StreamInfoRef.Env => ok backend.StreamInfoRef.Env
 
 /-- [rmpv_stream::stream_h::STREAM_OK]
     Source: 'crates/stream/src/stream_h.rs', lines 52:0-52:29
@@ -4290,247 +6803,10 @@ def stream_null.open_s
     Visibility: public -/
 @[global_simps, irreducible] def stream_h.STREAM_ERROR : Std.I32 := 0#i32
 
-/-- [rmpv_stream::stream_h::STREAM_UNSUPPORTED]
-    Source: 'crates/stream/src/stream_h.rs', lines 48:0-48:39
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_UNSUPPORTED : Std.I32 := (-1)#i32
-
-/-- [rmpv_stream::stream_cb::url_proto]:
-    Source: 'crates/stream/src/stream_cb.rs', lines 105:0-109:1 -/
-def stream_cb.url_proto
-  (url : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  let url1 ← rmpv_misc.bstr.bstr0 url
-  let (bproto, _) ← rmpv_misc.path_utils.mp_split_proto url1 url1
-  rmpv_misc.bstr.bstrto0 bproto
-
-/-- [rmpv_stream::client::seek_fn]:
-    Source: 'crates/stream/src/client.rs', lines 127:0-132:1
-    Visibility: public -/
-axiom client.seek_fn
-  : client.StreamCbInfo → Std.I64 → Result (Std.I64 × client.StreamCbInfo)
-
-/-- [rmpv_stream::client::has_seek_fn]:
-    Source: 'crates/stream/src/client.rs', lines 80:0-82:1
-    Visibility: public -/
-axiom client.has_seek_fn : client.StreamCbInfo → Result Bool
-
-/-- [rmpv_stream::stream_cb::probe_seek]:
-    Source: 'crates/stream/src/stream_cb.rs', lines 96:0-102:1 -/
-def stream_cb.probe_seek
-  (info : client.StreamCbInfo) : Result (Bool × client.StreamCbInfo) := do
-  let b ← client.has_seek_fn info
-  if b
-  then let (i, info1) ← client.seek_fn info 0#i64
-       ok (i >= 0#i64, info1)
-  else ok (false, info)
-
-/-- [rmpv_stream::msg::mp_msg]:
-    Source: 'crates/stream/src/msg.rs', lines 136:0-151:1
-    Visibility: public -/
-axiom msg.mp_msg
-  :
-  msg.MpLog → Std.I32 → Slice Std.U8 → Slice rmpv_misc.cprintf.CArg →
-    Result Unit
-
-/-- [rmpv_stream::msg::MSGL_WARN]
-    Source: 'crates/stream/src/msg.rs', lines 17:0-17:29
-    Visibility: public -/
-axiom msg.MSGL_WARN : Result Std.I32
-
 /-- [rmpv_stream::msg::MSGL_FATAL]
     Source: 'crates/stream/src/msg.rs', lines 13:0-13:30
     Visibility: public -/
 axiom msg.MSGL_FATAL : Result Std.I32
-
-/-- [rmpv_stream::client::OpenRo]
-    Source: 'crates/stream/src/client.rs', lines 160:0-163:1
-    Visibility: public -/
-axiom client.OpenRo : Type
-
-/-- [rmpv_stream::global::mp_streamcb_lookup]:
-    Source: 'crates/stream/src/global.rs', lines 118:0-130:1
-    Visibility: public -/
-axiom global.mp_streamcb_lookup
-  : global.MpvGlobal → Slice Std.U8 → Result (Option client.OpenRo)
-
-/-- [rmpv_stream::client::open_ro_fn]:
-    Source: 'crates/stream/src/client.rs', lines 174:0-176:1
-    Visibility: public -/
-axiom client.open_ro_fn
-  : client.OpenRo → Slice Std.U8 → Result (Std.I32 × client.StreamCbInfo)
-
-/-- [rmpv_stream::client::has_cancel_fn]:
-    Source: 'crates/stream/src/client.rs', lines 98:0-100:1
-    Visibility: public -/
-axiom client.has_cancel_fn : client.StreamCbInfo → Result Bool
-
-/-- [rmpv_stream::client::has_close_fn]:
-    Source: 'crates/stream/src/client.rs', lines 92:0-94:1
-    Visibility: public -/
-axiom client.has_close_fn : client.StreamCbInfo → Result Bool
-
-/-- [rmpv_stream::client::has_read_fn]:
-    Source: 'crates/stream/src/client.rs', lines 74:0-76:1
-    Visibility: public -/
-axiom client.has_read_fn : client.StreamCbInfo → Result Bool
-
-/-- [rmpv_stream::client::MPV_ERROR_LOADING_FAILED]
-    Source: 'crates/stream/src/client.rs', lines 15:0-15:46
-    Visibility: public -/
-axiom client.MPV_ERROR_LOADING_FAILED : Result Std.I32
-
-/-- [rmpv_stream::cancel::mp_cancel_new_child]:
-    Source: 'crates/stream/src/cancel.rs', lines 64:0-72:1
-    Visibility: public -/
-axiom cancel.mp_cancel_new_child
-  : cancel.Cancel → client.StreamCbInfo → Result cancel.Cancel
-
-/-- [rmpv_stream::cancel::cancel_is_null]:
-    Source: 'crates/stream/src/cancel.rs', lines 43:0-45:1
-    Visibility: public -/
-axiom cancel.cancel_is_null : cancel.Cancel → Result Bool
-
-/-- [rmpv_stream::cancel::cancel_null]:
-    Source: 'crates/stream/src/cancel.rs', lines 22:0-24:1
-    Visibility: public -/
-axiom cancel.cancel_null : Result cancel.Cancel
-
-/-- [rmpv_stream::stream_cb::open_cb]:
-    Source: 'crates/stream/src/stream_cb.rs', lines 112:0-166:1
-    Visibility: public -/
-def stream_cb.open_cb
-  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
-  let s := alloc.vec.Vec.deref st.url
-  let proto ← stream_cb.url_proto s
-  let s1 := alloc.vec.Vec.deref proto
-  let o ← global.mp_streamcb_lookup st.global s1
-  match o with
-  | none => ok (stream_h.STREAM_UNSUPPORTED, st)
-  | some open_fn =>
-    let s2 := alloc.vec.Vec.deref st.url
-    let (r, info) ← client.open_ro_fn open_fn s2
-    if r < 0#i32
-    then
-      let i ← client.MPV_ERROR_LOADING_FAILED
-      if r != i
-      then
-        let s3 ←
-          lift (Array.to_slice
-            (Array.make 33#usize [
-              117#u8, 110#u8, 107#u8, 110#u8, 111#u8, 119#u8, 110#u8, 32#u8,
-              101#u8, 114#u8, 114#u8, 111#u8, 114#u8, 32#u8, 102#u8, 114#u8,
-              111#u8, 109#u8, 32#u8, 117#u8, 115#u8, 101#u8, 114#u8, 32#u8,
-              99#u8, 97#u8, 108#u8, 108#u8, 98#u8, 97#u8, 99#u8, 107#u8, 10#u8
-              ]))
-        let s4 ←
-          lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
-        let i1 ← msg.MSGL_WARN
-        msg.mp_msg st.log i1 s3 s4
-        ok (stream_h.STREAM_ERROR, st)
-      else ok (stream_h.STREAM_ERROR, st)
-    else
-      let b ← client.has_read_fn info
-      if b
-      then
-        let b1 ← client.has_close_fn info
-        if b1
-        then
-          let (can_seek, info1) ← stream_cb.probe_seek info
-          let c ← cancel.cancel_null
-          let (sf, b2) ←
-            if can_seek
-            then ok (backend.SeekFn.CbSeek, true)
-            else ok (st.seek, st.seekable)
-          let b3 ← client.has_cancel_fn info1
-          if b3
-          then
-            let b4 ← cancel.cancel_is_null st.cancel
-            if b4
-            then
-              ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
-                backend.FillBufferFn.CbFillBuffer st.write_buffer sf
-                backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
-                st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
-                { info := info1, cancel := c }) st.url st.path st.effective_url
-                st.mime_type st.server_filename st.demuxer st.lavf_type
-                st.streaming b2 true st.is_network st.is_local_fs
-                st.is_directory st.is_regular st.access_references
-                st.allow_partial_read st.autoprobed st.log st.global 
-                st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
-                st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
-                st.buffer_mask st.buffer)
-            else
-              let c1 ← cancel.mp_cancel_new_child st.cancel info1
-              ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
-                backend.FillBufferFn.CbFillBuffer st.write_buffer sf
-                backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
-                st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
-                { info := info1, cancel := c1 }) st.url st.path
-                st.effective_url st.mime_type st.server_filename st.demuxer
-                st.lavf_type st.streaming b2 true st.is_network st.is_local_fs
-                st.is_directory st.is_regular st.access_references
-                st.allow_partial_read st.autoprobed st.log st.global 
-                st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
-                st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
-                st.buffer_mask st.buffer)
-          else
-            ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
-              backend.FillBufferFn.CbFillBuffer st.write_buffer sf
-              backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
-              st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
-              { info := info1, cancel := c }) st.url st.path st.effective_url
-              st.mime_type st.server_filename st.demuxer st.lavf_type
-              st.streaming b2 true st.is_network st.is_local_fs st.is_directory
-              st.is_regular st.access_references st.allow_partial_read
-              st.autoprobed st.log st.global st.cancel
-              st.total_unbuffered_read_bytes st.total_stream_seeks
-              st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
-              st.buffer_mask st.buffer)
-        else
-          let s3 ←
-            lift (Array.to_slice
-              (Array.make 48#usize [
-                114#u8, 101#u8, 113#u8, 117#u8, 105#u8, 114#u8, 101#u8, 100#u8,
-                32#u8, 114#u8, 101#u8, 97#u8, 100#u8, 95#u8, 102#u8, 110#u8,
-                32#u8, 111#u8, 114#u8, 32#u8, 99#u8, 108#u8, 111#u8, 115#u8,
-                101#u8, 95#u8, 102#u8, 110#u8, 32#u8, 99#u8, 97#u8, 108#u8,
-                108#u8, 98#u8, 97#u8, 99#u8, 107#u8, 115#u8, 32#u8, 110#u8,
-                111#u8, 116#u8, 32#u8, 115#u8, 101#u8, 116#u8, 46#u8, 10#u8
-                ]))
-          let s4 ←
-            lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
-          let i ← msg.MSGL_FATAL
-          msg.mp_msg st.log i s3 s4
-          ok (stream_h.STREAM_ERROR, st)
-      else
-        let s3 ←
-          lift (Array.to_slice
-            (Array.make 48#usize [
-              114#u8, 101#u8, 113#u8, 117#u8, 105#u8, 114#u8, 101#u8, 100#u8,
-              32#u8, 114#u8, 101#u8, 97#u8, 100#u8, 95#u8, 102#u8, 110#u8,
-              32#u8, 111#u8, 114#u8, 32#u8, 99#u8, 108#u8, 111#u8, 115#u8,
-              101#u8, 95#u8, 102#u8, 110#u8, 32#u8, 99#u8, 97#u8, 108#u8,
-              108#u8, 98#u8, 97#u8, 99#u8, 107#u8, 115#u8, 32#u8, 110#u8,
-              111#u8, 116#u8, 32#u8, 115#u8, 101#u8, 116#u8, 46#u8, 10#u8
-              ]))
-        let s4 ←
-          lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
-        let i ← msg.MSGL_FATAL
-        msg.mp_msg st.log i s3 s4
-        ok (stream_h.STREAM_ERROR, st)
-
-/-- [rmpv_stream::backend::call_open]:
-    Source: 'crates/stream/src/backend.rs', lines 219:0-225:1
-    Visibility: public -/
-def backend.call_open
-  («open» : backend.OpenFn) (s : stream_h.Stream) :
-  Result (Std.I32 × stream_h.Stream)
-  := do
-  match «open» with
-  | backend.OpenFn.Null => fail panic
-  | backend.OpenFn.NullOpenS => stream_null.open_s s
-  | backend.OpenFn.CbOpenCb => stream_cb.open_cb s
 
 /-- [rmpv_stream::stream_slice::check_inner]:
     Source: 'crates/stream/src/stream_slice.rs', lines 233:0-252:1 -/
@@ -5189,11 +7465,390 @@ def stream_slice.parse_slice_range
           else ok ((stream_h.STREAM_OK, slice_start, 0#i64), st1)
   | core.result.Result.Err r1 => ok ((r1, 0#i64, 0#i64), st1)
 
+/-- [rmpv_stream::stream_lavf::seek]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 91:0-101:1
+    Visibility: public -/
+def stream_lavf.seek
+  (s : stream_h.Stream) (newpos : Std.I64) :
+  Result (Std.I32 × stream_h.Stream)
+  := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf pb =>
+    let i ← avio.SEEK_SET
+    let (i1, pb1) ← avio.avio_seek pb newpos i
+    if i1 < 0#i64
+    then
+      ok (0#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.Lavf pb1) s.url s.path s.effective_url s.mime_type
+        s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+        s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+        s.access_references s.allow_partial_read s.autoprobed s.log s.global
+        s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+    else
+      ok (1#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.Lavf pb1) s.url s.path s.effective_url s.mime_type
+        s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+        s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+        s.access_references s.allow_partial_read s.autoprobed s.log s.global
+        s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+
+/-- [rmpv_stream::stream_lavf::fill_buffer]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 57:0-65:1
+    Visibility: public -/
+def stream_lavf.fill_buffer
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (max_len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
+  := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf pb =>
+    let (r, pb1, buffer1) ← avio.avio_read_partial pb buffer max_len
+    if r <= 0#i32
+    then
+      ok ((-1)#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.Lavf pb1) s.url s.path s.effective_url s.mime_type
+        s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+        s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+        s.access_references s.allow_partial_read s.autoprobed s.log s.global
+        s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer, buffer1)
+    else
+      ok (r, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+        s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.Lavf pb1) s.url s.path s.effective_url s.mime_type
+        s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+        s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+        s.access_references s.allow_partial_read s.autoprobed s.log s.global
+        s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer, buffer1)
+
 /-- [rmpv_stream::stream_h::STREAM_WRITE]
     Source: 'crates/stream/src/stream_h.rs', lines 20:0-20:37
     Visibility: public -/
 @[global_simps, irreducible]
 def stream_h.STREAM_WRITE : Result Std.I32 := 1#i32 <<< 0#i32
+
+/-- [rmpv_stream::stream_file::priv_fd]:
+    Source: 'crates/stream/src/stream_file.rs', lines 78:0-83:1 -/
+def stream_file.priv_fd (s : stream_h.Stream) : Result Std.I32 := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File p => ok p.fd
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
+
+/-- [rmpv_stream::os::lseek_set]:
+    Source: 'crates/stream/src/os.rs', lines 44:0-46:1
+    Visibility: public -/
+axiom os.lseek_set : Std.I32 → Std.I64 → Result Std.I64
+
+/-- [rmpv_stream::stream_file::seek]:
+    Source: 'crates/stream/src/stream_file.rs', lines 210:0-216:1
+    Visibility: public -/
+def stream_file.seek
+  (s : stream_h.Stream) (newpos : Std.I64) :
+  Result (Std.I32 × stream_h.Stream)
+  := do
+  let i ← stream_file.priv_fd s
+  let i1 ← os.lseek_set i newpos
+  if i1 != (-1)#i64
+  then ok (1#i32, s)
+  else ok (0#i32, s)
+
+/-- [rmpv_stream::msg::MSGL_WARN]
+    Source: 'crates/stream/src/msg.rs', lines 17:0-17:29
+    Visibility: public -/
+axiom msg.MSGL_WARN : Result Std.I32
+
+/-- [rmpv_stream::stream_file::warn_grew]:
+    Source: 'crates/stream/src/stream_file.rs', lines 148:0-155:1 -/
+def stream_file.warn_grew (log : msg.MpLog) : Result Unit := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 72#usize [
+        70#u8, 105#u8, 108#u8, 101#u8, 32#u8, 105#u8, 115#u8, 32#u8, 97#u8,
+        112#u8, 112#u8, 97#u8, 114#u8, 101#u8, 110#u8, 116#u8, 108#u8, 121#u8,
+        32#u8, 98#u8, 101#u8, 105#u8, 110#u8, 103#u8, 32#u8, 97#u8, 112#u8,
+        112#u8, 101#u8, 110#u8, 100#u8, 101#u8, 100#u8, 32#u8, 116#u8, 111#u8,
+        44#u8, 32#u8, 119#u8, 105#u8, 108#u8, 108#u8, 32#u8, 107#u8, 101#u8,
+        101#u8, 112#u8, 32#u8, 114#u8, 101#u8, 116#u8, 114#u8, 121#u8, 105#u8,
+        110#u8, 103#u8, 32#u8, 119#u8, 105#u8, 116#u8, 104#u8, 32#u8, 116#u8,
+        105#u8, 109#u8, 101#u8, 111#u8, 117#u8, 116#u8, 115#u8, 46#u8, 10#u8
+        ]))
+  let s1 ← lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+  let i ← msg.MSGL_WARN
+  msg.mp_msg log i s s1
+
+/-- [rmpv_stream::stream_file::RETRY_TIMEOUT]
+    Source: 'crates/stream/src/stream_file.rs', lines 73:0-73:31 -/
+@[global_simps, irreducible] def stream_file.RETRY_TIMEOUT : Std.I32 := 200#i32
+
+/-- [rmpv_stream::cancel::mp_cancel_wait]:
+    Source: 'crates/stream/src/cancel.rs', lines 114:0-119:1
+    Visibility: public -/
+axiom cancel.mp_cancel_wait : cancel.Cancel → Std.I32 → Result Bool
+
+/-- [rmpv_stream::stream_file::fill_stops]:
+    Source: 'crates/stream/src/stream_file.rs', lines 135:0-145:1 -/
+def stream_file.fill_stops (s : stream_h.Stream) : Result Bool := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File p =>
+    if p.appending
+    then
+      if p.use_poll
+      then ok true
+      else cancel.mp_cancel_wait p.cancel stream_file.RETRY_TIMEOUT
+    else ok true
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
+
+/-- [rmpv_stream::stream_file::fill_grew]:
+    Source: 'crates/stream/src/stream_file.rs', lines 121:0-132:1 -/
+def stream_file.fill_grew
+  (s : stream_h.Stream) (size : Std.I64) :
+  Result (Bool × stream_h.Stream)
+  := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File p =>
+    if p.regular_file
+    then
+      if size > p.orig_size
+      then
+        if p.appending
+        then
+          ok (false, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+            s.seek s.get_size s.control s.close s.pos s.eof s.mode
+            s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+            s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+            s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+            s.access_references s.allow_partial_read s.autoprobed s.log
+            s.global s.cancel s.total_unbuffered_read_bytes
+            s.total_stream_seeks s.requested_buffer_size s.buf_start 
+            s.buf_cur s.buf_end s.buffer_mask s.buffer)
+        else
+          ok (true, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+            s.seek s.get_size s.control s.close s.pos s.eof s.mode
+            s.stream_origin (backend.Priv.File { p with appending := true })
+            s.url s.path s.effective_url s.mime_type s.server_filename
+            s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip
+            s.is_network s.is_local_fs s.is_directory s.is_regular
+            s.access_references s.allow_partial_read s.autoprobed s.log
+            s.global s.cancel s.total_unbuffered_read_bytes
+            s.total_stream_seeks s.requested_buffer_size s.buf_start 
+            s.buf_cur s.buf_end s.buffer_mask s.buffer)
+      else
+        ok (false, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+          s.seek s.get_size s.control s.close s.pos s.eof s.mode
+          s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+          s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+          s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+          s.access_references s.allow_partial_read s.autoprobed s.log 
+          s.global s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+          s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+          s.buffer)
+    else
+      ok (false, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
+        s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+        s.is_local_fs s.is_directory s.is_regular s.access_references
+        s.allow_partial_read s.autoprobed s.log s.global s.cancel
+        s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
+
+/-- [rmpv_stream::stream_file::S_IFREG]
+    Source: 'crates/stream/src/stream_file.rs', lines 47:0-47:31 -/
+@[global_simps, irreducible] def stream_file.S_IFREG : Std.U32 := 32768#u32
+
+/-- [rmpv_stream::stream_file::S_IFMT]
+    Source: 'crates/stream/src/stream_file.rs', lines 43:0-43:30 -/
+@[global_simps, irreducible] def stream_file.S_IFMT : Std.U32 := 61440#u32
+
+/-- [rmpv_stream::os::fstat]:
+    Source: 'crates/stream/src/os.rs', lines 60:0-62:1
+    Visibility: public -/
+axiom os.fstat : Std.I32 → Result (Bool × Std.U32 × Std.I64)
+
+/-- [rmpv_stream::stream_file::get_size]:
+    Source: 'crates/stream/src/stream_file.rs', lines 90:0-101:1
+    Visibility: public -/
+def stream_file.get_size
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
+  let i ← stream_file.priv_fd s
+  let (ok1, st_mode, st_size) ← os.fstat i
+  if ok1
+  then
+    let i1 ← lift (st_mode &&& stream_file.S_IFMT)
+    if i1 != stream_file.S_IFREG
+    then
+      if s.seekable
+      then if st_size >= 0#i64
+           then ok (st_size, s)
+           else ok ((-1)#i64, s)
+      else ok ((-1)#i64, s)
+    else if st_size >= 0#i64
+         then ok (st_size, s)
+         else ok ((-1)#i64, s)
+  else ok ((-1)#i64, s)
+
+/-- [rmpv_stream::stream_file::fill_retry_ends]:
+    Source: 'crates/stream/src/stream_file.rs', lines 159:0-166:1 -/
+def stream_file.fill_retry_ends
+  (s : stream_h.Stream) : Result (Bool × stream_h.Stream) := do
+  let (size, s1) ← stream_file.get_size s
+  let (grew, s2) ← stream_file.fill_grew s1 size
+  let s3 ← if grew
+             then do
+                  stream_file.warn_grew s2.log
+                  ok s2
+             else ok s2
+  let b ← stream_file.fill_stops s3
+  ok (b, s3)
+
+/-- [rmpv_stream::os::poll_in]:
+    Source: 'crates/stream/src/os.rs', lines 86:0-97:1
+    Visibility: public -/
+axiom os.poll_in : Std.I32 → Std.I32 → Result Bool
+
+/-- [rmpv_stream::cancel::mp_cancel_get_fd]:
+    Source: 'crates/stream/src/cancel.rs', lines 100:0-105:1
+    Visibility: public -/
+axiom cancel.mp_cancel_get_fd : cancel.Cancel → Result Std.I32
+
+/-- [rmpv_stream::stream_file::fill_poll]:
+    Source: 'crates/stream/src/stream_file.rs', lines 105:0-117:1 -/
+def stream_file.fill_poll (s : stream_h.Stream) : Result Bool := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File p =>
+    if p.use_poll
+    then let c ← cancel.mp_cancel_get_fd p.cancel
+         os.poll_in p.fd c
+    else ok false
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
+
+/-- [rmpv_stream::stream_file::MAX_RETRIES]
+    Source: 'crates/stream/src/stream_file.rs', lines 75:0-75:28 -/
+@[global_simps, irreducible] def stream_file.MAX_RETRIES : Std.I32 := 10#i32
+
+/-- [rmpv_stream::os::read]:
+    Source: 'crates/stream/src/os.rs', lines 34:0-36:1
+    Visibility: public -/
+axiom os.read
+  : Std.I32 → Slice Std.U8 → Std.I32 → Result (Std.I32 × (Slice Std.U8))
+
+/-- [rmpv_stream::stream_file::fill_buffer]: loop 0:
+    Source: 'crates/stream/src/stream_file.rs', lines 182:4-191:5
+    Visibility: public -/
+@[rust_loop]
+def stream_file.fill_buffer_loop
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (max_len : Std.I32)
+  (fd : Std.I32) (result : Std.I32) (done1 : Bool) (retries : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
+  := do
+  if done1
+  then ok (result, s, buffer)
+  else
+    if retries < stream_file.MAX_RETRIES
+    then
+      let (r, buffer1) ← os.read fd buffer max_len
+      let (s1, buffer2, result1, done2) ←
+        if r > 0#i32
+        then ok (s, buffer1, r, true)
+        else
+          do
+          let (b, s2) ← stream_file.fill_retry_ends s
+          let b1 ← if b
+                     then ok true
+                     else ok done1
+          ok (s2, buffer1, result, b1)
+      let retries1 ← retries + 1#i32
+      stream_file.fill_buffer_loop s1 buffer2 max_len fd result1 done2 retries1
+    else ok (result, s, buffer)
+partial_fixpoint
+
+/-- [rmpv_stream::stream_file::fill_buffer]:
+    Source: 'crates/stream/src/stream_file.rs', lines 173:0-194:1
+    Visibility: public -/
+def stream_file.fill_buffer
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (max_len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
+  := do
+  let b ← stream_file.fill_poll s
+  if b
+  then ok ((-1)#i32, s, buffer)
+  else
+    let fd ← stream_file.priv_fd s
+    stream_file.fill_buffer_loop s buffer max_len fd 0#i32 false 0#i32
+
+/-- [rmpv_stream::stream_lavf::get_size]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 108:0-113:1
+    Visibility: public -/
+def stream_lavf.get_size
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf pb =>
+    let (i, pb1) ← avio.avio_size pb
+    ok (i, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+      s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+      (backend.Priv.Lavf pb1) s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer)
 
 /-- [rmpv_stream::stream_concat::get_size]:
     Source: 'crates/stream/src/stream_concat.rs', lines 111:0-116:1
@@ -5215,6 +7870,9 @@ def stream_concat.get_size
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 
 /-- [rmpv_stream::client::size_fn]:
     Source: 'crates/stream/src/client.rs', lines 139:0-144:1
@@ -5275,6 +7933,9 @@ def stream_cb.get_size
         s.buffer)
   | backend.Priv.Concat _ => fail panic
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 
 /-- [rmpv_stream::stream_bstr::bs_get_size]:
     Source: 'crates/stream/src/stream_bstr.rs', lines 45:0-50:1
@@ -5298,11 +7959,14 @@ def stream_bstr.bs_get_size
   | backend.Priv.Cb _ => fail panic
   | backend.Priv.Concat _ => fail panic
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 
 mutual
 
 /-- [rmpv_stream::backend::call_get_size]:
-    Source: 'crates/stream/src/backend.rs', lines 299:0-307:1
+    Source: 'crates/stream/src/backend.rs', lines 440:0-451:1
     Visibility: public -/
 def backend.call_get_size
   (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
@@ -5348,10 +8012,40 @@ def backend.call_get_size
       s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer)
+  | backend.GetSizeFn.FileGetSize =>
+    stream_file.get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.FileGetSize s.control s.close
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
+  | backend.GetSizeFn.AesCtrGetSize =>
+    stream_aes_ctr.get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.AesCtrGetSize s.control 
+      s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path
+      s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+      s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
+  | backend.GetSizeFn.LavfGetSize =>
+    stream_lavf.get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.LavfGetSize s.control s.close
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_get_size]:
-    Source: 'crates/stream/src/stream.rs', lines 961:0-966:1
+    Source: 'crates/stream/src/stream.rs', lines 944:0-949:1
     Visibility: public -/
 def stream.stream_get_size
   (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
@@ -5406,6 +8100,66 @@ def stream.stream_get_size
       s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer)
+  | backend.GetSizeFn.FileGetSize =>
+    backend.call_get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.FileGetSize s.control s.close
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
+  | backend.GetSizeFn.AesCtrGetSize =>
+    backend.call_get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.AesCtrGetSize s.control 
+      s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path
+      s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+      s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
+  | backend.GetSizeFn.LavfGetSize =>
+    backend.call_get_size (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek backend.GetSizeFn.LavfGetSize s.control s.close
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::get_size]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 171:0-179:1
+    Visibility: public -/
+def stream_aes_ctr.get_size
+  (s : stream_h.Stream) : Result (Std.I64 × stream_h.Stream) := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr p =>
+    match p.inner with
+    | none => fail panic
+    | some inner =>
+      let (i, inner1) ← stream.stream_get_size inner
+      ok (i, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+        s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk (some inner1) p.aes 
+        p.iv)) s.url s.path s.effective_url s.mime_type s.server_filename
+        s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+        s.is_local_fs s.is_directory s.is_regular s.access_references
+        s.allow_partial_read s.autoprobed s.log s.global s.cancel
+        s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 /-- [rmpv_stream::stream_slice::get_size]:
@@ -5472,6 +8226,9 @@ def stream_slice.get_size
             s.total_unbuffered_read_bytes s.total_stream_seeks
             s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
             s.buffer_mask s.buffer)
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 end
@@ -5523,6 +8280,12 @@ def stream_concat.seek_find
   := do
   stream_concat.seek_find_loop p newpos next_pos base_pos 0#i32 false
 
+/-- [rmpv_stream::client::seek_fn]:
+    Source: 'crates/stream/src/client.rs', lines 127:0-132:1
+    Visibility: public -/
+axiom client.seek_fn
+  : client.StreamCbInfo → Std.I64 → Result (Std.I64 × client.StreamCbInfo)
+
 /-- [rmpv_stream::stream_cb::seek]:
     Source: 'crates/stream/src/stream_cb.rs', lines 49:0-60:1
     Visibility: public -/
@@ -5558,6 +8321,9 @@ def stream_cb.seek
         s.buf_end s.buffer_mask s.buffer)
   | backend.Priv.Concat _ => fail panic
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 
 /-- [rmpv_stream::client::read_fn]:
     Source: 'crates/stream/src/client.rs', lines 115:0-120:1
@@ -5597,6 +8363,9 @@ def stream_cb.fill_buffer
       s.buf_end s.buffer_mask s.buffer, buffer1)
   | backend.Priv.Concat _ => fail panic
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 
 /-- [rmpv_stream::stream_bstr::bs_seek]:
     Source: 'crates/stream/src/stream_bstr.rs', lines 36:0-38:1
@@ -5677,9 +8446,224 @@ def stream_bstr.bs_fill_buffer
   | backend.Priv.Cb _ => fail panic
   | backend.Priv.Concat _ => fail panic
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
+
+/-- [rmpv_stream::stream_aes_ctr::xor_keystream]: loop 0:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 76:4-79:5 -/
+@[rust_loop]
+def stream_aes_ctr.xor_keystream_loop
+  (data : Slice Std.U8) («at» : Std.Usize) (keystream : Slice Std.U8)
+  (offset : Std.I32) (n : Std.I32) (i : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  if i < n
+  then
+    let i1 ← offset + i
+    let i2 ← lift (IScalar.hcast .Usize i1)
+    let i3 ← Slice.index_usize keystream i2
+    let i4 ← lift (IScalar.hcast .Usize i)
+    let i5 ← «at» + i4
+    let i6 ← Slice.index_usize data i5
+    let i7 ← lift (i6 ^^^ i3)
+    let s ← Slice.update data i5 i7
+    let i8 ← i + 1#i32
+    stream_aes_ctr.xor_keystream_loop s «at» keystream offset n i8
+  else ok data
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::xor_keystream]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 74:0-80:1 -/
+@[reducible]
+def stream_aes_ctr.xor_keystream
+  (data : Slice Std.U8) («at» : Std.Usize) (keystream : Slice Std.U8)
+  (offset : Std.I32) (n : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  stream_aes_ctr.xor_keystream_loop data «at» keystream offset n 0#i32
+
+/-- [rmpv_stream::stream_aes_ctr::wb64]: loop 0:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 49:4-52:5 -/
+@[rust_loop]
+def stream_aes_ctr.wb64_loop
+  (p : Slice Std.U8) («at» : Std.Usize) (v : Std.U64) (i : Std.Usize) :
+  Result (Slice Std.U8)
+  := do
+  if i < 8#usize
+  then
+    let i1 ← 8#usize * i
+    let i2 ← 56#usize - i1
+    let i3 ← v >>> i2
+    let i4 ← «at» + i
+    let i5 ← lift (UScalar.cast .U8 i3)
+    let s ← Slice.update p i4 i5
+    let i6 ← i + 1#usize
+    stream_aes_ctr.wb64_loop s «at» v i6
+  else ok p
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::wb64]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 47:0-53:1 -/
+@[reducible]
+def stream_aes_ctr.wb64
+  (p : Slice Std.U8) («at» : Std.Usize) (v : Std.U64) :
+  Result (Slice Std.U8)
+  := do
+  stream_aes_ctr.wb64_loop p «at» v 0#usize
+
+/-- [rmpv_stream::stream_aes_ctr::BLOCKSIZE]
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 17:0-17:32
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_aes_ctr.BLOCKSIZE : Std.Usize := 16#usize
+
+/-- [rmpv_stream::stream_aes_ctr::counter_blocks]: loop 0:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 59:4-69:5 -/
+@[rust_loop]
+def stream_aes_ctr.counter_blocks_loop
+  (keystream : Slice Std.U8) (iv_high : Std.U64) (iv_low : Std.U64)
+  (index : Std.U64) (blocks : Std.I32) (i : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  if i < blocks
+  then
+    let i1 ← lift (core.num.U64.wrapping_add iv_low index)
+    let i2 ← lift (IScalar.hcast .U64 i)
+    let low ← lift (core.num.U64.wrapping_add i1 i2)
+    let carry ← if low < iv_low
+                  then ok 1#u64
+                  else ok 0#u64
+    let i3 ← lift (IScalar.hcast .Usize i)
+    let i4 ← i3 * stream_aes_ctr.BLOCKSIZE
+    let i5 ← lift (core.num.U64.wrapping_add iv_high carry)
+    let keystream1 ← stream_aes_ctr.wb64 keystream i4 i5
+    let i6 ← lift (IScalar.hcast .Usize i)
+    let i7 ← i6 * stream_aes_ctr.BLOCKSIZE
+    let i8 ← i7 + 8#usize
+    let keystream2 ← stream_aes_ctr.wb64 keystream1 i8 low
+    let i9 ← i + 1#i32
+    stream_aes_ctr.counter_blocks_loop keystream2 iv_high iv_low index blocks
+      i9
+  else ok keystream
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::counter_blocks]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 57:0-70:1 -/
+@[reducible]
+def stream_aes_ctr.counter_blocks
+  (keystream : Slice Std.U8) (iv_high : Std.U64) (iv_low : Std.U64)
+  (index : Std.U64) (blocks : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  stream_aes_ctr.counter_blocks_loop keystream iv_high iv_low index blocks
+    0#i32
+
+/-- [rmpv_stream::stream_aes_ctr::rb64]: loop 0:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 39:4-42:5 -/
+@[rust_loop]
+def stream_aes_ctr.rb64_loop
+  (p : Slice Std.U8) («at» : Std.Usize) (v : Std.U64) (i : Std.Usize) :
+  Result Std.U64
+  := do
+  if i < 8#usize
+  then
+    let i1 ← v <<< 8#i32
+    let i2 ← «at» + i
+    let i3 ← Slice.index_usize p i2
+    let i4 ← lift (UScalar.cast .U64 i3)
+    let v1 ← lift (i1 ||| i4)
+    let i5 ← i + 1#usize
+    stream_aes_ctr.rb64_loop p «at» v1 i5
+  else ok v
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::rb64]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 36:0-44:1 -/
+@[reducible]
+def stream_aes_ctr.rb64
+  (p : Slice Std.U8) («at» : Std.Usize) : Result Std.U64 := do
+  stream_aes_ctr.rb64_loop p «at» 0#u64 0#usize
+
+/-- [rmpv_stream::stream_aes_ctr::KEYSTREAM_SIZE]
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 22:0-22:35 -/
+@[global_simps, irreducible]
+def stream_aes_ctr.KEYSTREAM_SIZE : Std.Usize := 4096#usize
+
+/-- [rmpv_stream::stream::min_int]:
+    Source: 'crates/stream/src/stream.rs', lines 1055:0-1057:1 -/
+def stream.min_int (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
+  if a > b
+  then ok b
+  else ok a
+
+/-- [rmpv_stream::stream_aes_ctr::apply_keystream_with]: loop 0:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 92:4-105:5 -/
+@[rust_loop]
+def stream_aes_ctr.apply_keystream_with_loop
+  (cipher : aes.AvAes) (data : Slice Std.U8) (keystream : alloc.vec.Vec Std.U8)
+  (iv_high : Std.U64) (iv_low : Std.U64) (index : Std.U64) (offset : Std.I32)
+  (len : Std.I32) («at» : Std.Usize) :
+  Result (Slice Std.U8)
+  := do
+  if len > 0#i32
+  then
+    let i ← 4096#i32 - offset
+    let n ← stream.min_int len i
+    let i1 ← offset + n
+    let i2 ← i1 + 15#i32
+    let blocks ← i2 / 16#i32
+    let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut keystream)
+    let s1 ← stream_aes_ctr.counter_blocks s iv_high iv_low index blocks
+    let keystream1 := deref_mut_back s1
+    let (s2, deref_mut_back1) ← lift (alloc.vec.Vec.deref_mut keystream1)
+    let s3 ← aes.av_aes_crypt cipher s2 blocks
+    let keystream2 := deref_mut_back1 s3
+    let s4 := alloc.vec.Vec.deref keystream2
+    let data1 ← stream_aes_ctr.xor_keystream data «at» s4 offset n
+    let i3 ← lift (IScalar.hcast .Usize n)
+    let at1 ← «at» + i3
+    let len1 ← len - n
+    let i4 ← lift (IScalar.hcast .U64 blocks)
+    let index1 ← lift (core.num.U64.wrapping_add index i4)
+    stream_aes_ctr.apply_keystream_with_loop cipher data1 keystream2 iv_high
+      iv_low index1 0#i32 len1 at1
+  else ok data
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::apply_keystream_with]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 83:0-106:1 -/
+def stream_aes_ctr.apply_keystream_with
+  (cipher : aes.AvAes) (iv : Slice Std.U8) (pos : Std.U64)
+  (data : Slice Std.U8) (len : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  let keystream ←
+    alloc.vec.from_elem core.clone.CloneU8 0#u8 stream_aes_ctr.KEYSTREAM_SIZE
+  let iv_high ← stream_aes_ctr.rb64 iv 0#usize
+  let iv_low ← stream_aes_ctr.rb64 iv 8#usize
+  let index ← pos / 16#u64
+  let i ← pos % 16#u64
+  let offset ← lift (UScalar.hcast .I32 i)
+  stream_aes_ctr.apply_keystream_with_loop cipher data keystream iv_high iv_low
+    index offset len 0#usize
+
+/-- [rmpv_stream::stream_aes_ctr::apply_keystream]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 114:0-119:1
+    Visibility: public -/
+def stream_aes_ctr.apply_keystream
+  (p : stream_aes_ctr.Priv) (pos : Std.U64) (data : Slice Std.U8)
+  (len : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  match p.aes with
+  | none => fail panic
+  | some cipher =>
+    let s ← lift (Array.to_slice p.iv)
+    stream_aes_ctr.apply_keystream_with cipher s pos data len
 
 /-- [rmpv_stream::stream::stream_tell]:
-    Source: 'crates/stream/src/stream.rs', lines 816:0-818:1
+    Source: 'crates/stream/src/stream.rs', lines 799:0-801:1
     Visibility: public -/
 def stream.stream_tell (s : stream_h.Stream) : Result Std.I64 := do
   let i ← lift (UScalar.hcast .I64 s.buf_cur)
@@ -5688,7 +8672,7 @@ def stream.stream_tell (s : stream_h.Stream) : Result Std.I64 := do
   i1 - i2
 
 /-- [rmpv_stream::stream_h::STREAM_MAX_BUFFER_SIZE]
-    Source: 'crates/stream/src/stream_h.rs', lines 59:0-59:58
+    Source: 'crates/stream/src/stream_h.rs', lines 77:0-77:58
     Visibility: public -/
 @[global_simps, irreducible]
 def stream_h.STREAM_MAX_BUFFER_SIZE : Result Std.I32 := do
@@ -5696,7 +8680,7 @@ def stream_h.STREAM_MAX_BUFFER_SIZE : Result Std.I32 := do
   i * 1024#i32
 
 /-- [rmpv_stream::stream::ring_copy]:
-    Source: 'crates/stream/src/stream.rs', lines 211:0-243:1
+    Source: 'crates/stream/src/stream.rs', lines 194:0-226:1
     Visibility: public -/
 def stream.ring_copy
   (s : stream_h.Stream) (dst : Slice Std.U8) (len : Std.I32) (pos : Std.I32) :
@@ -5783,7 +8767,7 @@ def stream.ring_copy
 axiom msg.MSGL_DEBUG : Result Std.I32
 
 /-- [rmpv_stream::stream::stream_resize_buffer]:
-    Source: 'crates/stream/src/stream.rs', lines 251:0-308:1
+    Source: 'crates/stream/src/stream.rs', lines 234:0-291:1
     Visibility: public -/
 def stream.stream_resize_buffer
   (s : stream_h.Stream) (keep : Std.I32) (new : Std.I32) :
@@ -5867,7 +8851,7 @@ def stream.stream_resize_buffer
       s.requested_buffer_size 0#u32 i13 i14 i16 nbuf1)
 
 /-- [rmpv_stream::stream::stream_drop_buffers]:
-    Source: 'crates/stream/src/stream.rs', lines 821:0-828:1
+    Source: 'crates/stream/src/stream.rs', lines 804:0-811:1
     Visibility: public -/
 def stream.stream_drop_buffers
   (s : stream_h.Stream) : Result stream_h.Stream := do
@@ -5885,7 +8869,7 @@ def stream.stream_drop_buffers
   ok s1
 
 /-- [rmpv_stream::stream::read_more_wrap]:
-    Source: 'crates/stream/src/stream.rs', lines 686:0-701:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 669:0-684:1 -/
 def stream.read_more_wrap
   (s : stream_h.Stream) (buf_alloc : Std.I32) : Result stream_h.Stream := do
   let i ← lift (core.num.U32.wrapping_sub s.buf_end s.buf_start)
@@ -5945,7 +8929,7 @@ axiom cancel.mp_cancel_test : cancel.Cancel → Result Bool
 mutual
 
 /-- [rmpv_stream::backend::call_fill_buffer]:
-    Source: 'crates/stream/src/backend.rs', lines 258:0-266:1
+    Source: 'crates/stream/src/backend.rs', lines 391:0-402:1
     Visibility: public -/
 def backend.call_fill_buffer
   (s : stream_h.Stream) (buffer : Slice Std.U8) (max_len : Std.I32) :
@@ -5993,10 +8977,40 @@ def backend.call_fill_buffer
       s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer) buffer max_len
+  | backend.FillBufferFn.FileFillBuffer =>
+    stream_file.fill_buffer (stream_h.Stream.mk s.info
+      backend.FillBufferFn.FileFillBuffer s.write_buffer s.seek s.get_size
+      s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url 
+      s.path s.effective_url s.mime_type s.server_filename s.demuxer
+      s.lavf_type s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer) buffer max_len
+  | backend.FillBufferFn.AesCtrFillBuffer =>
+    stream_aes_ctr.fill_buffer (stream_h.Stream.mk s.info
+      backend.FillBufferFn.AesCtrFillBuffer s.write_buffer s.seek s.get_size
+      s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url 
+      s.path s.effective_url s.mime_type s.server_filename s.demuxer
+      s.lavf_type s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer) buffer max_len
+  | backend.FillBufferFn.LavfFillBuffer =>
+    stream_lavf.fill_buffer (stream_h.Stream.mk s.info
+      backend.FillBufferFn.LavfFillBuffer s.write_buffer s.seek s.get_size
+      s.control s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url 
+      s.path s.effective_url s.mime_type s.server_filename s.demuxer
+      s.lavf_type s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer) buffer max_len
 partial_fixpoint
 
 /-- [rmpv_stream::backend::call_seek]:
-    Source: 'crates/stream/src/backend.rs', lines 284:0-292:1
+    Source: 'crates/stream/src/backend.rs', lines 422:0-433:1
     Visibility: public -/
 def backend.call_seek
   (s : stream_h.Stream) (pos : Std.I64) :
@@ -6044,10 +9058,40 @@ def backend.call_seek
       s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer) pos
+  | backend.SeekFn.FileSeek =>
+    stream_file.seek (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      backend.SeekFn.FileSeek s.get_size s.control s.close s.pos s.eof 
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer) pos
+  | backend.SeekFn.AesCtrSeek =>
+    stream_aes_ctr.seek (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      backend.SeekFn.AesCtrSeek s.get_size s.control s.close s.pos s.eof 
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer) pos
+  | backend.SeekFn.LavfSeek =>
+    stream_lavf.seek (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      backend.SeekFn.LavfSeek s.get_size s.control s.close s.pos s.eof 
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer) pos
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_unbuffered]:
-    Source: 'crates/stream/src/stream.rs', lines 589:0-612:1
+    Source: 'crates/stream/src/stream.rs', lines 572:0-595:1
     Visibility: public -/
 def stream.stream_read_unbuffered
   (s : stream_h.Stream) (buf : Slice Std.U8) (len : Std.I32) :
@@ -6068,6 +9112,12 @@ def stream.stream_read_unbuffered
         ok (backend.FillBufferFn.ConcatFillBuffer, true)
       | backend.FillBufferFn.SliceFillBuffer =>
         ok (backend.FillBufferFn.SliceFillBuffer, true)
+      | backend.FillBufferFn.FileFillBuffer =>
+        ok (backend.FillBufferFn.FileFillBuffer, true)
+      | backend.FillBufferFn.AesCtrFillBuffer =>
+        ok (backend.FillBufferFn.AesCtrFillBuffer, true)
+      | backend.FillBufferFn.LavfFillBuffer =>
+        ok (backend.FillBufferFn.LavfFillBuffer, true)
     let (s1, buf1, res) ←
       if has_fill_buffer
       then
@@ -6136,7 +9186,7 @@ def stream.stream_read_unbuffered
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_more]:
-    Source: 'crates/stream/src/stream.rs', lines 623:0-683:1
+    Source: 'crates/stream/src/stream.rs', lines 606:0-666:1
     Visibility: public -/
 def stream.stream_read_more
   (s : stream_h.Stream) (forward : Std.I32) :
@@ -6241,7 +9291,7 @@ def stream.stream_read_more
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_partial]:
-    Source: 'crates/stream/src/stream.rs', lines 708:0-721:1
+    Source: 'crates/stream/src/stream.rs', lines 691:0-704:1
     Visibility: public -/
 def stream.stream_read_partial
   (s : stream_h.Stream) (buf : Slice Std.U8) (buf_size : Std.I32) :
@@ -6307,7 +9357,7 @@ def stream.stream_read_partial
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_skip_read]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 799:4-810:5
+    Source: 'crates/stream/src/stream.rs', lines 782:4-793:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_skip_read_loop
@@ -6347,7 +9397,7 @@ def stream.stream_skip_read_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_skip_read]:
-    Source: 'crates/stream/src/stream.rs', lines 796:0-812:1
+    Source: 'crates/stream/src/stream.rs', lines 779:0-795:1
     Visibility: public -/
 @[reducible]
 def stream.stream_skip_read
@@ -6358,7 +9408,7 @@ def stream.stream_skip_read
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_seek_unbuffered]:
-    Source: 'crates/stream/src/stream.rs', lines 837:0-885:1
+    Source: 'crates/stream/src/stream.rs', lines 820:0-868:1
     Visibility: public -/
 def stream.stream_seek_unbuffered
   (s : stream_h.Stream) (newpos : Std.I64) :
@@ -6654,7 +9704,7 @@ def stream.stream_seek_unbuffered
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_seek]:
-    Source: 'crates/stream/src/stream.rs', lines 892:0-934:1
+    Source: 'crates/stream/src/stream.rs', lines 875:0-917:1
     Visibility: public -/
 def stream.stream_seek
   (s : stream_h.Stream) (pos : Std.I64) :
@@ -7006,6 +10056,101 @@ def stream.stream_seek
           s.buf_end s.buffer_mask s.buffer) pos1
 partial_fixpoint
 
+/-- [rmpv_stream::stream_aes_ctr::fill_buffer]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 126:0-143:1
+    Visibility: public -/
+def stream_aes_ctr.fill_buffer
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
+  := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr p =>
+    match p.inner with
+    | none => fail panic
+    | some inner =>
+      let pos ← stream.stream_tell inner
+      let (r, inner1, buffer1) ← stream.stream_read_partial inner buffer len
+      if r > 0#i32
+      then
+        let i ← lift (IScalar.hcast .U64 pos)
+        let buffer2 ←
+          stream_aes_ctr.apply_keystream (stream_aes_ctr.Priv.mk (some inner1)
+            p.aes p.iv) i buffer1 r
+        ok (r, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+          s.seek s.get_size s.control s.close s.pos s.eof s.mode
+          s.stream_origin (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk (some
+          inner1) p.aes p.iv)) s.url s.path s.effective_url s.mime_type
+          s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+          s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+          s.access_references s.allow_partial_read s.autoprobed s.log 
+          s.global s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+          s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+          s.buffer, buffer2)
+      else
+        ok (r, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+          s.seek s.get_size s.control s.close s.pos s.eof s.mode
+          s.stream_origin (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk (some
+          inner1) p.aes p.iv)) s.url s.path s.effective_url s.mime_type
+          s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+          s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+          s.access_references s.allow_partial_read s.autoprobed s.log 
+          s.global s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+          s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+          s.buffer, buffer1)
+  | backend.Priv.Lavf _ => fail panic
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::seek]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 150:0-164:1
+    Visibility: public -/
+def stream_aes_ctr.seek
+  (s : stream_h.Stream) (newpos : Std.I64) :
+  Result (Std.I32 × stream_h.Stream)
+  := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr p =>
+    match p.inner with
+    | none => fail panic
+    | some inner =>
+      let (b, inner1) ← stream.stream_seek inner newpos
+      if b
+      then
+        ok (1#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+          s.seek s.get_size s.control s.close s.pos s.eof s.mode
+          s.stream_origin (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk (some
+          inner1) p.aes p.iv)) s.url s.path s.effective_url s.mime_type
+          s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+          s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+          s.access_references s.allow_partial_read s.autoprobed s.log 
+          s.global s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+          s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+          s.buffer)
+      else
+        ok (0#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+          s.seek s.get_size s.control s.close s.pos s.eof s.mode
+          s.stream_origin (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk (some
+          inner1) p.aes p.iv)) s.url s.path s.effective_url s.mime_type
+          s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+          s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+          s.access_references s.allow_partial_read s.autoprobed s.log 
+          s.global s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+          s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+          s.buffer)
+  | backend.Priv.Lavf _ => fail panic
+partial_fixpoint
+
 /-- [rmpv_stream::stream_concat::fill_buffer]: loop 0:
     Source: 'crates/stream/src/stream_concat.rs', lines 40:12-50:13
     Visibility: public -/
@@ -7078,6 +10223,9 @@ def stream_concat.fill_buffer
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer, buffer1)
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 /-- [rmpv_stream::stream_concat::seek]:
@@ -7130,6 +10278,9 @@ def stream_concat.seek
         s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
         s.buffer)
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 /-- [rmpv_stream::stream_slice::fill_buffer]:
@@ -7198,6 +10349,9 @@ def stream_slice.fill_buffer
           s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
           s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
           s.buf_end s.buffer_mask s.buffer, buffer1)
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 /-- [rmpv_stream::stream_slice::seek]:
@@ -7256,12 +10410,57 @@ def stream_slice.seek
             s.total_unbuffered_read_bytes s.total_stream_seeks
             s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
             s.buffer_mask s.buffer)
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 end
 
+/-- [rmpv_stream::stream_null::open_s]:
+    Source: 'crates/stream/src/stream_null.rs', lines 7:0-9:1
+    Visibility: public -/
+def stream_null.open_s
+  (_stream : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  ok (1#i32, _stream)
+
+/-- [rmpv_stream::stream_mpv::open_mpv]:
+    Source: 'crates/stream/src/stream_mpv.rs', lines 7:0-11:1
+    Visibility: public -/
+def stream_mpv.open_mpv
+  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 109#u8, 112#u8, 118#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+    st.write_buffer st.seek st.get_size st.control st.close st.pos st.eof
+    st.mode st.stream_origin st.priv_ st.url st.path st.effective_url
+    st.mime_type st.server_filename (some v) st.lavf_type st.streaming
+    st.seekable st.fast_skip st.is_network st.is_local_fs st.is_directory
+    st.is_regular st.access_references st.allow_partial_read st.autoprobed
+    st.log st.global st.cancel st.total_unbuffered_read_bytes
+    st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+    st.buf_end st.buffer_mask st.buffer)
+
+/-- [rmpv_stream::stream_mf::mf_stream_open]:
+    Source: 'crates/stream/src/stream_mf.rs', lines 7:0-11:1
+    Visibility: public -/
+def stream_mf.mf_stream_open
+  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  let s ← lift (Array.to_slice (Array.make 2#usize [ 109#u8, 102#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+    st.write_buffer st.seek st.get_size st.control st.close st.pos st.eof
+    st.mode st.stream_origin st.priv_ st.url st.path st.effective_url
+    st.mime_type st.server_filename (some v) st.lavf_type st.streaming
+    st.seekable st.fast_skip st.is_network st.is_local_fs st.is_directory
+    st.is_regular st.access_references st.allow_partial_read st.autoprobed
+    st.log st.global st.cancel st.total_unbuffered_read_bytes
+    st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+    st.buf_end st.buffer_mask st.buffer)
+
 /-- [rmpv_stream::stream_h::StreamOpenArgs]
-    Source: 'crates/stream/src/stream_h.rs', lines 178:0-191:1
+    Source: 'crates/stream/src/stream_h.rs', lines 196:0-209:1
     Visibility: public -/
 structure stream_h.StreamOpenArgs where
   global : global.MpvGlobal
@@ -7353,12 +10552,666 @@ def stream_memory.open2
       stream_bstr.stream_bstr_open2 st { args with special_arg := sa } data2
     ok (i, st1, { args with special_arg := sa })
 
+/-- [rmpv_stream::stream_lavf::origin_is_net]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 556:0-558:1 -/
+def stream_lavf.origin_is_net (st : stream_h.Stream) : Result Bool := do
+  let si ← backend.stream_info st.info
+  let i ← stream_h.STREAM_ORIGIN_NET
+  ok (si.stream_origin = i)
+
+/-- [rmpv_stream::stream_lavf::open_finish]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 561:0-595:1 -/
+def stream_lavf.open_finish
+  (st : stream_h.Stream) (pb : avio.AvioContext) : Result stream_h.Stream := do
+  let b ← avio.avio_has_av_class pb
+  let (st1, pb1) ←
+    if b
+    then
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 9#usize [
+            109#u8, 105#u8, 109#u8, 101#u8, 95#u8, 116#u8, 121#u8, 112#u8,
+            101#u8
+            ]))
+      let (o, pb2) ← avio.av_opt_get pb s
+      let st2 ←
+        match o with
+        | none => ok st
+        | some _ =>
+          ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer 
+            st.seek st.get_size st.control st.close st.pos st.eof st.mode
+            st.stream_origin st.priv_ st.url st.path st.effective_url o
+            st.server_filename st.demuxer st.lavf_type st.streaming st.seekable
+            st.fast_skip st.is_network st.is_local_fs st.is_directory
+            st.is_regular st.access_references st.allow_partial_read
+            st.autoprobed st.log st.global st.cancel
+            st.total_unbuffered_read_bytes st.total_stream_seeks
+            st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+            st.buffer_mask st.buffer)
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 8#usize [
+            108#u8, 111#u8, 99#u8, 97#u8, 116#u8, 105#u8, 111#u8, 110#u8
+            ]))
+      let (o1, pb3) ← avio.av_opt_get pb2 s1
+      match o1 with
+      | none => ok (st2, pb3)
+      | some location =>
+        let s2 := alloc.vec.Vec.deref location
+        let i ← rmpv_misc.clib.cstr_at s2 0#usize
+        let s3 ←
+          if i != 0#u8
+          then
+            ok (stream_h.Stream.mk st2.info st2.fill_buffer st2.write_buffer
+              st2.seek st2.get_size st2.control st2.close st2.pos st2.eof
+              st2.mode st2.stream_origin st2.priv_ st2.url st2.path o1
+              st2.mime_type st2.server_filename st2.demuxer st2.lavf_type
+              st2.streaming st2.seekable st2.fast_skip st2.is_network
+              st2.is_local_fs st2.is_directory st2.is_regular
+              st2.access_references st2.allow_partial_read st2.autoprobed
+              st2.log st2.global st2.cancel st2.total_unbuffered_read_bytes
+              st2.total_stream_seeks st2.requested_buffer_size st2.buf_start
+              st2.buf_cur st2.buf_end st2.buffer_mask st2.buffer)
+          else ok st2
+        ok (s3, pb3)
+    else ok (st, pb)
+  let i ← avio.avio_seekable pb1
+  let i1 ← avio.AVIO_SEEKABLE_NORMAL
+  let i2 ← lift (i &&& i1)
+  let sf ←
+    if i2 != 0#i32
+    then ok backend.SeekFn.LavfSeek
+    else ok backend.SeekFn.Null
+  let b1 ←
+    stream_lavf.origin_is_net (stream_h.Stream.mk st1.info
+      backend.FillBufferFn.LavfFillBuffer backend.WriteBufferFn.LavfWriteBuffer
+      sf backend.GetSizeFn.LavfGetSize backend.ControlFn.LavfControl
+      backend.CloseFn.LavfCloseF st1.pos st1.eof st1.mode st1.stream_origin
+      (backend.Priv.Lavf pb1) st1.url st1.path st1.effective_url st1.mime_type
+      st1.server_filename st1.demuxer st1.lavf_type true (i2 != 0#i32)
+      st1.fast_skip st1.is_network st1.is_local_fs st1.is_directory
+      st1.is_regular st1.access_references st1.allow_partial_read
+      st1.autoprobed st1.log st1.global st1.cancel
+      st1.total_unbuffered_read_bytes st1.total_stream_seeks
+      st1.requested_buffer_size st1.buf_start st1.buf_cur st1.buf_end
+      st1.buffer_mask st1.buffer)
+  if b1
+  then
+    ok (stream_h.Stream.mk st1.info backend.FillBufferFn.LavfFillBuffer
+      backend.WriteBufferFn.LavfWriteBuffer sf backend.GetSizeFn.LavfGetSize
+      backend.ControlFn.LavfControl backend.CloseFn.LavfCloseF st1.pos 
+      st1.eof st1.mode st1.stream_origin (backend.Priv.Lavf pb1) st1.url
+      st1.path st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+      st1.lavf_type true (i2 != 0#i32) st1.fast_skip true st1.is_local_fs
+      st1.is_directory st1.is_regular st1.access_references
+      st1.allow_partial_read st1.autoprobed st1.log st1.global st1.cancel
+      st1.total_unbuffered_read_bytes st1.total_stream_seeks
+      st1.requested_buffer_size st1.buf_start st1.buf_cur st1.buf_end
+      st1.buffer_mask st1.buffer)
+  else
+    ok (stream_h.Stream.mk st1.info backend.FillBufferFn.LavfFillBuffer
+      backend.WriteBufferFn.LavfWriteBuffer sf backend.GetSizeFn.LavfGetSize
+      backend.ControlFn.LavfControl backend.CloseFn.LavfCloseF st1.pos 
+      st1.eof st1.mode st1.stream_origin (backend.Priv.Lavf pb1) st1.url
+      st1.path st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+      st1.lavf_type true (i2 != 0#i32) st1.fast_skip st1.is_network
+      st1.is_local_fs st1.is_directory st1.is_regular st1.access_references
+      st1.allow_partial_read st1.autoprobed st1.log st1.global st1.cancel
+      st1.total_unbuffered_read_bytes st1.total_stream_seeks
+      st1.requested_buffer_size st1.buf_start st1.buf_cur st1.buf_end
+      st1.buffer_mask st1.buffer)
+
+/-- [rmpv_stream::stream_lavf::with_scheme]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 530:0-534:1 -/
+def stream_lavf.with_scheme
+  (scheme : Slice Std.U8) (rest : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let out ← alloc.slice.Slice.to_vec core.clone.CloneU8 scheme
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out rest
+
+/-- [rmpv_stream::stream_lavf::eatstart_either]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 521:0-527:1 -/
+def stream_lavf.eatstart_either
+  (s : Slice Std.U8) (a : Slice Std.U8) (b : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  let (found, rest) ← rmpv_misc.bstr.bstr_eatstart0 s a
+  if found
+  then ok (true, rest)
+  else rmpv_misc.bstr.bstr_eatstart0 s b
+
+/-- [rmpv_stream::stream_lavf::rewrite_scheme]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 539:0-553:1 -/
+def stream_lavf.rewrite_scheme
+  (filename : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 109#u8, 109#u8, 115#u8, 58#u8, 47#u8, 47#u8 ]))
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 10#usize [
+        109#u8, 109#u8, 115#u8, 104#u8, 116#u8, 116#u8, 112#u8, 58#u8, 47#u8,
+        47#u8
+        ]))
+  let (found, rest) ← stream_lavf.eatstart_either filename s s1
+  if found
+  then
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 7#usize [
+          109#u8, 109#u8, 115#u8, 104#u8, 58#u8, 47#u8, 47#u8
+          ]))
+    stream_lavf.with_scheme s2 rest
+  else
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 100#u8, 97#u8, 118#u8, 58#u8, 47#u8, 47#u8 ]))
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 9#usize [
+          119#u8, 101#u8, 98#u8, 100#u8, 97#u8, 118#u8, 58#u8, 47#u8, 47#u8
+          ]))
+    let (found1, rest1) ← stream_lavf.eatstart_either filename s2 s3
+    if found1
+    then
+      let s4 ←
+        lift (Array.to_slice
+          (Array.make 7#usize [
+            104#u8, 116#u8, 116#u8, 112#u8, 58#u8, 47#u8, 47#u8
+            ]))
+      stream_lavf.with_scheme s4 rest1
+    else
+      let s4 ←
+        lift (Array.to_slice
+          (Array.make 7#usize [
+            100#u8, 97#u8, 118#u8, 115#u8, 58#u8, 47#u8, 47#u8
+            ]))
+      let s5 ←
+        lift (Array.to_slice
+          (Array.make 10#usize [
+            119#u8, 101#u8, 98#u8, 100#u8, 97#u8, 118#u8, 115#u8, 58#u8, 47#u8,
+            47#u8
+            ]))
+      let (found2, rest2) ← stream_lavf.eatstart_either filename s4 s5
+      if found2
+      then
+        let s6 ←
+          lift (Array.to_slice
+            (Array.make 8#usize [
+              104#u8, 116#u8, 116#u8, 112#u8, 115#u8, 58#u8, 47#u8, 47#u8
+              ]))
+        stream_lavf.with_scheme s6 rest2
+      else alloc.slice.Slice.to_vec core.clone.CloneU8 filename
+
+/-- [rmpv_stream::stream_lavf::lavf_demuxer_of]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 510:0-518:1 -/
+def stream_lavf.lavf_demuxer_of
+  (filename : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 114#u8, 116#u8, 115#u8, 112#u8, 58#u8 ]))
+  let i ← rmpv_misc.clib.strncmp filename s 5#usize
+  if i = 0#i32
+  then
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 114#u8, 116#u8, 115#u8, 112#u8 ]))
+    let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+    ok (some v)
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 114#u8, 116#u8, 115#u8, 112#u8, 115#u8, 58#u8 ]))
+    let i1 ← rmpv_misc.clib.strncmp filename s1 6#usize
+    if i1 = 0#i32
+    then
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 114#u8, 116#u8, 115#u8, 112#u8 ]))
+      let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+      ok (some v)
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 114#u8, 116#u8, 112#u8, 58#u8 ]))
+      let i2 ← rmpv_misc.clib.strncmp filename s2 4#usize
+      if i2 = 0#i32
+      then
+        let s3 ←
+          lift (Array.to_slice (Array.make 3#usize [ 114#u8, 116#u8, 112#u8 ]))
+        let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s3
+        ok (some v)
+      else ok none
+
+/-- [rmpv_stream::stream_lavf::skip_prefix]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 496:0-501:1 -/
+def stream_lavf.skip_prefix
+  (filename : Slice Std.U8) («prefix» : Slice Std.U8) :
+  Result (Slice Std.U8)
+  := do
+  let i := Slice.len «prefix»
+  let i1 ← rmpv_misc.clib.strncmp filename «prefix» i
+  if i1 = 0#i32
+  then
+    let i2 := Slice.len «prefix»
+    core.slice.index.Slice.index
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) filename
+      { start := i2 }
+  else ok filename
+
+/-- [rmpv_stream::stream_lavf::strip_prefixes]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 505:0-507:1 -/
+def stream_lavf.strip_prefixes
+  (url : Slice Std.U8) : Result (Slice Std.U8) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        108#u8, 97#u8, 118#u8, 102#u8, 58#u8, 47#u8, 47#u8
+        ]))
+  let s1 ← stream_lavf.skip_prefix url s
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        102#u8, 102#u8, 109#u8, 112#u8, 101#u8, 103#u8, 58#u8, 47#u8, 47#u8
+        ]))
+  stream_lavf.skip_prefix s1 s2
+
+/-- [rmpv_stream::stream_lavf::http_like]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 42:0-50:1 -/
+def stream_lavf.http_like : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8)) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 104#u8, 116#u8, 116#u8, 112#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let list ← alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 104#u8, 116#u8, 116#u8, 112#u8, 115#u8 ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let list1 ← alloc.vec.Vec.push list v1
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 109#u8, 109#u8, 115#u8, 104#u8 ]))
+  let v2 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+  let list2 ← alloc.vec.Vec.push list1 v2
+  let s3 ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        109#u8, 109#u8, 115#u8, 104#u8, 116#u8, 116#u8, 112#u8
+        ]))
+  let v3 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s3
+  let list3 ← alloc.vec.Vec.push list2 v3
+  let s4 ←
+    lift (Array.to_slice
+      (Array.make 8#usize [
+        104#u8, 116#u8, 116#u8, 112#u8, 114#u8, 111#u8, 120#u8, 121#u8
+        ]))
+  let v4 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s4
+  alloc.vec.Vec.push list3 v4
+
+/-- [rmpv_stream::stream_lavf::is_http_like]: loop 0:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 472:4-477:5 -/
+@[rust_loop]
+def stream_lavf.is_http_like_loop
+  (proto : Slice Std.U8) (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (found : Bool) (n : Std.Usize) :
+  Result Bool
+  := do
+  if found
+  then ok found
+  else
+    let i := alloc.vec.Vec.len list
+    if n < i
+    then
+      let v ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          (alloc.vec.Vec Std.U8)) list n
+      let s := alloc.vec.Vec.deref v
+      let b ← rmpv_misc.bstr.bstr_equals0 proto s
+      let found1 ← if b
+                     then ok true
+                     else ok found
+      let n1 ← n + 1#usize
+      stream_lavf.is_http_like_loop proto list found1 n1
+    else ok found
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::is_http_like]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 468:0-479:1 -/
+def stream_lavf.is_http_like (proto : Slice Std.U8) : Result Bool := do
+  let list ← stream_lavf.http_like
+  stream_lavf.is_http_like_loop proto list false 0#usize
+
+/-- [rmpv_stream::stream::URL_DEFAULT_OK]
+    Source: 'crates/stream/src/stream.rs', lines 101:0-102:75 -/
+@[global_simps, irreducible]
+def stream.URL_DEFAULT_OK : Array Std.U8 66#usize :=
+  Array.make 66#usize [
+    97#u8, 98#u8, 99#u8, 100#u8, 101#u8, 102#u8, 103#u8, 104#u8, 105#u8,
+    106#u8, 107#u8, 108#u8, 109#u8, 110#u8, 111#u8, 112#u8, 113#u8, 114#u8,
+    115#u8, 116#u8, 117#u8, 118#u8, 119#u8, 120#u8, 121#u8, 122#u8, 65#u8,
+    66#u8, 67#u8, 68#u8, 69#u8, 70#u8, 71#u8, 72#u8, 73#u8, 74#u8, 75#u8,
+    76#u8, 77#u8, 78#u8, 79#u8, 80#u8, 81#u8, 82#u8, 83#u8, 84#u8, 85#u8,
+    86#u8, 87#u8, 88#u8, 89#u8, 90#u8, 48#u8, 49#u8, 50#u8, 51#u8, 52#u8,
+    53#u8, 54#u8, 55#u8, 56#u8, 57#u8, 45#u8, 46#u8, 95#u8, 126#u8
+    ]
+
+/-- [rmpv_stream::stream::url_escape_as_is]:
+    Source: 'crates/stream/src/stream.rs', lines 131:0-142:1 -/
+def stream.url_escape_as_is
+  (c : Std.U8) (ok1 : Option (Slice Std.U8)) (negate : Bool) :
+  Result Bool
+  := do
+  match ok1 with
+  | none =>
+    let s ← lift (Array.to_slice stream.URL_DEFAULT_OK)
+    let o ← rmpv_misc.clib.strchr s c
+    ok (core.option.Option.is_some o)
+  | some ok2 =>
+    if negate
+    then
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) ok2
+          { start := 1#usize }
+      let o ← rmpv_misc.clib.strchr s c
+      ok (core.option.Option.is_none o)
+    else
+      let s ← lift (Array.to_slice stream.URL_DEFAULT_OK)
+      let o ← rmpv_misc.clib.strchr s c
+      let b := core.option.Option.is_some o
+      if b
+      then ok true
+      else
+        let o1 ← rmpv_misc.clib.strchr ok2 c
+        ok (core.option.Option.is_some o1)
+
+/-- [rmpv_stream::stream::HEX_DIGITS]
+    Source: 'crates/stream/src/stream.rs', lines 98:0-98:51 -/
+@[global_simps, irreducible]
+def stream.HEX_DIGITS : Array Std.U8 16#usize :=
+  Array.make 16#usize [
+    48#u8, 49#u8, 50#u8, 51#u8, 52#u8, 53#u8, 54#u8, 55#u8, 56#u8, 57#u8,
+    65#u8, 66#u8, 67#u8, 68#u8, 69#u8, 70#u8
+    ]
+
+/-- [rmpv_stream::stream::mp_url_escape]: loop 0:
+    Source: 'crates/stream/src/stream.rs', lines 115:4-125:5
+    Visibility: public -/
+@[rust_loop]
+def stream.mp_url_escape_loop
+  (ok1 : Option (Slice Std.U8)) (rv : alloc.vec.Vec Std.U8) (negate : Bool)
+  (url : Slice Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := Slice.len url
+  if i < i1
+  then
+    let c ← Slice.index_usize url i
+    let b ← stream.url_escape_as_is c ok1 negate
+    let rv1 ←
+      if b
+      then alloc.vec.Vec.push rv c
+      else
+        do
+        let rv2 ← alloc.vec.Vec.push rv 37#u8
+        let i2 ← c / 16#u8
+        let i3 ← lift (UScalar.cast .Usize i2)
+        let i4 ← Array.index_usize stream.HEX_DIGITS i3
+        let rv3 ← alloc.vec.Vec.push rv2 i4
+        let i5 ← c % 16#u8
+        let i6 ← lift (UScalar.cast .Usize i5)
+        let i7 ← Array.index_usize stream.HEX_DIGITS i6
+        alloc.vec.Vec.push rv3 i7
+    let i2 ← i + 1#usize
+    stream.mp_url_escape_loop ok1 rv1 negate url i2
+  else ok rv
+partial_fixpoint
+
+/-- [rmpv_stream::stream::mp_url_escape]:
+    Source: 'crates/stream/src/stream.rs', lines 106:0-128:1
+    Visibility: public -/
+def stream.mp_url_escape
+  (url : Slice Std.U8) (ok1 : Option (Slice Std.U8)) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let negate ←
+    match ok1 with
+    | none => ok false
+    | some ok2 =>
+      do
+      let i ← rmpv_misc.clib.cstr_at ok2 0#usize
+      ok (i = 126#u8)
+  let url1 ← rmpv_misc.clib.cstr url
+  stream.mp_url_escape_loop ok1 (alloc.vec.Vec.new Std.U8) negate url1 0#usize
+
+/-- [rmpv_stream::stream_lavf::normalize_url]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 484:0-493:1
+    Visibility: public -/
+def stream_lavf.normalize_url
+  (filename : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let filename1 ← rmpv_misc.bstr.bstr0 filename
+  let i := Slice.len filename1
+  let s ←
+    core.slice.index.Slice.index
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) filename1
+      { start := i }
+  let (proto, _) ← rmpv_misc.path_utils.mp_split_proto filename1 s
+  let b ← stream_lavf.is_http_like proto
+  if b
+  then
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 19#usize [
+          58#u8, 47#u8, 63#u8, 35#u8, 91#u8, 93#u8, 64#u8, 33#u8, 36#u8, 38#u8,
+          39#u8, 40#u8, 41#u8, 42#u8, 43#u8, 44#u8, 59#u8, 61#u8, 37#u8
+          ]))
+    stream.mp_url_escape filename1 (some s1)
+  else alloc.slice.Slice.to_vec core.clone.CloneU8 filename1
+
+/-- [rmpv_stream::network::MpNetworkOpts]
+    Source: 'crates/stream/src/network.rs', lines 29:0-52:1
+    Visibility: public -/
+structure network.MpNetworkOpts where
+  cookies_enabled : Bool
+  cookies_file : Option (alloc.vec.Vec Std.U8)
+  useragent : Option (alloc.vec.Vec Std.U8)
+  referrer : Option (alloc.vec.Vec Std.U8)
+  http_header_fields : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  tls_verify : Bool
+  tls_ca_file : Option (alloc.vec.Vec Std.U8)
+  tls_cert_file : Option (alloc.vec.Vec Std.U8)
+  tls_key_file : Option (alloc.vec.Vec Std.U8)
+  timeout : Std.U64
+  http_proxy : Option (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_stream::cdouble::double_micros]:
+    Source: 'crates/stream/src/cdouble.rs', lines 15:0-17:1
+    Visibility: public -/
+axiom cdouble.double_micros : Std.U64 → Result Std.I64
+
+/-- [rmpv_stream::cdouble::double_gt_zero]:
+    Source: 'crates/stream/src/cdouble.rs', lines 8:0-10:1
+    Visibility: public -/
+axiom cdouble.double_gt_zero : Std.U64 → Result Bool
+
+/-- [rmpv_stream::stream_lavf::setup_timeout]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 273:0-298:1 -/
+def stream_lavf.setup_timeout
+  (dict : av_common.AvDictionary) (target_fmt : Option (Slice Std.U8))
+  (opts : network.MpNetworkOpts) (log : msg.MpLog) :
+  Result av_common.AvDictionary
+  := do
+  let b ← cdouble.double_gt_zero opts.timeout
+  if b
+  then
+    let rtsp ←
+      match target_fmt with
+      | none => ok false
+      | some target_fmt1 =>
+        do
+        let s ←
+          lift (Array.to_slice
+            (Array.make 4#usize [ 114#u8, 116#u8, 115#u8, 112#u8 ]))
+        let i ← rmpv_misc.clib.strcmp target_fmt1 s
+        ok (i = 0#i32)
+    if rtsp
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 47#usize [
+            66#u8, 114#u8, 111#u8, 107#u8, 101#u8, 110#u8, 32#u8, 70#u8, 70#u8,
+            109#u8, 112#u8, 101#u8, 103#u8, 32#u8, 82#u8, 84#u8, 83#u8, 80#u8,
+            32#u8, 65#u8, 80#u8, 73#u8, 32#u8, 61#u8, 62#u8, 32#u8, 110#u8,
+            111#u8, 116#u8, 32#u8, 115#u8, 101#u8, 116#u8, 116#u8, 105#u8,
+            110#u8, 103#u8, 32#u8, 116#u8, 105#u8, 109#u8, 101#u8, 111#u8,
+            117#u8, 116#u8, 46#u8, 10#u8
+            ]))
+      let s1 ← lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+      let i ← msg.MSGL_V
+      msg.mp_msg log i s s1
+      ok dict
+    else
+      let s ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 37#u8, 108#u8, 108#u8, 100#u8 ]))
+      let i ← cdouble.double_micros opts.timeout
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Long i ]))
+      let r ← rmpv_misc.cprintf.vsnprintf s s1
+      match r with
+      | core.result.Result.Ok buf =>
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 7#usize [
+              116#u8, 105#u8, 109#u8, 101#u8, 111#u8, 117#u8, 116#u8
+              ]))
+        let s3 := alloc.vec.Vec.deref buf
+        av_common.av_dict_set dict s2 s3
+      | core.result.Result.Err _ => ok dict
+  else ok dict
+
+/-- [rmpv_stream::stream_lavf::append_format]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 248:0-253:1 -/
+def stream_lavf.append_format
+  (s : alloc.vec.Vec Std.U8) (format : Slice Std.U8) (arg : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some arg) ]))
+  let r ← rmpv_misc.cprintf.vsnprintf format s1
+  match r with
+  | core.result.Result.Ok text =>
+    let s2 := alloc.vec.Vec.deref text
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 s s2
+  | core.result.Result.Err _ => ok s
+
+/-- [rmpv_stream::stream_lavf::setup_headers]: loop 0:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 263:4-266:5 -/
+@[rust_loop]
+def stream_lavf.setup_headers_loop
+  (v : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (cust_headers : alloc.vec.Vec Std.U8) (n : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := alloc.vec.Vec.len v
+  if n < i
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 37#u8, 115#u8, 13#u8, 10#u8 ]))
+    let v1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) v n
+    let s1 := alloc.vec.Vec.deref v1
+    let cust_headers1 ← stream_lavf.append_format cust_headers s s1
+    let n1 ← n + 1#usize
+    stream_lavf.setup_headers_loop v cust_headers1 n1
+  else ok cust_headers
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::setup_headers]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 256:0-270:1 -/
+def stream_lavf.setup_headers
+  (dict : av_common.AvDictionary) (opts : network.MpNetworkOpts) :
+  Result av_common.AvDictionary
+  := do
+  let cust_headers ←
+    match opts.referrer with
+    | none => ok (alloc.vec.Vec.new Std.U8)
+    | some referrer =>
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 13#usize [
+            82#u8, 101#u8, 102#u8, 101#u8, 114#u8, 101#u8, 114#u8, 58#u8,
+            32#u8, 37#u8, 115#u8, 13#u8, 10#u8
+            ]))
+      let s1 := alloc.vec.Vec.deref referrer
+      stream_lavf.append_format (alloc.vec.Vec.new Std.U8) s s1
+  let cust_headers1 ←
+    stream_lavf.setup_headers_loop opts.http_header_fields cust_headers 0#usize
+  let s := alloc.vec.Vec.deref cust_headers1
+  let i ← rmpv_misc.clib.strlen s
+  if i != 0#usize
+  then
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 7#usize [
+          104#u8, 101#u8, 97#u8, 100#u8, 101#u8, 114#u8, 115#u8
+          ]))
+    let s2 := alloc.vec.Vec.deref cust_headers1
+    av_common.av_dict_set dict s1 s2
+  else ok dict
+
+/-- [rmpv_stream::global::mp_get_user_path]:
+    Source: 'crates/stream/src/global.rs', lines 168:0-185:1
+    Visibility: public -/
+axiom global.mp_get_user_path
+  : global.MpvGlobal → Slice Std.U8 → Result (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_stream::stream_lavf::setup_file]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 237:0-245:1 -/
+def stream_lavf.setup_file
+  (dict : av_common.AvDictionary) (key : Slice Std.U8)
+  (file : Option (alloc.vec.Vec Std.U8)) (g : global.MpvGlobal) :
+  Result av_common.AvDictionary
+  := do
+  match file with
+  | none => ok dict
+  | some file1 =>
+    let s := alloc.vec.Vec.deref file1
+    let file2 ← global.mp_get_user_path g s
+    let s1 := alloc.vec.Vec.deref file2
+    av_common.av_dict_set dict key s1
+
+/-- [rmpv_stream::stream_lavf::cookies_path]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 214:0-219:1 -/
+def stream_lavf.cookies_path
+  (g : global.MpvGlobal) (file : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← rmpv_misc.clib.cstr_at file 0#usize
+  if i != 0#u8
+  then global.mp_get_user_path g file
+  else ok (alloc.vec.Vec.new Std.U8)
+
 /-- [rmpv_stream::stream_h::StreamOpts]
-    Source: 'crates/stream/src/stream_h.rs', lines 63:0-68:1
+    Source: 'crates/stream/src/stream_h.rs', lines 81:0-86:1
     Visibility: public -/
 structure stream_h.StreamOpts where
   buffer_size : Std.I64
   load_unsafe_playlists : Bool
+
+/-- [rmpv_stream::stream_h::STREAM_UNSUPPORTED]
+    Source: 'crates/stream/src/stream_h.rs', lines 48:0-48:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_UNSUPPORTED : Std.I32 := (-1)#i32
 
 /-- [rmpv_stream::stream_h::STREAM_NO_MATCH]
     Source: 'crates/stream/src/stream_h.rs', lines 46:0-46:36
@@ -7370,11 +11223,1097 @@ structure stream_h.StreamOpts where
     Visibility: public -/
 @[global_simps, irreducible] def stream_h.STREAM_UNSAFE : Std.I32 := (-3)#i32
 
+/-- [rmpv_stream::stream_h::STREAM_LESS_NOISE]
+    Source: 'crates/stream/src/stream_h.rs', lines 36:0-36:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_LESS_NOISE : Result Std.I32 := 1#i32 <<< 6#i32
+
+/-- [rmpv_stream::stream_h::STREAM_LOCAL_FS_ONLY]
+    Source: 'crates/stream/src/stream_h.rs', lines 34:0-34:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_LOCAL_FS_ONLY : Result Std.I32 := 1#i32 <<< 5#i32
+
+/-- [rmpv_stream::stream_h::STREAM_READ]
+    Source: 'crates/stream/src/stream_h.rs', lines 18:0-18:31
+    Visibility: public -/
+@[global_simps, irreducible] def stream_h.STREAM_READ : Std.I32 := 0#i32
+
+/-- [rmpv_stream::stream_h::STREAM_READ_FILE_FLAGS_DEFAULT]
+    Source: 'crates/stream/src/stream_h.rs', lines 40:0-41:82
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_READ_FILE_FLAGS_DEFAULT : Result Std.I32 := do
+  let i ← stream_h.STREAM_ORIGIN_DIRECT
+  let i1 ← lift (i ||| stream_h.STREAM_READ)
+  let i2 ← stream_h.STREAM_LOCAL_FS_ONLY
+  let i3 ← lift (i1 ||| i2)
+  let i4 ← stream_h.STREAM_LESS_NOISE
+  ok (i3 ||| i4)
+
 /-- [rmpv_stream::stream_h::STREAM_SILENT]
     Source: 'crates/stream/src/stream_h.rs', lines 22:0-22:38
     Visibility: public -/
 @[global_simps, irreducible]
 def stream_h.STREAM_SILENT : Result Std.I32 := 1#i32 <<< 1#i32
+
+/-- [rmpv_stream::stream_file::S_IFIFO]
+    Source: 'crates/stream/src/stream_file.rs', lines 51:0-51:31 -/
+@[global_simps, irreducible] def stream_file.S_IFIFO : Std.U32 := 4096#u32
+
+/-- [rmpv_stream::stream_file::S_IFSOCK]
+    Source: 'crates/stream/src/stream_file.rs', lines 49:0-49:32 -/
+@[global_simps, irreducible] def stream_file.S_IFSOCK : Std.U32 := 49152#u32
+
+/-- [rmpv_stream::stream_file::S_IFDIR]
+    Source: 'crates/stream/src/stream_file.rs', lines 45:0-45:31 -/
+@[global_simps, irreducible] def stream_file.S_IFDIR : Std.U32 := 16384#u32
+
+/-- [rmpv_stream::stream_file::O_NONBLOCK]
+    Source: 'crates/stream/src/stream_file.rs', lines 38:0-38:35
+    Visibility: public -/
+@[global_simps, irreducible] def stream_file.O_NONBLOCK : Std.I32 := 2048#i32
+
+/-- [rmpv_stream::os::fcntl_setfl]:
+    Source: 'crates/stream/src/os.rs', lines 77:0-79:1
+    Visibility: public -/
+axiom os.fcntl_setfl : Std.I32 → Std.I32 → Result Unit
+
+/-- [rmpv_stream::os::fcntl_getfl]:
+    Source: 'crates/stream/src/os.rs', lines 72:0-74:1
+    Visibility: public -/
+axiom os.fcntl_getfl : Std.I32 → Result Std.I32
+
+/-- [rmpv_stream::stream_file::open_stat]:
+    Source: 'crates/stream/src/stream_file.rs', lines 414:0-433:1 -/
+def stream_file.open_stat
+  (st : stream_h.Stream) (p : stream_file.Priv) :
+  Result (Bool × stream_h.Stream × stream_file.Priv)
+  := do
+  let (ok1, st_mode, _) ← os.fstat p.fd
+  if ok1
+  then
+    let kind ← lift (st_mode &&& stream_file.S_IFMT)
+    if kind = stream_file.S_IFDIR
+    then
+      ok (false, stream_h.Stream.mk st.info st.fill_buffer st.write_buffer
+        st.seek st.get_size st.control st.close st.pos st.eof st.mode
+        st.stream_origin st.priv_ st.url st.path st.effective_url st.mime_type
+        st.server_filename st.demuxer st.lavf_type st.streaming st.seekable
+        st.fast_skip st.is_network st.is_local_fs true st.is_regular
+        st.access_references st.allow_partial_read st.autoprobed st.log
+        st.global st.cancel st.total_unbuffered_read_bytes
+        st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+        st.buf_end st.buffer_mask st.buffer, p)
+    else
+      if kind = stream_file.S_IFREG
+      then
+        let i ← os.fcntl_getfl p.fd
+        let i1 ← lift (IScalar.hcast .U32 i)
+        let i2 ← lift (IScalar.hcast .U32 stream_file.O_NONBLOCK)
+        let i3 ← lift (~~~ i2)
+        let i4 ← lift (i1 &&& i3)
+        let val ← lift (UScalar.hcast .I32 i4)
+        os.fcntl_setfl p.fd val
+        ok (false, stream_h.Stream.mk st.info st.fill_buffer st.write_buffer
+          st.seek st.get_size st.control st.close st.pos st.eof st.mode
+          st.stream_origin st.priv_ st.url st.path st.effective_url
+          st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
+          st.seekable st.fast_skip st.is_network st.is_local_fs st.is_directory
+          true st.access_references st.allow_partial_read st.autoprobed 
+          st.log st.global st.cancel st.total_unbuffered_read_bytes
+          st.total_stream_seeks st.requested_buffer_size st.buf_start
+          st.buf_cur st.buf_end st.buffer_mask st.buffer,
+          { p with regular_file := true })
+      else
+        if kind = stream_file.S_IFSOCK
+        then ok (true, st, { p with use_poll := true })
+        else ok (kind = stream_file.S_IFIFO, st, { p with use_poll := true })
+  else ok (false, st, p)
+
+/-- [rmpv_stream::os::mp_strerror]:
+    Source: 'crates/stream/src/os.rs', lines 124:0-131:1
+    Visibility: public -/
+axiom os.mp_strerror : Std.I32 → Result (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_stream::os::open]:
+    Source: 'crates/stream/src/os.rs', lines 20:0-30:1
+    Visibility: public -/
+axiom os.open
+  : Slice Std.U8 → Std.I32 → Std.U32 → Result (Std.I32 × Std.I32)
+
+/-- [rmpv_stream::stream_file::open_path]:
+    Source: 'crates/stream/src/stream_file.rs', lines 339:0-356:1 -/
+def stream_file.open_path
+  (st : stream_h.Stream) (filename : Slice Std.U8) (m : Std.I32) (write : Bool)
+  :
+  Result (Std.I32 × Std.I32)
+  := do
+  let m1 ← if write
+             then ok m
+             else ok (m ||| stream_file.O_NONBLOCK)
+  let (fd, errno) ← os.open filename m1 438#u32
+  if fd < 0#i32
+  then
+    let error ← os.mp_strerror errno
+    let s ←
+      lift (Array.to_slice
+        (Array.make 26#usize [
+          67#u8, 97#u8, 110#u8, 110#u8, 111#u8, 116#u8, 32#u8, 111#u8, 112#u8,
+          101#u8, 110#u8, 32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 32#u8, 39#u8,
+          37#u8, 115#u8, 39#u8, 58#u8, 32#u8, 37#u8, 115#u8, 10#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref error
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CArg.Str (some filename),
+          rmpv_misc.cprintf.CArg.Str (some s1)
+          ]))
+    let i ← msg.MSGL_ERR
+    msg.mp_msg st.log i s s2
+    ok (stream_h.STREAM_ERROR, fd)
+  else ok (stream_h.STREAM_OK, fd)
+
+/-- [rmpv_stream::os::fcntl_getfd]:
+    Source: 'crates/stream/src/os.rs', lines 66:0-68:1
+    Visibility: public -/
+axiom os.fcntl_getfd : Std.I32 → Result Std.I32
+
+/-- [rmpv_stream::stream_file::open_fd_url]:
+    Source: 'crates/stream/src/stream_file.rs', lines 310:0-335:1 -/
+def stream_file.open_fd_url
+  (st : stream_h.Stream) : Result (Std.I32 × Std.I32) := do
+  let s := alloc.vec.Vec.deref st.url
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 102#u8, 100#u8, 58#u8, 47#u8, 47#u8 ]))
+  let i ← rmpv_misc.clib.strncmp s s1 5#usize
+  let «at» ← if i = 0#i32
+                 then ok 5#usize
+                 else ok 10#usize
+  let begin ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)
+      st.url { start := «at» }
+  let r ← rmpv_misc.clib.strtoll begin 0#i32
+  let fd ← lift (IScalar.cast .I32 r.value)
+  if r.consumed = 0#usize
+  then
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 22#usize [
+          73#u8, 110#u8, 118#u8, 97#u8, 108#u8, 105#u8, 100#u8, 32#u8, 70#u8,
+          68#u8, 32#u8, 110#u8, 117#u8, 109#u8, 98#u8, 101#u8, 114#u8, 58#u8,
+          32#u8, 37#u8, 115#u8, 10#u8
+          ]))
+    let s3 := alloc.vec.Vec.deref st.url
+    let s4 ←
+      lift (Array.to_slice
+        (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s3) ]))
+    let i1 ← msg.MSGL_ERR
+    msg.mp_msg st.log i1 s2 s4
+    ok (stream_h.STREAM_ERROR, fd)
+  else
+    let i1 ← rmpv_misc.clib.cstr_at begin r.consumed
+    if i1 != 0#u8
+    then
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 22#usize [
+            73#u8, 110#u8, 118#u8, 97#u8, 108#u8, 105#u8, 100#u8, 32#u8, 70#u8,
+            68#u8, 32#u8, 110#u8, 117#u8, 109#u8, 98#u8, 101#u8, 114#u8, 58#u8,
+            32#u8, 37#u8, 115#u8, 10#u8
+            ]))
+      let s3 := alloc.vec.Vec.deref st.url
+      let s4 ←
+        lift (Array.to_slice
+          (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s3) ]))
+      let i2 ← msg.MSGL_ERR
+      msg.mp_msg st.log i2 s2 s4
+      ok (stream_h.STREAM_ERROR, fd)
+    else
+      if fd < 0#i32
+      then
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 22#usize [
+              73#u8, 110#u8, 118#u8, 97#u8, 108#u8, 105#u8, 100#u8, 32#u8,
+              70#u8, 68#u8, 32#u8, 110#u8, 117#u8, 109#u8, 98#u8, 101#u8,
+              114#u8, 58#u8, 32#u8, 37#u8, 115#u8, 10#u8
+              ]))
+        let s3 := alloc.vec.Vec.deref st.url
+        let s4 ←
+          lift (Array.to_slice
+            (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s3) ]))
+        let i2 ← msg.MSGL_ERR
+        msg.mp_msg st.log i2 s2 s4
+        ok (stream_h.STREAM_ERROR, fd)
+      else
+        let i2 ← os.fcntl_getfd fd
+        if i2 = (-1)#i32
+        then
+          let s2 ←
+            lift (Array.to_slice
+              (Array.make 15#usize [
+                73#u8, 110#u8, 118#u8, 97#u8, 108#u8, 105#u8, 100#u8, 32#u8,
+                70#u8, 68#u8, 58#u8, 32#u8, 37#u8, 100#u8, 10#u8
+                ]))
+          let s3 ←
+            lift (Array.to_slice
+              (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Int fd ]))
+          let i3 ← msg.MSGL_ERR
+          msg.mp_msg st.log i3 s2 s3
+          ok (stream_h.STREAM_ERROR, fd)
+        else ok (stream_h.STREAM_OK, fd)
+
+/-- [rmpv_stream::stream::cstr_prefix]:
+    Source: 'crates/stream/src/stream.rs', lines 93:0-95:1 -/
+def stream.cstr_prefix
+  (s : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let s1 ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeToUsizeSlice
+      Std.U8) s { «end» := len }
+  alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+
+/-- [rmpv_stream::stream::url_put]:
+    Source: 'crates/stream/src/stream.rs', lines 76:0-81:1 -/
+def stream.url_put
+  (url : Slice Std.U8) (o : Std.I32) (c : Std.U8) :
+  Result (Std.I32 × (Slice Std.U8))
+  := do
+  let i ← lift (IScalar.hcast .Usize o)
+  let i1 := Slice.len url
+  let url1 ←
+    if i < i1
+    then do
+         let i2 ← lift (IScalar.hcast .Usize o)
+         Slice.update url i2 c
+    else ok url
+  let i2 ← o + 1#i32
+  ok (i2, url1)
+
+/-- [rmpv_stream::stream::hex2dec]:
+    Source: 'crates/stream/src/stream.rs', lines 33:0-44:1
+    Visibility: public -/
+def stream.hex2dec (c : Std.U8) : Result Std.I32 := do
+  if c >= 48#u8
+  then
+    if c <= 57#u8
+    then let i ← c - 48#u8
+         ok (UScalar.hcast .I32 i)
+    else
+      if c >= 65#u8
+      then
+        if c <= 70#u8
+        then
+          let i ← c - 65#u8
+          let i1 ← lift (UScalar.hcast .I32 i)
+          10#i32 + i1
+        else
+          if c >= 97#u8
+          then
+            if c <= 102#u8
+            then
+              let i ← c - 97#u8
+              let i1 ← lift (UScalar.hcast .I32 i)
+              10#i32 + i1
+            else ok (-1)#i32
+          else ok (-1)#i32
+      else
+        if c >= 97#u8
+        then
+          if c <= 102#u8
+          then
+            let i ← c - 97#u8
+            let i1 ← lift (UScalar.hcast .I32 i)
+            10#i32 + i1
+          else ok (-1)#i32
+        else ok (-1)#i32
+  else
+    if c >= 65#u8
+    then
+      if c <= 70#u8
+      then
+        let i ← c - 65#u8
+        let i1 ← lift (UScalar.hcast .I32 i)
+        10#i32 + i1
+      else
+        if c >= 97#u8
+        then
+          if c <= 102#u8
+          then
+            let i ← c - 97#u8
+            let i1 ← lift (UScalar.hcast .I32 i)
+            10#i32 + i1
+          else ok (-1)#i32
+        else ok (-1)#i32
+    else
+      if c >= 97#u8
+      then
+        if c <= 102#u8
+        then
+          let i ← c - 97#u8
+          let i1 ← lift (UScalar.hcast .I32 i)
+          10#i32 + i1
+        else ok (-1)#i32
+      else ok (-1)#i32
+
+/-- [rmpv_stream::stream::mp_url_unescape_inplace]: loop 0:
+    Source: 'crates/stream/src/stream.rs', lines 54:4-71:5
+    Visibility: public -/
+@[rust_loop]
+def stream.mp_url_unescape_inplace_loop
+  (url : Slice Std.U8) (len : Std.I32) (i : Std.I32) (o : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  if i <= len
+  then
+    let i1 ← lift (IScalar.hcast .Usize i)
+    let i2 ← rmpv_misc.clib.cstr_at url i1
+    if i2 != 37#u8
+    then
+      let i3 ← lift (IScalar.hcast .Usize i)
+      let i4 ← rmpv_misc.clib.cstr_at url i3
+      let (o1, url1) ← stream.url_put url o i4
+      let i5 ← i + 1#i32
+      stream.mp_url_unescape_inplace_loop url1 len i5 o1
+    else
+      let i3 ← len - 3#i32
+      if i > i3
+      then
+        let i4 ← lift (IScalar.hcast .Usize i)
+        let i5 ← rmpv_misc.clib.cstr_at url i4
+        let (o1, url1) ← stream.url_put url o i5
+        let i6 ← i + 1#i32
+        stream.mp_url_unescape_inplace_loop url1 len i6 o1
+      else
+        let i4 ← i + 1#i32
+        let i5 ← lift (IScalar.hcast .Usize i4)
+        let i6 ← rmpv_misc.clib.cstr_at url i5
+        let msd ← stream.hex2dec i6
+        let i7 ← i + 2#i32
+        let i8 ← lift (IScalar.hcast .Usize i7)
+        let i9 ← rmpv_misc.clib.cstr_at url i8
+        let lsd ← stream.hex2dec i9
+        let (url1, o1) ←
+          if msd >= 0#i32
+          then
+            if lsd >= 0#i32
+            then
+              do
+              let i10 ← 16#i32 * msd
+              let i11 ← i10 + lsd
+              let i12 ← lift (IScalar.hcast .U8 i11)
+              let (o2, url2) ← stream.url_put url o i12
+              ok (url2, o2)
+            else
+              do
+              let i10 ← lift (IScalar.hcast .Usize i)
+              let i11 ← rmpv_misc.clib.cstr_at url i10
+              let (o2, url2) ← stream.url_put url o i11
+              let i12 ← lift (IScalar.hcast .Usize i4)
+              let i13 ← rmpv_misc.clib.cstr_at url2 i12
+              let (o3, url3) ← stream.url_put url2 o2 i13
+              let i14 ← lift (IScalar.hcast .Usize i7)
+              let i15 ← rmpv_misc.clib.cstr_at url3 i14
+              let (o4, url4) ← stream.url_put url3 o3 i15
+              ok (url4, o4)
+          else
+            do
+            let i10 ← lift (IScalar.hcast .Usize i)
+            let i11 ← rmpv_misc.clib.cstr_at url i10
+            let (o2, url2) ← stream.url_put url o i11
+            let i12 ← lift (IScalar.hcast .Usize i4)
+            let i13 ← rmpv_misc.clib.cstr_at url2 i12
+            let (o3, url3) ← stream.url_put url2 o2 i13
+            let i14 ← lift (IScalar.hcast .Usize i7)
+            let i15 ← rmpv_misc.clib.cstr_at url3 i14
+            let (o4, url4) ← stream.url_put url3 o3 i15
+            ok (url4, o4)
+        let i10 ← i + 3#i32
+        stream.mp_url_unescape_inplace_loop url1 len i10 o1
+  else ok url
+partial_fixpoint
+
+/-- [rmpv_stream::stream::mp_url_unescape_inplace]:
+    Source: 'crates/stream/src/stream.rs', lines 50:0-72:1
+    Visibility: public -/
+def stream.mp_url_unescape_inplace
+  (url : Slice Std.U8) : Result (Slice Std.U8) := do
+  let i ← rmpv_misc.clib.strlen url
+  let len ← lift (UScalar.hcast .I32 i)
+  stream.mp_url_unescape_inplace_loop url len 0#i32 0#i32
+
+/-- [rmpv_stream::stream::mp_url_unescape]:
+    Source: 'crates/stream/src/stream.rs', lines 85:0-90:1
+    Visibility: public -/
+def stream.mp_url_unescape
+  (url : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let s ← rmpv_misc.clib.cstr url
+  let unescaped ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let (s1, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut unescaped)
+  let s2 ← stream.mp_url_unescape_inplace s1
+  let unescaped1 := deref_mut_back s2
+  let s3 := alloc.vec.Vec.deref unescaped1
+  let len ← rmpv_misc.clib.strlen s3
+  let s4 := alloc.vec.Vec.deref unescaped1
+  stream.cstr_prefix s4 len
+
+/-- [rmpv_stream::stream_file::mp_file_url_to_filename]:
+    Source: 'crates/stream/src/stream_file.rs', lines 237:0-243:1
+    Visibility: public -/
+def stream_file.mp_file_url_to_filename
+  (url : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
+  let (proto, url1) ← rmpv_misc.path_utils.mp_split_proto url url
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 102#u8, 105#u8, 108#u8, 101#u8 ]))
+  let i ← rmpv_misc.bstr.bstrcasecmp0 proto s
+  if i != 0#i32
+  then ok none
+  else
+    let v ← rmpv_misc.bstr.bstrto0 url1
+    let s1 := alloc.vec.Vec.deref v
+    let v1 ← stream.mp_url_unescape s1
+    ok (some v1)
+
+/-- [rmpv_stream::stream_file::O_CLOEXEC]
+    Source: 'crates/stream/src/stream_file.rs', lines 40:0-40:39
+    Visibility: public -/
+@[global_simps, irreducible] def stream_file.O_CLOEXEC : Std.I32 := 524288#i32
+
+/-- [rmpv_stream::stream_file::O_TRUNC]
+    Source: 'crates/stream/src/stream_file.rs', lines 36:0-36:32
+    Visibility: public -/
+@[global_simps, irreducible] def stream_file.O_TRUNC : Std.I32 := 512#i32
+
+/-- [rmpv_stream::stream_file::O_CREAT]
+    Source: 'crates/stream/src/stream_file.rs', lines 34:0-34:31
+    Visibility: public -/
+@[global_simps, irreducible] def stream_file.O_CREAT : Std.I32 := 64#i32
+
+/-- [rmpv_stream::stream_file::O_RDWR]
+    Source: 'crates/stream/src/stream_file.rs', lines 32:0-32:26
+    Visibility: public -/
+@[global_simps, irreducible] def stream_file.O_RDWR : Std.I32 := 2#i32
+
+/-- [rmpv_stream::stream_file::O_RDONLY]
+    Source: 'crates/stream/src/stream_file.rs', lines 30:0-30:28
+    Visibility: public -/
+@[global_simps, irreducible] def stream_file.O_RDONLY : Std.I32 := 0#i32
+
+/-- [rmpv_stream::msg::MSGL_INFO]
+    Source: 'crates/stream/src/msg.rs', lines 19:0-19:29
+    Visibility: public -/
+axiom msg.MSGL_INFO : Result Std.I32
+
+/-- [rmpv_stream::stream_file::open_descriptor]:
+    Source: 'crates/stream/src/stream_file.rs', lines 360:0-410:1 -/
+def stream_file.open_descriptor
+  (st : stream_h.Stream) (p : stream_file.Priv) (strict_fs : Bool) :
+  Result (Std.I32 × stream_h.Stream × stream_file.Priv)
+  := do
+  let i ← stream_h.STREAM_WRITE
+  let i1 ←
+    if st.mode = i
+    then
+      do
+      let i2 ← lift (stream_file.O_RDWR ||| stream_file.O_CREAT)
+      ok (i2 ||| stream_file.O_TRUNC)
+    else ok stream_file.O_RDONLY
+  let m ← lift (stream_file.O_CLOEXEC ||| i1)
+  let (v, url) ←
+    if strict_fs
+    then ok (st.path, alloc.vec.Vec.new Std.U8)
+    else
+      do
+      let s := alloc.vec.Vec.deref st.url
+      let s1 ← rmpv_misc.bstr.bstr0 s
+      let o ← stream_file.mp_file_url_to_filename s1
+      let v1 ←
+        match o with
+        | none => ok st.path
+        | some filename => ok filename
+      let url1 ← alloc.vec.CloneVec.clone core.clone.CloneU8 st.url
+      ok (v1, url1)
+  let s := alloc.vec.Vec.deref url
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 10#usize [
+        102#u8, 100#u8, 99#u8, 108#u8, 111#u8, 115#u8, 101#u8, 58#u8, 47#u8,
+        47#u8
+        ]))
+  let i2 ← rmpv_misc.clib.strncmp s s1 10#usize
+  let s2 := alloc.vec.Vec.deref url
+  let s3 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 102#u8, 100#u8, 58#u8, 47#u8, 47#u8 ]))
+  let i3 ← rmpv_misc.clib.strncmp s2 s3 5#usize
+  if i3 = 0#i32
+  then
+    let (r, fd) ←
+      stream_file.open_fd_url (stream_h.Stream.mk st.info st.fill_buffer
+        st.write_buffer st.seek st.get_size st.control st.close st.pos 
+        st.eof st.mode st.stream_origin st.priv_ st.url v st.effective_url
+        st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
+        st.seekable st.fast_skip st.is_network false st.is_directory
+        st.is_regular st.access_references st.allow_partial_read st.autoprobed
+        st.log st.global st.cancel st.total_unbuffered_read_bytes
+        st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+        st.buf_end st.buffer_mask st.buffer)
+    if r != stream_h.STREAM_OK
+    then
+      ok (r, stream_h.Stream.mk st.info st.fill_buffer st.write_buffer 
+        st.seek st.get_size st.control st.close st.pos st.eof st.mode
+        st.stream_origin st.priv_ st.url v st.effective_url st.mime_type
+        st.server_filename st.demuxer st.lavf_type st.streaming st.seekable
+        st.fast_skip st.is_network false st.is_directory st.is_regular
+        st.access_references st.allow_partial_read st.autoprobed st.log
+        st.global st.cancel st.total_unbuffered_read_bytes
+        st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+        st.buf_end st.buffer_mask st.buffer, { p with fd })
+    else
+      if i2 = 0#i32
+      then
+        ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+          st.write_buffer st.seek st.get_size st.control st.close st.pos 
+          st.eof st.mode st.stream_origin st.priv_ st.url v st.effective_url
+          st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
+          st.seekable st.fast_skip st.is_network false st.is_directory
+          st.is_regular st.access_references st.allow_partial_read
+          st.autoprobed st.log st.global st.cancel
+          st.total_unbuffered_read_bytes st.total_stream_seeks
+          st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+          st.buffer_mask st.buffer, { p with fd, close := true })
+      else
+        ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+          st.write_buffer st.seek st.get_size st.control st.close st.pos 
+          st.eof st.mode st.stream_origin st.priv_ st.url v st.effective_url
+          st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
+          st.seekable st.fast_skip st.is_network false st.is_directory
+          st.is_regular st.access_references st.allow_partial_read
+          st.autoprobed st.log st.global st.cancel
+          st.total_unbuffered_read_bytes st.total_stream_seeks
+          st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+          st.buffer_mask st.buffer, { p with fd })
+  else
+    if i2 = 0#i32
+    then
+      let (r, fd) ←
+        stream_file.open_fd_url (stream_h.Stream.mk st.info st.fill_buffer
+          st.write_buffer st.seek st.get_size st.control st.close st.pos 
+          st.eof st.mode st.stream_origin st.priv_ st.url v st.effective_url
+          st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
+          st.seekable st.fast_skip st.is_network false st.is_directory
+          st.is_regular st.access_references st.allow_partial_read
+          st.autoprobed st.log st.global st.cancel
+          st.total_unbuffered_read_bytes st.total_stream_seeks
+          st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+          st.buffer_mask st.buffer)
+      if r != stream_h.STREAM_OK
+      then
+        ok (r, stream_h.Stream.mk st.info st.fill_buffer st.write_buffer
+          st.seek st.get_size st.control st.close st.pos st.eof st.mode
+          st.stream_origin st.priv_ st.url v st.effective_url st.mime_type
+          st.server_filename st.demuxer st.lavf_type st.streaming st.seekable
+          st.fast_skip st.is_network false st.is_directory st.is_regular
+          st.access_references st.allow_partial_read st.autoprobed st.log
+          st.global st.cancel st.total_unbuffered_read_bytes
+          st.total_stream_seeks st.requested_buffer_size st.buf_start
+          st.buf_cur st.buf_end st.buffer_mask st.buffer, { p with fd })
+      else
+        if i2 = 0#i32
+        then
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+            st.write_buffer st.seek st.get_size st.control st.close st.pos
+            st.eof st.mode st.stream_origin st.priv_ st.url v st.effective_url
+            st.mime_type st.server_filename st.demuxer st.lavf_type
+            st.streaming st.seekable st.fast_skip st.is_network false
+            st.is_directory st.is_regular st.access_references
+            st.allow_partial_read st.autoprobed st.log st.global st.cancel
+            st.total_unbuffered_read_bytes st.total_stream_seeks
+            st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+            st.buffer_mask st.buffer, { p with fd, close := true })
+        else
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+            st.write_buffer st.seek st.get_size st.control st.close st.pos
+            st.eof st.mode st.stream_origin st.priv_ st.url v st.effective_url
+            st.mime_type st.server_filename st.demuxer st.lavf_type
+            st.streaming st.seekable st.fast_skip st.is_network false
+            st.is_directory st.is_regular st.access_references
+            st.allow_partial_read st.autoprobed st.log st.global st.cancel
+            st.total_unbuffered_read_bytes st.total_stream_seeks
+            st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+            st.buffer_mask st.buffer, { p with fd })
+    else
+      if strict_fs
+      then
+        let s4 := alloc.vec.Vec.deref st.url
+        let s5 ← rmpv_misc.bstr.bstr0 s4
+        let s6 ←
+          lift (Array.to_slice
+            (Array.make 12#usize [
+              97#u8, 112#u8, 112#u8, 101#u8, 110#u8, 100#u8, 105#u8, 110#u8,
+              103#u8, 58#u8, 47#u8, 47#u8
+              ]))
+        let b ← rmpv_misc.bstr.bstr_startswith0 s5 s6
+        let p1 ← if b
+                   then ok { p with appending := true }
+                   else ok p
+        let s7 := alloc.vec.Vec.deref v
+        let (r, fd) ←
+          stream_file.open_path (stream_h.Stream.mk st.info st.fill_buffer
+            st.write_buffer st.seek st.get_size st.control st.close st.pos
+            st.eof st.mode st.stream_origin st.priv_ st.url v st.effective_url
+            st.mime_type st.server_filename st.demuxer st.lavf_type
+            st.streaming st.seekable st.fast_skip st.is_network st.is_local_fs
+            st.is_directory st.is_regular st.access_references
+            st.allow_partial_read st.autoprobed st.log st.global st.cancel
+            st.total_unbuffered_read_bytes st.total_stream_seeks
+            st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+            st.buffer_mask st.buffer) s7 m (st.mode = i)
+        if r != stream_h.STREAM_OK
+        then
+          ok (r, stream_h.Stream.mk st.info st.fill_buffer st.write_buffer
+            st.seek st.get_size st.control st.close st.pos st.eof st.mode
+            st.stream_origin st.priv_ st.url v st.effective_url st.mime_type
+            st.server_filename st.demuxer st.lavf_type st.streaming st.seekable
+            st.fast_skip st.is_network st.is_local_fs st.is_directory
+            st.is_regular st.access_references st.allow_partial_read
+            st.autoprobed st.log st.global st.cancel
+            st.total_unbuffered_read_bytes st.total_stream_seeks
+            st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+            st.buffer_mask st.buffer, { p1 with fd })
+        else
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+            st.write_buffer st.seek st.get_size st.control st.close st.pos
+            st.eof st.mode st.stream_origin st.priv_ st.url v st.effective_url
+            st.mime_type st.server_filename st.demuxer st.lavf_type
+            st.streaming st.seekable st.fast_skip st.is_network st.is_local_fs
+            st.is_directory st.is_regular st.access_references
+            st.allow_partial_read st.autoprobed st.log st.global st.cancel
+            st.total_unbuffered_read_bytes st.total_stream_seeks
+            st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+            st.buffer_mask st.buffer, { p1 with fd, close := true })
+      else
+        let s4 := alloc.vec.Vec.deref v
+        let s5 ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
+        let i4 ← rmpv_misc.clib.strcmp s4 s5
+        if i4 = 0#i32
+        then
+          if st.mode = i
+          then
+            let s6 ←
+              lift (Array.to_slice
+                (Array.make 21#usize [
+                  87#u8, 114#u8, 105#u8, 116#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+                  116#u8, 111#u8, 32#u8, 115#u8, 116#u8, 100#u8, 111#u8,
+                  117#u8, 116#u8, 46#u8, 46#u8, 46#u8, 10#u8
+                  ]))
+            let s7 ←
+              lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+            let i5 ← msg.MSGL_INFO
+            msg.mp_msg st.log i5 s6 s7
+            ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+              st.write_buffer st.seek st.get_size st.control st.close 
+              st.pos st.eof st.mode st.stream_origin st.priv_ st.url v
+              st.effective_url st.mime_type st.server_filename st.demuxer
+              st.lavf_type st.streaming st.seekable st.fast_skip st.is_network
+              false st.is_directory st.is_regular st.access_references
+              st.allow_partial_read st.autoprobed st.log st.global st.cancel
+              st.total_unbuffered_read_bytes st.total_stream_seeks
+              st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+              st.buffer_mask st.buffer, { p with fd := 1#i32 })
+          else
+            let s6 ←
+              lift (Array.to_slice
+                (Array.make 22#usize [
+                  82#u8, 101#u8, 97#u8, 100#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+                  102#u8, 114#u8, 111#u8, 109#u8, 32#u8, 115#u8, 116#u8,
+                  100#u8, 105#u8, 110#u8, 46#u8, 46#u8, 46#u8, 10#u8
+                  ]))
+            let s7 ←
+              lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+            let i5 ← msg.MSGL_INFO
+            msg.mp_msg st.log i5 s6 s7
+            ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+              st.write_buffer st.seek st.get_size st.control st.close 
+              st.pos st.eof st.mode st.stream_origin st.priv_ st.url v
+              st.effective_url st.mime_type st.server_filename st.demuxer
+              st.lavf_type st.streaming st.seekable st.fast_skip st.is_network
+              false st.is_directory st.is_regular st.access_references
+              st.allow_partial_read st.autoprobed st.log st.global st.cancel
+              st.total_unbuffered_read_bytes st.total_stream_seeks
+              st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+              st.buffer_mask st.buffer, { p with fd := 0#i32 })
+        else
+          let s6 := alloc.vec.Vec.deref st.url
+          let s7 ← rmpv_misc.bstr.bstr0 s6
+          let s8 ←
+            lift (Array.to_slice
+              (Array.make 12#usize [
+                97#u8, 112#u8, 112#u8, 101#u8, 110#u8, 100#u8, 105#u8, 110#u8,
+                103#u8, 58#u8, 47#u8, 47#u8
+                ]))
+          let b ← rmpv_misc.bstr.bstr_startswith0 s7 s8
+          let p1 ← if b
+                     then ok { p with appending := true }
+                     else ok p
+          let s9 := alloc.vec.Vec.deref v
+          let (r, fd) ←
+            stream_file.open_path (stream_h.Stream.mk st.info st.fill_buffer
+              st.write_buffer st.seek st.get_size st.control st.close 
+              st.pos st.eof st.mode st.stream_origin st.priv_ st.url v
+              st.effective_url st.mime_type st.server_filename st.demuxer
+              st.lavf_type st.streaming st.seekable st.fast_skip st.is_network
+              st.is_local_fs st.is_directory st.is_regular st.access_references
+              st.allow_partial_read st.autoprobed st.log st.global st.cancel
+              st.total_unbuffered_read_bytes st.total_stream_seeks
+              st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+              st.buffer_mask st.buffer) s9 m (st.mode = i)
+          if r != stream_h.STREAM_OK
+          then
+            ok (r, stream_h.Stream.mk st.info st.fill_buffer st.write_buffer
+              st.seek st.get_size st.control st.close st.pos st.eof st.mode
+              st.stream_origin st.priv_ st.url v st.effective_url st.mime_type
+              st.server_filename st.demuxer st.lavf_type st.streaming
+              st.seekable st.fast_skip st.is_network st.is_local_fs
+              st.is_directory st.is_regular st.access_references
+              st.allow_partial_read st.autoprobed st.log st.global st.cancel
+              st.total_unbuffered_read_bytes st.total_stream_seeks
+              st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+              st.buffer_mask st.buffer, { p1 with fd })
+          else
+            ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+              st.write_buffer st.seek st.get_size st.control st.close 
+              st.pos st.eof st.mode st.stream_origin st.priv_ st.url v
+              st.effective_url st.mime_type st.server_filename st.demuxer
+              st.lavf_type st.streaming st.seekable st.fast_skip st.is_network
+              st.is_local_fs st.is_directory st.is_regular st.access_references
+              st.allow_partial_read st.autoprobed st.log st.global st.cancel
+              st.total_unbuffered_read_bytes st.total_stream_seeks
+              st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+              st.buffer_mask st.buffer, { p1 with fd, close := true })
+
+/-- [rmpv_stream::stream_file::STYPES]
+    Source: 'crates/stream/src/stream_file.rs', lines 259:0-284:2 -/
+@[global_simps, irreducible]
+def stream_file.STYPES : Array Std.U32 24#usize :=
+  Array.make 24#usize [
+    1397113167#u32, 1635083891#u32, 12805120#u32, 4283649346#u32,
+    1937076805#u32, 428016422#u32, 1702057286#u32, 1702057283#u32,
+    18225520#u32, 1196443219#u32, 1799439955#u32, 198183888#u32, 22092#u32,
+    26985#u32, 1852207972#u32, 2866260714#u32, 1346981957#u32, 20859#u32,
+    3203391149#u32, 3133910204#u32, 1952539503#u32, 4266872130#u32,
+    1633904243#u32, 19993000#u32
+    ]
+
+/-- [rmpv_stream::stream_file::is_network_fs_type]: loop 0:
+    Source: 'crates/stream/src/stream_file.rs', lines 292:4-297:5
+    Visibility: public -/
+@[rust_loop]
+def stream_file.is_network_fs_type_loop
+  (f_type : Std.I64) (found : Bool) (i : Std.Usize) : Result Bool := do
+  if found
+  then ok found
+  else
+    let s ← lift (Array.to_slice stream_file.STYPES)
+    let i1 := Slice.len s
+    if i < i1
+    then
+      let i2 ← Array.index_usize stream_file.STYPES i
+      let i3 ← lift (UScalar.hcast .I64 i2)
+      let found1 ← if i3 = f_type
+                     then ok true
+                     else ok found
+      let i4 ← i + 1#usize
+      stream_file.is_network_fs_type_loop f_type found1 i4
+    else ok found
+partial_fixpoint
+
+/-- [rmpv_stream::stream_file::is_network_fs_type]:
+    Source: 'crates/stream/src/stream_file.rs', lines 289:0-299:1
+    Visibility: public -/
+@[reducible]
+def stream_file.is_network_fs_type (f_type : Std.I64) : Result Bool := do
+  stream_file.is_network_fs_type_loop f_type false 0#usize
+
+/-- [rmpv_stream::os::fstatfs_type]:
+    Source: 'crates/stream/src/os.rs', lines 101:0-103:1
+    Visibility: public -/
+axiom os.fstatfs_type : Std.I32 → Result (Bool × Std.I64)
+
+/-- [rmpv_stream::stream_file::check_stream_network]:
+    Source: 'crates/stream/src/stream_file.rs', lines 303:0-306:1
+    Visibility: public -/
+def stream_file.check_stream_network (fd : Std.I32) : Result Bool := do
+  let (ok1, f_type) ← os.fstatfs_type fd
+  if ok1
+  then stream_file.is_network_fs_type f_type
+  else ok false
+
+/-- [rmpv_stream::os::lseek_end]:
+    Source: 'crates/stream/src/os.rs', lines 49:0-51:1
+    Visibility: public -/
+axiom os.lseek_end : Std.I32 → Result Std.I64
+
+/-- [rmpv_stream::cancel::mp_cancel_set_parent]:
+    Source: 'crates/stream/src/cancel.rs', lines 87:0-92:1
+    Visibility: public -/
+axiom cancel.mp_cancel_set_parent
+  : cancel.Cancel → cancel.Cancel → Result Unit
+
+/-- [rmpv_stream::cancel::mp_cancel_new]:
+    Source: 'crates/stream/src/cancel.rs', lines 76:0-80:1
+    Visibility: public -/
+axiom cancel.mp_cancel_new : Result cancel.Cancel
+
+/-- [rmpv_stream::cancel::cancel_is_null]:
+    Source: 'crates/stream/src/cancel.rs', lines 43:0-45:1
+    Visibility: public -/
+axiom cancel.cancel_is_null : cancel.Cancel → Result Bool
+
+/-- [rmpv_stream::cancel::cancel_null]:
+    Source: 'crates/stream/src/cancel.rs', lines 22:0-24:1
+    Visibility: public -/
+axiom cancel.cancel_null : Result cancel.Cancel
+
+/-- [rmpv_stream::stream_file::open_f]:
+    Source: 'crates/stream/src/stream_file.rs', lines 436:0-486:1
+    Visibility: public -/
+def stream_file.open_f
+  (st : stream_h.Stream) (args : stream_h.StreamOpenArgs) :
+  Result (Std.I32 × stream_h.Stream × stream_h.StreamOpenArgs)
+  := do
+  let c ← cancel.cancel_null
+  let i ← stream_h.STREAM_LOCAL_FS_ONLY
+  let i1 ← lift (args.flags &&& i)
+  let (r, st1, p) ←
+    stream_file.open_descriptor (stream_h.Stream.mk st.info st.fill_buffer
+      st.write_buffer st.seek st.get_size st.control st.close st.pos 
+      st.eof st.mode st.stream_origin st.priv_ st.url st.path st.effective_url
+      st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
+      st.seekable st.fast_skip st.is_network true st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+      {
+        fd := (-1)#i32,
+        close := false,
+        use_poll := false,
+        regular_file := false,
+        appending := false,
+        orig_size := 0#i64,
+        cancel := c
+      } (i1 != 0#i32)
+  if r != stream_h.STREAM_OK
+  then ok (r, st1, args)
+  else
+    let (is_sock_or_fifo, st2, p1) ← stream_file.open_stat st1 p
+    let len ← os.lseek_end p1.fd
+    let _ ← os.lseek_set p1.fd 0#i64
+    let st3 ←
+      if len != (-1)#i64
+      then
+        ok (stream_h.Stream.mk st2.info st2.fill_buffer st2.write_buffer
+          backend.SeekFn.FileSeek st2.get_size st2.control st2.close 
+          st2.pos st2.eof st2.mode st2.stream_origin st2.priv_ st2.url 
+          st2.path st2.effective_url st2.mime_type st2.server_filename
+          st2.demuxer st2.lavf_type st2.streaming true st2.fast_skip
+          st2.is_network st2.is_local_fs st2.is_directory st2.is_regular
+          st2.access_references st2.allow_partial_read st2.autoprobed 
+          st2.log st2.global st2.cancel st2.total_unbuffered_read_bytes
+          st2.total_stream_seeks st2.requested_buffer_size st2.buf_start
+          st2.buf_cur st2.buf_end st2.buffer_mask st2.buffer)
+      else ok st2
+    let b ←
+      if is_sock_or_fifo
+      then ok true
+      else
+        do
+        let b1 ← stream_file.check_stream_network p1.fd
+        if b1
+        then ok true
+        else ok st3.streaming
+    let c1 ← cancel.mp_cancel_new
+    let b1 ← cancel.cancel_is_null st3.cancel
+    if b1
+    then ok ()
+    else cancel.mp_cancel_set_parent c1 st3.cancel
+    let (orig_size, st4) ←
+      stream_file.get_size (stream_h.Stream.mk st3.info
+        backend.FillBufferFn.FileFillBuffer
+        backend.WriteBufferFn.FileWriteBuffer st3.seek
+        backend.GetSizeFn.FileGetSize st3.control backend.CloseFn.FileClose
+        st3.pos st3.eof st3.mode st3.stream_origin (backend.Priv.File
+        { p1 with cancel := c1 }) st3.url st3.path st3.effective_url
+        st3.mime_type st3.server_filename st3.demuxer st3.lavf_type b
+        st3.seekable true st3.is_network st3.is_local_fs st3.is_directory
+        st3.is_regular st3.access_references st3.allow_partial_read
+        st3.autoprobed st3.log st3.global st3.cancel
+        st3.total_unbuffered_read_bytes st3.total_stream_seeks
+        st3.requested_buffer_size st3.buf_start st3.buf_cur st3.buf_end
+        st3.buffer_mask st3.buffer)
+    match st4.priv_ with
+    | backend.Priv.Null =>
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st4.info st4.fill_buffer
+        st4.write_buffer st4.seek st4.get_size st4.control st4.close 
+        st4.pos st4.eof st4.mode st4.stream_origin backend.Priv.Null 
+        st4.url st4.path st4.effective_url st4.mime_type st4.server_filename
+        st4.demuxer st4.lavf_type st4.streaming st4.seekable st4.fast_skip
+        st4.is_network st4.is_local_fs st4.is_directory st4.is_regular
+        st4.access_references st4.allow_partial_read st4.autoprobed st4.log
+        st4.global st4.cancel st4.total_unbuffered_read_bytes
+        st4.total_stream_seeks st4.requested_buffer_size st4.buf_start
+        st4.buf_cur st4.buf_end st4.buffer_mask st4.buffer, args)
+    | backend.Priv.Bstr _ =>
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st4.info st4.fill_buffer
+        st4.write_buffer st4.seek st4.get_size st4.control st4.close 
+        st4.pos st4.eof st4.mode st4.stream_origin st4.priv_ st4.url 
+        st4.path st4.effective_url st4.mime_type st4.server_filename
+        st4.demuxer st4.lavf_type st4.streaming st4.seekable st4.fast_skip
+        st4.is_network st4.is_local_fs st4.is_directory st4.is_regular
+        st4.access_references st4.allow_partial_read st4.autoprobed st4.log
+        st4.global st4.cancel st4.total_unbuffered_read_bytes
+        st4.total_stream_seeks st4.requested_buffer_size st4.buf_start
+        st4.buf_cur st4.buf_end st4.buffer_mask st4.buffer, args)
+    | backend.Priv.Cb _ =>
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st4.info st4.fill_buffer
+        st4.write_buffer st4.seek st4.get_size st4.control st4.close 
+        st4.pos st4.eof st4.mode st4.stream_origin st4.priv_ st4.url 
+        st4.path st4.effective_url st4.mime_type st4.server_filename
+        st4.demuxer st4.lavf_type st4.streaming st4.seekable st4.fast_skip
+        st4.is_network st4.is_local_fs st4.is_directory st4.is_regular
+        st4.access_references st4.allow_partial_read st4.autoprobed st4.log
+        st4.global st4.cancel st4.total_unbuffered_read_bytes
+        st4.total_stream_seeks st4.requested_buffer_size st4.buf_start
+        st4.buf_cur st4.buf_end st4.buffer_mask st4.buffer, args)
+    | backend.Priv.Concat _ =>
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st4.info st4.fill_buffer
+        st4.write_buffer st4.seek st4.get_size st4.control st4.close 
+        st4.pos st4.eof st4.mode st4.stream_origin st4.priv_ st4.url 
+        st4.path st4.effective_url st4.mime_type st4.server_filename
+        st4.demuxer st4.lavf_type st4.streaming st4.seekable st4.fast_skip
+        st4.is_network st4.is_local_fs st4.is_directory st4.is_regular
+        st4.access_references st4.allow_partial_read st4.autoprobed st4.log
+        st4.global st4.cancel st4.total_unbuffered_read_bytes
+        st4.total_stream_seeks st4.requested_buffer_size st4.buf_start
+        st4.buf_cur st4.buf_end st4.buffer_mask st4.buffer, args)
+    | backend.Priv.Slicing _ =>
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st4.info st4.fill_buffer
+        st4.write_buffer st4.seek st4.get_size st4.control st4.close 
+        st4.pos st4.eof st4.mode st4.stream_origin st4.priv_ st4.url 
+        st4.path st4.effective_url st4.mime_type st4.server_filename
+        st4.demuxer st4.lavf_type st4.streaming st4.seekable st4.fast_skip
+        st4.is_network st4.is_local_fs st4.is_directory st4.is_regular
+        st4.access_references st4.allow_partial_read st4.autoprobed st4.log
+        st4.global st4.cancel st4.total_unbuffered_read_bytes
+        st4.total_stream_seeks st4.requested_buffer_size st4.buf_start
+        st4.buf_cur st4.buf_end st4.buffer_mask st4.buffer, args)
+    | backend.Priv.File p2 =>
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st4.info st4.fill_buffer
+        st4.write_buffer st4.seek st4.get_size st4.control st4.close 
+        st4.pos st4.eof st4.mode st4.stream_origin (backend.Priv.File
+        { p2 with orig_size }) st4.url st4.path st4.effective_url st4.mime_type
+        st4.server_filename st4.demuxer st4.lavf_type st4.streaming
+        st4.seekable st4.fast_skip st4.is_network st4.is_local_fs
+        st4.is_directory st4.is_regular st4.access_references
+        st4.allow_partial_read st4.autoprobed st4.log st4.global st4.cancel
+        st4.total_unbuffered_read_bytes st4.total_stream_seeks
+        st4.requested_buffer_size st4.buf_start st4.buf_cur st4.buf_end
+        st4.buffer_mask st4.buffer, args)
+    | backend.Priv.AesCtr _ =>
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st4.info st4.fill_buffer
+        st4.write_buffer st4.seek st4.get_size st4.control st4.close 
+        st4.pos st4.eof st4.mode st4.stream_origin st4.priv_ st4.url 
+        st4.path st4.effective_url st4.mime_type st4.server_filename
+        st4.demuxer st4.lavf_type st4.streaming st4.seekable st4.fast_skip
+        st4.is_network st4.is_local_fs st4.is_directory st4.is_regular
+        st4.access_references st4.allow_partial_read st4.autoprobed st4.log
+        st4.global st4.cancel st4.total_unbuffered_read_bytes
+        st4.total_stream_seeks st4.requested_buffer_size st4.buf_start
+        st4.buf_cur st4.buf_end st4.buffer_mask st4.buffer, args)
+    | backend.Priv.Lavf _ =>
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st4.info st4.fill_buffer
+        st4.write_buffer st4.seek st4.get_size st4.control st4.close 
+        st4.pos st4.eof st4.mode st4.stream_origin st4.priv_ st4.url 
+        st4.path st4.effective_url st4.mime_type st4.server_filename
+        st4.demuxer st4.lavf_type st4.streaming st4.seekable st4.fast_skip
+        st4.is_network st4.is_local_fs st4.is_directory st4.is_regular
+        st4.access_references st4.allow_partial_read st4.autoprobed st4.log
+        st4.global st4.cancel st4.total_unbuffered_read_bytes
+        st4.total_stream_seeks st4.requested_buffer_size st4.buf_start
+        st4.buf_cur st4.buf_end st4.buffer_mask st4.buffer, args)
+
+/-- [rmpv_stream::os::getenv]:
+    Source: 'crates/stream/src/os.rs', lines 109:0-120:1
+    Visibility: public -/
+axiom os.getenv : Slice Std.U8 → Result (Option (alloc.vec.Vec Std.U8))
+
+/-- [rmpv_stream::stream_env::open2]:
+    Source: 'crates/stream/src/stream_env.rs', lines 13:0-34:1
+    Visibility: public -/
+def stream_env.open2
+  (st : stream_h.Stream) (args : stream_h.StreamOpenArgs) :
+  Result (Std.I32 × stream_h.Stream × stream_h.StreamOpenArgs)
+  := do
+  let s := alloc.vec.Vec.deref st.url
+  let s1 ← rmpv_misc.bstr.bstr0 s
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 101#u8, 110#u8, 118#u8, 58#u8, 47#u8, 47#u8 ]))
+  let (_, data) ← rmpv_misc.bstr.bstr_eatstart0 s1 s2
+  let «name» ← rmpv_misc.bstr.bstrdup0 data
+  let s3 := alloc.vec.Vec.deref «name»
+  let val ← os.getenv s3
+  match val with
+  | none =>
+    let s4 ←
+      lift (Array.to_slice
+        (Array.make 48#usize [
+          67#u8, 111#u8, 117#u8, 108#u8, 100#u8, 32#u8, 110#u8, 111#u8, 116#u8,
+          32#u8, 114#u8, 101#u8, 97#u8, 100#u8, 32#u8, 102#u8, 114#u8, 111#u8,
+          109#u8, 32#u8, 101#u8, 110#u8, 118#u8, 105#u8, 114#u8, 111#u8,
+          110#u8, 109#u8, 101#u8, 110#u8, 116#u8, 32#u8, 118#u8, 97#u8, 114#u8,
+          105#u8, 97#u8, 98#u8, 108#u8, 101#u8, 32#u8, 39#u8, 37#u8, 46#u8,
+          42#u8, 115#u8, 39#u8, 10#u8
+          ]))
+    let i := Slice.len data
+    let i1 ← lift (UScalar.hcast .I32 i)
+    let s5 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CArg.Int i1, rmpv_misc.cprintf.CArg.Str (some data)
+          ]))
+    let i2 ← msg.MSGL_FATAL
+    msg.mp_msg st.log i2 s4 s5
+    ok (stream_h.STREAM_ERROR, st, args)
+  | some val1 =>
+    let s4 := alloc.vec.Vec.deref val1
+    let s5 ← rmpv_misc.bstr.bstr0 s4
+    let data1 ← rmpv_misc.bstr.bstrdup s5
+    let (i, st1) ← stream_bstr.stream_bstr_open2 st args data1
+    ok (i, st1, args)
+
+/-- [rmpv_stream::stream_edl::s_open]:
+    Source: 'crates/stream/src/stream_edl.rs', lines 7:0-11:1
+    Visibility: public -/
+def stream_edl.s_open
+  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 101#u8, 100#u8, 108#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+    st.write_buffer st.seek st.get_size st.control st.close st.pos st.eof
+    st.mode st.stream_origin st.priv_ st.url st.path st.effective_url
+    st.mime_type st.server_filename (some v) st.lavf_type st.streaming
+    st.seekable st.fast_skip st.is_network st.is_local_fs st.is_directory
+    st.is_regular st.access_references st.allow_partial_read st.autoprobed
+    st.log st.global st.cancel st.total_unbuffered_read_bytes
+    st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+    st.buf_end st.buffer_mask st.buffer)
 
 /-- [rmpv_stream::stream_concat::no_sub_streams]:
     Source: 'crates/stream/src/stream_concat.rs', lines 206:0-209:1 -/
@@ -7389,18 +12328,6 @@ def stream_concat.no_sub_streams (st : stream_h.Stream) : Result Std.I32 := do
   let i ← msg.MSGL_FATAL
   msg.mp_msg st.log i s s1
   ok stream_h.STREAM_ERROR
-
-/-- [rmpv_stream::stream_h::STREAM_ORIGIN_NET]
-    Source: 'crates/stream/src/stream_h.rs', lines 28:0-28:42
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_ORIGIN_NET : Result Std.I32 := 3#i32 <<< 2#i32
-
-/-- [rmpv_stream::stream_h::STREAM_ORIGIN_FS]
-    Source: 'crates/stream/src/stream_h.rs', lines 26:0-26:41
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_ORIGIN_FS : Result Std.I32 := 2#i32 <<< 2#i32
 
 /-- [rmpv_stream::stream_concat::combine_origin]:
     Source: 'crates/stream/src/stream_concat.rs', lines 140:0-151:1
@@ -7677,6 +12604,795 @@ def stream_concat.open2
         ok (stream_h.STREAM_ERROR, st1,
           { args with special_arg := (backend.SpecialArg.Concat list1) })
 
+/-- [rmpv_stream::stream_cb::url_proto]:
+    Source: 'crates/stream/src/stream_cb.rs', lines 105:0-109:1 -/
+def stream_cb.url_proto
+  (url : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let url1 ← rmpv_misc.bstr.bstr0 url
+  let (bproto, _) ← rmpv_misc.path_utils.mp_split_proto url1 url1
+  rmpv_misc.bstr.bstrto0 bproto
+
+/-- [rmpv_stream::client::has_seek_fn]:
+    Source: 'crates/stream/src/client.rs', lines 80:0-82:1
+    Visibility: public -/
+axiom client.has_seek_fn : client.StreamCbInfo → Result Bool
+
+/-- [rmpv_stream::stream_cb::probe_seek]:
+    Source: 'crates/stream/src/stream_cb.rs', lines 96:0-102:1 -/
+def stream_cb.probe_seek
+  (info : client.StreamCbInfo) : Result (Bool × client.StreamCbInfo) := do
+  let b ← client.has_seek_fn info
+  if b
+  then let (i, info1) ← client.seek_fn info 0#i64
+       ok (i >= 0#i64, info1)
+  else ok (false, info)
+
+/-- [rmpv_stream::client::OpenRo]
+    Source: 'crates/stream/src/client.rs', lines 160:0-163:1
+    Visibility: public -/
+axiom client.OpenRo : Type
+
+/-- [rmpv_stream::global::mp_streamcb_lookup]:
+    Source: 'crates/stream/src/global.rs', lines 213:0-225:1
+    Visibility: public -/
+axiom global.mp_streamcb_lookup
+  : global.MpvGlobal → Slice Std.U8 → Result (Option client.OpenRo)
+
+/-- [rmpv_stream::client::open_ro_fn]:
+    Source: 'crates/stream/src/client.rs', lines 174:0-176:1
+    Visibility: public -/
+axiom client.open_ro_fn
+  : client.OpenRo → Slice Std.U8 → Result (Std.I32 × client.StreamCbInfo)
+
+/-- [rmpv_stream::client::has_cancel_fn]:
+    Source: 'crates/stream/src/client.rs', lines 98:0-100:1
+    Visibility: public -/
+axiom client.has_cancel_fn : client.StreamCbInfo → Result Bool
+
+/-- [rmpv_stream::client::has_close_fn]:
+    Source: 'crates/stream/src/client.rs', lines 92:0-94:1
+    Visibility: public -/
+axiom client.has_close_fn : client.StreamCbInfo → Result Bool
+
+/-- [rmpv_stream::client::has_read_fn]:
+    Source: 'crates/stream/src/client.rs', lines 74:0-76:1
+    Visibility: public -/
+axiom client.has_read_fn : client.StreamCbInfo → Result Bool
+
+/-- [rmpv_stream::client::MPV_ERROR_LOADING_FAILED]
+    Source: 'crates/stream/src/client.rs', lines 15:0-15:46
+    Visibility: public -/
+axiom client.MPV_ERROR_LOADING_FAILED : Result Std.I32
+
+/-- [rmpv_stream::cancel::mp_cancel_new_child]:
+    Source: 'crates/stream/src/cancel.rs', lines 64:0-72:1
+    Visibility: public -/
+axiom cancel.mp_cancel_new_child
+  : cancel.Cancel → client.StreamCbInfo → Result cancel.Cancel
+
+/-- [rmpv_stream::stream_cb::open_cb]:
+    Source: 'crates/stream/src/stream_cb.rs', lines 112:0-166:1
+    Visibility: public -/
+def stream_cb.open_cb
+  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  let s := alloc.vec.Vec.deref st.url
+  let proto ← stream_cb.url_proto s
+  let s1 := alloc.vec.Vec.deref proto
+  let o ← global.mp_streamcb_lookup st.global s1
+  match o with
+  | none => ok (stream_h.STREAM_UNSUPPORTED, st)
+  | some open_fn =>
+    let s2 := alloc.vec.Vec.deref st.url
+    let (r, info) ← client.open_ro_fn open_fn s2
+    if r < 0#i32
+    then
+      let i ← client.MPV_ERROR_LOADING_FAILED
+      if r != i
+      then
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 33#usize [
+              117#u8, 110#u8, 107#u8, 110#u8, 111#u8, 119#u8, 110#u8, 32#u8,
+              101#u8, 114#u8, 114#u8, 111#u8, 114#u8, 32#u8, 102#u8, 114#u8,
+              111#u8, 109#u8, 32#u8, 117#u8, 115#u8, 101#u8, 114#u8, 32#u8,
+              99#u8, 97#u8, 108#u8, 108#u8, 98#u8, 97#u8, 99#u8, 107#u8, 10#u8
+              ]))
+        let s4 ←
+          lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+        let i1 ← msg.MSGL_WARN
+        msg.mp_msg st.log i1 s3 s4
+        ok (stream_h.STREAM_ERROR, st)
+      else ok (stream_h.STREAM_ERROR, st)
+    else
+      let b ← client.has_read_fn info
+      if b
+      then
+        let b1 ← client.has_close_fn info
+        if b1
+        then
+          let (can_seek, info1) ← stream_cb.probe_seek info
+          let c ← cancel.cancel_null
+          let (sf, b2) ←
+            if can_seek
+            then ok (backend.SeekFn.CbSeek, true)
+            else ok (st.seek, st.seekable)
+          let b3 ← client.has_cancel_fn info1
+          if b3
+          then
+            let b4 ← cancel.cancel_is_null st.cancel
+            if b4
+            then
+              ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
+                backend.FillBufferFn.CbFillBuffer st.write_buffer sf
+                backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
+                st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
+                { info := info1, cancel := c }) st.url st.path st.effective_url
+                st.mime_type st.server_filename st.demuxer st.lavf_type
+                st.streaming b2 true st.is_network st.is_local_fs
+                st.is_directory st.is_regular st.access_references
+                st.allow_partial_read st.autoprobed st.log st.global 
+                st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+                st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+                st.buffer_mask st.buffer)
+            else
+              let c1 ← cancel.mp_cancel_new_child st.cancel info1
+              ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
+                backend.FillBufferFn.CbFillBuffer st.write_buffer sf
+                backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
+                st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
+                { info := info1, cancel := c1 }) st.url st.path
+                st.effective_url st.mime_type st.server_filename st.demuxer
+                st.lavf_type st.streaming b2 true st.is_network st.is_local_fs
+                st.is_directory st.is_regular st.access_references
+                st.allow_partial_read st.autoprobed st.log st.global 
+                st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+                st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+                st.buffer_mask st.buffer)
+          else
+            ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info
+              backend.FillBufferFn.CbFillBuffer st.write_buffer sf
+              backend.GetSizeFn.CbGetSize st.control backend.CloseFn.CbClose
+              st.pos st.eof st.mode st.stream_origin (backend.Priv.Cb
+              { info := info1, cancel := c }) st.url st.path st.effective_url
+              st.mime_type st.server_filename st.demuxer st.lavf_type
+              st.streaming b2 true st.is_network st.is_local_fs st.is_directory
+              st.is_regular st.access_references st.allow_partial_read
+              st.autoprobed st.log st.global st.cancel
+              st.total_unbuffered_read_bytes st.total_stream_seeks
+              st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+              st.buffer_mask st.buffer)
+        else
+          let s3 ←
+            lift (Array.to_slice
+              (Array.make 48#usize [
+                114#u8, 101#u8, 113#u8, 117#u8, 105#u8, 114#u8, 101#u8, 100#u8,
+                32#u8, 114#u8, 101#u8, 97#u8, 100#u8, 95#u8, 102#u8, 110#u8,
+                32#u8, 111#u8, 114#u8, 32#u8, 99#u8, 108#u8, 111#u8, 115#u8,
+                101#u8, 95#u8, 102#u8, 110#u8, 32#u8, 99#u8, 97#u8, 108#u8,
+                108#u8, 98#u8, 97#u8, 99#u8, 107#u8, 115#u8, 32#u8, 110#u8,
+                111#u8, 116#u8, 32#u8, 115#u8, 101#u8, 116#u8, 46#u8, 10#u8
+                ]))
+          let s4 ←
+            lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+          let i ← msg.MSGL_FATAL
+          msg.mp_msg st.log i s3 s4
+          ok (stream_h.STREAM_ERROR, st)
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 48#usize [
+              114#u8, 101#u8, 113#u8, 117#u8, 105#u8, 114#u8, 101#u8, 100#u8,
+              32#u8, 114#u8, 101#u8, 97#u8, 100#u8, 95#u8, 102#u8, 110#u8,
+              32#u8, 111#u8, 114#u8, 32#u8, 99#u8, 108#u8, 111#u8, 115#u8,
+              101#u8, 95#u8, 102#u8, 110#u8, 32#u8, 99#u8, 97#u8, 108#u8,
+              108#u8, 98#u8, 97#u8, 99#u8, 107#u8, 115#u8, 32#u8, 110#u8,
+              111#u8, 116#u8, 32#u8, 115#u8, 101#u8, 116#u8, 46#u8, 10#u8
+              ]))
+        let s4 ←
+          lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+        let i ← msg.MSGL_FATAL
+        msg.mp_msg st.log i s3 s4
+        ok (stream_h.STREAM_ERROR, st)
+
+/-- [rmpv_stream::stream_avdevice::open_f]:
+    Source: 'crates/stream/src/stream_avdevice.rs', lines 7:0-11:1
+    Visibility: public -/
+def stream_avdevice.open_f
+  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 108#u8, 97#u8, 118#u8, 102#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+    st.write_buffer st.seek st.get_size st.control st.close st.pos st.eof
+    st.mode st.stream_origin st.priv_ st.url st.path st.effective_url
+    st.mime_type st.server_filename (some v) st.lavf_type st.streaming
+    st.seekable st.fast_skip st.is_network st.is_local_fs st.is_directory
+    st.is_regular st.access_references st.allow_partial_read st.autoprobed
+    st.log st.global st.cancel st.total_unbuffered_read_bytes
+    st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+    st.buf_end st.buffer_mask st.buffer)
+
+/-- [rmpv_stream::stream_aes_ctr::url_error]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 201:0-204:1 -/
+def stream_aes_ctr.url_error
+  (st : stream_h.Stream) (format : Slice Std.U8) : Result Std.I32 := do
+  let s := alloc.vec.Vec.deref st.url
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s) ]))
+  let i ← msg.MSGL_ERR
+  msg.mp_msg st.log i format s1
+  ok stream_h.STREAM_ERROR
+
+/-- [rmpv_stream::stream_aes_ctr::parse_params]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 208:0-234:1 -/
+def stream_aes_ctr.parse_params
+  (st : stream_h.Stream) (params : Slice Std.U8) :
+  Result (Std.I32 × (alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice (Array.make 1#usize [ 58#u8 ]))
+  let (_, key, iv) ← rmpv_misc.bstr.bstr_split_tok params s
+  let i := Slice.len key
+  let key1 ←
+    if i != 32#usize
+    then
+      let i1 := Slice.len key
+      if i1 != 48#usize
+      then
+        let i2 := Slice.len key
+        if i2 != 64#usize
+        then ok none
+        else rmpv_misc.bstr.bstr_decode_hex key
+      else rmpv_misc.bstr.bstr_decode_hex key
+    else rmpv_misc.bstr.bstr_decode_hex key
+  match key1 with
+  | none =>
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 48#usize [
+          84#u8, 104#u8, 101#u8, 32#u8, 107#u8, 101#u8, 121#u8, 32#u8, 109#u8,
+          117#u8, 115#u8, 116#u8, 32#u8, 104#u8, 97#u8, 118#u8, 101#u8, 32#u8,
+          51#u8, 50#u8, 44#u8, 32#u8, 52#u8, 56#u8, 32#u8, 111#u8, 114#u8,
+          32#u8, 54#u8, 52#u8, 32#u8, 104#u8, 101#u8, 120#u8, 32#u8, 100#u8,
+          105#u8, 103#u8, 105#u8, 116#u8, 115#u8, 58#u8, 32#u8, 39#u8, 37#u8,
+          115#u8, 39#u8, 10#u8
+          ]))
+    let r ← stream_aes_ctr.url_error st s1
+    ok (r, alloc.vec.Vec.new Std.U8, alloc.vec.Vec.new Std.U8)
+  | some key2 =>
+    let i1 := Slice.len iv
+    let i2 ← 2#usize * stream_aes_ctr.BLOCKSIZE
+    let iv1 ← if i1 != i2
+                then ok none
+                else rmpv_misc.bstr.bstr_decode_hex iv
+    match iv1 with
+    | none =>
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 37#usize [
+            84#u8, 104#u8, 101#u8, 32#u8, 73#u8, 86#u8, 32#u8, 109#u8, 117#u8,
+            115#u8, 116#u8, 32#u8, 104#u8, 97#u8, 118#u8, 101#u8, 32#u8, 51#u8,
+            50#u8, 32#u8, 104#u8, 101#u8, 120#u8, 32#u8, 100#u8, 105#u8,
+            103#u8, 105#u8, 116#u8, 115#u8, 58#u8, 32#u8, 39#u8, 37#u8, 115#u8,
+            39#u8, 10#u8
+            ]))
+      let r ← stream_aes_ctr.url_error st s1
+      ok (r, alloc.vec.Vec.new Std.U8, alloc.vec.Vec.new Std.U8)
+    | some iv2 => ok (stream_h.STREAM_OK, key2, iv2)
+
+/-- [rmpv_stream::stream_aes_ctr::parse_url]: loop 0:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 261:12-264:13
+    Visibility: public -/
+@[rust_loop]
+def stream_aes_ctr.parse_url_loop
+  (iv : alloc.vec.Vec Std.U8) (a : Array Std.U8 16#usize) (i : Std.Usize) :
+  Result (Array Std.U8 16#usize)
+  := do
+  if i < stream_aes_ctr.BLOCKSIZE
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) iv i
+    let a1 ← Array.update a i i1
+    let i2 ← i + 1#usize
+    stream_aes_ctr.parse_url_loop iv a1 i2
+  else ok a
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::parse_url]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 241:0-272:1
+    Visibility: public -/
+def stream_aes_ctr.parse_url
+  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  let path ← alloc.vec.CloneVec.clone core.clone.CloneU8 st.path
+  let s := alloc.vec.Vec.deref path
+  let s1 ← rmpv_misc.bstr.bstr0 s
+  let s2 ← lift (Array.to_slice (Array.make 1#usize [ 64#u8 ]))
+  let (found, params, inner_url) ← rmpv_misc.bstr.bstr_split_tok s1 s2
+  if found
+  then
+    let b ← core.slice.Slice.is_empty inner_url
+    if b
+    then
+      let s3 ←
+        lift (Array.to_slice
+          (Array.make 36#usize [
+            69#u8, 120#u8, 112#u8, 101#u8, 99#u8, 116#u8, 101#u8, 100#u8,
+            32#u8, 97#u8, 101#u8, 115#u8, 45#u8, 99#u8, 116#u8, 114#u8, 58#u8,
+            47#u8, 47#u8, 107#u8, 101#u8, 121#u8, 58#u8, 105#u8, 118#u8, 64#u8,
+            85#u8, 82#u8, 76#u8, 58#u8, 32#u8, 39#u8, 37#u8, 115#u8, 39#u8,
+            10#u8
+            ]))
+      let r ← stream_aes_ctr.url_error st s3
+      ok (r, st)
+    else
+      let (r, key, iv) ← stream_aes_ctr.parse_params st params
+      if r != stream_h.STREAM_OK
+      then ok (r, st)
+      else
+        let s3 := alloc.vec.Vec.deref key
+        let i := alloc.vec.Vec.len key
+        let i1 ← i * 8#usize
+        let i2 ← lift (UScalar.hcast .I32 i1)
+        let cipher ← aes.av_aes_init s3 i2
+        match st.priv_ with
+        | backend.Priv.Null => fail panic
+        | backend.Priv.Bstr _ => fail panic
+        | backend.Priv.Cb _ => fail panic
+        | backend.Priv.Concat _ => fail panic
+        | backend.Priv.Slicing _ => fail panic
+        | backend.Priv.File _ => fail panic
+        | backend.Priv.AesCtr p =>
+          let b1 := core.option.Option.is_none cipher
+          if b1
+          then
+            ok (stream_h.STREAM_ERROR, stream_h.Stream.mk st.info
+              st.fill_buffer st.write_buffer st.seek st.get_size st.control
+              st.close st.pos st.eof st.mode st.stream_origin st.priv_ 
+              st.url st.path st.effective_url st.mime_type st.server_filename
+              st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+              st.is_network st.is_local_fs st.is_directory st.is_regular
+              st.access_references st.allow_partial_read st.autoprobed 
+              st.log st.global st.cancel st.total_unbuffered_read_bytes
+              st.total_stream_seeks st.requested_buffer_size st.buf_start
+              st.buf_cur st.buf_end st.buffer_mask st.buffer)
+          else
+            let a ← stream_aes_ctr.parse_url_loop iv p.iv 0#usize
+            let v ← rmpv_misc.bstr.bstrto0 inner_url
+            ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+              st.write_buffer st.seek st.get_size st.control st.close 
+              st.pos st.eof st.mode st.stream_origin (backend.Priv.AesCtr
+              (stream_aes_ctr.Priv.mk p.inner cipher a)) st.url v
+              st.effective_url st.mime_type st.server_filename st.demuxer
+              st.lavf_type st.streaming st.seekable st.fast_skip st.is_network
+              st.is_local_fs st.is_directory st.is_regular st.access_references
+              st.allow_partial_read st.autoprobed st.log st.global st.cancel
+              st.total_unbuffered_read_bytes st.total_stream_seeks
+              st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+              st.buffer_mask st.buffer)
+        | backend.Priv.Lavf _ => fail panic
+  else
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 36#usize [
+          69#u8, 120#u8, 112#u8, 101#u8, 99#u8, 116#u8, 101#u8, 100#u8, 32#u8,
+          97#u8, 101#u8, 115#u8, 45#u8, 99#u8, 116#u8, 114#u8, 58#u8, 47#u8,
+          47#u8, 107#u8, 101#u8, 121#u8, 58#u8, 105#u8, 118#u8, 64#u8, 85#u8,
+          82#u8, 76#u8, 58#u8, 32#u8, 39#u8, 37#u8, 115#u8, 39#u8, 10#u8
+          ]))
+    let r ← stream_aes_ctr.url_error st s3
+    ok (r, st)
+
+/-- [rmpv_stream::stream_h::STREAM_MAX_READ_SIZE]
+    Source: 'crates/stream/src/stream_h.rs', lines 15:0-15:51
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_MAX_READ_SIZE : Result Std.I32 := core.num.I32.MAX - 1#i32
+
+/-- [rmpv_stream::stream::read_complete_bufsize]:
+    Source: 'crates/stream/src/stream.rs', lines 1062:0-1073:1 -/
+def stream.read_complete_bufsize
+  (s : stream_h.Stream) (size : Std.I64) (max_size : Std.I32) :
+  Result Std.I32
+  := do
+  let bufsize ←
+    if size > 0#i64
+    then
+      do
+      let i ← lift (IScalar.cast .I64 1#i32)
+      let i1 ← size + i
+      ok (IScalar.cast .I32 i1)
+    else ok 1000#i32
+  if s.allow_partial_read
+  then let i ← max_size + 1#i32
+       stream.min_int bufsize i
+  else ok bufsize
+
+/-- [rmpv_stream::stream::read_complete_state]:
+    Source: 'crates/stream/src/stream.rs', lines 1036:0-1052:1 -/
+def stream.read_complete_state
+  (allow_partial_read : Bool) (total_read : Std.I32) (bufsize : Std.I32)
+  (max_size : Std.I32) :
+  Result Std.I32
+  := do
+  if total_read >= max_size
+  then
+    if allow_partial_read
+    then ok 1#i32
+    else
+      if total_read < bufsize
+      then ok 2#i32
+      else if bufsize > max_size
+           then ok 3#i32
+           else ok 0#i32
+  else
+    if total_read < bufsize
+    then ok 2#i32
+    else if bufsize > max_size
+         then ok 3#i32
+         else ok 0#i32
+
+/-- [rmpv_stream::stream::stream_read]: loop 0:
+    Source: 'crates/stream/src/stream.rs', lines 732:4-740:5
+    Visibility: public -/
+@[rust_loop]
+def stream.stream_read_loop
+  (s : stream_h.Stream) (mem : Slice Std.U8) (len : Std.I32)
+  («at» : Std.Usize) (eof : Bool) :
+  Result (stream_h.Stream × (Slice Std.U8) × Std.I32)
+  := do
+  if eof
+  then ok (s, mem, len)
+  else
+    if len > 0#i32
+    then
+      let (s1, index_mut_back) ←
+        core.slice.index.Slice.index_mut
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) mem
+          { start := «at» }
+      let (read, s2, s3) ← stream.stream_read_partial s s1 len
+      if read <= 0#i32
+      then
+        let mem1 := index_mut_back s3
+        stream.stream_read_loop s2 mem1 len «at» true
+      else
+        let i ← lift (IScalar.hcast .Usize read)
+        let at1 ← «at» + i
+        let len1 ← len - read
+        let mem1 := index_mut_back s3
+        stream.stream_read_loop s2 mem1 len1 at1 eof
+    else ok (s, mem, len)
+partial_fixpoint
+
+/-- [rmpv_stream::stream::stream_read]:
+    Source: 'crates/stream/src/stream.rs', lines 728:0-742:1
+    Visibility: public -/
+def stream.stream_read
+  (s : stream_h.Stream) (mem : Slice Std.U8) (total : Std.I32) :
+  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
+  := do
+  let (s1, mem1, len) ← stream.stream_read_loop s mem total 0#usize false
+  let i ← total - len
+  ok (i, s1, mem1)
+
+/-- [rmpv_stream::stream::stream_read_complete]: loop 0:
+    Source: 'crates/stream/src/stream.rs', lines 1013:4-1021:5
+    Visibility: public -/
+@[rust_loop]
+def stream.stream_read_complete_loop0
+  (sir : backend.StreamInfoRef) (fbf : backend.FillBufferFn)
+  (wbf : backend.WriteBufferFn) (sf : backend.SeekFn) (gsf : backend.GetSizeFn)
+  (cf : backend.ControlFn) (cf1 : backend.CloseFn) (i : Std.I64) (i1 : Std.I32)
+  (i2 : Std.I32) (i3 : Std.I32) (p : backend.Priv) (v : alloc.vec.Vec Std.U8)
+  (v1 : alloc.vec.Vec Std.U8) (o : Option (alloc.vec.Vec Std.U8))
+  (o1 : Option (alloc.vec.Vec Std.U8)) (o2 : Option (alloc.vec.Vec Std.U8))
+  (o3 : Option (alloc.vec.Vec Std.U8)) (o4 : Option (alloc.vec.Vec Std.U8))
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool) (b4 : Bool) (b5 : Bool)
+  (b6 : Bool) (b7 : Bool) (b8 : Bool) (b9 : Bool) (ml : msg.MpLog)
+  (mg : global.MpvGlobal) (c : cancel.Cancel) (i4 : Std.U64) (i5 : Std.U64)
+  (i6 : Std.I32) (i7 : Std.U32) (i8 : Std.U32) (i9 : Std.U32) (i10 : Std.U32)
+  (v2 : alloc.vec.Vec Std.U8) (max_size : Std.I32) (bufsize : Std.I32)
+  (total_read : Std.I32) (buf : alloc.vec.Vec Std.U8) (state : Std.I32) :
+  Result (backend.StreamInfoRef × backend.FillBufferFn ×
+    backend.WriteBufferFn × backend.SeekFn × backend.GetSizeFn ×
+    backend.ControlFn × backend.CloseFn × Std.I64 × Std.I32 × Std.I32 ×
+    Std.I32 × backend.Priv × (alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8)
+    × (Option (alloc.vec.Vec Std.U8)) × (Option (alloc.vec.Vec Std.U8)) ×
+    (Option (alloc.vec.Vec Std.U8)) × (Option (alloc.vec.Vec Std.U8)) ×
+    (Option (alloc.vec.Vec Std.U8)) × Bool × Bool × Bool × Bool × Bool ×
+    Bool × Bool × Bool × Bool × Bool × msg.MpLog × global.MpvGlobal ×
+    cancel.Cancel × Std.U64 × Std.U64 × Std.I32 × Std.U32 × Std.U32 ×
+    Std.U32 × Std.U32 × (alloc.vec.Vec Std.U8) × Std.I32 × (alloc.vec.Vec
+    Std.U8) × Std.I32)
+  := do
+  if state = 0#i32
+  then
+    let i11 ← lift (IScalar.hcast .Usize bufsize)
+    let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i11 0#u8
+    let i12 ← lift (IScalar.hcast .Usize total_read)
+    let (s, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexRangeFromUsizeSlice
+        Std.U8) buf1 { start := i12 }
+    let i13 ← bufsize - total_read
+    let (readsize, s1, s2) ←
+      stream.stream_read (stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i i1 i2
+        i3 p v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i4 i5 i6
+        i7 i8 i9 i10 v2) s i13
+    let total_read1 ← total_read + readsize
+    let state1 ←
+      stream.read_complete_state s1.allow_partial_read total_read1 bufsize
+        max_size
+    if state1 = 0#i32
+    then
+      let i14 ← bufsize >>> 1#i32
+      let i15 ← bufsize + i14
+      let i16 ← max_size + 1#i32
+      let bufsize1 ← stream.min_int i15 i16
+      let buf2 := index_mut_back s2
+      stream.stream_read_complete_loop0 s1.info s1.fill_buffer s1.write_buffer
+        s1.seek s1.get_size s1.control s1.close s1.pos s1.eof s1.mode
+        s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url s1.mime_type
+        s1.server_filename s1.demuxer s1.lavf_type s1.streaming s1.seekable
+        s1.fast_skip s1.is_network s1.is_local_fs s1.is_directory s1.is_regular
+        s1.access_references s1.allow_partial_read s1.autoprobed s1.log
+        s1.global s1.cancel s1.total_unbuffered_read_bytes
+        s1.total_stream_seeks s1.requested_buffer_size s1.buf_start s1.buf_cur
+        s1.buf_end s1.buffer_mask s1.buffer max_size bufsize1 total_read1 buf2
+        state1
+    else
+      let buf2 := index_mut_back s2
+      stream.stream_read_complete_loop0 s1.info s1.fill_buffer s1.write_buffer
+        s1.seek s1.get_size s1.control s1.close s1.pos s1.eof s1.mode
+        s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url s1.mime_type
+        s1.server_filename s1.demuxer s1.lavf_type s1.streaming s1.seekable
+        s1.fast_skip s1.is_network s1.is_local_fs s1.is_directory s1.is_regular
+        s1.access_references s1.allow_partial_read s1.autoprobed s1.log
+        s1.global s1.cancel s1.total_unbuffered_read_bytes
+        s1.total_stream_seeks s1.requested_buffer_size s1.buf_start s1.buf_cur
+        s1.buf_end s1.buffer_mask s1.buffer max_size bufsize total_read1 buf2
+        state1
+  else
+    ok (sir, fbf, wbf, sf, gsf, cf, cf1, i, i1, i2, i3, p, v, v1, o, o1, o2,
+      o3, o4, b, b1, b2, b3, b4, b5, b6, b7, b8, b9, ml, mg, c, i4, i5, i6, i7,
+      i8, i9, i10, v2, total_read, buf, state)
+partial_fixpoint
+
+/-- [rmpv_stream::stream::stream_read_complete]: loop 1:
+    Source: 'crates/stream/src/stream.rs', lines 1013:4-1021:5
+    Visibility: public -/
+@[rust_loop]
+def stream.stream_read_complete_loop1
+  (s : stream_h.Stream) (max_size : Std.I32) (bufsize : Std.I32)
+  (total_read : Std.I32) (buf : alloc.vec.Vec Std.U8) (state : Std.I32) :
+  Result (stream_h.Stream × Std.I32 × (alloc.vec.Vec Std.U8) × Std.I32)
+  := do
+  if state = 0#i32
+  then
+    let i ← lift (IScalar.hcast .Usize bufsize)
+    let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i 0#u8
+    let i1 ← lift (IScalar.hcast .Usize total_read)
+    let (s1, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexRangeFromUsizeSlice
+        Std.U8) buf1 { start := i1 }
+    let i2 ← bufsize - total_read
+    let (readsize, s2, s3) ← stream.stream_read s s1 i2
+    let total_read1 ← total_read + readsize
+    let state1 ←
+      stream.read_complete_state s2.allow_partial_read total_read1 bufsize
+        max_size
+    if state1 = 0#i32
+    then
+      let i3 ← bufsize >>> 1#i32
+      let i4 ← bufsize + i3
+      let i5 ← max_size + 1#i32
+      let bufsize1 ← stream.min_int i4 i5
+      let buf2 := index_mut_back s3
+      stream.stream_read_complete_loop1 s2 max_size bufsize1 total_read1 buf2
+        state1
+    else
+      let buf2 := index_mut_back s3
+      stream.stream_read_complete_loop1 s2 max_size bufsize total_read1 buf2
+        state1
+  else ok (s, total_read, buf, state)
+partial_fixpoint
+
+/-- [rmpv_stream::stream::stream_read_complete]:
+    Source: 'crates/stream/src/stream.rs', lines 999:0-1030:1
+    Visibility: public -/
+def stream.stream_read_complete
+  (s : stream_h.Stream) (max_size : Std.I32) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × stream_h.Stream)
+  := do
+  massert (max_size >= 0#i32)
+  let i ← stream_h.STREAM_MAX_READ_SIZE
+  massert (max_size <= i)
+  if s.is_directory
+  then ok (none, s)
+  else
+    let (i1, s1) ← stream.stream_get_size s
+    let i2 ← stream.stream_tell s1
+    let size ← i1 - i2
+    let i3 ← lift (IScalar.cast .I64 max_size)
+    if size > i3
+    then
+      if s1.allow_partial_read
+      then
+        let bufsize ← stream.read_complete_bufsize s1 size max_size
+        let (sir, fbf, wbf, sf, gsf, cf, cf1, i4, i5, i6, i7, p, v, v1, o, o1,
+          o2, o3, o4, b, b1, b2, b3, b4, b5, b6, b7, b8, b9, ml, mg, c, i8, i9,
+          i10, i11, i12, i13, i14, v2, total_read, buf, state) ←
+          stream.stream_read_complete_loop0 s1.info s1.fill_buffer
+            s1.write_buffer s1.seek s1.get_size s1.control s1.close s1.pos
+            s1.eof s1.mode s1.stream_origin s1.priv_ s1.url s1.path
+            s1.effective_url s1.mime_type s1.server_filename s1.demuxer
+            s1.lavf_type s1.streaming s1.seekable s1.fast_skip s1.is_network
+            s1.is_local_fs s1.is_directory s1.is_regular s1.access_references
+            s1.allow_partial_read s1.autoprobed s1.log s1.global s1.cancel
+            s1.total_unbuffered_read_bytes s1.total_stream_seeks
+            s1.requested_buffer_size s1.buf_start s1.buf_cur s1.buf_end
+            s1.buffer_mask s1.buffer max_size bufsize 0#i32 (alloc.vec.Vec.new
+            Std.U8) 0#i32
+        if state = 3#i32
+        then
+          ok (none, stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i4 i5 i6 i7 p
+            v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i8 i9 i10
+            i11 i12 i13 i14 v2)
+        else
+          let total_read1 ←
+            if state = 1#i32
+            then ok max_size
+            else ok total_read
+          let i15 ← lift (IScalar.hcast .Usize total_read1)
+          let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i15 0#u8
+          ok (some buf1, stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i4 i5 i6
+            i7 p v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i8 i9
+            i10 i11 i12 i13 i14 v2)
+      else ok (none, s1)
+    else
+      let bufsize ← stream.read_complete_bufsize s1 size max_size
+      let (s2, total_read, buf, state) ←
+        stream.stream_read_complete_loop1 s1 max_size bufsize 0#i32
+          (alloc.vec.Vec.new Std.U8) 0#i32
+      if state = 3#i32
+      then ok (none, s2)
+      else
+        let total_read1 ←
+          if state = 1#i32
+          then ok max_size
+          else ok total_read
+        let i4 ← lift (IScalar.hcast .Usize total_read1)
+        let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i4 0#u8
+        ok (some buf1, s2)
+
+/-- [rmpv_stream::stream_lavf::close_f]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 117:0-125:1
+    Visibility: public -/
+def stream_lavf.close_f (st : stream_h.Stream) : Result stream_h.Stream := do
+  let (pb, p) := core.mem.replace st.priv_ backend.Priv.Null
+  match pb with
+  | backend.Priv.Null =>
+    ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer st.seek
+      st.get_size st.control st.close st.pos st.eof st.mode st.stream_origin p
+      st.url st.path st.effective_url st.mime_type st.server_filename
+      st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+      st.is_network st.is_local_fs st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+  | backend.Priv.Bstr _ =>
+    ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer st.seek
+      st.get_size st.control st.close st.pos st.eof st.mode st.stream_origin p
+      st.url st.path st.effective_url st.mime_type st.server_filename
+      st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+      st.is_network st.is_local_fs st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+  | backend.Priv.Cb _ =>
+    ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer st.seek
+      st.get_size st.control st.close st.pos st.eof st.mode st.stream_origin p
+      st.url st.path st.effective_url st.mime_type st.server_filename
+      st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+      st.is_network st.is_local_fs st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+  | backend.Priv.Concat _ =>
+    ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer st.seek
+      st.get_size st.control st.close st.pos st.eof st.mode st.stream_origin p
+      st.url st.path st.effective_url st.mime_type st.server_filename
+      st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+      st.is_network st.is_local_fs st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+  | backend.Priv.Slicing _ =>
+    ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer st.seek
+      st.get_size st.control st.close st.pos st.eof st.mode st.stream_origin p
+      st.url st.path st.effective_url st.mime_type st.server_filename
+      st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+      st.is_network st.is_local_fs st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+  | backend.Priv.File _ =>
+    ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer st.seek
+      st.get_size st.control st.close st.pos st.eof st.mode st.stream_origin p
+      st.url st.path st.effective_url st.mime_type st.server_filename
+      st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+      st.is_network st.is_local_fs st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+  | backend.Priv.AesCtr _ =>
+    ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer st.seek
+      st.get_size st.control st.close st.pos st.eof st.mode st.stream_origin p
+      st.url st.path st.effective_url st.mime_type st.server_filename
+      st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+      st.is_network st.is_local_fs st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+  | backend.Priv.Lavf pb1 =>
+    let _ ← avio.avio_close pb1
+    ok (stream_h.Stream.mk st.info st.fill_buffer st.write_buffer st.seek
+      st.get_size st.control st.close st.pos st.eof st.mode st.stream_origin p
+      st.url st.path st.effective_url st.mime_type st.server_filename
+      st.demuxer st.lavf_type st.streaming st.seekable st.fast_skip
+      st.is_network st.is_local_fs st.is_directory st.is_regular
+      st.access_references st.allow_partial_read st.autoprobed st.log 
+      st.global st.cancel st.total_unbuffered_read_bytes st.total_stream_seeks
+      st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+      st.buffer_mask st.buffer)
+
+/-- [rmpv_stream::os::close]:
+    Source: 'crates/stream/src/os.rs', lines 54:0-56:1
+    Visibility: public -/
+axiom os.close : Std.I32 → Result Unit
+
+/-- [rmpv_stream::stream_file::s_close]:
+    Source: 'crates/stream/src/stream_file.rs', lines 223:0-232:1
+    Visibility: public -/
+def stream_file.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File p =>
+    if p.close
+    then
+      os.close p.fd
+      ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+        s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
+        s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
+        s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+        s.is_local_fs s.is_directory s.is_regular s.access_references
+        s.allow_partial_read s.autoprobed s.log s.global s.cancel
+        s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+    else
+      ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+        s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin 
+        s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
+        s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+        s.is_local_fs s.is_directory s.is_regular s.access_references
+        s.allow_partial_read s.autoprobed s.log s.global s.cancel
+        s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
+
 /-- [rmpv_stream::client::close_fn]:
     Source: 'crates/stream/src/client.rs', lines 151:0-156:1
     Visibility: public -/
@@ -7702,11 +13418,14 @@ def stream_cb.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
       s.buf_end s.buffer_mask s.buffer)
   | backend.Priv.Concat _ => fail panic
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 
 mutual
 
 /-- [rmpv_stream::backend::call_close]:
-    Source: 'crates/stream/src/backend.rs', lines 325:0-332:1
+    Source: 'crates/stream/src/backend.rs', lines 470:0-480:1
     Visibility: public -/
 def backend.call_close (s : stream_h.Stream) : Result stream_h.Stream := do
   match s.close with
@@ -7741,10 +13460,40 @@ def backend.call_close (s : stream_h.Stream) : Result stream_h.Stream := do
       s.log s.global s.cancel s.total_unbuffered_read_bytes
       s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
       s.buf_end s.buffer_mask s.buffer)
+  | backend.CloseFn.FileClose =>
+    stream_file.s_close (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      s.seek s.get_size s.control backend.CloseFn.FileClose s.pos s.eof 
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer)
+  | backend.CloseFn.AesCtrClose =>
+    stream_aes_ctr.s_close (stream_h.Stream.mk s.info s.fill_buffer
+      s.write_buffer s.seek s.get_size s.control backend.CloseFn.AesCtrClose
+      s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path s.effective_url
+      s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+      s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+      s.is_regular s.access_references s.allow_partial_read s.autoprobed 
+      s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
+  | backend.CloseFn.LavfCloseF =>
+    stream_lavf.close_f (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      s.seek s.get_size s.control backend.CloseFn.LavfCloseF s.pos s.eof 
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer)
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_close]:
-    Source: 'crates/stream/src/stream.rs', lines 979:0-984:1
+    Source: 'crates/stream/src/stream.rs', lines 962:0-967:1
     Visibility: public -/
 def stream.stream_close (s : stream_h.Stream) : Result stream_h.Stream := do
   match s.close with
@@ -7788,6 +13537,75 @@ def stream.stream_close (s : stream_h.Stream) : Result stream_h.Stream := do
       s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
+  | backend.CloseFn.FileClose =>
+    backend.call_close (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      s.seek s.get_size s.control backend.CloseFn.FileClose s.pos s.eof 
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer)
+  | backend.CloseFn.AesCtrClose =>
+    backend.call_close (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      s.seek s.get_size s.control backend.CloseFn.AesCtrClose s.pos s.eof
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer)
+  | backend.CloseFn.LavfCloseF =>
+    backend.call_close (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      s.seek s.get_size s.control backend.CloseFn.LavfCloseF s.pos s.eof 
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer)
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::s_close]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 187:0-198:1
+    Visibility: public -/
+def stream_aes_ctr.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr p =>
+    match p.inner with
+    | none =>
+      ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+        s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk none p.aes p.iv)) 
+        s.url s.path s.effective_url s.mime_type s.server_filename s.demuxer
+        s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+        s.is_local_fs s.is_directory s.is_regular s.access_references
+        s.allow_partial_read s.autoprobed s.log s.global s.cancel
+        s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+    | some inner =>
+      let _ ← stream.stream_close inner
+      ok (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
+        s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk none p.aes p.iv)) 
+        s.url s.path s.effective_url s.mime_type s.server_filename s.demuxer
+        s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+        s.is_local_fs s.is_directory s.is_regular s.access_references
+        s.allow_partial_read s.autoprobed s.log s.global s.cancel
+        s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 /-- [rmpv_stream::stream_concat::s_close]: loop 0:
@@ -7830,6 +13648,9 @@ def stream_concat.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
       s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
       s.buffer)
   | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 /-- [rmpv_stream::stream_slice::s_close]:
@@ -7866,12 +13687,15 @@ def stream_slice.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
         s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
         s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
         s.buffer)
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf _ => fail panic
 partial_fixpoint
 
 end
 
 /-- [rmpv_stream::stream::free_stream]:
-    Source: 'crates/stream/src/stream.rs', lines 969:0-974:1
+    Source: 'crates/stream/src/stream.rs', lines 952:0-957:1
     Visibility: public -/
 def stream.free_stream (s : Option stream_h.Stream) : Result Unit := do
   match s with
@@ -7885,14 +13709,8 @@ def stream.free_stream (s : Option stream_h.Stream) : Result Unit := do
 @[global_simps, irreducible]
 def stream_h.STREAM_ORIGIN_MASK : Result Std.I32 := 7#i32 <<< 2#i32
 
-/-- [rmpv_stream::stream_h::STREAM_ORIGIN_DIRECT]
-    Source: 'crates/stream/src/stream_h.rs', lines 24:0-24:45
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_ORIGIN_DIRECT : Result Std.I32 := 1#i32 <<< 2#i32
-
 /-- [rmpv_stream::stream::check_origin]:
-    Source: 'crates/stream/src/stream.rs', lines 191:0-203:1
+    Source: 'crates/stream/src/stream.rs', lines 174:0-186:1
     Visibility: public -/
 def stream.check_origin (src : Std.I32) (new : Std.I32) : Result Std.I32 := do
   let i ← stream_h.STREAM_ORIGIN_DIRECT
@@ -7922,7 +13740,7 @@ def stream.check_origin (src : Std.I32) (new : Std.I32) : Result Std.I32 := do
         else ok 0#i32
 
 /-- [rmpv_stream::stream::instance_check]:
-    Source: 'crates/stream/src/stream.rs', lines 378:0-402:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 361:0-385:1 -/
 def stream.instance_check
   (s : stream_h.Stream) (sinfo : backend.StreamInfo) (flags : Std.I32)
   (opts : stream_h.StreamOpts) :
@@ -8039,7 +13857,7 @@ def stream.instance_check
           s.buffer)
 
 /-- [rmpv_stream::stream_h::stream_zeroed]:
-    Source: 'crates/stream/src/stream_h.rs', lines 196:0-246:1
+    Source: 'crates/stream/src/stream_h.rs', lines 214:0-264:1
     Visibility: public -/
 def stream_h.stream_zeroed
   (info : backend.StreamInfoRef) (url : alloc.vec.Vec Std.U8)
@@ -8060,17 +13878,6 @@ def stream_h.stream_zeroed
 @[global_simps, irreducible]
 def stream_h.STREAM_ALLOW_PARTIAL_READ : Result Std.I32 := 1#i32 <<< 7#i32
 
-/-- [rmpv_stream::stream_h::STREAM_LESS_NOISE]
-    Source: 'crates/stream/src/stream_h.rs', lines 36:0-36:42
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_LESS_NOISE : Result Std.I32 := 1#i32 <<< 6#i32
-
-/-- [rmpv_stream::stream_h::STREAM_READ]
-    Source: 'crates/stream/src/stream_h.rs', lines 18:0-18:31
-    Visibility: public -/
-@[global_simps, irreducible] def stream_h.STREAM_READ : Std.I32 := 0#i32
-
 /-- [rmpv_stream::msg::mp_msg_set_max_level]:
     Source: 'crates/stream/src/msg.rs', lines 130:0-132:1
     Visibility: public -/
@@ -8087,17 +13894,17 @@ axiom msg.mp_log_new : msg.MpLog → Slice Std.U8 → Result msg.MpLog
 axiom msg.mp_null_log : Result msg.MpLog
 
 /-- [rmpv_stream::global::get_access_references]:
-    Source: 'crates/stream/src/global.rs', lines 88:0-90:1
+    Source: 'crates/stream/src/global.rs', lines 125:0-127:1
     Visibility: public -/
 axiom global.get_access_references : global.MpvGlobal → Result Bool
 
 /-- [rmpv_stream::global::global_log]:
-    Source: 'crates/stream/src/global.rs', lines 73:0-75:1
+    Source: 'crates/stream/src/global.rs', lines 110:0-112:1
     Visibility: public -/
 axiom global.global_log : global.MpvGlobal → Result msg.MpLog
 
 /-- [rmpv_stream::global::global_share]:
-    Source: 'crates/stream/src/global.rs', lines 65:0-69:1
+    Source: 'crates/stream/src/global.rs', lines 102:0-106:1
     Visibility: public -/
 axiom global.global_share : global.MpvGlobal → Result global.MpvGlobal
 
@@ -8107,7 +13914,7 @@ axiom global.global_share : global.MpvGlobal → Result global.MpvGlobal
 axiom cancel.cancel_share : cancel.Cancel → Result cancel.Cancel
 
 /-- [rmpv_stream::stream::instance_new]:
-    Source: 'crates/stream/src/stream.rs', lines 340:0-373:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 323:0-356:1 -/
 def stream.instance_new
   (sinfo_ref : backend.StreamInfoRef) (sinfo : backend.StreamInfo)
   (args : stream_h.StreamOpenArgs) (path : Std.Usize)
@@ -8160,14 +13967,8 @@ def stream.instance_new
     s2.global s2.cancel s2.total_unbuffered_read_bytes s2.total_stream_seeks i5
     s2.buf_start s2.buf_cur s2.buf_end s2.buffer_mask s2.buffer)
 
-/-- [rmpv_stream::stream_h::STREAM_LOCAL_FS_ONLY]
-    Source: 'crates/stream/src/stream_h.rs', lines 34:0-34:45
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_LOCAL_FS_ONLY : Result Std.I32 := 1#i32 <<< 5#i32
-
 /-- [rmpv_stream::stream::cstr_from]:
-    Source: 'crates/stream/src/stream.rs', lines 181:0-187:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 164:0-170:1 -/
 def stream.cstr_from
   (s : Slice Std.U8) («at» : Std.Usize) : Result (Slice Std.U8) := do
   let i := Slice.len s
@@ -8182,7 +13983,7 @@ def stream.cstr_from
       (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) s { start := i1 }
 
 /-- [rmpv_stream::stream::match_proto]:
-    Source: 'crates/stream/src/stream.rs', lines 164:0-177:1
+    Source: 'crates/stream/src/stream.rs', lines 147:0-160:1
     Visibility: public -/
 def stream.match_proto
   (url : Slice Std.U8) (proto : Slice Std.U8) : Result (Option Std.Usize) := do
@@ -8214,7 +14015,7 @@ def stream.match_proto
     else ok (some 0#usize)
 
 /-- [rmpv_stream::backend::clone_protocols]: loop 0:
-    Source: 'crates/stream/src/backend.rs', lines 389:12-392:13 -/
+    Source: 'crates/stream/src/backend.rs', lines 540:12-543:13 -/
 @[rust_loop]
 def backend.clone_protocols_loop
   (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
@@ -8235,7 +14036,7 @@ def backend.clone_protocols_loop
 partial_fixpoint
 
 /-- [rmpv_stream::backend::clone_protocols]:
-    Source: 'crates/stream/src/backend.rs', lines 384:0-397:1 -/
+    Source: 'crates/stream/src/backend.rs', lines 535:0-548:1 -/
 def backend.clone_protocols
   (protocols : Option (alloc.vec.Vec (alloc.vec.Vec Std.U8))) :
   Result (Option (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
@@ -8249,22 +14050,474 @@ def backend.clone_protocols
     ok (some copy)
 
 /-- [rmpv_stream::backend::has_get_protocols]:
-    Source: 'crates/stream/src/backend.rs', lines 352:0-356:1
+    Source: 'crates/stream/src/backend.rs', lines 500:0-505:1
     Visibility: public -/
 def backend.has_get_protocols (sinfo : backend.StreamInfo) : Result Bool := do
-  ok false
+  match sinfo.get_protocols with
+  | backend.GetProtocolsFn.Null => ok false
+  | backend.GetProtocolsFn.LavfGetSafeProtocols => ok true
+  | backend.GetProtocolsFn.LavfGetUnsafeProtocols => ok true
+
+/-- [rmpv_stream::stream_lavf::is_builtin]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 437:0-442:1 -/
+def stream_lavf.is_builtin («name» : Slice Std.U8) : Result Bool := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 98#u8, 108#u8, 117#u8, 114#u8, 97#u8, 121#u8 ]))
+  let i ← rmpv_misc.clib.strcmp «name» s
+  if i = 0#i32
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice (Array.make 3#usize [ 100#u8, 118#u8, 100#u8 ]))
+    let i1 ← rmpv_misc.clib.strcmp «name» s1
+    ok (i1 = 0#i32)
+
+/-- [rmpv_stream::stream_lavf::in_list]: loop 0:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 426:4-431:5 -/
+@[rust_loop]
+def stream_lavf.in_list_loop
+  (list : Slice (alloc.vec.Vec Std.U8)) («name» : Slice Std.U8)
+  (found : Bool) (j : Std.Usize) :
+  Result Bool
+  := do
+  if found
+  then ok found
+  else
+    let i := Slice.len list
+    if j < i
+    then
+      let v ← Slice.index_usize list j
+      let s := alloc.vec.Vec.deref v
+      let i1 ← rmpv_misc.clib.strcmp «name» s
+      let found1 ← if i1 = 0#i32
+                     then ok true
+                     else ok found
+      let j1 ← j + 1#usize
+      stream_lavf.in_list_loop list «name» found1 j1
+    else ok found
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::in_list]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 423:0-433:1 -/
+@[reducible]
+def stream_lavf.in_list
+  (list : Slice (alloc.vec.Vec Std.U8)) («name» : Slice Std.U8) :
+  Result Bool
+  := do
+  stream_lavf.in_list_loop list «name» false 0#usize
+
+/-- [rmpv_stream::stream_lavf::append_safe]: loop 1:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 383:12-386:13 -/
+@[rust_loop]
+def stream_lavf.append_safe_loop0_loop0
+  (protocols : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (safe : Slice (alloc.vec.Vec (alloc.vec.Vec Std.U8))) (j : Std.Usize)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let v ← Slice.index_usize safe j
+  let i := alloc.vec.Vec.len v
+  if k < i
+  then
+    let v1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) v k
+    let v2 ← alloc.vec.CloneVec.clone core.clone.CloneU8 v1
+    let protocols1 ← alloc.vec.Vec.push protocols v2
+    let k1 ← k + 1#usize
+    stream_lavf.append_safe_loop0_loop0 protocols1 safe j k1
+  else ok protocols
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::append_safe]: loop 0:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 380:4-390:5 -/
+@[rust_loop]
+def stream_lavf.append_safe_loop0
+  (protocols : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (safe : Slice (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
+  (ffmpeg_proto : Slice Std.U8) (found : Bool) (j : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  if found
+  then ok protocols
+  else
+    let i := Slice.len safe
+    if j < i
+    then
+      let v ← Slice.index_usize safe j
+      let v1 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          (alloc.vec.Vec Std.U8)) v 0#usize
+      let s := alloc.vec.Vec.deref v1
+      let i1 ← rmpv_misc.clib.strcmp ffmpeg_proto s
+      if i1 = 0#i32
+      then
+        let protocols1 ←
+          stream_lavf.append_safe_loop0_loop0 protocols safe j 0#usize
+        let j1 ← j + 1#usize
+        stream_lavf.append_safe_loop0 protocols1 safe ffmpeg_proto true j1
+      else
+        let j1 ← j + 1#usize
+        stream_lavf.append_safe_loop0 protocols safe ffmpeg_proto found j1
+    else ok protocols
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::append_safe]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 377:0-391:1 -/
+@[reducible]
+def stream_lavf.append_safe
+  (protocols : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (safe : Slice (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
+  (ffmpeg_proto : Slice Std.U8) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  stream_lavf.append_safe_loop0 protocols safe ffmpeg_proto false 0#usize
+
+/-- [rmpv_stream::stream_lavf::proto]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 337:0-347:1 -/
+def stream_lavf.proto
+  («name» : Slice Std.U8) (alias1 : Slice Std.U8) (alias2 : Slice Std.U8) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 «name»
+  let list ← alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let b ← core.slice.Slice.is_empty alias1
+  let list1 ←
+    if b
+    then ok list
+    else
+      do
+      let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 alias1
+      alloc.vec.Vec.push list v1
+  let b1 ← core.slice.Slice.is_empty alias2
+  if b1
+  then ok list1
+  else
+    let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 alias2
+    alloc.vec.Vec.push list1 v1
+
+/-- [rmpv_stream::stream_lavf::safe_protos]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 350:0-373:1 -/
+def stream_lavf.safe_protos
+  : Result (alloc.vec.Vec (alloc.vec.Vec (alloc.vec.Vec Std.U8))) := do
+  let s ←
+    lift (Array.to_slice (Array.make 4#usize [ 100#u8, 97#u8, 116#u8, 97#u8 ]))
+  let s1 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s2 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v ← stream_lavf.proto s s1 s2
+  let list ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec (alloc.vec.Vec
+      Std.U8))) v
+  let s3 ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 103#u8, 111#u8, 112#u8, 104#u8, 101#u8, 114#u8 ]))
+  let s4 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s5 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v1 ← stream_lavf.proto s3 s4 s5
+  let list1 ← alloc.vec.Vec.push list v1
+  let s6 ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        103#u8, 111#u8, 112#u8, 104#u8, 101#u8, 114#u8, 115#u8
+        ]))
+  let s7 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s8 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v2 ← stream_lavf.proto s6 s7 s8
+  let list2 ← alloc.vec.Vec.push list1 v2
+  let s9 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 104#u8, 116#u8, 116#u8, 112#u8 ]))
+  let s10 ←
+    lift (Array.to_slice (Array.make 3#usize [ 100#u8, 97#u8, 118#u8 ]))
+  let s11 ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 119#u8, 101#u8, 98#u8, 100#u8, 97#u8, 118#u8 ]))
+  let v3 ← stream_lavf.proto s9 s10 s11
+  let list3 ← alloc.vec.Vec.push list2 v3
+  let s12 ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        104#u8, 116#u8, 116#u8, 112#u8, 112#u8, 114#u8, 111#u8, 120#u8, 121#u8
+        ]))
+  let s13 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s14 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v4 ← stream_lavf.proto s12 s13 s14
+  let list4 ← alloc.vec.Vec.push list3 v4
+  let s15 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 104#u8, 116#u8, 116#u8, 112#u8, 115#u8 ]))
+  let s16 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 100#u8, 97#u8, 118#u8, 115#u8 ]))
+  let s17 ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        119#u8, 101#u8, 98#u8, 100#u8, 97#u8, 118#u8, 115#u8
+        ]))
+  let v5 ← stream_lavf.proto s15 s16 s17
+  let list5 ← alloc.vec.Vec.push list4 v5
+  let s18 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 105#u8, 112#u8, 102#u8, 115#u8 ]))
+  let s19 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s20 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v6 ← stream_lavf.proto s18 s19 s20
+  let list6 ← alloc.vec.Vec.push list5 v6
+  let s21 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 105#u8, 112#u8, 110#u8, 115#u8 ]))
+  let s22 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s23 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v7 ← stream_lavf.proto s21 s22 s23
+  let list7 ← alloc.vec.Vec.push list6 v7
+  let s24 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 109#u8, 109#u8, 115#u8, 104#u8 ]))
+  let s25 ←
+    lift (Array.to_slice (Array.make 3#usize [ 109#u8, 109#u8, 115#u8 ]))
+  let s26 ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        109#u8, 109#u8, 115#u8, 104#u8, 116#u8, 116#u8, 112#u8
+        ]))
+  let v8 ← stream_lavf.proto s24 s25 s26
+  let list8 ← alloc.vec.Vec.push list7 v8
+  let s27 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 109#u8, 109#u8, 115#u8, 116#u8 ]))
+  let s28 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s29 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v9 ← stream_lavf.proto s27 s28 s29
+  let list9 ← alloc.vec.Vec.push list8 v9
+  let s30 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 114#u8, 105#u8, 115#u8, 116#u8 ]))
+  let s31 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s32 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v10 ← stream_lavf.proto s30 s31 s32
+  let list10 ← alloc.vec.Vec.push list9 v10
+  let s33 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 114#u8, 116#u8, 109#u8, 112#u8 ]))
+  let s34 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s35 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v11 ← stream_lavf.proto s33 s34 s35
+  let list11 ← alloc.vec.Vec.push list10 v11
+  let s36 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 101#u8 ]))
+  let s37 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s38 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v12 ← stream_lavf.proto s36 s37 s38
+  let list12 ← alloc.vec.Vec.push list11 v12
+  let s39 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 115#u8 ]))
+  let s40 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s41 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v13 ← stream_lavf.proto s39 s40 s41
+  let list13 ← alloc.vec.Vec.push list12 v13
+  let s42 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 116#u8 ]))
+  let s43 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s44 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v14 ← stream_lavf.proto s42 s43 s44
+  let list14 ← alloc.vec.Vec.push list13 v14
+  let s45 ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 116#u8, 101#u8 ]))
+  let s46 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s47 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v15 ← stream_lavf.proto s45 s46 s47
+  let list15 ← alloc.vec.Vec.push list14 v15
+  let s48 ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 116#u8, 115#u8 ]))
+  let s49 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s50 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v16 ← stream_lavf.proto s48 s49 s50
+  let list16 ← alloc.vec.Vec.push list15 v16
+  let s51 ←
+    lift (Array.to_slice (Array.make 3#usize [ 114#u8, 116#u8, 112#u8 ]))
+  let s52 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s53 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v17 ← stream_lavf.proto s51 s52 s53
+  let list17 ← alloc.vec.Vec.push list16 v17
+  let s54 ←
+    lift (Array.to_slice (Array.make 3#usize [ 115#u8, 114#u8, 116#u8 ]))
+  let s55 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s56 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v18 ← stream_lavf.proto s54 s55 s56
+  let list18 ← alloc.vec.Vec.push list17 v18
+  let s57 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 115#u8, 114#u8, 116#u8, 112#u8 ]))
+  let s58 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let s59 ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let v19 ← stream_lavf.proto s57 s58 s59
+  alloc.vec.Vec.push list18 v19
+
+/-- [rmpv_stream::stream_lavf::get_safe_protocols]: loop 0:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 402:4-405:5
+    Visibility: public -/
+@[rust_loop]
+def stream_lavf.get_safe_protocols_loop0
+  (protocols : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (ffmpeg_protos : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (safe : alloc.vec.Vec (alloc.vec.Vec (alloc.vec.Vec Std.U8))) (i : Std.Usize)
+  :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let i1 := alloc.vec.Vec.len ffmpeg_protos
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref safe
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) ffmpeg_protos i
+    let s1 := alloc.vec.Vec.deref v
+    let protocols1 ← stream_lavf.append_safe protocols s s1
+    let i2 ← i + 1#usize
+    stream_lavf.get_safe_protocols_loop0 protocols1 ffmpeg_protos safe i2
+  else ok protocols
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::get_safe_protocols]: loop 1:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 410:4-417:5
+    Visibility: public -/
+@[rust_loop]
+def stream_lavf.get_safe_protocols_loop1
+  (protocols : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (ffmpeg_demuxers : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (i : Std.Usize)
+  (found : Bool) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  if found
+  then ok protocols
+  else
+    let i1 := alloc.vec.Vec.len ffmpeg_demuxers
+    if i < i1
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 114#u8, 116#u8, 115#u8, 112#u8 ]))
+      let v ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          (alloc.vec.Vec Std.U8)) ffmpeg_demuxers i
+      let s1 := alloc.vec.Vec.deref v
+      let i2 ← rmpv_misc.clib.strcmp s s1
+      let (protocols1, found1) ←
+        if i2 = 0#i32
+        then
+          do
+          let s2 ←
+            lift (Array.to_slice
+              (Array.make 4#usize [ 114#u8, 116#u8, 115#u8, 112#u8 ]))
+          let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+          let protocols2 ← alloc.vec.Vec.push protocols v1
+          let s3 ←
+            lift (Array.to_slice
+              (Array.make 5#usize [ 114#u8, 116#u8, 115#u8, 112#u8, 115#u8 ]))
+          let v2 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s3
+          let protocols3 ← alloc.vec.Vec.push protocols2 v2
+          ok (protocols3, true)
+        else ok (protocols, found)
+      let i3 ← i + 1#usize
+      stream_lavf.get_safe_protocols_loop1 protocols1 ffmpeg_demuxers i3 found1
+    else ok protocols
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::get_safe_protocols]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 395:0-420:1
+    Visibility: public -/
+def stream_lavf.get_safe_protocols
+  : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8)) := do
+  let ffmpeg_demuxers ← avio.mp_get_lavf_demuxers
+  let ffmpeg_protos ← avio.mp_get_lavf_protocols
+  let safe ← stream_lavf.safe_protos
+  let protocols ←
+    stream_lavf.get_safe_protocols_loop0 (alloc.vec.Vec.new (alloc.vec.Vec
+      Std.U8)) ffmpeg_protos safe 0#usize
+  stream_lavf.get_safe_protocols_loop1 protocols ffmpeg_demuxers 0#usize false
+
+/-- [rmpv_stream::stream_lavf::get_unsafe_protocols]: loop 0:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 452:4-459:5
+    Visibility: public -/
+@[rust_loop]
+def stream_lavf.get_unsafe_protocols_loop
+  (protocols : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (safe_protocols : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (ffmpeg_protos : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let i1 := alloc.vec.Vec.len ffmpeg_protos
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref safe_protocols
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) ffmpeg_protos i
+    let s1 := alloc.vec.Vec.deref v
+    let safe_protocol ← stream_lavf.in_list s s1
+    let s2 := alloc.vec.Vec.deref v
+    let b ← stream_lavf.is_builtin s2
+    let protocols1 ←
+      if b
+      then ok protocols
+      else
+        if safe_protocol
+        then ok protocols
+        else
+          do
+          let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU8 v
+          alloc.vec.Vec.push protocols v1
+    let i2 ← i + 1#usize
+    stream_lavf.get_unsafe_protocols_loop protocols1 safe_protocols
+      ffmpeg_protos i2
+  else ok protocols
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::get_unsafe_protocols]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 446:0-465:1
+    Visibility: public -/
+def stream_lavf.get_unsafe_protocols
+  : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8)) := do
+  let safe_protocols ← stream_lavf.get_safe_protocols
+  let ffmpeg_protos ← avio.mp_get_lavf_protocols
+  let protocols ←
+    stream_lavf.get_unsafe_protocols_loop (alloc.vec.Vec.new (alloc.vec.Vec
+      Std.U8)) safe_protocols ffmpeg_protos 0#usize
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 102#u8, 102#u8, 109#u8, 112#u8, 101#u8, 103#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let protocols1 ← alloc.vec.Vec.push protocols v
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 108#u8, 97#u8, 118#u8, 102#u8 ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  alloc.vec.Vec.push protocols1 v1
 
 /-- [rmpv_stream::backend::call_get_protocols]:
-    Source: 'crates/stream/src/backend.rs', lines 247:0-251:1
+    Source: 'crates/stream/src/backend.rs', lines 378:0-384:1
     Visibility: public -/
 def backend.call_get_protocols
   (get_protocols : backend.GetProtocolsFn) :
   Result (Option (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
   := do
-  fail panic
+  match get_protocols with
+  | backend.GetProtocolsFn.Null => fail panic
+  | backend.GetProtocolsFn.LavfGetSafeProtocols =>
+    let v ← stream_lavf.get_safe_protocols
+    ok (some v)
+  | backend.GetProtocolsFn.LavfGetUnsafeProtocols =>
+    let v ← stream_lavf.get_unsafe_protocols
+    ok (some v)
 
 /-- [rmpv_stream::backend::info_protocols]:
-    Source: 'crates/stream/src/backend.rs', lines 338:0-348:1
+    Source: 'crates/stream/src/backend.rs', lines 486:0-496:1
     Visibility: public -/
 def backend.info_protocols
   (sinfo : backend.StreamInfo) :
@@ -8283,7 +14536,7 @@ def backend.info_protocols
   | some _ => ok get_protocols
 
 /-- [rmpv_stream::stream::instance_path]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 324:16-330:17 -/
+    Source: 'crates/stream/src/stream.rs', lines 307:16-313:17 -/
 @[rust_loop]
 def stream.instance_path_loop
   (url : Slice Std.U8) (path : Option Std.Usize)
@@ -8312,7 +14565,7 @@ def stream.instance_path_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::instance_path]:
-    Source: 'crates/stream/src/stream.rs', lines 312:0-336:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 295:0-319:1 -/
 def stream.instance_path
   (sinfo : backend.StreamInfo) (url : Slice Std.U8) (flags : Std.I32) :
   Result (Option Std.Usize)
@@ -8330,24 +14583,270 @@ def stream.instance_path
     | some protocols =>
       stream.instance_path_loop url (some 0#usize) protocols 0#usize false
 
-/-- [rmpv_stream::stream::stream_list]:
-    Source: 'crates/stream/src/stream.rs', lines 39:0-46:1
+/-- [rmpv_stream::global::get_stream_lavf_avopts]:
+    Source: 'crates/stream/src/global.rs', lines 157:0-159:1
     Visibility: public -/
-def stream.stream_list : Result (alloc.vec.Vec backend.StreamInfoRef) := do
-  let list ←
-    alloc.vec.Vec.push (alloc.vec.Vec.new backend.StreamInfoRef)
-      backend.StreamInfoRef.Memory
-  let list1 ← alloc.vec.Vec.push list backend.StreamInfoRef.Null
-  let list2 ← alloc.vec.Vec.push list1 backend.StreamInfoRef.Slicing
-  alloc.vec.Vec.push list2 backend.StreamInfoRef.Cb
+axiom global.get_stream_lavf_avopts
+  : global.MpvGlobal → Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+
+/-- [rmpv_stream::global::get_network_opts]:
+    Source: 'crates/stream/src/global.rs', lines 137:0-152:1
+    Visibility: public -/
+axiom global.get_network_opts
+  : global.MpvGlobal → Result network.MpNetworkOpts
 
 /-- [rmpv_stream::global::get_stream_opts]:
-    Source: 'crates/stream/src/global.rs', lines 79:0-84:1
+    Source: 'crates/stream/src/global.rs', lines 116:0-121:1
     Visibility: public -/
 axiom global.get_stream_opts : global.MpvGlobal → Result stream_h.StreamOpts
 
+/-- [rmpv_stream::cookies::NOT_SECURE]
+    Source: 'crates/stream/src/cookies.rs', lines 138:0-138:32 -/
+@[global_simps, irreducible]
+def cookies.NOT_SECURE : Array Std.U8 0#usize := Std.Array.empty Std.U8
+
+/-- [rmpv_stream::cookies::SECURE]
+    Source: 'crates/stream/src/cookies.rs', lines 137:0-137:36 -/
+@[global_simps, irreducible]
+def cookies.SECURE : Array Std.U8 6#usize :=
+  Array.make 6#usize [ 115#u8, 101#u8, 99#u8, 117#u8, 114#u8, 101#u8 ]
+
+/-- [rmpv_stream::cookies::CookieListType]
+    Source: 'crates/stream/src/cookies.rs', lines 17:0-28:1
+    Visibility: public -/
+structure cookies.CookieListType where
+  «name» : alloc.vec.Vec Std.U8
+  value : alloc.vec.Vec Std.U8
+  domain : alloc.vec.Vec Std.U8
+  path : alloc.vec.Vec Std.U8
+  secure : Std.I32
+
+/-- [rmpv_stream::cookies::cookies_lavf_list]: loop 0:
+    Source: 'crates/stream/src/cookies.rs', lines 146:4-168:5
+    Visibility: public -/
+@[rust_loop]
+def cookies.cookies_lavf_list_loop
+  (list : Slice cookies.CookieListType) (res : alloc.vec.Vec Std.U8)
+  (n : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if n > 0#usize
+  then
+    let n1 ← n - 1#usize
+    let cookie ← Slice.index_usize list n1
+    let secure ←
+      if cookie.secure != 0#i32
+      then ok (Array.to_slice cookies.SECURE)
+      else ok (Array.to_slice cookies.NOT_SECURE)
+    let s ←
+      lift (Array.to_slice
+        (Array.make 30#usize [
+          37#u8, 115#u8, 61#u8, 37#u8, 115#u8, 59#u8, 32#u8, 112#u8, 97#u8,
+          116#u8, 104#u8, 61#u8, 37#u8, 115#u8, 59#u8, 32#u8, 100#u8, 111#u8,
+          109#u8, 97#u8, 105#u8, 110#u8, 61#u8, 37#u8, 115#u8, 59#u8, 32#u8,
+          37#u8, 115#u8, 10#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref cookie.name
+    let s2 := alloc.vec.Vec.deref cookie.value
+    let s3 := alloc.vec.Vec.deref cookie.path
+    let s4 := alloc.vec.Vec.deref cookie.domain
+    let s5 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [
+          rmpv_misc.cprintf.CArg.Str (some s1), rmpv_misc.cprintf.CArg.Str
+          (some s2), rmpv_misc.cprintf.CArg.Str (some s3),
+          rmpv_misc.cprintf.CArg.Str (some s4), rmpv_misc.cprintf.CArg.Str
+          (some secure)
+          ]))
+    let line ← rmpv_misc.cprintf.vsnprintf s s5
+    match line with
+    | core.result.Result.Ok text =>
+      let s6 := alloc.vec.Vec.deref text
+      let res1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 res s6
+      cookies.cookies_lavf_list_loop list res1 n1
+    | core.result.Result.Err _ => cookies.cookies_lavf_list_loop list res n1
+  else ok res
+partial_fixpoint
+
+/-- [rmpv_stream::cookies::cookies_lavf_list]:
+    Source: 'crates/stream/src/cookies.rs', lines 143:0-170:1
+    Visibility: public -/
+def cookies.cookies_lavf_list
+  (list : Slice cookies.CookieListType) : Result (alloc.vec.Vec Std.U8) := do
+  let n := Slice.len list
+  cookies.cookies_lavf_list_loop list (alloc.vec.Vec.new Std.U8) n
+
+/-- [rmpv_stream::cookies::above_31]:
+    Source: 'crates/stream/src/cookies.rs', lines 35:0-37:1 -/
+def cookies.above_31 (c : Std.U8) : Result Bool := do
+  let i ← lift (UScalar.hcast .I8 c)
+  ok (i > 31#i8)
+
+/-- [rmpv_stream::cookies::skip_column]: loop 0:
+    Source: 'crates/stream/src/cookies.rs', lines 54:4-56:5 -/
+@[rust_loop]
+def cookies.skip_column_loop
+  (data : Slice Std.U8) (ptr : Std.Usize) : Result Std.Usize := do
+  let i ← rmpv_misc.clib.cstr_at data ptr
+  let b ← cookies.above_31 i
+  if b
+  then let ptr1 ← ptr + 1#usize
+       cookies.skip_column_loop data ptr1
+  else ok ptr
+partial_fixpoint
+
+/-- [rmpv_stream::cookies::skip_column]:
+    Source: 'crates/stream/src/cookies.rs', lines 52:0-58:1 -/
+@[reducible]
+def cookies.skip_column
+  (data : Slice Std.U8) (ptr : Std.Usize) : Result Std.Usize := do
+  cookies.skip_column_loop data ptr
+
+/-- [rmpv_stream::cookies::parse_line]: loop 0:
+    Source: 'crates/stream/src/cookies.rs', lines 73:4-87:1
+    Visibility: public -/
+@[rust_loop]
+def cookies.parse_line_loop
+  (data : Slice Std.U8) (ptr : Std.Usize) (cols : Array Std.Usize 7#usize)
+  (col : Std.Usize) :
+  Result (Std.I32 × Std.Usize × (Array Std.Usize 7#usize))
+  := do
+  if col < 7#usize
+  then
+    let ptr1 ← cookies.skip_column data ptr
+    let i ← rmpv_misc.clib.cstr_at data ptr1
+    if i = 0#u8
+    then ok (0#i32, ptr1, cols)
+    else
+      let ptr2 ← ptr1 + 1#usize
+      let i1 ← ptr2 - 1#usize
+      let i2 ← rmpv_misc.clib.cstr_at data i1
+      if i2 != 9#u8
+      then ok (0#i32, ptr2, cols)
+      else
+        let a ← Array.update cols col ptr2
+        let col1 ← col + 1#usize
+        cookies.parse_line_loop data ptr2 a col1
+  else ok (1#i32, ptr, cols)
+partial_fixpoint
+
+/-- [rmpv_stream::cookies::parse_line]:
+    Source: 'crates/stream/src/cookies.rs', lines 67:0-87:1
+    Visibility: public -/
+def cookies.parse_line
+  (data : Slice Std.U8) (ptr : Std.Usize) (cols : Array Std.Usize 7#usize) :
+  Result (Std.I32 × Std.Usize × (Array Std.Usize 7#usize))
+  := do
+  let a ← Array.update cols 0#usize ptr
+  cookies.parse_line_loop data ptr a 1#usize
+
+/-- [rmpv_stream::cookies::col_dup]: loop 0:
+    Source: 'crates/stream/src/cookies.rs', lines 44:4-46:5
+    Visibility: public -/
+@[rust_loop]
+def cookies.col_dup_loop
+  (src : Slice Std.U8) (length : Std.Usize) : Result Std.Usize := do
+  let i ← rmpv_misc.clib.cstr_at src length
+  let b ← cookies.above_31 i
+  if b
+  then let length1 ← length + 1#usize
+       cookies.col_dup_loop src length1
+  else ok length
+partial_fixpoint
+
+/-- [rmpv_stream::cookies::col_dup]:
+    Source: 'crates/stream/src/cookies.rs', lines 42:0-48:1
+    Visibility: public -/
+def cookies.col_dup (src : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let length ← cookies.col_dup_loop src 0#usize
+  rmpv_misc.clib.strndup src length
+
+/-- [rmpv_stream::cookies::load_cookies_from_data]: loop 0:
+    Source: 'crates/stream/src/cookies.rs', lines 95:4-108:5
+    Visibility: public -/
+@[rust_loop]
+def cookies.load_cookies_from_data_loop
+  (data : Slice Std.U8) (ptr : Std.Usize)
+  (list : alloc.vec.Vec cookies.CookieListType) :
+  Result (alloc.vec.Vec cookies.CookieListType)
+  := do
+  let i ← rmpv_misc.clib.cstr_at data ptr
+  if i != 0#u8
+  then
+    let a := Array.repeat 7#usize 0#usize
+    let (ok1, next, cols) ← cookies.parse_line data ptr a
+    if ok1 != 0#i32
+    then
+      let i1 ← Array.index_usize cols 3#usize
+      let flag ← rmpv_misc.clib.cstr_at data i1
+      let i2 ← Array.index_usize cols 5#usize
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) data
+          { start := i2 }
+      let v ← cookies.col_dup s
+      let i3 ← Array.index_usize cols 6#usize
+      let s1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) data
+          { start := i3 }
+      let v1 ← cookies.col_dup s1
+      let i4 ← Array.index_usize cols 0#usize
+      let s2 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) data
+          { start := i4 }
+      let v2 ← cookies.col_dup s2
+      let i5 ← Array.index_usize cols 2#usize
+      let s3 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) data
+          { start := i5 }
+      let v3 ← cookies.col_dup s3
+      if flag = 116#u8
+      then
+        let i6 ← lift (core.convert.num.FromI32Bool.from true)
+        let list1 ←
+          alloc.vec.Vec.push list
+            ({
+               «name» := v,
+               value := v1,
+               domain := v2,
+               path := v3,
+               secure := i6
+             } : cookies.CookieListType)
+        cookies.load_cookies_from_data_loop data next list1
+      else
+        let i6 ← lift (core.convert.num.FromI32Bool.from (flag = 84#u8))
+        let list1 ←
+          alloc.vec.Vec.push list
+            ({
+               «name» := v,
+               value := v1,
+               domain := v2,
+               path := v3,
+               secure := i6
+             } : cookies.CookieListType)
+        cookies.load_cookies_from_data_loop data next list1
+    else cookies.load_cookies_from_data_loop data next list
+  else ok list
+partial_fixpoint
+
+/-- [rmpv_stream::cookies::load_cookies_from_data]:
+    Source: 'crates/stream/src/cookies.rs', lines 92:0-110:1
+    Visibility: public -/
+@[reducible]
+def cookies.load_cookies_from_data
+  (data : Slice Std.U8) : Result (alloc.vec.Vec cookies.CookieListType) := do
+  cookies.load_cookies_from_data_loop data 0#usize (alloc.vec.Vec.new
+    cookies.CookieListType)
+
+/-- [rmpv_stream::cookies::MAX_FILE_SIZE]
+    Source: 'crates/stream/src/cookies.rs', lines 31:0-31:37 -/
+@[global_simps, irreducible] def cookies.MAX_FILE_SIZE : Std.I32 := 1000000#i32
+
 /-- [rmpv_stream::backend::has_seek]:
-    Source: 'crates/stream/src/backend.rs', lines 360:0-365:1
+    Source: 'crates/stream/src/backend.rs', lines 509:0-514:1
     Visibility: public -/
 def backend.has_seek (s : stream_h.Stream) : Result Bool := do
   match s.seek with
@@ -8356,11 +14855,32 @@ def backend.has_seek (s : stream_h.Stream) : Result Bool := do
   | backend.SeekFn.CbSeek => ok true
   | backend.SeekFn.ConcatSeek => ok true
   | backend.SeekFn.SliceSeek => ok true
+  | backend.SeekFn.FileSeek => ok true
+  | backend.SeekFn.AesCtrSeek => ok true
+  | backend.SeekFn.LavfSeek => ok true
 
 mutual
 
+/-- [rmpv_stream::backend::call_open]:
+    Source: 'crates/stream/src/backend.rs', lines 342:0-353:1
+    Visibility: public -/
+def backend.call_open
+  («open» : backend.OpenFn) (s : stream_h.Stream) :
+  Result (Std.I32 × stream_h.Stream)
+  := do
+  match «open» with
+  | backend.OpenFn.Null => fail panic
+  | backend.OpenFn.NullOpenS => stream_null.open_s s
+  | backend.OpenFn.CbOpenCb => stream_cb.open_cb s
+  | backend.OpenFn.MpvOpenMpv => stream_mpv.open_mpv s
+  | backend.OpenFn.AvdeviceOpenF => stream_avdevice.open_f s
+  | backend.OpenFn.MfStreamOpen => stream_mf.mf_stream_open s
+  | backend.OpenFn.EdlSOpen => stream_edl.s_open s
+  | backend.OpenFn.LavfOpenF => stream_lavf.open_f s
+partial_fixpoint
+
 /-- [rmpv_stream::backend::call_open2]:
-    Source: 'crates/stream/src/backend.rs', lines 232:0-239:1
+    Source: 'crates/stream/src/backend.rs', lines 360:0-370:1
     Visibility: public -/
 def backend.call_open2
   (open2 : backend.Open2Fn) (s : stream_h.Stream)
@@ -8372,10 +14892,69 @@ def backend.call_open2
   | backend.Open2Fn.MemoryOpen2 => stream_memory.open2 s args
   | backend.Open2Fn.ConcatOpen2 => stream_concat.open2 s args
   | backend.Open2Fn.SliceOpen2 => stream_slice.open2 s args
+  | backend.Open2Fn.FileOpenF => stream_file.open_f s args
+  | backend.Open2Fn.AesCtrOpen2 => stream_aes_ctr.open2 s args
+  | backend.Open2Fn.EnvOpen2 => stream_env.open2 s args
+partial_fixpoint
+
+/-- [rmpv_stream::cookies::load_cookies_from]:
+    Source: 'crates/stream/src/cookies.rs', lines 115:0-135:1
+    Visibility: public -/
+def cookies.load_cookies_from
+  (g : global.MpvGlobal) (log : msg.MpLog) (filename : Slice Std.U8) :
+  Result (alloc.vec.Vec cookies.CookieListType)
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 24#usize [
+        76#u8, 111#u8, 97#u8, 100#u8, 105#u8, 110#u8, 103#u8, 32#u8, 99#u8,
+        111#u8, 111#u8, 107#u8, 105#u8, 101#u8, 32#u8, 102#u8, 105#u8, 108#u8,
+        101#u8, 58#u8, 32#u8, 37#u8, 115#u8, 10#u8
+        ]))
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some filename) ]))
+  let i ← msg.MSGL_V
+  msg.mp_msg log i s s1
+  let i1 ← stream_h.STREAM_LOCAL_FS_ONLY
+  let i2 ← lift (~~~ i1)
+  let i3 ← stream_h.STREAM_READ_FILE_FLAGS_DEFAULT
+  let i4 ← lift (i3 &&& i2)
+  let data ← stream.stream_read_file2 filename i4 g cookies.MAX_FILE_SIZE
+  match data with
+  | none =>
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 14#usize [
+          69#u8, 114#u8, 114#u8, 111#u8, 114#u8, 32#u8, 114#u8, 101#u8, 97#u8,
+          100#u8, 105#u8, 110#u8, 103#u8, 10#u8
+          ]))
+    let s3 ← lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+    msg.mp_msg log i s2 s3
+    ok (alloc.vec.Vec.new cookies.CookieListType)
+  | some data1 =>
+    let s2 := alloc.vec.Vec.deref data1
+    cookies.load_cookies_from_data s2
+partial_fixpoint
+
+/-- [rmpv_stream::cookies::cookies_lavf]:
+    Source: 'crates/stream/src/cookies.rs', lines 176:0-183:1
+    Visibility: public -/
+def cookies.cookies_lavf
+  (g : global.MpvGlobal) (log : msg.MpLog) (file : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← rmpv_misc.clib.cstr_at file 0#usize
+  let list ←
+    if i != 0#u8
+    then cookies.load_cookies_from g log file
+    else ok (alloc.vec.Vec.new cookies.CookieListType)
+  let s := alloc.vec.Vec.deref list
+  cookies.cookies_lavf_list s
 partial_fixpoint
 
 /-- [rmpv_stream::stream::instance_open]:
-    Source: 'crates/stream/src/stream.rs', lines 405:0-415:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 388:0-398:1 -/
 def stream.instance_open
   (s : stream_h.Stream) (sinfo : backend.StreamInfo)
   (args : stream_h.StreamOpenArgs) :
@@ -8395,10 +14974,16 @@ def stream.instance_open
     backend.call_open2 backend.Open2Fn.ConcatOpen2 s args
   | backend.Open2Fn.SliceOpen2 =>
     backend.call_open2 backend.Open2Fn.SliceOpen2 s args
+  | backend.Open2Fn.FileOpenF =>
+    backend.call_open2 backend.Open2Fn.FileOpenF s args
+  | backend.Open2Fn.AesCtrOpen2 =>
+    backend.call_open2 backend.Open2Fn.AesCtrOpen2 s args
+  | backend.Open2Fn.EnvOpen2 =>
+    backend.call_open2 backend.Open2Fn.EnvOpen2 s args
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_create_instance]:
-    Source: 'crates/stream/src/stream.rs', lines 423:0-478:1
+    Source: 'crates/stream/src/stream.rs', lines 406:0-461:1
     Visibility: public -/
 def stream.stream_create_instance
   (sinfo : backend.StreamInfoRef) (args : stream_h.StreamOpenArgs) :
@@ -8491,7 +15076,7 @@ def stream.stream_create_instance
 partial_fixpoint
 
 /-- [rmpv_stream::stream::create_autoprobe]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 487:4-495:5 -/
+    Source: 'crates/stream/src/stream.rs', lines 470:4-478:5 -/
 @[rust_loop]
 def stream.create_autoprobe_loop
   (args : stream_h.StreamOpenArgs) (list : alloc.vec.Vec backend.StreamInfoRef)
@@ -8527,12 +15112,12 @@ def stream.create_autoprobe_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::create_autoprobe]:
-    Source: 'crates/stream/src/stream.rs', lines 481:0-497:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 464:0-480:1 -/
 def stream.create_autoprobe
   (args : stream_h.StreamOpenArgs) :
   Result ((Std.I32 × (Option stream_h.Stream)) × stream_h.StreamOpenArgs)
   := do
-  let list ← stream.stream_list
+  let list ← backend.stream_list
   let (args1, r, ret) ←
     stream.create_autoprobe_loop args list stream_h.STREAM_NO_MATCH none
       0#usize false
@@ -8540,7 +15125,7 @@ def stream.create_autoprobe
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_create_with_args]:
-    Source: 'crates/stream/src/stream.rs', lines 500:0-544:1
+    Source: 'crates/stream/src/stream.rs', lines 483:0-527:1
     Visibility: public -/
 def stream.stream_create_with_args
   (args : stream_h.StreamOpenArgs) :
@@ -8692,6 +15277,499 @@ def stream.stream_create_with_args
   else ok ((r, ret), args1)
 partial_fixpoint
 
+/-- [rmpv_stream::stream::stream_create]:
+    Source: 'crates/stream/src/stream.rs', lines 531:0-542:1
+    Visibility: public -/
+def stream.stream_create
+  (url : Slice Std.U8) (flags : Std.I32) (c : cancel.Cancel)
+  (g : global.MpvGlobal) :
+  Result (Option stream_h.Stream)
+  := do
+  let mg ← global.global_share g
+  let c1 ← cancel.cancel_share c
+  let s ← rmpv_misc.clib.cstr url
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let ((_, s1), _) ←
+    stream.stream_create_with_args
+      {
+        global := mg,
+        cancel := c1,
+        url := v,
+        flags,
+        sinfo := none,
+        special_arg := backend.SpecialArg.Null
+      }
+  ok s1
+partial_fixpoint
+
+/-- [rmpv_stream::stream::stream_read_file2]:
+    Source: 'crates/stream/src/stream.rs', lines 1083:0-1108:1
+    Visibility: public -/
+def stream.stream_read_file2
+  (filename : Slice Std.U8) (flags : Std.I32) (g : global.MpvGlobal)
+  (max_size : Std.I32) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let c ← cancel.cancel_null
+  let s ← stream.stream_create filename flags c g
+  match s with
+  | none => ok none
+  | some s1 =>
+    let (res, s2) ←
+      if s1.is_directory
+      then
+        do
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 32#usize [
+              70#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 32#u8, 116#u8,
+              111#u8, 32#u8, 111#u8, 112#u8, 101#u8, 110#u8, 32#u8, 37#u8,
+              115#u8, 32#u8, 40#u8, 110#u8, 111#u8, 116#u8, 32#u8, 97#u8,
+              32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 41#u8, 46#u8, 10#u8
+              ]))
+        let s4 ←
+          lift (Array.to_slice
+            (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some filename) ]))
+        let i ← msg.MSGL_ERR
+        msg.mp_msg s1.log i s3 s4
+        ok (none, s1)
+      else stream.stream_read_complete s1 max_size
+    stream.free_stream (some s2)
+    ok res
+partial_fixpoint
+
+/-- [rmpv_stream::stream_aes_ctr::open2]:
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 276:0-325:1
+    Visibility: public -/
+def stream_aes_ctr.open2
+  (st : stream_h.Stream) (args : stream_h.StreamOpenArgs) :
+  Result (Std.I32 × stream_h.Stream × stream_h.StreamOpenArgs)
+  := do
+  let a := Array.repeat 16#usize 0#u8
+  let (parse_ret, st1) ←
+    stream_aes_ctr.parse_url (stream_h.Stream.mk st.info
+      backend.FillBufferFn.AesCtrFillBuffer st.write_buffer st.seek
+      backend.GetSizeFn.AesCtrGetSize st.control backend.CloseFn.AesCtrClose
+      st.pos st.eof st.mode st.stream_origin (backend.Priv.AesCtr
+      (stream_aes_ctr.Priv.mk none none a)) st.url st.path st.effective_url
+      st.mime_type st.server_filename st.demuxer st.lavf_type st.streaming
+      st.seekable st.fast_skip st.is_network st.is_local_fs st.is_directory
+      st.is_regular st.access_references st.allow_partial_read st.autoprobed
+      st.log st.global st.cancel st.total_unbuffered_read_bytes
+      st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+      st.buf_end st.buffer_mask st.buffer)
+  if parse_ret != stream_h.STREAM_OK
+  then ok (parse_ret, st1, args)
+  else
+    let v ← alloc.vec.CloneVec.clone core.clone.CloneU8 st1.path
+    let (url, v1) := core.mem.replace args.url v
+    let ((inner_ret, inner), args1) ←
+      stream.stream_create_with_args { args with url := v1 }
+    match inner with
+    | none => ok (inner_ret, st1, { args1 with url })
+    | some inner1 =>
+      if inner1.is_directory
+      then
+        let s ←
+          lift (Array.to_slice
+            (Array.make 33#usize [
+              73#u8, 110#u8, 110#u8, 101#u8, 114#u8, 32#u8, 115#u8, 116#u8,
+              114#u8, 101#u8, 97#u8, 109#u8, 32#u8, 39#u8, 37#u8, 115#u8,
+              39#u8, 32#u8, 105#u8, 115#u8, 32#u8, 97#u8, 32#u8, 100#u8,
+              105#u8, 114#u8, 101#u8, 99#u8, 116#u8, 111#u8, 114#u8, 121#u8,
+              10#u8
+              ]))
+        let s1 := alloc.vec.Vec.deref inner1.url
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s1) ]))
+        let i ← msg.MSGL_FATAL
+        msg.mp_msg st1.log i s s2
+        stream.free_stream inner
+        ok (stream_h.STREAM_ERROR, st1, { args1 with url })
+      else
+        let (sf, b) ←
+          if inner1.seekable
+          then ok (backend.SeekFn.AesCtrSeek, true)
+          else ok (st1.seek, st1.seekable)
+        match st1.priv_ with
+        | backend.Priv.Null =>
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
+            st1.write_buffer sf st1.get_size st1.control st1.close st1.pos
+            st1.eof st1.mode inner1.stream_origin backend.Priv.Null st1.url
+            st1.path st1.effective_url st1.mime_type st1.server_filename
+            st1.demuxer st1.lavf_type inner1.streaming b inner1.fast_skip
+            inner1.is_network st1.is_local_fs st1.is_directory st1.is_regular
+            st1.access_references st1.allow_partial_read st1.autoprobed 
+            st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
+            st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
+            st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer,
+            { args1 with url })
+        | backend.Priv.Bstr _ =>
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
+            st1.write_buffer sf st1.get_size st1.control st1.close st1.pos
+            st1.eof st1.mode inner1.stream_origin st1.priv_ st1.url st1.path
+            st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+            st1.lavf_type inner1.streaming b inner1.fast_skip inner1.is_network
+            st1.is_local_fs st1.is_directory st1.is_regular
+            st1.access_references st1.allow_partial_read st1.autoprobed 
+            st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
+            st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
+            st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer,
+            { args1 with url })
+        | backend.Priv.Cb _ =>
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
+            st1.write_buffer sf st1.get_size st1.control st1.close st1.pos
+            st1.eof st1.mode inner1.stream_origin st1.priv_ st1.url st1.path
+            st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+            st1.lavf_type inner1.streaming b inner1.fast_skip inner1.is_network
+            st1.is_local_fs st1.is_directory st1.is_regular
+            st1.access_references st1.allow_partial_read st1.autoprobed 
+            st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
+            st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
+            st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer,
+            { args1 with url })
+        | backend.Priv.Concat _ =>
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
+            st1.write_buffer sf st1.get_size st1.control st1.close st1.pos
+            st1.eof st1.mode inner1.stream_origin st1.priv_ st1.url st1.path
+            st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+            st1.lavf_type inner1.streaming b inner1.fast_skip inner1.is_network
+            st1.is_local_fs st1.is_directory st1.is_regular
+            st1.access_references st1.allow_partial_read st1.autoprobed 
+            st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
+            st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
+            st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer,
+            { args1 with url })
+        | backend.Priv.Slicing _ =>
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
+            st1.write_buffer sf st1.get_size st1.control st1.close st1.pos
+            st1.eof st1.mode inner1.stream_origin st1.priv_ st1.url st1.path
+            st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+            st1.lavf_type inner1.streaming b inner1.fast_skip inner1.is_network
+            st1.is_local_fs st1.is_directory st1.is_regular
+            st1.access_references st1.allow_partial_read st1.autoprobed 
+            st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
+            st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
+            st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer,
+            { args1 with url })
+        | backend.Priv.File _ =>
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
+            st1.write_buffer sf st1.get_size st1.control st1.close st1.pos
+            st1.eof st1.mode inner1.stream_origin st1.priv_ st1.url st1.path
+            st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+            st1.lavf_type inner1.streaming b inner1.fast_skip inner1.is_network
+            st1.is_local_fs st1.is_directory st1.is_regular
+            st1.access_references st1.allow_partial_read st1.autoprobed 
+            st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
+            st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
+            st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer,
+            { args1 with url })
+        | backend.Priv.AesCtr p =>
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
+            st1.write_buffer sf st1.get_size st1.control st1.close st1.pos
+            st1.eof st1.mode inner1.stream_origin (backend.Priv.AesCtr
+            (stream_aes_ctr.Priv.mk inner p.aes p.iv)) st1.url st1.path
+            st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+            st1.lavf_type inner1.streaming b inner1.fast_skip inner1.is_network
+            st1.is_local_fs st1.is_directory st1.is_regular
+            st1.access_references st1.allow_partial_read st1.autoprobed 
+            st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
+            st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
+            st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer,
+            { args1 with url })
+        | backend.Priv.Lavf _ =>
+          ok (stream_h.STREAM_OK, stream_h.Stream.mk st1.info st1.fill_buffer
+            st1.write_buffer sf st1.get_size st1.control st1.close st1.pos
+            st1.eof st1.mode inner1.stream_origin st1.priv_ st1.url st1.path
+            st1.effective_url st1.mime_type st1.server_filename st1.demuxer
+            st1.lavf_type inner1.streaming b inner1.fast_skip inner1.is_network
+            st1.is_local_fs st1.is_directory st1.is_regular
+            st1.access_references st1.allow_partial_read st1.autoprobed 
+            st1.log st1.global st1.cancel st1.total_unbuffered_read_bytes
+            st1.total_stream_seeks st1.requested_buffer_size st1.buf_start
+            st1.buf_cur st1.buf_end st1.buffer_mask st1.buffer,
+            { args1 with url })
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::setup_cookies]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 222:0-233:1 -/
+def stream_lavf.setup_cookies
+  (dict : av_common.AvDictionary) (opts : network.MpNetworkOpts)
+  (g : global.MpvGlobal) (log : msg.MpLog) :
+  Result av_common.AvDictionary
+  := do
+  if opts.cookies_enabled
+  then
+    let file ←
+      match opts.cookies_file with
+      | none => ok (alloc.vec.Vec.new Std.U8)
+      | some file1 =>
+        let s := alloc.vec.Vec.deref file1
+        stream_lavf.cookies_path g s
+    let s := alloc.vec.Vec.deref file
+    let cookies ← cookies.cookies_lavf g log s
+    let s1 := alloc.vec.Vec.deref cookies
+    let i ← rmpv_misc.clib.cstr_at s1 0#usize
+    if i != 0#u8
+    then
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 7#usize [
+            99#u8, 111#u8, 111#u8, 107#u8, 105#u8, 101#u8, 115#u8
+            ]))
+      let s3 := alloc.vec.Vec.deref cookies
+      av_common.av_dict_set dict s2 s3
+    else ok dict
+  else ok dict
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::mp_setup_av_network_options]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 301:0-334:1
+    Visibility: public -/
+def stream_lavf.mp_setup_av_network_options
+  (dict : av_common.AvDictionary) (target_fmt : Option (Slice Std.U8))
+  (g : global.MpvGlobal) (log : msg.MpLog) :
+  Result av_common.AvDictionary
+  := do
+  let opts ← global.get_network_opts g
+  let (dict1, o) ←
+    match opts.useragent with
+    | none => ok (dict, none)
+    | some useragent =>
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 10#usize [
+            117#u8, 115#u8, 101#u8, 114#u8, 95#u8, 97#u8, 103#u8, 101#u8,
+            110#u8, 116#u8
+            ]))
+      let s1 := alloc.vec.Vec.deref useragent
+      let dict2 ← av_common.av_dict_set dict s s1
+      ok (dict2, opts.useragent)
+  let dict2 ←
+    stream_lavf.setup_cookies dict1 { opts with useragent := o } g log
+  let tls_verify ←
+    if opts.tls_verify
+    then ok (Array.to_slice (Array.make 1#usize [ 49#u8 ]))
+    else ok (Array.to_slice (Array.make 1#usize [ 48#u8 ]))
+  let s ←
+    lift (Array.to_slice
+      (Array.make 10#usize [
+        116#u8, 108#u8, 115#u8, 95#u8, 118#u8, 101#u8, 114#u8, 105#u8, 102#u8,
+        121#u8
+        ]))
+  let dict3 ← av_common.av_dict_set dict2 s tls_verify
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        99#u8, 97#u8, 95#u8, 102#u8, 105#u8, 108#u8, 101#u8
+        ]))
+  let dict4 ← stream_lavf.setup_file dict3 s1 opts.tls_ca_file g
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        99#u8, 101#u8, 114#u8, 116#u8, 95#u8, 102#u8, 105#u8, 108#u8, 101#u8
+        ]))
+  let dict5 ← stream_lavf.setup_file dict4 s2 opts.tls_cert_file g
+  let s3 ←
+    lift (Array.to_slice
+      (Array.make 8#usize [
+        107#u8, 101#u8, 121#u8, 95#u8, 102#u8, 105#u8, 108#u8, 101#u8
+        ]))
+  let dict6 ← stream_lavf.setup_file dict5 s3 opts.tls_key_file g
+  let dict7 ← stream_lavf.setup_headers dict6 { opts with useragent := o }
+  let s4 ←
+    lift (Array.to_slice (Array.make 3#usize [ 105#u8, 99#u8, 121#u8 ]))
+  let s5 ← lift (Array.to_slice (Array.make 1#usize [ 49#u8 ]))
+  let dict8 ← av_common.av_dict_set dict7 s4 s5
+  let dict9 ←
+    stream_lavf.setup_timeout dict8 target_fmt { opts with useragent := o } log
+  let dict10 ←
+    match opts.http_proxy with
+    | none => ok dict9
+    | some http_proxy =>
+      do
+      let s6 := alloc.vec.Vec.deref http_proxy
+      let i ← rmpv_misc.clib.cstr_at s6 0#usize
+      if i != 0#u8
+      then
+        let s7 ←
+          lift (Array.to_slice
+            (Array.make 10#usize [
+              104#u8, 116#u8, 116#u8, 112#u8, 95#u8, 112#u8, 114#u8, 111#u8,
+              120#u8, 121#u8
+              ]))
+        let s8 := alloc.vec.Vec.deref http_proxy
+        av_common.av_dict_set dict9 s7 s8
+      else ok dict9
+  let avopts ← global.get_stream_lavf_avopts g
+  let s6 := alloc.vec.Vec.deref avopts
+  av_common.mp_set_avdict dict10 s6
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::open_f]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 598:0-663:1
+    Visibility: public -/
+def stream_lavf.open_f
+  (st : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  let i ← stream_h.STREAM_WRITE
+  let flags ←
+    if st.mode = i
+    then avio.AVIO_FLAG_WRITE
+    else avio.AVIO_FLAG_READ
+  let url ← alloc.vec.CloneVec.clone core.clone.CloneU8 st.url
+  let s := alloc.vec.Vec.deref url
+  let filename ← stream_lavf.strip_prefixes s
+  let o ← stream_lavf.lavf_demuxer_of filename
+  match o with
+  | none =>
+    let filename1 ← stream_lavf.rewrite_scheme filename
+    let dict ← av_common.av_dict_new
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 9#usize [
+          114#u8, 101#u8, 99#u8, 111#u8, 110#u8, 110#u8, 101#u8, 99#u8, 116#u8
+          ]))
+    let s2 ← lift (Array.to_slice (Array.make 1#usize [ 49#u8 ]))
+    let dict1 ← av_common.av_dict_set dict s1 s2
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 19#usize [
+          114#u8, 101#u8, 99#u8, 111#u8, 110#u8, 110#u8, 101#u8, 99#u8, 116#u8,
+          95#u8, 100#u8, 101#u8, 108#u8, 97#u8, 121#u8, 95#u8, 109#u8, 97#u8,
+          120#u8
+          ]))
+    let s4 ← lift (Array.to_slice (Array.make 1#usize [ 55#u8 ]))
+    let dict2 ← av_common.av_dict_set dict1 s3 s4
+    let dict3 ←
+      stream_lavf.mp_setup_av_network_options dict2 none st.global st.log
+    let s5 := alloc.vec.Vec.deref filename1
+    let filename2 ← stream_lavf.normalize_url s5
+    let s6 := alloc.vec.Vec.deref filename2
+    let s7 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 114#u8, 116#u8, 109#u8, 112#u8 ]))
+    let i1 ← rmpv_misc.clib.strncmp s6 s7 4#usize
+    let (o1, o2, dict4) ←
+      if i1 = 0#i32
+      then
+        do
+        let s8 ←
+          lift (Array.to_slice
+            (Array.make 4#usize [ 108#u8, 97#u8, 118#u8, 102#u8 ]))
+        let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s8
+        let s9 ←
+          lift (Array.to_slice (Array.make 3#usize [ 102#u8, 108#u8, 118#u8 ]))
+        let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s9
+        let s10 ←
+          lift (Array.to_slice
+            (Array.make 7#usize [
+              116#u8, 105#u8, 109#u8, 101#u8, 111#u8, 117#u8, 116#u8
+              ]))
+        let s11 ← lift (Array.to_slice (Array.make 1#usize [ 48#u8 ]))
+        let dict5 ← av_common.av_dict_set dict3 s10 s11
+        ok (some v, some v1, dict5)
+      else ok (st.demuxer, st.lavf_type, dict3)
+    let s8 := alloc.vec.Vec.deref filename2
+    let ((err, pb), dict5) ← avio.avio_open2 s8 flags st.cancel dict4
+    match pb with
+    | none =>
+      let i2 ← avio.AVERROR_PROTOCOL_NOT_FOUND
+      if err = i2
+      then
+        let s9 ←
+          lift (Array.to_slice
+            (Array.make 74#usize [
+              80#u8, 114#u8, 111#u8, 116#u8, 111#u8, 99#u8, 111#u8, 108#u8,
+              32#u8, 110#u8, 111#u8, 116#u8, 32#u8, 102#u8, 111#u8, 117#u8,
+              110#u8, 100#u8, 46#u8, 32#u8, 77#u8, 97#u8, 107#u8, 101#u8,
+              32#u8, 115#u8, 117#u8, 114#u8, 101#u8, 32#u8, 70#u8, 70#u8,
+              109#u8, 112#u8, 101#u8, 103#u8, 32#u8, 105#u8, 115#u8, 32#u8,
+              99#u8, 111#u8, 109#u8, 112#u8, 105#u8, 108#u8, 101#u8, 100#u8,
+              32#u8, 119#u8, 105#u8, 116#u8, 104#u8, 32#u8, 110#u8, 101#u8,
+              116#u8, 119#u8, 111#u8, 114#u8, 107#u8, 105#u8, 110#u8, 103#u8,
+              32#u8, 115#u8, 117#u8, 112#u8, 112#u8, 111#u8, 114#u8, 116#u8,
+              46#u8, 10#u8
+              ]))
+        let s10 ←
+          lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+        let i3 ← msg.MSGL_ERR
+        msg.mp_msg st.log i3 s9 s10
+        ok (stream_h.STREAM_ERROR, stream_h.Stream.mk st.info st.fill_buffer
+          st.write_buffer backend.SeekFn.Null st.get_size st.control 
+          st.close st.pos st.eof st.mode st.stream_origin st.priv_ st.url
+          st.path st.effective_url st.mime_type st.server_filename o1 o2
+          st.streaming false st.fast_skip st.is_network st.is_local_fs
+          st.is_directory st.is_regular st.access_references
+          st.allow_partial_read st.autoprobed st.log st.global st.cancel
+          st.total_unbuffered_read_bytes st.total_stream_seeks
+          st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+          st.buffer_mask st.buffer)
+      else
+        ok (stream_h.STREAM_ERROR, stream_h.Stream.mk st.info st.fill_buffer
+          st.write_buffer backend.SeekFn.Null st.get_size st.control 
+          st.close st.pos st.eof st.mode st.stream_origin st.priv_ st.url
+          st.path st.effective_url st.mime_type st.server_filename o1 o2
+          st.streaming false st.fast_skip st.is_network st.is_local_fs
+          st.is_directory st.is_regular st.access_references
+          st.allow_partial_read st.autoprobed st.log st.global st.cancel
+          st.total_unbuffered_read_bytes st.total_stream_seeks
+          st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+          st.buffer_mask st.buffer)
+    | some pb1 =>
+      let i2 ← msg.MSGL_V
+      av_common.mp_avdict_print_unset st.log i2 dict5
+      let st1 ←
+        stream_lavf.open_finish (stream_h.Stream.mk st.info st.fill_buffer
+          st.write_buffer backend.SeekFn.Null st.get_size st.control 
+          st.close st.pos st.eof st.mode st.stream_origin st.priv_ st.url
+          st.path st.effective_url st.mime_type st.server_filename o1 o2
+          st.streaming false st.fast_skip st.is_network st.is_local_fs
+          st.is_directory st.is_regular st.access_references
+          st.allow_partial_read st.autoprobed st.log st.global st.cancel
+          st.total_unbuffered_read_bytes st.total_stream_seeks
+          st.requested_buffer_size st.buf_start st.buf_cur st.buf_end
+          st.buffer_mask st.buffer) pb1
+      ok (stream_h.STREAM_OK, st1)
+  | some _ =>
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 108#u8, 97#u8, 118#u8, 102#u8 ]))
+    let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+    let b ←
+      stream_lavf.origin_is_net (stream_h.Stream.mk st.info st.fill_buffer
+        st.write_buffer backend.SeekFn.Null st.get_size st.control st.close
+        st.pos st.eof st.mode st.stream_origin st.priv_ st.url st.path
+        st.effective_url st.mime_type st.server_filename (some v) o true false
+        st.fast_skip st.is_network st.is_local_fs st.is_directory st.is_regular
+        st.access_references st.allow_partial_read st.autoprobed st.log
+        st.global st.cancel st.total_unbuffered_read_bytes
+        st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+        st.buf_end st.buffer_mask st.buffer)
+    if b
+    then
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+        st.write_buffer backend.SeekFn.Null st.get_size st.control st.close
+        st.pos st.eof st.mode st.stream_origin st.priv_ st.url st.path
+        st.effective_url st.mime_type st.server_filename (some v) o true false
+        st.fast_skip true st.is_local_fs st.is_directory st.is_regular
+        st.access_references st.allow_partial_read st.autoprobed st.log
+        st.global st.cancel st.total_unbuffered_read_bytes
+        st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+        st.buf_end st.buffer_mask st.buffer)
+    else
+      ok (stream_h.STREAM_OK, stream_h.Stream.mk st.info st.fill_buffer
+        st.write_buffer backend.SeekFn.Null st.get_size st.control st.close
+        st.pos st.eof st.mode st.stream_origin st.priv_ st.url st.path
+        st.effective_url st.mime_type st.server_filename (some v) o true false
+        st.fast_skip st.is_network st.is_local_fs st.is_directory st.is_regular
+        st.access_references st.allow_partial_read st.autoprobed st.log
+        st.global st.cancel st.total_unbuffered_read_bytes
+        st.total_stream_seeks st.requested_buffer_size st.buf_start st.buf_cur
+        st.buf_end st.buffer_mask st.buffer)
+partial_fixpoint
+
 /-- [rmpv_stream::stream_slice::open2]:
     Source: 'crates/stream/src/stream_slice.rs', lines 256:0-291:1
     Visibility: public -/
@@ -8760,35 +15838,846 @@ partial_fixpoint
 
 end
 
-/-- [rmpv_stream::backend::call_write_buffer]:
-    Source: 'crates/stream/src/backend.rs', lines 273:0-277:1
+/-- [rmpv_stream::stream_lavf::write_buffer]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 72:0-84:1
     Visibility: public -/
-def backend.call_write_buffer
-  (s : stream_h.Stream) (_buffer : Slice Std.U8) (_len : Std.I32) :
+def stream_lavf.write_buffer
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
   Result (Std.I32 × stream_h.Stream)
   := do
-  fail panic
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf pb =>
+    let pb1 ← avio.avio_write pb buffer len
+    let pb2 ← avio.avio_flush pb1
+    let i ← avio.avio_error pb2
+    if i != 0#i32
+    then
+      ok ((-1)#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.Lavf pb2) s.url s.path s.effective_url s.mime_type
+        s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+        s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+        s.access_references s.allow_partial_read s.autoprobed s.log s.global
+        s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+    else
+      ok (len, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.Lavf pb2) s.url s.path s.effective_url s.mime_type
+        s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+        s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+        s.access_references s.allow_partial_read s.autoprobed s.log s.global
+        s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
 
-/-- [rmpv_stream::backend::call_control]:
-    Source: 'crates/stream/src/backend.rs', lines 314:0-318:1
+/-- [rmpv_stream::os::write]:
+    Source: 'crates/stream/src/os.rs', lines 39:0-41:1
     Visibility: public -/
-def backend.call_control
-  (s : stream_h.Stream) (_cmd : Std.I32) (_arg : backend.ControlArg) :
+axiom os.write : Std.I32 → Slice Std.U8 → Std.I32 → Result Std.I32
+
+/-- [rmpv_stream::stream_file::write_buffer]:
+    Source: 'crates/stream/src/stream_file.rs', lines 201:0-203:1
+    Visibility: public -/
+def stream_file.write_buffer
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream)
+  := do
+  let i ← stream_file.priv_fd s
+  let i1 ← os.write i buffer len
+  ok (i1, s)
+
+/-- [rmpv_stream::backend::call_write_buffer]:
+    Source: 'crates/stream/src/backend.rs', lines 409:0-415:1
+    Visibility: public -/
+def backend.call_write_buffer
+  (s : stream_h.Stream) (buffer : Slice Std.U8) (len : Std.I32) :
+  Result (Std.I32 × stream_h.Stream)
+  := do
+  match s.write_buffer with
+  | backend.WriteBufferFn.Null => fail panic
+  | backend.WriteBufferFn.FileWriteBuffer =>
+    stream_file.write_buffer (stream_h.Stream.mk s.info s.fill_buffer
+      backend.WriteBufferFn.FileWriteBuffer s.seek s.get_size s.control 
+      s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path
+      s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+      s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer) buffer len
+  | backend.WriteBufferFn.LavfWriteBuffer =>
+    stream_lavf.write_buffer (stream_h.Stream.mk s.info s.fill_buffer
+      backend.WriteBufferFn.LavfWriteBuffer s.seek s.get_size s.control 
+      s.close s.pos s.eof s.mode s.stream_origin s.priv_ s.url s.path
+      s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+      s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer) buffer len
+
+/-- [rmpv_stream::tags::mp_tags_set_bstr]: loop 0:
+    Source: 'crates/stream/src/tags.rs', lines 33:4-42:1
+    Visibility: public -/
+@[rust_loop]
+def tags.mp_tags_set_bstr_loop
+  (t : tags.MpTags) (key : Slice Std.U8) (value : Slice Std.U8) (n : Std.Usize)
+  :
+  Result ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec
+    (alloc.vec.Vec Std.U8)))
+  := do
+  let i := alloc.vec.Vec.len t.keys
+  if n < i
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) t.keys n
+    let s := alloc.vec.Vec.deref v
+    let i1 ← rmpv_misc.bstr.bstrcasecmp0 key s
+    if i1 = 0#i32
+    then
+      let v1 ← rmpv_misc.bstr.bstrto0 value
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          (alloc.vec.Vec Std.U8)) t.values n
+      let v2 := index_mut_back v1
+      ok (t.keys, v2)
+    else let n1 ← n + 1#usize
+         tags.mp_tags_set_bstr_loop t key value n1
+  else
+    let v ← rmpv_misc.bstr.bstrto0 key
+    let v1 ← alloc.vec.Vec.push t.keys v
+    let v2 ← rmpv_misc.bstr.bstrto0 value
+    let v3 ← alloc.vec.Vec.push t.values v2
+    ok (v1, v3)
+partial_fixpoint
+
+/-- [rmpv_stream::tags::mp_tags_set_bstr]:
+    Source: 'crates/stream/src/tags.rs', lines 31:0-42:1
+    Visibility: public -/
+def tags.mp_tags_set_bstr
+  (t : tags.MpTags) (key : Slice Std.U8) (value : Slice Std.U8) :
+  Result tags.MpTags
+  := do
+  let (v, v1) ← tags.mp_tags_set_bstr_loop t key value 0#usize
+  ok { keys := v, values := v1 }
+
+/-- [rmpv_stream::tags::mp_tags_new]:
+    Source: 'crates/stream/src/tags.rs', lines 18:0-23:1
+    Visibility: public -/
+def tags.mp_tags_new : Result tags.MpTags := do
+  ok
+    {
+      keys := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      values := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
+    }
+
+/-- [rmpv_stream::network::verbose0]:
+    Source: 'crates/stream/src/network.rs', lines 341:0-343:1 -/
+def network.verbose0
+  (log : msg.MpLog) (text : Slice Std.U8) : Result Unit := do
+  let s ← lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CArg))
+  let i ← msg.MSGL_V
+  msg.mp_msg log i text s
+
+/-- [rmpv_stream::network::verbose]:
+    Source: 'crates/stream/src/network.rs', lines 336:0-338:1 -/
+def network.verbose
+  (log : msg.MpLog) (format : Slice Std.U8) (text : Slice Std.U8) :
+  Result Unit
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some text) ]))
+  let i ← msg.MSGL_V
+  msg.mp_msg log i format s
+
+/-- [rmpv_stream::network::charset_guess]:
+    Source: 'crates/stream/src/network.rs', lines 347:0-375:1 -/
+def network.charset_guess
+  (log : msg.MpLog) (buf : Slice Std.U8) (user_cp : Slice Std.U8)
+  (flags : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  let res ← rmpv_misc.charset_conv.mp_charset_guess buf user_cp flags
+  let i ← rmpv_misc.clib.cstr_at user_cp 0#usize
+  if i = 43#u8
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 22#usize [
+          70#u8, 111#u8, 114#u8, 99#u8, 105#u8, 110#u8, 103#u8, 32#u8, 99#u8,
+          104#u8, 97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 32#u8, 39#u8, 37#u8,
+          115#u8, 39#u8, 46#u8, 10#u8
+          ]))
+    network.verbose log s res
+    ok res
+  else
+    let o ← rmpv_misc.charset_conv.ms_bom_guess buf
+    match o with
+    | none =>
+      let r ← rmpv_misc.bstr.bstr_validate_utf8 buf
+      if r >= 0#i32
+      then
+        let s ←
+          lift (Array.to_slice
+            (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+        let i1 ← rmpv_misc.clib.strcmp user_cp s
+        if i1 != 0#i32
+        then
+          let b ← rmpv_misc.charset_conv.mp_charset_is_utf8 user_cp
+          if b
+          then ok res
+          else
+            let s1 ←
+              lift (Array.to_slice
+                (Array.make 55#usize [
+                  68#u8, 97#u8, 116#u8, 97#u8, 32#u8, 108#u8, 111#u8, 111#u8,
+                  107#u8, 115#u8, 32#u8, 108#u8, 105#u8, 107#u8, 101#u8, 32#u8,
+                  85#u8, 84#u8, 70#u8, 45#u8, 56#u8, 44#u8, 32#u8, 105#u8,
+                  103#u8, 110#u8, 111#u8, 114#u8, 105#u8, 110#u8, 103#u8,
+                  32#u8, 117#u8, 115#u8, 101#u8, 114#u8, 45#u8, 112#u8, 114#u8,
+                  111#u8, 118#u8, 105#u8, 100#u8, 101#u8, 100#u8, 32#u8, 99#u8,
+                  104#u8, 97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 46#u8, 10#u8
+                  ]))
+            network.verbose0 log s1
+            ok res
+        else ok res
+      else
+        if r > (-8)#i32
+        then
+          let i1 ←
+            lift (flags &&& rmpv_misc.charset_conv.MP_ICONV_ALLOW_CUTOFF)
+          if i1 != 0#i32
+          then
+            let s ←
+              lift (Array.to_slice
+                (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+            let i2 ← rmpv_misc.clib.strcmp user_cp s
+            if i2 != 0#i32
+            then
+              let b ← rmpv_misc.charset_conv.mp_charset_is_utf8 user_cp
+              if b
+              then ok res
+              else
+                let s1 ←
+                  lift (Array.to_slice
+                    (Array.make 55#usize [
+                      68#u8, 97#u8, 116#u8, 97#u8, 32#u8, 108#u8, 111#u8,
+                      111#u8, 107#u8, 115#u8, 32#u8, 108#u8, 105#u8, 107#u8,
+                      101#u8, 32#u8, 85#u8, 84#u8, 70#u8, 45#u8, 56#u8, 44#u8,
+                      32#u8, 105#u8, 103#u8, 110#u8, 111#u8, 114#u8, 105#u8,
+                      110#u8, 103#u8, 32#u8, 117#u8, 115#u8, 101#u8, 114#u8,
+                      45#u8, 112#u8, 114#u8, 111#u8, 118#u8, 105#u8, 100#u8,
+                      101#u8, 100#u8, 32#u8, 99#u8, 104#u8, 97#u8, 114#u8,
+                      115#u8, 101#u8, 116#u8, 46#u8, 10#u8
+                      ]))
+                network.verbose0 log s1
+                ok res
+            else ok res
+          else
+            let s ←
+              lift (Array.to_slice
+                (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+            let i2 ← rmpv_misc.clib.strcasecmp user_cp s
+            if i2 = 0#i32
+            then
+              do
+              let s1 ←
+                lift (Array.to_slice
+                  (Array.make 31#usize [
+                    67#u8, 104#u8, 97#u8, 114#u8, 115#u8, 101#u8, 116#u8,
+                    32#u8, 97#u8, 117#u8, 116#u8, 111#u8, 45#u8, 100#u8,
+                    101#u8, 116#u8, 101#u8, 99#u8, 116#u8, 105#u8, 111#u8,
+                    110#u8, 32#u8, 102#u8, 97#u8, 105#u8, 108#u8, 101#u8,
+                    100#u8, 46#u8, 10#u8
+                    ]))
+              network.verbose0 log s1
+            else ok ()
+            let s1 ←
+              lift (Array.to_slice
+                (Array.make 20#usize [
+                  85#u8, 115#u8, 105#u8, 110#u8, 103#u8, 32#u8, 99#u8, 104#u8,
+                  97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 32#u8, 39#u8, 37#u8,
+                  115#u8, 39#u8, 46#u8, 10#u8
+                  ]))
+            network.verbose log s1 res
+            ok res
+        else
+          let s ←
+            lift (Array.to_slice
+              (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+          let i1 ← rmpv_misc.clib.strcasecmp user_cp s
+          if i1 = 0#i32
+          then
+            do
+            let s1 ←
+              lift (Array.to_slice
+                (Array.make 31#usize [
+                  67#u8, 104#u8, 97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 32#u8,
+                  97#u8, 117#u8, 116#u8, 111#u8, 45#u8, 100#u8, 101#u8, 116#u8,
+                  101#u8, 99#u8, 116#u8, 105#u8, 111#u8, 110#u8, 32#u8, 102#u8,
+                  97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 46#u8, 10#u8
+                  ]))
+            network.verbose0 log s1
+          else ok ()
+          let s1 ←
+            lift (Array.to_slice
+              (Array.make 20#usize [
+                85#u8, 115#u8, 105#u8, 110#u8, 103#u8, 32#u8, 99#u8, 104#u8,
+                97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 32#u8, 39#u8, 37#u8,
+                115#u8, 39#u8, 46#u8, 10#u8
+                ]))
+          network.verbose log s1 res
+          ok res
+    | some bom_cp =>
+      let s ←
+        lift (Array.to_slice
+          (Array.make 40#usize [
+            68#u8, 97#u8, 116#u8, 97#u8, 32#u8, 104#u8, 97#u8, 115#u8, 32#u8,
+            97#u8, 32#u8, 66#u8, 79#u8, 77#u8, 44#u8, 32#u8, 97#u8, 115#u8,
+            115#u8, 117#u8, 109#u8, 105#u8, 110#u8, 103#u8, 32#u8, 37#u8,
+            115#u8, 32#u8, 97#u8, 115#u8, 32#u8, 99#u8, 104#u8, 97#u8, 114#u8,
+            115#u8, 101#u8, 116#u8, 46#u8, 10#u8
+            ]))
+      network.verbose log s bom_cp
+      ok res
+
+/-- [rmpv_stream::global::get_meta_cp]:
+    Source: 'crates/stream/src/global.rs', lines 131:0-133:1
+    Visibility: public -/
+axiom global.get_meta_cp : global.MpvGlobal → Result (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_stream::network::mp_parse_icy_metadata]: loop 0:
+    Source: 'crates/stream/src/network.rs', lines 300:4-308:5
+    Visibility: public -/
+@[rust_loop]
+def network.mp_parse_icy_metadata_loop0
+  (res : tags.MpTags) (headers : Slice Std.U8) : Result tags.MpTags := do
+  let b ← core.slice.Slice.is_empty headers
+  if b
+  then ok res
+  else
+    let (line, rest) ← rmpv_misc.bstr.bstr_getline headers
+    let line1 ← rmpv_misc.bstr.bstr_strip_linebreaks line
+    let s ← lift (Array.to_slice (Array.make 2#usize [ 58#u8, 32#u8 ]))
+    let (found, «name», val) ← rmpv_misc.bstr.bstr_split_tok line1 s
+    if found
+    then
+      let res1 ← tags.mp_tags_set_bstr res «name» val
+      network.mp_parse_icy_metadata_loop0 res1 rest
+    else network.mp_parse_icy_metadata_loop0 res rest
+partial_fixpoint
+
+/-- [rmpv_stream::network::mp_parse_icy_metadata]: loop 1:
+    Source: 'crates/stream/src/network.rs', lines 300:4-308:5
+    Visibility: public -/
+@[rust_loop]
+def network.mp_parse_icy_metadata_loop1
+  (res : tags.MpTags) (headers : Slice Std.U8) : Result tags.MpTags := do
+  let b ← core.slice.Slice.is_empty headers
+  if b
+  then ok res
+  else
+    let (line, rest) ← rmpv_misc.bstr.bstr_getline headers
+    let line1 ← rmpv_misc.bstr.bstr_strip_linebreaks line
+    let s ← lift (Array.to_slice (Array.make 2#usize [ 58#u8, 32#u8 ]))
+    let (found, «name», val) ← rmpv_misc.bstr.bstr_split_tok line1 s
+    if found
+    then
+      let res1 ← tags.mp_tags_set_bstr res «name» val
+      network.mp_parse_icy_metadata_loop1 res1 rest
+    else network.mp_parse_icy_metadata_loop1 res rest
+partial_fixpoint
+
+/-- [rmpv_stream::network::mp_parse_icy_metadata]:
+    Source: 'crates/stream/src/network.rs', lines 292:0-333:1
+    Visibility: public -/
+def network.mp_parse_icy_metadata
+  (s : stream_h.Stream) (headers : Slice Std.U8) (packet : Slice Std.U8) :
+  Result (Option tags.MpTags)
+  := do
+  let b ← core.slice.Slice.is_empty headers
+  if b
+  then
+    let b1 ← core.slice.Slice.is_empty packet
+    if b1
+    then ok none
+    else
+      let res ← tags.mp_tags_new
+      let res1 ← network.mp_parse_icy_metadata_loop0 res headers
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 13#usize [
+            83#u8, 116#u8, 114#u8, 101#u8, 97#u8, 109#u8, 84#u8, 105#u8,
+            116#u8, 108#u8, 101#u8, 61#u8, 39#u8
+            ]))
+      let head ← rmpv_misc.bstr.bstr0 s1
+      let i ← rmpv_misc.bstr.bstr_find packet head
+      if i >= 0#i32
+      then
+        let i1 ← lift (IScalar.hcast .Usize i)
+        let i2 := Slice.len head
+        let i3 ← lift (core.num.Usize.wrapping_add i1 i2)
+        let i4 ← lift (UScalar.hcast .I32 i3)
+        let packet1 ← rmpv_misc.bstr.bstr_cut packet i4
+        let s2 ← lift (Array.to_slice (Array.make 2#usize [ 39#u8, 59#u8 ]))
+        let s3 ← rmpv_misc.bstr.bstr0 s2
+        let «end» ← rmpv_misc.bstr.bstr_find packet1 s3
+        let packet2 ←
+          if «end» >= 0#i32
+          then rmpv_misc.bstr.bstr_splice packet1 0#i32 «end»
+          else ok packet1
+        let meta_cp ← global.get_meta_cp s.global
+        let s4 := alloc.vec.Vec.deref meta_cp
+        let charset ← network.charset_guess s.log packet2 s4 0#i32
+        let b2 ← rmpv_misc.charset_conv.mp_charset_is_utf8 charset
+        let conv ←
+          if b2
+          then ok none
+          else rmpv_misc.charset_conv.mp_iconv_to_utf8 packet2 charset 0#i32
+        match conv with
+        | none =>
+          let s5 ←
+            lift (Array.to_slice
+              (Array.make 9#usize [
+                105#u8, 99#u8, 121#u8, 45#u8, 116#u8, 105#u8, 116#u8, 108#u8,
+                101#u8
+                ]))
+          let s6 ← rmpv_misc.bstr.bstr0 s5
+          let res2 ← tags.mp_tags_set_bstr res1 s6 packet2
+          ok (some res2)
+        | some conv1 =>
+          let s5 ←
+            lift (Array.to_slice
+              (Array.make 9#usize [
+                105#u8, 99#u8, 121#u8, 45#u8, 116#u8, 105#u8, 116#u8, 108#u8,
+                101#u8
+                ]))
+          let s6 ← rmpv_misc.bstr.bstr0 s5
+          let s7 := alloc.vec.Vec.deref conv1
+          let res2 ← tags.mp_tags_set_bstr res1 s6 s7
+          ok (some res2)
+      else ok (some res1)
+  else
+    let res ← tags.mp_tags_new
+    let res1 ← network.mp_parse_icy_metadata_loop1 res headers
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 13#usize [
+          83#u8, 116#u8, 114#u8, 101#u8, 97#u8, 109#u8, 84#u8, 105#u8, 116#u8,
+          108#u8, 101#u8, 61#u8, 39#u8
+          ]))
+    let head ← rmpv_misc.bstr.bstr0 s1
+    let i ← rmpv_misc.bstr.bstr_find packet head
+    if i >= 0#i32
+    then
+      let i1 ← lift (IScalar.hcast .Usize i)
+      let i2 := Slice.len head
+      let i3 ← lift (core.num.Usize.wrapping_add i1 i2)
+      let i4 ← lift (UScalar.hcast .I32 i3)
+      let packet1 ← rmpv_misc.bstr.bstr_cut packet i4
+      let s2 ← lift (Array.to_slice (Array.make 2#usize [ 39#u8, 59#u8 ]))
+      let s3 ← rmpv_misc.bstr.bstr0 s2
+      let «end» ← rmpv_misc.bstr.bstr_find packet1 s3
+      let packet2 ←
+        if «end» >= 0#i32
+        then rmpv_misc.bstr.bstr_splice packet1 0#i32 «end»
+        else ok packet1
+      let meta_cp ← global.get_meta_cp s.global
+      let s4 := alloc.vec.Vec.deref meta_cp
+      let charset ← network.charset_guess s.log packet2 s4 0#i32
+      let b1 ← rmpv_misc.charset_conv.mp_charset_is_utf8 charset
+      let conv ←
+        if b1
+        then ok none
+        else rmpv_misc.charset_conv.mp_iconv_to_utf8 packet2 charset 0#i32
+      match conv with
+      | none =>
+        let s5 ←
+          lift (Array.to_slice
+            (Array.make 9#usize [
+              105#u8, 99#u8, 121#u8, 45#u8, 116#u8, 105#u8, 116#u8, 108#u8,
+              101#u8
+              ]))
+        let s6 ← rmpv_misc.bstr.bstr0 s5
+        let res2 ← tags.mp_tags_set_bstr res1 s6 packet2
+        ok (some res2)
+      | some conv1 =>
+        let s5 ←
+          lift (Array.to_slice
+            (Array.make 9#usize [
+              105#u8, 99#u8, 121#u8, 45#u8, 116#u8, 105#u8, 116#u8, 108#u8,
+              101#u8
+              ]))
+        let s6 ← rmpv_misc.bstr.bstr0 s5
+        let s7 := alloc.vec.Vec.deref conv1
+        let res2 ← tags.mp_tags_set_bstr res1 s6 s7
+        ok (some res2)
+    else ok (some res1)
+
+/-- [rmpv_stream::stream_lavf::read_icy]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 670:0-711:1
+    Visibility: public -/
+def stream_lavf.read_icy
+  (s : stream_h.Stream) :
+  Result ((Option tags.MpTags) × stream_h.Stream)
+  := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf pb =>
+    let b ← avio.avio_has_av_class pb
+    if b
+    then
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 20#usize [
+            105#u8, 99#u8, 121#u8, 95#u8, 109#u8, 101#u8, 116#u8, 97#u8,
+            100#u8, 97#u8, 116#u8, 97#u8, 95#u8, 104#u8, 101#u8, 97#u8, 100#u8,
+            101#u8, 114#u8, 115#u8
+            ]))
+      let (icy_header, pb1) ← avio.av_opt_get pb s1
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 19#usize [
+            105#u8, 99#u8, 121#u8, 95#u8, 109#u8, 101#u8, 116#u8, 97#u8,
+            100#u8, 97#u8, 116#u8, 97#u8, 95#u8, 112#u8, 97#u8, 99#u8, 107#u8,
+            101#u8, 116#u8
+            ]))
+      let (icy_packet, pb2) ← avio.av_opt_get pb1 s2
+      let icy_header1 ←
+        match icy_header with
+        | none => ok (alloc.vec.Vec.new Std.U8)
+        | some icy_header2 => ok icy_header2
+      let icy_packet1 ←
+        match icy_packet with
+        | none => ok (alloc.vec.Vec.new Std.U8)
+        | some icy_packet2 => ok icy_packet2
+      let s3 := alloc.vec.Vec.deref icy_packet1
+      let packet ← rmpv_misc.bstr.bstr0 s3
+      let s4 ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
+      let b1 ← rmpv_misc.bstr.bstr_equals0 packet s4
+      let res ←
+        if b1
+        then ok none
+        else
+          do
+          let s5 := alloc.vec.Vec.deref icy_header1
+          let s6 ← rmpv_misc.bstr.bstr0 s5
+          network.mp_parse_icy_metadata (stream_h.Stream.mk s.info
+            s.fill_buffer s.write_buffer s.seek s.get_size s.control 
+            s.close s.pos s.eof s.mode s.stream_origin (backend.Priv.Lavf pb2)
+            s.url s.path s.effective_url s.mime_type s.server_filename
+            s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip
+            s.is_network s.is_local_fs s.is_directory s.is_regular
+            s.access_references s.allow_partial_read s.autoprobed s.log
+            s.global s.cancel s.total_unbuffered_read_bytes
+            s.total_stream_seeks s.requested_buffer_size s.buf_start 
+            s.buf_cur s.buf_end s.buffer_mask s.buffer) s6 packet
+      let b2 := core.option.Option.is_some res
+      if b2
+      then
+        let s5 ←
+          lift (Array.to_slice
+            (Array.make 19#usize [
+              105#u8, 99#u8, 121#u8, 95#u8, 109#u8, 101#u8, 116#u8, 97#u8,
+              100#u8, 97#u8, 116#u8, 97#u8, 95#u8, 112#u8, 97#u8, 99#u8,
+              107#u8, 101#u8, 116#u8
+              ]))
+        let s6 ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
+        let (_, pb3) ← avio.av_opt_set pb2 s5 s6
+        ok (res, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+          s.seek s.get_size s.control s.close s.pos s.eof s.mode
+          s.stream_origin (backend.Priv.Lavf pb3) s.url s.path s.effective_url
+          s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+          s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+          s.is_regular s.access_references s.allow_partial_read s.autoprobed
+          s.log s.global s.cancel s.total_unbuffered_read_bytes
+          s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+          s.buf_end s.buffer_mask s.buffer)
+      else
+        ok (res, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+          s.seek s.get_size s.control s.close s.pos s.eof s.mode
+          s.stream_origin (backend.Priv.Lavf pb2) s.url s.path s.effective_url
+          s.mime_type s.server_filename s.demuxer s.lavf_type s.streaming
+          s.seekable s.fast_skip s.is_network s.is_local_fs s.is_directory
+          s.is_regular s.access_references s.allow_partial_read s.autoprobed
+          s.log s.global s.cancel s.total_unbuffered_read_bytes
+          s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+          s.buf_end s.buffer_mask s.buffer)
+    else
+      ok (none, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        s.priv_ s.url s.path s.effective_url s.mime_type s.server_filename
+        s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+        s.is_local_fs s.is_directory s.is_regular s.access_references
+        s.allow_partial_read s.autoprobed s.log s.global s.cancel
+        s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+
+/-- [rmpv_stream::stream_lavf::has_read_seek]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 128:0-138:1 -/
+def stream_lavf.has_read_seek
+  : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8)) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 114#u8, 116#u8, 109#u8, 112#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let list ← alloc.vec.Vec.push (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) v
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 116#u8 ]))
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+  let list1 ← alloc.vec.Vec.push list v1
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 101#u8 ]))
+  let v2 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+  let list2 ← alloc.vec.Vec.push list1 v2
+  let s3 ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 116#u8, 101#u8 ]))
+  let v3 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s3
+  let list3 ← alloc.vec.Vec.push list2 v3
+  let s4 ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 115#u8 ]))
+  let v4 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s4
+  let list4 ← alloc.vec.Vec.push list3 v4
+  let s5 ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 114#u8, 116#u8, 109#u8, 112#u8, 116#u8, 115#u8 ]))
+  let v5 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s5
+  let list5 ← alloc.vec.Vec.push list4 v5
+  let s6 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 109#u8, 109#u8, 115#u8, 104#u8 ]))
+  let v6 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s6
+  alloc.vec.Vec.push list5 v6
+
+/-- [rmpv_stream::stream_lavf::control_has_avseek]: loop 0:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 165:4-175:5 -/
+@[rust_loop]
+def stream_lavf.control_has_avseek_loop
+  (proto : Option (alloc.vec.Vec Std.U8)) (read_seek : Bool)
+  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (found : Bool) (n : Std.Usize)
+  :
+  Result Bool
+  := do
+  if found
+  then ok found
+  else
+    let i := alloc.vec.Vec.len list
+    if n < i
+    then
+      let found1 ←
+        match proto with
+        | none => ok found
+        | some proto1 =>
+          if read_seek
+          then
+            do
+            let s := alloc.vec.Vec.deref proto1
+            let v ←
+              alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+                (alloc.vec.Vec Std.U8)) list n
+            let s1 := alloc.vec.Vec.deref v
+            let i1 ← rmpv_misc.clib.strcmp s s1
+            if i1 = 0#i32
+            then ok true
+            else ok found
+          else ok found
+      let n1 ← n + 1#usize
+      stream_lavf.control_has_avseek_loop proto read_seek list found1 n1
+    else ok found
+partial_fixpoint
+
+/-- [rmpv_stream::stream_lavf::control_has_avseek]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 157:0-177:1 -/
+def stream_lavf.control_has_avseek
+  (s : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf pb =>
+    let (proto, pb1) ← avio.avio_protocol_name pb
+    let read_seek ← avio.avio_has_read_seek pb1
+    let list ← stream_lavf.has_read_seek
+    let found ←
+      stream_lavf.control_has_avseek_loop proto read_seek list false 0#usize
+    if found
+    then
+      ok (1#i32, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
+        s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
+        (backend.Priv.Lavf pb1) s.url s.path s.effective_url s.mime_type
+        s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+        s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+        s.access_references s.allow_partial_read s.autoprobed s.log s.global
+        s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+        s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+        s.buffer)
+    else
+      ok (stream_h.STREAM_UNSUPPORTED, stream_h.Stream.mk s.info s.fill_buffer
+        s.write_buffer s.seek s.get_size s.control s.close s.pos s.eof 
+        s.mode s.stream_origin (backend.Priv.Lavf pb1) s.url s.path
+        s.effective_url s.mime_type s.server_filename s.demuxer s.lavf_type
+        s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+        s.is_directory s.is_regular s.access_references s.allow_partial_read
+        s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+        s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+        s.buf_end s.buffer_mask s.buffer)
+
+/-- [rmpv_stream::stream_lavf::control_avseek]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 141:0-154:1 -/
+def stream_lavf.control_avseek
+  (s : stream_h.Stream) (arg : backend.ControlArg) :
+  Result (Std.I32 × stream_h.Stream)
+  := do
+  match s.priv_ with
+  | backend.Priv.Null => fail panic
+  | backend.Priv.Bstr _ => fail panic
+  | backend.Priv.Cb _ => fail panic
+  | backend.Priv.Concat _ => fail panic
+  | backend.Priv.Slicing _ => fail panic
+  | backend.Priv.File _ => fail panic
+  | backend.Priv.AesCtr _ => fail panic
+  | backend.Priv.Lavf pb =>
+    match arg with
+    | backend.ControlArg.Null => fail panic
+    | backend.ControlArg.Avseek c =>
+      let (r, pb1) ←
+        avio.avio_seek_time pb c.stream_index c.timestamp c.flags
+      if r >= 0#i64
+      then
+        let s1 ←
+          stream.stream_drop_buffers (stream_h.Stream.mk s.info s.fill_buffer
+            s.write_buffer s.seek s.get_size s.control s.close s.pos 
+            s.eof s.mode s.stream_origin (backend.Priv.Lavf pb1) s.url 
+            s.path s.effective_url s.mime_type s.server_filename s.demuxer
+            s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+            s.is_local_fs s.is_directory s.is_regular s.access_references
+            s.allow_partial_read s.autoprobed s.log s.global s.cancel
+            s.total_unbuffered_read_bytes s.total_stream_seeks
+            s.requested_buffer_size s.buf_start s.buf_cur s.buf_end
+            s.buffer_mask s.buffer)
+        ok (1#i32, s1)
+      else
+        ok (stream_h.STREAM_UNSUPPORTED, stream_h.Stream.mk s.info
+          s.fill_buffer s.write_buffer s.seek s.get_size s.control s.close
+          s.pos s.eof s.mode s.stream_origin (backend.Priv.Lavf pb1) 
+          s.url s.path s.effective_url s.mime_type s.server_filename 
+          s.demuxer s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
+          s.is_local_fs s.is_directory s.is_regular s.access_references
+          s.allow_partial_read s.autoprobed s.log s.global s.cancel
+          s.total_unbuffered_read_bytes s.total_stream_seeks
+          s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+          s.buffer)
+    | backend.ControlArg.Metadata _ => fail panic
+
+/-- [rmpv_stream::stream_h::STREAM_CTRL_GET_METADATA]
+    Source: 'crates/stream/src/stream_h.rs', lines 61:0-61:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_CTRL_GET_METADATA : Std.I32 := 2#i32
+
+/-- [rmpv_stream::stream_h::STREAM_CTRL_HAS_AVSEEK]
+    Source: 'crates/stream/src/stream_h.rs', lines 59:0-59:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_h.STREAM_CTRL_HAS_AVSEEK : Std.I32 := 1#i32
+
+/-- [rmpv_stream::stream_h::STREAM_CTRL_AVSEEK]
+    Source: 'crates/stream/src/stream_h.rs', lines 57:0-57:38
+    Visibility: public -/
+@[global_simps, irreducible] def stream_h.STREAM_CTRL_AVSEEK : Std.I32 := 0#i32
+
+/-- [rmpv_stream::stream_lavf::control]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 185:0-204:1
+    Visibility: public -/
+def stream_lavf.control
+  (s : stream_h.Stream) (cmd : Std.I32) (arg : backend.ControlArg) :
   Result (Std.I32 × stream_h.Stream × backend.ControlArg)
   := do
-  fail panic
+  if cmd = stream_h.STREAM_CTRL_AVSEEK
+  then let (i, s1) ← stream_lavf.control_avseek s arg
+       ok (i, s1, arg)
+  else
+    if cmd = stream_h.STREAM_CTRL_HAS_AVSEEK
+    then let (i, s1) ← stream_lavf.control_has_avseek s
+         ok (i, s1, arg)
+    else
+      if cmd = stream_h.STREAM_CTRL_GET_METADATA
+      then
+        let (tags, s1) ← stream_lavf.read_icy s
+        let found := core.option.Option.is_some tags
+        match arg with
+        | backend.ControlArg.Null => fail panic
+        | backend.ControlArg.Avseek _ => fail panic
+        | backend.ControlArg.Metadata _ =>
+          if found
+          then ok (1#i32, s1, backend.ControlArg.Metadata tags)
+          else
+            ok (stream_h.STREAM_UNSUPPORTED, s1, backend.ControlArg.Metadata
+              tags)
+      else ok (stream_h.STREAM_UNSUPPORTED, s, arg)
+
+/-- [rmpv_stream::backend::call_control]:
+    Source: 'crates/stream/src/backend.rs', lines 458:0-463:1
+    Visibility: public -/
+def backend.call_control
+  (s : stream_h.Stream) (cmd : Std.I32) (arg : backend.ControlArg) :
+  Result (Std.I32 × stream_h.Stream × backend.ControlArg)
+  := do
+  match s.control with
+  | backend.ControlFn.Null => fail panic
+  | backend.ControlFn.LavfControl =>
+    stream_lavf.control (stream_h.Stream.mk s.info s.fill_buffer s.write_buffer
+      s.seek s.get_size backend.ControlFn.LavfControl s.close s.pos s.eof
+      s.mode s.stream_origin s.priv_ s.url s.path s.effective_url s.mime_type
+      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
+      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
+      s.access_references s.allow_partial_read s.autoprobed s.log s.global
+      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
+      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
+      s.buffer) cmd arg
 
 /-- [rmpv_stream::backend::has_write_buffer]:
-    Source: 'crates/stream/src/backend.rs', lines 369:0-373:1
+    Source: 'crates/stream/src/backend.rs', lines 518:0-523:1
     Visibility: public -/
 def backend.has_write_buffer (s : stream_h.Stream) : Result Bool := do
-  ok false
+  match s.write_buffer with
+  | backend.WriteBufferFn.Null => ok false
+  | backend.WriteBufferFn.FileWriteBuffer => ok true
+  | backend.WriteBufferFn.LavfWriteBuffer => ok true
 
 /-- [rmpv_stream::backend::has_control]:
-    Source: 'crates/stream/src/backend.rs', lines 377:0-381:1
+    Source: 'crates/stream/src/backend.rs', lines 527:0-532:1
     Visibility: public -/
 def backend.has_control (s : stream_h.Stream) : Result Bool := do
-  ok false
+  match s.control with
+  | backend.ControlFn.Null => ok false
+  | backend.ControlFn.LavfControl => ok true
 
 /-- [rmpv_stream::client::ReadFn]
     Source: 'crates/stream/src/client.rs', lines 19:0-19:58
@@ -8826,23 +16715,34 @@ axiom client.OpenRoFn : Type
 axiom client.info_zero : Result client.StreamCbInfo
 
 /-- [rmpv_stream::global::CustomProtocol]
-    Source: 'crates/stream/src/global.rs', lines 20:0-23:1 -/
+    Source: 'crates/stream/src/global.rs', lines 22:0-25:1 -/
 axiom global.CustomProtocol : Type
 
+/-- [rmpv_stream::global::Options]
+    Source: 'crates/stream/src/global.rs', lines 29:0-41:1
+    Visibility: public -/
+axiom global.Options : Type
+
+/-- [rmpv_stream::global::options_default]:
+    Source: 'crates/stream/src/global.rs', lines 45:0-53:1
+    Visibility: public -/
+axiom global.options_default : Result global.Options
+
 /-- [rmpv_stream::global::Inner]
-    Source: 'crates/stream/src/global.rs', lines 25:0-30:1 -/
+    Source: 'crates/stream/src/global.rs', lines 55:0-59:1 -/
 axiom global.Inner : Type
 
 /-- [rmpv_stream::global::mpv_global_new]:
-    Source: 'crates/stream/src/global.rs', lines 52:0-61:1
+    Source: 'crates/stream/src/global.rs', lines 80:0-85:1
     Visibility: public -/
 axiom global.mpv_global_new
   : stream_h.StreamOpts → Bool → Bool → Result global.MpvGlobal
 
-/-- [rmpv_stream::msg::MSGL_INFO]
-    Source: 'crates/stream/src/msg.rs', lines 19:0-19:29
+/-- [rmpv_stream::global::mpv_global_with]:
+    Source: 'crates/stream/src/global.rs', lines 90:0-98:1
     Visibility: public -/
-axiom msg.MSGL_INFO : Result Std.I32
+axiom global.mpv_global_with
+  : global.Options → Bool → Result global.MpvGlobal
 
 /-- [rmpv_stream::msg::MSGL_MAX]
     Source: 'crates/stream/src/msg.rs', lines 27:0-27:28
@@ -8886,328 +16786,577 @@ axiom msg.join_prefix
     Visibility: public -/
 axiom msg.mp_log_share : msg.MpLog → Result msg.MpLog
 
-/-- [rmpv_stream::stream::hex2dec]:
-    Source: 'crates/stream/src/stream.rs', lines 50:0-61:1
+/-- [rmpv_stream::network::TIMEOUT_60]
+    Source: 'crates/stream/src/network.rs', lines 55:0-55:46 -/
+@[global_simps, irreducible]
+def network.TIMEOUT_60 : Std.U64 := 4633641066610819072#u64
+
+/-- [rmpv_stream::network::mp_network_conf_defaults]:
+    Source: 'crates/stream/src/network.rs', lines 60:0-74:1
     Visibility: public -/
-def stream.hex2dec (c : Std.U8) : Result Std.I32 := do
-  if c >= 48#u8
+def network.mp_network_conf_defaults : Result network.MpNetworkOpts := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 108#u8, 105#u8, 98#u8, 109#u8, 112#u8, 118#u8 ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  ok
+    {
+      cookies_enabled := false,
+      cookies_file := none,
+      useragent := (some v),
+      referrer := none,
+      http_header_fields := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      tls_verify := false,
+      tls_ca_file := none,
+      tls_cert_file := none,
+      tls_key_file := none,
+      timeout := network.TIMEOUT_60,
+      http_proxy := none
+    }
+
+/-- [rmpv_stream::network::IcyState]
+    Source: 'crates/stream/src/network.rs', lines 78:0-85:1
+    Visibility: public -/
+@[discriminant isize]
+inductive network.IcyState where
+| Data : network.IcyState
+| Len : network.IcyState
+| Meta : network.IcyState
+
+/-- [rmpv_stream::network::META_BUF_SIZE]
+    Source: 'crates/stream/src/network.rs', lines 88:0-88:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def network.META_BUF_SIZE : Result Std.Usize := do
+  let i ← 255#usize * 16#usize
+  i + 1#usize
+
+/-- [rmpv_stream::network::MpIcy]
+    Source: 'crates/stream/src/network.rs', lines 92:0-111:1
+    Visibility: public -/
+structure network.MpIcy where
+  metaint : Std.U64
+  data_read : Std.U64
+  state : network.IcyState
+  meta_pending : Std.Usize
+  meta_pos : Std.Usize
+  meta_buf : Array Std.U8 4081#usize
+  headers : alloc.vec.Vec Std.U8
+  packet : alloc.vec.Vec Std.U8
+  dirty : Bool
+
+/-- [rmpv_stream::network::mp_icy_new]:
+    Source: 'crates/stream/src/network.rs', lines 115:0-127:1
+    Visibility: public -/
+def network.mp_icy_new : Result network.MpIcy := do
+  let a := Array.repeat 4081#usize 0#u8
+  ok
+    {
+      metaint := 0#u64,
+      data_read := 0#u64,
+      state := network.IcyState.Data,
+      meta_pending := 0#usize,
+      meta_pos := 0#usize,
+      meta_buf := a,
+      headers := (alloc.vec.Vec.new Std.U8),
+      packet := (alloc.vec.Vec.new Std.U8),
+      dirty := false
+    }
+
+/-- [rmpv_stream::network::mp_icy_reset]:
+    Source: 'crates/stream/src/network.rs', lines 132:0-141:1
+    Visibility: public -/
+def network.mp_icy_reset (i : network.MpIcy) : Result network.MpIcy := do
+  ok
+    {
+      i
+        with
+        metaint := 0#u64,
+        data_read := 0#u64,
+        state := network.IcyState.Data,
+        meta_pending := 0#usize,
+        meta_pos := 0#usize,
+        headers := (alloc.vec.Vec.new Std.U8),
+        packet := (alloc.vec.Vec.new Std.U8),
+        dirty := false
+    }
+
+/-- [rmpv_stream::network::mp_icy_add_header]:
+    Source: 'crates/stream/src/network.rs', lines 144:0-173:1
+    Visibility: public -/
+def network.mp_icy_add_header
+  (i : network.MpIcy) (line : Slice Std.U8) : Result network.MpIcy := do
+  let s ← lift (Array.to_slice (Array.make 1#usize [ 58#u8 ]))
+  let (found, «name», val) ← rmpv_misc.bstr.bstr_split_tok line s
+  if found
   then
-    if c <= 57#u8
-    then let i ← c - 48#u8
-         ok (UScalar.hcast .I32 i)
-    else
-      if c >= 65#u8
-      then
-        if c <= 70#u8
-        then
-          let i ← c - 65#u8
-          let i1 ← lift (UScalar.hcast .I32 i)
-          10#i32 + i1
-        else
-          if c >= 97#u8
-          then
-            if c <= 102#u8
-            then
-              let i ← c - 97#u8
-              let i1 ← lift (UScalar.hcast .I32 i)
-              10#i32 + i1
-            else ok (-1)#i32
-          else ok (-1)#i32
-      else
-        if c >= 97#u8
-        then
-          if c <= 102#u8
-          then
-            let i ← c - 97#u8
-            let i1 ← lift (UScalar.hcast .I32 i)
-            10#i32 + i1
-          else ok (-1)#i32
-        else ok (-1)#i32
-  else
-    if c >= 65#u8
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 73#u8, 99#u8, 121#u8, 45#u8 ]))
+    let s2 ← rmpv_misc.bstr.bstr0 s1
+    let b ← rmpv_misc.bstr.bstr_case_startswith «name» s2
+    if b
     then
-      if c <= 70#u8
+      let val1 ← rmpv_misc.bstr.bstr_strip val
+      let s3 ←
+        lift (Array.to_slice
+          (Array.make 11#usize [
+            73#u8, 99#u8, 121#u8, 45#u8, 77#u8, 101#u8, 116#u8, 97#u8, 73#u8,
+            110#u8, 116#u8
+            ]))
+      let i1 ← rmpv_misc.bstr.bstrcasecmp0 «name» s3
+      if i1 = 0#i32
       then
-        let i ← c - 65#u8
-        let i1 ← lift (UScalar.hcast .I32 i)
-        10#i32 + i1
+        let (mi, _) ← rmpv_misc.bstr.bstrtoll val1 10#i32
+        if mi > 0#i64
+        then
+          let i2 ← lift (IScalar.hcast .U64 mi)
+          ok { i with metaint := i2 }
+        else ok i
       else
-        if c >= 97#u8
-        then
-          if c <= 102#u8
-          then
-            let i ← c - 97#u8
-            let i1 ← lift (UScalar.hcast .I32 i)
-            10#i32 + i1
-          else ok (-1)#i32
-        else ok (-1)#i32
-    else
-      if c >= 97#u8
-      then
-        if c <= 102#u8
-        then
-          let i ← c - 97#u8
-          let i1 ← lift (UScalar.hcast .I32 i)
-          10#i32 + i1
-        else ok (-1)#i32
-      else ok (-1)#i32
+        let s4 ←
+          lift (Array.to_slice
+            (Array.make 11#usize [
+              37#u8, 46#u8, 42#u8, 115#u8, 58#u8, 32#u8, 37#u8, 46#u8, 42#u8,
+              115#u8, 10#u8
+              ]))
+        let i2 := Slice.len «name»
+        let i3 ← lift (UScalar.hcast .I32 i2)
+        let i4 := Slice.len val1
+        let i5 ← lift (UScalar.hcast .I32 i4)
+        let s5 ←
+          lift (Array.to_slice
+            (Array.make 4#usize [
+              rmpv_misc.cprintf.CArg.Int i3, rmpv_misc.cprintf.CArg.Str (some
+              «name»), rmpv_misc.cprintf.CArg.Int i5,
+              rmpv_misc.cprintf.CArg.Str (some val1)
+              ]))
+        let (_, v) ← rmpv_misc.bstr.bstr_xappend_asprintf i.headers s4 s5
+        ok { i with headers := v, dirty := true }
+    else ok i
+  else ok i
 
-/-- [rmpv_stream::stream::url_put]:
-    Source: 'crates/stream/src/stream.rs', lines 93:0-98:1 -/
-def stream.url_put
-  (url : Slice Std.U8) (o : Std.I32) (c : Std.U8) :
-  Result (Std.I32 × (Slice Std.U8))
-  := do
-  let i ← lift (IScalar.hcast .Usize o)
-  let i1 := Slice.len url
-  let url1 ←
-    if i < i1
-    then do
-         let i2 ← lift (IScalar.hcast .Usize o)
-         Slice.update url i2 c
-    else ok url
-  let i2 ← o + 1#i32
-  ok (i2, url1)
-
-/-- [rmpv_stream::stream::mp_url_unescape_inplace]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 71:4-88:5
+/-- [rmpv_stream::network::mp_icy_active]:
+    Source: 'crates/stream/src/network.rs', lines 177:0-179:1
     Visibility: public -/
+def network.mp_icy_active (i : network.MpIcy) : Result Bool := do
+  ok (i.metaint > 0#u64)
+
+/-- [rmpv_stream::network::mpmin]:
+    Source: 'crates/stream/src/network.rs', lines 182:0-184:1 -/
+def network.mpmin (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
+  if a > b
+  then ok b
+  else ok a
+
+/-- Trait declaration: [rmpv_stream::network::MpIcyWriteFn]
+    Source: 'crates/stream/src/network.rs', lines 191:0-195:1
+    Visibility: public -/
+structure network.MpIcyWriteFn (Self : Type _) (C : Type _) where
+  call : Self → C → Slice Std.U8 → Result C
+
+/-- [rmpv_stream::network::icy_data]:
+    Source: 'crates/stream/src/network.rs', lines 198:0-214:1 -/
+def network.icy_data
+  {C : Type _} {F : Type _} (MpIcyWriteFnInst : network.MpIcyWriteFn F C)
+  (i : network.MpIcy) (buf : Slice Std.U8) (len : Std.Usize) (pos : Std.Usize)
+  (write_cb : F) (ctx : C) :
+  Result (Std.Usize × network.MpIcy × C)
+  := do
+  let i1 ← lift (core.num.U64.wrapping_sub i.metaint i.data_read)
+  let budget ← lift (UScalar.cast .Usize i1)
+  let i2 ← len - pos
+  let take ← network.mpmin i2 budget
+  let i3 ← pos + take
+  let s ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) buf { start := pos, «end» := i3 }
+  let ctx1 ← MpIcyWriteFnInst.call write_cb ctx s
+  let i4 ← lift (UScalar.cast .U64 take)
+  let i5 ← lift (core.num.U64.wrapping_add i.data_read i4)
+  let is ← if i5 = i.metaint
+             then ok network.IcyState.Len
+             else ok i.state
+  ok (i3, { i with data_read := i5, state := is }, ctx1)
+
+/-- [rmpv_stream::network::icy_len]:
+    Source: 'crates/stream/src/network.rs', lines 217:0-228:1 -/
+def network.icy_len
+  (i : network.MpIcy) (buf : Slice Std.U8) (pos : Std.Usize) :
+  Result (Std.Usize × network.MpIcy)
+  := do
+  let n ← Slice.index_usize buf pos
+  let (i1, is, i2, i3) ←
+    if n = 0#u8
+    then ok (0#u64, network.IcyState.Data, i.meta_pending, i.meta_pos)
+    else
+      do
+      let i4 ← lift (UScalar.cast .Usize n)
+      let i5 ← i4 * 16#usize
+      ok (i.data_read, network.IcyState.Meta, i5, 0#usize)
+  let i4 ← pos + 1#usize
+  ok (i4,
+    { i with data_read := i1, state := is, meta_pending := i2, meta_pos := i3 })
+
+/-- [rmpv_stream::network::icy_meta]: loop 0:
+    Source: 'crates/stream/src/network.rs', lines 234:4-237:5 -/
 @[rust_loop]
-def stream.mp_url_unescape_inplace_loop
-  (url : Slice Std.U8) (len : Std.I32) (i : Std.I32) (o : Std.I32) :
-  Result (Slice Std.U8)
+def network.icy_meta_loop
+  (i : Std.Usize) (a : Array Std.U8 4081#usize) (buf : Slice Std.U8)
+  (pos : Std.Usize) (take : Std.Usize) (n : Std.Usize) :
+  Result (Array Std.U8 4081#usize)
   := do
-  if i <= len
+  if n < take
   then
-    let i1 ← lift (IScalar.hcast .Usize i)
-    let i2 ← rmpv_misc.clib.cstr_at url i1
-    if i2 != 37#u8
-    then
-      let i3 ← lift (IScalar.hcast .Usize i)
-      let i4 ← rmpv_misc.clib.cstr_at url i3
-      let (o1, url1) ← stream.url_put url o i4
-      let i5 ← i + 1#i32
-      stream.mp_url_unescape_inplace_loop url1 len i5 o1
-    else
-      let i3 ← len - 3#i32
-      if i > i3
-      then
-        let i4 ← lift (IScalar.hcast .Usize i)
-        let i5 ← rmpv_misc.clib.cstr_at url i4
-        let (o1, url1) ← stream.url_put url o i5
-        let i6 ← i + 1#i32
-        stream.mp_url_unescape_inplace_loop url1 len i6 o1
-      else
-        let i4 ← i + 1#i32
-        let i5 ← lift (IScalar.hcast .Usize i4)
-        let i6 ← rmpv_misc.clib.cstr_at url i5
-        let msd ← stream.hex2dec i6
-        let i7 ← i + 2#i32
-        let i8 ← lift (IScalar.hcast .Usize i7)
-        let i9 ← rmpv_misc.clib.cstr_at url i8
-        let lsd ← stream.hex2dec i9
-        let (url1, o1) ←
-          if msd >= 0#i32
-          then
-            if lsd >= 0#i32
-            then
-              do
-              let i10 ← 16#i32 * msd
-              let i11 ← i10 + lsd
-              let i12 ← lift (IScalar.hcast .U8 i11)
-              let (o2, url2) ← stream.url_put url o i12
-              ok (url2, o2)
-            else
-              do
-              let i10 ← lift (IScalar.hcast .Usize i)
-              let i11 ← rmpv_misc.clib.cstr_at url i10
-              let (o2, url2) ← stream.url_put url o i11
-              let i12 ← lift (IScalar.hcast .Usize i4)
-              let i13 ← rmpv_misc.clib.cstr_at url2 i12
-              let (o3, url3) ← stream.url_put url2 o2 i13
-              let i14 ← lift (IScalar.hcast .Usize i7)
-              let i15 ← rmpv_misc.clib.cstr_at url3 i14
-              let (o4, url4) ← stream.url_put url3 o3 i15
-              ok (url4, o4)
-          else
-            do
-            let i10 ← lift (IScalar.hcast .Usize i)
-            let i11 ← rmpv_misc.clib.cstr_at url i10
-            let (o2, url2) ← stream.url_put url o i11
-            let i12 ← lift (IScalar.hcast .Usize i4)
-            let i13 ← rmpv_misc.clib.cstr_at url2 i12
-            let (o3, url3) ← stream.url_put url2 o2 i13
-            let i14 ← lift (IScalar.hcast .Usize i7)
-            let i15 ← rmpv_misc.clib.cstr_at url3 i14
-            let (o4, url4) ← stream.url_put url3 o3 i15
-            ok (url4, o4)
-        let i10 ← i + 3#i32
-        stream.mp_url_unescape_inplace_loop url1 len i10 o1
-  else ok url
+    let i1 ← pos + n
+    let i2 ← Slice.index_usize buf i1
+    let i3 ← i + n
+    let a1 ← Array.update a i3 i2
+    let n1 ← n + 1#usize
+    network.icy_meta_loop i a1 buf pos take n1
+  else ok a
 partial_fixpoint
 
-/-- [rmpv_stream::stream::mp_url_unescape_inplace]:
-    Source: 'crates/stream/src/stream.rs', lines 67:0-89:1
-    Visibility: public -/
-def stream.mp_url_unescape_inplace
-  (url : Slice Std.U8) : Result (Slice Std.U8) := do
-  let i ← rmpv_misc.clib.strlen url
-  let len ← lift (UScalar.hcast .I32 i)
-  stream.mp_url_unescape_inplace_loop url len 0#i32 0#i32
-
-/-- [rmpv_stream::stream::cstr_prefix]:
-    Source: 'crates/stream/src/stream.rs', lines 110:0-112:1 -/
-def stream.cstr_prefix
-  (s : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
-  let s1 ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeToUsizeSlice
-      Std.U8) s { «end» := len }
-  alloc.slice.Slice.to_vec core.clone.CloneU8 s1
-
-/-- [rmpv_stream::stream::mp_url_unescape]:
-    Source: 'crates/stream/src/stream.rs', lines 102:0-107:1
-    Visibility: public -/
-def stream.mp_url_unescape
-  (url : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  let s ← rmpv_misc.clib.cstr url
-  let unescaped ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
-  let (s1, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut unescaped)
-  let s2 ← stream.mp_url_unescape_inplace s1
-  let unescaped1 := deref_mut_back s2
-  let s3 := alloc.vec.Vec.deref unescaped1
-  let len ← rmpv_misc.clib.strlen s3
-  let s4 := alloc.vec.Vec.deref unescaped1
-  stream.cstr_prefix s4 len
-
-/-- [rmpv_stream::stream::HEX_DIGITS]
-    Source: 'crates/stream/src/stream.rs', lines 115:0-115:51 -/
-@[global_simps, irreducible]
-def stream.HEX_DIGITS : Array Std.U8 16#usize :=
-  Array.make 16#usize [
-    48#u8, 49#u8, 50#u8, 51#u8, 52#u8, 53#u8, 54#u8, 55#u8, 56#u8, 57#u8,
-    65#u8, 66#u8, 67#u8, 68#u8, 69#u8, 70#u8
-    ]
-
-/-- [rmpv_stream::stream::URL_DEFAULT_OK]
-    Source: 'crates/stream/src/stream.rs', lines 118:0-119:75 -/
-@[global_simps, irreducible]
-def stream.URL_DEFAULT_OK : Array Std.U8 66#usize :=
-  Array.make 66#usize [
-    97#u8, 98#u8, 99#u8, 100#u8, 101#u8, 102#u8, 103#u8, 104#u8, 105#u8,
-    106#u8, 107#u8, 108#u8, 109#u8, 110#u8, 111#u8, 112#u8, 113#u8, 114#u8,
-    115#u8, 116#u8, 117#u8, 118#u8, 119#u8, 120#u8, 121#u8, 122#u8, 65#u8,
-    66#u8, 67#u8, 68#u8, 69#u8, 70#u8, 71#u8, 72#u8, 73#u8, 74#u8, 75#u8,
-    76#u8, 77#u8, 78#u8, 79#u8, 80#u8, 81#u8, 82#u8, 83#u8, 84#u8, 85#u8,
-    86#u8, 87#u8, 88#u8, 89#u8, 90#u8, 48#u8, 49#u8, 50#u8, 51#u8, 52#u8,
-    53#u8, 54#u8, 55#u8, 56#u8, 57#u8, 45#u8, 46#u8, 95#u8, 126#u8
-    ]
-
-/-- [rmpv_stream::stream::url_escape_as_is]:
-    Source: 'crates/stream/src/stream.rs', lines 148:0-159:1 -/
-def stream.url_escape_as_is
-  (c : Std.U8) (ok1 : Option (Slice Std.U8)) (negate : Bool) :
-  Result Bool
+/-- [rmpv_stream::network::icy_meta]:
+    Source: 'crates/stream/src/network.rs', lines 231:0-250:1 -/
+def network.icy_meta
+  (i : network.MpIcy) (buf : Slice Std.U8) (len : Std.Usize) (pos : Std.Usize)
+  :
+  Result (Std.Usize × network.MpIcy)
   := do
-  match ok1 with
-  | none =>
-    let s ← lift (Array.to_slice stream.URL_DEFAULT_OK)
-    let o ← rmpv_misc.clib.strchr s c
-    ok (core.option.Option.is_some o)
-  | some ok2 =>
-    if negate
+  let i1 ← len - pos
+  let take ← network.mpmin i1 i.meta_pending
+  let a ← network.icy_meta_loop i.meta_pos i.meta_buf buf pos take 0#usize
+  let i2 ← i.meta_pos + take
+  let i3 ← i.meta_pending - take
+  let (i4, is, a1, v, b) ←
+    if i3 = 0#usize
+    then
+      do
+      let a2 ← Array.update a i2 0#u8
+      let s ←
+        lift (Array.to_slice (Array.make 3#usize [ 37#u8, 115#u8, 10#u8 ]))
+      let s1 ← lift (Array.to_slice a2)
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some s1) ]))
+      let (_, v1) ←
+        rmpv_misc.bstr.bstr_xappend_asprintf (alloc.vec.Vec.new Std.U8) s s2
+      ok (0#u64, network.IcyState.Data, a2, v1, true)
+    else ok (i.data_read, i.state, a, i.packet, i.dirty)
+  let i5 ← pos + take
+  ok (i5,
+    {
+      i
+        with
+        data_read := i4,
+        state := is,
+        meta_pending := i3,
+        meta_pos := i2,
+        meta_buf := a1,
+        packet := v,
+        dirty := b
+    })
+
+/-- [rmpv_stream::network::mp_icy_process]: loop 0:
+    Source: 'crates/stream/src/network.rs', lines 270:4-276:5
+    Visibility: public -/
+@[rust_loop]
+def network.mp_icy_process_loop
+  {C : Type _} {F : Type _} (MpIcyWriteFnInst : network.MpIcyWriteFn F C)
+  (i : network.MpIcy) (buf : Slice Std.U8) (len : Std.Usize) (write_cb : F)
+  (ctx : C) (pos : Std.Usize) :
+  Result (network.MpIcy × C)
+  := do
+  if pos < len
+  then
+    match i.state with
+    | network.IcyState.Data =>
+      let (pos1, i1, ctx1) ←
+        network.icy_data MpIcyWriteFnInst i buf len pos write_cb ctx
+      network.mp_icy_process_loop MpIcyWriteFnInst i1 buf len write_cb ctx1
+        pos1
+    | network.IcyState.Len =>
+      let (pos1, i1) ← network.icy_len i buf pos
+      network.mp_icy_process_loop MpIcyWriteFnInst i1 buf len write_cb ctx pos1
+    | network.IcyState.Meta =>
+      let (pos1, i1) ← network.icy_meta i buf len pos
+      network.mp_icy_process_loop MpIcyWriteFnInst i1 buf len write_cb ctx pos1
+  else ok (i, ctx)
+partial_fixpoint
+
+/-- [rmpv_stream::network::mp_icy_process]:
+    Source: 'crates/stream/src/network.rs', lines 256:0-277:1
+    Visibility: public -/
+def network.mp_icy_process
+  {C : Type _} {F : Type _} (MpIcyWriteFnInst : network.MpIcyWriteFn F C)
+  (i : network.MpIcy) (buf : Slice Std.U8) (len : Std.Usize) (write_cb : F)
+  (ctx : C) :
+  Result (network.MpIcy × C)
+  := do
+  let b ← network.mp_icy_active i
+  if b
+  then
+    network.mp_icy_process_loop MpIcyWriteFnInst i buf len write_cb ctx 0#usize
+  else
+    if len != 0#usize
     then
       let s ←
         core.slice.index.Slice.index
-          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) ok2
-          { start := 1#usize }
-      let o ← rmpv_misc.clib.strchr s c
-      ok (core.option.Option.is_none o)
-    else
-      let s ← lift (Array.to_slice stream.URL_DEFAULT_OK)
-      let o ← rmpv_misc.clib.strchr s c
-      let b := core.option.Option.is_some o
-      if b
-      then ok true
-      else
-        let o1 ← rmpv_misc.clib.strchr ok2 c
-        ok (core.option.Option.is_some o1)
+          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8) buf
+          { «end» := len }
+      let ctx1 ← MpIcyWriteFnInst.call write_cb ctx s
+      ok (i, ctx1)
+    else ok (i, ctx)
 
-/-- [rmpv_stream::stream::mp_url_escape]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 132:4-142:5
+/-- [rmpv_stream::network::mp_icy_get_metadata]:
+    Source: 'crates/stream/src/network.rs', lines 281:0-287:1
     Visibility: public -/
-@[rust_loop]
-def stream.mp_url_escape_loop
-  (ok1 : Option (Slice Std.U8)) (rv : alloc.vec.Vec Std.U8) (negate : Bool)
-  (url : Slice Std.U8) (i : Std.Usize) :
-  Result (alloc.vec.Vec Std.U8)
+def network.mp_icy_get_metadata
+  (i : network.MpIcy) (s : stream_h.Stream) :
+  Result ((Option tags.MpTags) × network.MpIcy)
   := do
-  let i1 := Slice.len url
-  if i < i1
+  if i.dirty
   then
-    let c ← Slice.index_usize url i
-    let b ← stream.url_escape_as_is c ok1 negate
-    let rv1 ←
-      if b
-      then alloc.vec.Vec.push rv c
+    let s1 := alloc.vec.Vec.deref i.headers
+    let s2 := alloc.vec.Vec.deref i.packet
+    let o ← network.mp_parse_icy_metadata s s1 s2
+    ok (o, { i with dirty := false })
+  else ok (none, i)
+
+/-- [rmpv_stream::network::header_to_utf8]:
+    Source: 'crates/stream/src/network.rs', lines 381:0-384:1
+    Visibility: public -/
+def network.header_to_utf8
+  (s : stream_h.Stream) (text : Slice Std.U8) (cp : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let charset ← network.charset_guess s.log text cp 0#i32
+  rmpv_misc.charset_conv.mp_iconv_to_utf8 text charset 0#i32
+
+/-- [rmpv_stream::network::disposition_param]:
+    Source: 'crates/stream/src/network.rs', lines 389:0-420:1 -/
+def network.disposition_param
+  (value : Slice Std.U8) (eq : Std.I32) :
+  Result ((Slice Std.U8) × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  let s ← rmpv_misc.bstr.bstr_splice value 0#i32 eq
+  let «name» ← rmpv_misc.bstr.bstr_strip s
+  let i ← eq + 1#i32
+  let s1 ← rmpv_misc.bstr.bstr_cut value i
+  let value1 ← rmpv_misc.bstr.bstr_lstrip s1
+  let s2 ← lift (Array.to_slice (Array.make 1#usize [ 34#u8 ]))
+  let (quoted, value2) ← rmpv_misc.bstr.bstr_eatstart0 value1 s2
+  let (val, semi, rest) ←
+    if quoted
+    then
+      do
+      let i1 ← lift (UScalar.hcast .I32 34#u8)
+      let «end» ← rmpv_misc.bstr.bstrchr value2 i1
+      let val1 ←
+        if «end» < 0#i32
+        then ok value2
+        else rmpv_misc.bstr.bstr_splice value2 0#i32 «end»
+      let i2 := Slice.len val1
+      let i3 ← lift (UScalar.hcast .I32 i2)
+      let rest1 ← rmpv_misc.bstr.bstr_cut value2 i3
+      let i4 ← lift (UScalar.hcast .I32 59#u8)
+      let semi1 ← rmpv_misc.bstr.bstrchr rest1 i4
+      ok (val1, semi1, rest1)
+    else
+      do
+      let i1 ← lift (UScalar.hcast .I32 59#u8)
+      let semi1 ← rmpv_misc.bstr.bstrchr value2 i1
+      let value3 ←
+        if semi1 < 0#i32
+        then ok value2
+        else rmpv_misc.bstr.bstr_splice value2 0#i32 semi1
+      let val1 ← rmpv_misc.bstr.bstr_strip value3
+      ok (val1, semi1, value2)
+  if semi < 0#i32
+  then
+    let i1 := Slice.len rest
+    let rest1 ←
+      core.slice.index.Slice.index
+        (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) rest
+        { start := i1 }
+    ok («name», val, rest1)
+  else
+    let i1 ← semi + 1#i32
+    let rest1 ← rmpv_misc.bstr.bstr_cut rest i1
+    ok («name», val, rest1)
+
+/-- [rmpv_stream::network::disposition_filenames]: loop 0:
+    Source: 'crates/stream/src/network.rs', lines 433:4-450:5 -/
+@[rust_loop]
+def network.disposition_filenames_loop
+  (value : Slice Std.U8) (plain : alloc.vec.Vec Std.U8)
+  (ext : alloc.vec.Vec Std.U8) (done1 : Bool) :
+  Result ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8))
+  := do
+  if done1
+  then ok (plain, ext)
+  else
+    let b ← core.slice.Slice.is_empty value
+    if b
+    then ok (plain, ext)
+    else
+      let i ← lift (UScalar.hcast .I32 61#u8)
+      let eq ← rmpv_misc.bstr.bstrchr value i
+      let i1 ← lift (UScalar.hcast .I32 59#u8)
+      let semi ← rmpv_misc.bstr.bstrchr value i1
+      if eq < 0#i32
+      then
+        let i2 ← semi + 1#i32
+        let value1 ← rmpv_misc.bstr.bstr_cut value i2
+        network.disposition_filenames_loop value1 plain ext (semi < 0#i32)
       else
-        do
-        let rv2 ← alloc.vec.Vec.push rv 37#u8
-        let i2 ← c / 16#u8
-        let i3 ← lift (UScalar.cast .Usize i2)
-        let i4 ← Array.index_usize stream.HEX_DIGITS i3
-        let rv3 ← alloc.vec.Vec.push rv2 i4
-        let i5 ← c % 16#u8
-        let i6 ← lift (UScalar.cast .Usize i5)
-        let i7 ← Array.index_usize stream.HEX_DIGITS i6
-        alloc.vec.Vec.push rv3 i7
-    let i2 ← i + 1#usize
-    stream.mp_url_escape_loop ok1 rv1 negate url i2
-  else ok rv
+        if semi >= 0#i32
+        then
+          if semi < eq
+          then
+            let i2 ← semi + 1#i32
+            let value1 ← rmpv_misc.bstr.bstr_cut value i2
+            network.disposition_filenames_loop value1 plain ext (semi < 0#i32)
+          else
+            let («name», val, rest) ← network.disposition_param value eq
+            let s ←
+              lift (Array.to_slice
+                (Array.make 9#usize [
+                  102#u8, 105#u8, 108#u8, 101#u8, 110#u8, 97#u8, 109#u8,
+                  101#u8, 42#u8
+                  ]))
+            let i2 ← rmpv_misc.bstr.bstrcasecmp0 «name» s
+            if i2 = 0#i32
+            then
+              let ext1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 val
+              network.disposition_filenames_loop rest plain ext1 done1
+            else
+              let s1 ←
+                lift (Array.to_slice
+                  (Array.make 8#usize [
+                    102#u8, 105#u8, 108#u8, 101#u8, 110#u8, 97#u8, 109#u8,
+                    101#u8
+                    ]))
+              let i3 ← rmpv_misc.bstr.bstrcasecmp0 «name» s1
+              if i3 = 0#i32
+              then
+                let plain1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 val
+                network.disposition_filenames_loop rest plain1 ext done1
+              else network.disposition_filenames_loop rest plain ext done1
+        else
+          let («name», val, rest) ← network.disposition_param value eq
+          let s ←
+            lift (Array.to_slice
+              (Array.make 9#usize [
+                102#u8, 105#u8, 108#u8, 101#u8, 110#u8, 97#u8, 109#u8, 101#u8,
+                42#u8
+                ]))
+          let i2 ← rmpv_misc.bstr.bstrcasecmp0 «name» s
+          if i2 = 0#i32
+          then
+            let ext1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 val
+            network.disposition_filenames_loop rest plain ext1 done1
+          else
+            let s1 ←
+              lift (Array.to_slice
+                (Array.make 8#usize [
+                  102#u8, 105#u8, 108#u8, 101#u8, 110#u8, 97#u8, 109#u8, 101#u8
+                  ]))
+            let i3 ← rmpv_misc.bstr.bstrcasecmp0 «name» s1
+            if i3 = 0#i32
+            then
+              let plain1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 val
+              network.disposition_filenames_loop rest plain1 ext done1
+            else network.disposition_filenames_loop rest plain ext done1
 partial_fixpoint
 
-/-- [rmpv_stream::stream::mp_url_escape]:
-    Source: 'crates/stream/src/stream.rs', lines 123:0-145:1
-    Visibility: public -/
-def stream.mp_url_escape
-  (url : Slice Std.U8) (ok1 : Option (Slice Std.U8)) :
+/-- [rmpv_stream::network::disposition_filenames]:
+    Source: 'crates/stream/src/network.rs', lines 425:0-452:1 -/
+@[reducible]
+def network.disposition_filenames
+  (value : Slice Std.U8) :
+  Result ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8))
+  := do
+  network.disposition_filenames_loop value (alloc.vec.Vec.new Std.U8)
+    (alloc.vec.Vec.new Std.U8) false
+
+/-- [rmpv_stream::network::disposition_ext_name]:
+    Source: 'crates/stream/src/network.rs', lines 456:0-471:1 -/
+def network.disposition_ext_name
+  (s : stream_h.Stream) (ext : Slice Std.U8) :
   Result (alloc.vec.Vec Std.U8)
   := do
-  let negate ←
-    match ok1 with
-    | none => ok false
-    | some ok2 =>
-      do
-      let i ← rmpv_misc.clib.cstr_at ok2 0#usize
-      ok (i = 126#u8)
-  let url1 ← rmpv_misc.clib.cstr url
-  stream.mp_url_escape_loop ok1 (alloc.vec.Vec.new Std.U8) negate url1 0#usize
+  let s1 ← lift (Array.to_slice (Array.make 1#usize [ 39#u8 ]))
+  let (found, charset, rest) ← rmpv_misc.bstr.bstr_split_tok ext s1
+  if found
+  then
+    let s2 ← lift (Array.to_slice (Array.make 1#usize [ 39#u8 ]))
+    let (found1, _, rest1) ← rmpv_misc.bstr.bstr_split_tok rest s2
+    if found1
+    then
+      let v ← rmpv_misc.bstr.bstrto0 rest1
+      let s3 := alloc.vec.Vec.deref v
+      let unescaped ← stream.mp_url_unescape s3
+      let s4 := alloc.vec.Vec.deref unescaped
+      let decoded ← rmpv_misc.bstr.bstr0 s4
+      let v1 ← rmpv_misc.bstr.bstrto0 charset
+      let s5 := alloc.vec.Vec.deref v1
+      let o ← network.header_to_utf8 s decoded s5
+      match o with
+      | none => alloc.slice.Slice.to_vec core.clone.CloneU8 decoded
+      | some conv => ok conv
+    else ok (alloc.vec.Vec.new Std.U8)
+  else ok (alloc.vec.Vec.new Std.U8)
 
-/-- [rmpv_stream::stream::stream_create]:
-    Source: 'crates/stream/src/stream.rs', lines 548:0-559:1
+/-- [rmpv_stream::network::mp_parse_content_disposition]:
+    Source: 'crates/stream/src/network.rs', lines 479:0-499:1
     Visibility: public -/
-def stream.stream_create
-  (url : Slice Std.U8) (flags : Std.I32) (c : cancel.Cancel)
-  (g : global.MpvGlobal) :
-  Result (Option stream_h.Stream)
+def network.mp_parse_content_disposition
+  (s : stream_h.Stream) (value : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
   := do
-  let mg ← global.global_share g
-  let c1 ← cancel.cancel_share c
-  let s ← rmpv_misc.clib.cstr url
-  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
-  let ((_, s1), _) ←
-    stream.stream_create_with_args
-      {
-        global := mg,
-        cancel := c1,
-        url := v,
-        flags,
-        sinfo := none,
-        special_arg := backend.SpecialArg.Null
-      }
-  ok s1
+  let (plain, ext) ← network.disposition_filenames value
+  let s1 := alloc.vec.Vec.deref ext
+  let «name» ← network.disposition_ext_name s s1
+  let b ← alloc.vec.Vec.is_empty «name»
+  let name1 ←
+    if b
+    then
+      do
+      let b1 ← alloc.vec.Vec.is_empty plain
+      if b1
+      then ok «name»
+      else
+        let meta_cp ← global.get_meta_cp s.global
+        let s2 := alloc.vec.Vec.deref plain
+        let s3 := alloc.vec.Vec.deref meta_cp
+        let o ← network.header_to_utf8 s s2 s3
+        match o with
+        | none => ok plain
+        | some conv => ok conv
+    else ok «name»
+  let s2 := alloc.vec.Vec.deref name1
+  let i ← lift (UScalar.hcast .I32 47#u8)
+  let slash ← rmpv_misc.bstr.bstrrchr s2 i
+  let s3 := alloc.vec.Vec.deref name1
+  let i1 ← lift (UScalar.hcast .I32 92#u8)
+  let backslash ← rmpv_misc.bstr.bstrrchr s3 i1
+  let sep ← if slash > backslash
+              then ok slash
+              else ok backslash
+  let s4 := alloc.vec.Vec.deref name1
+  let i2 ← sep + 1#i32
+  let s5 ← rmpv_misc.bstr.bstr_cut s4 i2
+  let name2 ← rmpv_misc.bstr.bstr_strip s5
+  let b1 ← core.slice.Slice.is_empty name2
+  if b1
+  then ok none
+  else let v ← rmpv_misc.bstr.bstrto0 name2
+       ok (some v)
 
 /-- [rmpv_stream::stream::open_output_stream]:
-    Source: 'crates/stream/src/stream.rs', lines 563:0-581:1
+    Source: 'crates/stream/src/stream.rs', lines 546:0-564:1
     Visibility: public -/
 def stream.open_output_stream
   (filename : Slice Std.U8) (g : global.MpvGlobal) :
@@ -9231,7 +17380,7 @@ def stream.open_output_stream
 @[global_simps, irreducible] def stream_h.STREAM_EOF : Std.I32 := (-256)#i32
 
 /-- [rmpv_stream::stream::stream_read_char_fallback]:
-    Source: 'crates/stream/src/stream.rs', lines 735:0-742:1
+    Source: 'crates/stream/src/stream.rs', lines 718:0-725:1
     Visibility: public -/
 def stream.stream_read_char_fallback
   (s : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
@@ -9247,7 +17396,7 @@ def stream.stream_read_char_fallback
   else ok (stream_h.STREAM_EOF, s2)
 
 /-- [rmpv_stream::stream::stream_read_char]:
-    Source: 'crates/stream/src/stream.rs', lines 724:0-732:1
+    Source: 'crates/stream/src/stream.rs', lines 707:0-715:1
     Visibility: public -/
 def stream.stream_read_char
   (s : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
@@ -9271,51 +17420,8 @@ def stream.stream_read_char
       s.buffer)
   else stream.stream_read_char_fallback s
 
-/-- [rmpv_stream::stream::stream_read]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 749:4-757:5
-    Visibility: public -/
-@[rust_loop]
-def stream.stream_read_loop
-  (s : stream_h.Stream) (mem : Slice Std.U8) (len : Std.I32)
-  («at» : Std.Usize) (eof : Bool) :
-  Result (stream_h.Stream × (Slice Std.U8) × Std.I32)
-  := do
-  if eof
-  then ok (s, mem, len)
-  else
-    if len > 0#i32
-    then
-      let (s1, index_mut_back) ←
-        core.slice.index.Slice.index_mut
-          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) mem
-          { start := «at» }
-      let (read, s2, s3) ← stream.stream_read_partial s s1 len
-      if read <= 0#i32
-      then
-        let mem1 := index_mut_back s3
-        stream.stream_read_loop s2 mem1 len «at» true
-      else
-        let i ← lift (IScalar.hcast .Usize read)
-        let at1 ← «at» + i
-        let len1 ← len - read
-        let mem1 := index_mut_back s3
-        stream.stream_read_loop s2 mem1 len1 at1 eof
-    else ok (s, mem, len)
-partial_fixpoint
-
-/-- [rmpv_stream::stream::stream_read]:
-    Source: 'crates/stream/src/stream.rs', lines 745:0-759:1
-    Visibility: public -/
-def stream.stream_read
-  (s : stream_h.Stream) (mem : Slice Std.U8) (total : Std.I32) :
-  Result (Std.I32 × stream_h.Stream × (Slice Std.U8))
-  := do
-  let (s1, mem1, len) ← stream.stream_read_loop s mem total 0#usize false
-  let i ← total - len
-  ok (i, s1, mem1)
-
 /-- [rmpv_stream::stream::stream_peek]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 763:4-763:46
+    Source: 'crates/stream/src/stream.rs', lines 746:4-746:46
     Visibility: public -/
 @[rust_loop]
 def stream.stream_peek_loop
@@ -9327,7 +17433,7 @@ def stream.stream_peek_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_peek]:
-    Source: 'crates/stream/src/stream.rs', lines 762:0-765:1
+    Source: 'crates/stream/src/stream.rs', lines 745:0-748:1
     Visibility: public -/
 def stream.stream_peek
   (s : stream_h.Stream) (forward_size : Std.I32) :
@@ -9339,7 +17445,7 @@ def stream.stream_peek
   ok (i1, s1)
 
 /-- [rmpv_stream::stream::stream_read_peek]:
-    Source: 'crates/stream/src/stream.rs', lines 768:0-771:1
+    Source: 'crates/stream/src/stream.rs', lines 751:0-754:1
     Visibility: public -/
 def stream.stream_read_peek
   (s : stream_h.Stream) (buf : Slice Std.U8) (buf_size : Std.I32) :
@@ -9351,7 +17457,7 @@ def stream.stream_read_peek
   ok (i1, s1, buf1)
 
 /-- [rmpv_stream::stream::stream_write_buffer]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 782:4-791:5
+    Source: 'crates/stream/src/stream.rs', lines 765:4-774:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_write_buffer_loop
@@ -9391,7 +17497,7 @@ def stream.stream_write_buffer_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_write_buffer]:
-    Source: 'crates/stream/src/stream.rs', lines 774:0-793:1
+    Source: 'crates/stream/src/stream.rs', lines 757:0-776:1
     Visibility: public -/
 def stream.stream_write_buffer
   (s : stream_h.Stream) (buf : Slice Std.U8) (len : Std.I32) :
@@ -9408,7 +17514,7 @@ def stream.stream_write_buffer
   else ok ((-1)#i32, s)
 
 /-- [rmpv_stream::stream::stream_rebase_position]:
-    Source: 'crates/stream/src/stream.rs', lines 831:0-834:1
+    Source: 'crates/stream/src/stream.rs', lines 814:0-817:1
     Visibility: public -/
 def stream.stream_rebase_position
   (s : stream_h.Stream) : Result stream_h.Stream := do
@@ -9424,7 +17530,7 @@ def stream.stream_rebase_position
     s1.buffer)
 
 /-- [rmpv_stream::stream::stream_seek_skip]:
-    Source: 'crates/stream/src/stream.rs', lines 937:0-949:1
+    Source: 'crates/stream/src/stream.rs', lines 920:0-932:1
     Visibility: public -/
 def stream.stream_seek_skip
   (s : stream_h.Stream) (pos : Std.I64) :
@@ -9449,7 +17555,7 @@ def stream.stream_seek_skip
       else stream.stream_seek s pos
 
 /-- [rmpv_stream::stream::stream_control]:
-    Source: 'crates/stream/src/stream.rs', lines 952:0-958:1
+    Source: 'crates/stream/src/stream.rs', lines 935:0-941:1
     Visibility: public -/
 def stream.stream_control
   (s : stream_h.Stream) (cmd : Std.I32) (arg : backend.ControlArg) :
@@ -9461,7 +17567,7 @@ def stream.stream_control
   else ok (stream_h.STREAM_UNSUPPORTED, s, arg)
 
 /-- [rmpv_stream::stream::BOM]
-    Source: 'crates/stream/src/stream.rs', lines 987:0-987:82 -/
+    Source: 'crates/stream/src/stream.rs', lines 970:0-970:82 -/
 @[global_simps, irreducible]
 def stream.BOM : Array (Array Std.U8 3#usize) 3#usize :=
   Array.make 3#usize [
@@ -9471,7 +17577,7 @@ def stream.BOM : Array (Array Std.U8 3#usize) 3#usize :=
     ]
 
 /-- [rmpv_stream::stream::stream_skip_bom]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 996:4-1002:5
+    Source: 'crates/stream/src/stream.rs', lines 979:4-985:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_skip_bom_loop
@@ -9493,7 +17599,7 @@ def stream.stream_skip_bom_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_skip_bom]:
-    Source: 'crates/stream/src/stream.rs', lines 990:0-1008:1
+    Source: 'crates/stream/src/stream.rs', lines 973:0-991:1
     Visibility: public -/
 def stream.stream_skip_bom
   (s : stream_h.Stream) : Result (Std.I32 × stream_h.Stream) := do
@@ -9520,300 +17626,8 @@ def stream.stream_skip_bom
     ok (found, s5)
   else ok (found, s2)
 
-/-- [rmpv_stream::stream_h::STREAM_MAX_READ_SIZE]
-    Source: 'crates/stream/src/stream_h.rs', lines 15:0-15:51
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_MAX_READ_SIZE : Result Std.I32 := core.num.I32.MAX - 1#i32
-
-/-- [rmpv_stream::stream::min_int]:
-    Source: 'crates/stream/src/stream.rs', lines 1072:0-1074:1 -/
-def stream.min_int (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
-  if a > b
-  then ok b
-  else ok a
-
-/-- [rmpv_stream::stream::read_complete_bufsize]:
-    Source: 'crates/stream/src/stream.rs', lines 1079:0-1090:1 -/
-def stream.read_complete_bufsize
-  (s : stream_h.Stream) (size : Std.I64) (max_size : Std.I32) :
-  Result Std.I32
-  := do
-  let bufsize ←
-    if size > 0#i64
-    then
-      do
-      let i ← lift (IScalar.cast .I64 1#i32)
-      let i1 ← size + i
-      ok (IScalar.cast .I32 i1)
-    else ok 1000#i32
-  if s.allow_partial_read
-  then let i ← max_size + 1#i32
-       stream.min_int bufsize i
-  else ok bufsize
-
-/-- [rmpv_stream::stream::read_complete_state]:
-    Source: 'crates/stream/src/stream.rs', lines 1053:0-1069:1 -/
-def stream.read_complete_state
-  (allow_partial_read : Bool) (total_read : Std.I32) (bufsize : Std.I32)
-  (max_size : Std.I32) :
-  Result Std.I32
-  := do
-  if total_read >= max_size
-  then
-    if allow_partial_read
-    then ok 1#i32
-    else
-      if total_read < bufsize
-      then ok 2#i32
-      else if bufsize > max_size
-           then ok 3#i32
-           else ok 0#i32
-  else
-    if total_read < bufsize
-    then ok 2#i32
-    else if bufsize > max_size
-         then ok 3#i32
-         else ok 0#i32
-
-/-- [rmpv_stream::stream::stream_read_complete]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1030:4-1038:5
-    Visibility: public -/
-@[rust_loop]
-def stream.stream_read_complete_loop0
-  (sir : backend.StreamInfoRef) (fbf : backend.FillBufferFn)
-  (wbf : backend.WriteBufferFn) (sf : backend.SeekFn) (gsf : backend.GetSizeFn)
-  (cf : backend.ControlFn) (cf1 : backend.CloseFn) (i : Std.I64) (i1 : Std.I32)
-  (i2 : Std.I32) (i3 : Std.I32) (p : backend.Priv) (v : alloc.vec.Vec Std.U8)
-  (v1 : alloc.vec.Vec Std.U8) (o : Option (alloc.vec.Vec Std.U8))
-  (o1 : Option (alloc.vec.Vec Std.U8)) (o2 : Option (alloc.vec.Vec Std.U8))
-  (o3 : Option (alloc.vec.Vec Std.U8)) (o4 : Option (alloc.vec.Vec Std.U8))
-  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool) (b4 : Bool) (b5 : Bool)
-  (b6 : Bool) (b7 : Bool) (b8 : Bool) (b9 : Bool) (ml : msg.MpLog)
-  (mg : global.MpvGlobal) (c : cancel.Cancel) (i4 : Std.U64) (i5 : Std.U64)
-  (i6 : Std.I32) (i7 : Std.U32) (i8 : Std.U32) (i9 : Std.U32) (i10 : Std.U32)
-  (v2 : alloc.vec.Vec Std.U8) (max_size : Std.I32) (bufsize : Std.I32)
-  (total_read : Std.I32) (buf : alloc.vec.Vec Std.U8) (state : Std.I32) :
-  Result (backend.StreamInfoRef × backend.FillBufferFn ×
-    backend.WriteBufferFn × backend.SeekFn × backend.GetSizeFn ×
-    backend.ControlFn × backend.CloseFn × Std.I64 × Std.I32 × Std.I32 ×
-    Std.I32 × backend.Priv × (alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8)
-    × (Option (alloc.vec.Vec Std.U8)) × (Option (alloc.vec.Vec Std.U8)) ×
-    (Option (alloc.vec.Vec Std.U8)) × (Option (alloc.vec.Vec Std.U8)) ×
-    (Option (alloc.vec.Vec Std.U8)) × Bool × Bool × Bool × Bool × Bool ×
-    Bool × Bool × Bool × Bool × Bool × msg.MpLog × global.MpvGlobal ×
-    cancel.Cancel × Std.U64 × Std.U64 × Std.I32 × Std.U32 × Std.U32 ×
-    Std.U32 × Std.U32 × (alloc.vec.Vec Std.U8) × Std.I32 × (alloc.vec.Vec
-    Std.U8) × Std.I32)
-  := do
-  if state = 0#i32
-  then
-    let i11 ← lift (IScalar.hcast .Usize bufsize)
-    let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i11 0#u8
-    let i12 ← lift (IScalar.hcast .Usize total_read)
-    let (s, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexRangeFromUsizeSlice
-        Std.U8) buf1 { start := i12 }
-    let i13 ← bufsize - total_read
-    let (readsize, s1, s2) ←
-      stream.stream_read (stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i i1 i2
-        i3 p v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i4 i5 i6
-        i7 i8 i9 i10 v2) s i13
-    let total_read1 ← total_read + readsize
-    let state1 ←
-      stream.read_complete_state s1.allow_partial_read total_read1 bufsize
-        max_size
-    if state1 = 0#i32
-    then
-      let i14 ← bufsize >>> 1#i32
-      let i15 ← bufsize + i14
-      let i16 ← max_size + 1#i32
-      let bufsize1 ← stream.min_int i15 i16
-      let buf2 := index_mut_back s2
-      stream.stream_read_complete_loop0 s1.info s1.fill_buffer s1.write_buffer
-        s1.seek s1.get_size s1.control s1.close s1.pos s1.eof s1.mode
-        s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url s1.mime_type
-        s1.server_filename s1.demuxer s1.lavf_type s1.streaming s1.seekable
-        s1.fast_skip s1.is_network s1.is_local_fs s1.is_directory s1.is_regular
-        s1.access_references s1.allow_partial_read s1.autoprobed s1.log
-        s1.global s1.cancel s1.total_unbuffered_read_bytes
-        s1.total_stream_seeks s1.requested_buffer_size s1.buf_start s1.buf_cur
-        s1.buf_end s1.buffer_mask s1.buffer max_size bufsize1 total_read1 buf2
-        state1
-    else
-      let buf2 := index_mut_back s2
-      stream.stream_read_complete_loop0 s1.info s1.fill_buffer s1.write_buffer
-        s1.seek s1.get_size s1.control s1.close s1.pos s1.eof s1.mode
-        s1.stream_origin s1.priv_ s1.url s1.path s1.effective_url s1.mime_type
-        s1.server_filename s1.demuxer s1.lavf_type s1.streaming s1.seekable
-        s1.fast_skip s1.is_network s1.is_local_fs s1.is_directory s1.is_regular
-        s1.access_references s1.allow_partial_read s1.autoprobed s1.log
-        s1.global s1.cancel s1.total_unbuffered_read_bytes
-        s1.total_stream_seeks s1.requested_buffer_size s1.buf_start s1.buf_cur
-        s1.buf_end s1.buffer_mask s1.buffer max_size bufsize total_read1 buf2
-        state1
-  else
-    ok (sir, fbf, wbf, sf, gsf, cf, cf1, i, i1, i2, i3, p, v, v1, o, o1, o2,
-      o3, o4, b, b1, b2, b3, b4, b5, b6, b7, b8, b9, ml, mg, c, i4, i5, i6, i7,
-      i8, i9, i10, v2, total_read, buf, state)
-partial_fixpoint
-
-/-- [rmpv_stream::stream::stream_read_complete]: loop 1:
-    Source: 'crates/stream/src/stream.rs', lines 1030:4-1038:5
-    Visibility: public -/
-@[rust_loop]
-def stream.stream_read_complete_loop1
-  (s : stream_h.Stream) (max_size : Std.I32) (bufsize : Std.I32)
-  (total_read : Std.I32) (buf : alloc.vec.Vec Std.U8) (state : Std.I32) :
-  Result (stream_h.Stream × Std.I32 × (alloc.vec.Vec Std.U8) × Std.I32)
-  := do
-  if state = 0#i32
-  then
-    let i ← lift (IScalar.hcast .Usize bufsize)
-    let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i 0#u8
-    let i1 ← lift (IScalar.hcast .Usize total_read)
-    let (s1, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexRangeFromUsizeSlice
-        Std.U8) buf1 { start := i1 }
-    let i2 ← bufsize - total_read
-    let (readsize, s2, s3) ← stream.stream_read s s1 i2
-    let total_read1 ← total_read + readsize
-    let state1 ←
-      stream.read_complete_state s2.allow_partial_read total_read1 bufsize
-        max_size
-    if state1 = 0#i32
-    then
-      let i3 ← bufsize >>> 1#i32
-      let i4 ← bufsize + i3
-      let i5 ← max_size + 1#i32
-      let bufsize1 ← stream.min_int i4 i5
-      let buf2 := index_mut_back s3
-      stream.stream_read_complete_loop1 s2 max_size bufsize1 total_read1 buf2
-        state1
-    else
-      let buf2 := index_mut_back s3
-      stream.stream_read_complete_loop1 s2 max_size bufsize total_read1 buf2
-        state1
-  else ok (s, total_read, buf, state)
-partial_fixpoint
-
-/-- [rmpv_stream::stream::stream_read_complete]:
-    Source: 'crates/stream/src/stream.rs', lines 1016:0-1047:1
-    Visibility: public -/
-def stream.stream_read_complete
-  (s : stream_h.Stream) (max_size : Std.I32) :
-  Result ((Option (alloc.vec.Vec Std.U8)) × stream_h.Stream)
-  := do
-  massert (max_size >= 0#i32)
-  let i ← stream_h.STREAM_MAX_READ_SIZE
-  massert (max_size <= i)
-  if s.is_directory
-  then ok (none, s)
-  else
-    let (i1, s1) ← stream.stream_get_size s
-    let i2 ← stream.stream_tell s1
-    let size ← i1 - i2
-    let i3 ← lift (IScalar.cast .I64 max_size)
-    if size > i3
-    then
-      if s1.allow_partial_read
-      then
-        let bufsize ← stream.read_complete_bufsize s1 size max_size
-        let (sir, fbf, wbf, sf, gsf, cf, cf1, i4, i5, i6, i7, p, v, v1, o, o1,
-          o2, o3, o4, b, b1, b2, b3, b4, b5, b6, b7, b8, b9, ml, mg, c, i8, i9,
-          i10, i11, i12, i13, i14, v2, total_read, buf, state) ←
-          stream.stream_read_complete_loop0 s1.info s1.fill_buffer
-            s1.write_buffer s1.seek s1.get_size s1.control s1.close s1.pos
-            s1.eof s1.mode s1.stream_origin s1.priv_ s1.url s1.path
-            s1.effective_url s1.mime_type s1.server_filename s1.demuxer
-            s1.lavf_type s1.streaming s1.seekable s1.fast_skip s1.is_network
-            s1.is_local_fs s1.is_directory s1.is_regular s1.access_references
-            s1.allow_partial_read s1.autoprobed s1.log s1.global s1.cancel
-            s1.total_unbuffered_read_bytes s1.total_stream_seeks
-            s1.requested_buffer_size s1.buf_start s1.buf_cur s1.buf_end
-            s1.buffer_mask s1.buffer max_size bufsize 0#i32 (alloc.vec.Vec.new
-            Std.U8) 0#i32
-        if state = 3#i32
-        then
-          ok (none, stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i4 i5 i6 i7 p
-            v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i8 i9 i10
-            i11 i12 i13 i14 v2)
-        else
-          let total_read1 ←
-            if state = 1#i32
-            then ok max_size
-            else ok total_read
-          let i15 ← lift (IScalar.hcast .Usize total_read1)
-          let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i15 0#u8
-          ok (some buf1, stream_h.Stream.mk sir fbf wbf sf gsf cf cf1 i4 i5 i6
-            i7 p v v1 o o1 o2 o3 o4 b b1 b2 b3 b4 b5 b6 b7 b8 b9 ml mg c i8 i9
-            i10 i11 i12 i13 i14 v2)
-      else ok (none, s1)
-    else
-      let bufsize ← stream.read_complete_bufsize s1 size max_size
-      let (s2, total_read, buf, state) ←
-        stream.stream_read_complete_loop1 s1 max_size bufsize 0#i32
-          (alloc.vec.Vec.new Std.U8) 0#i32
-      if state = 3#i32
-      then ok (none, s2)
-      else
-        let total_read1 ←
-          if state = 1#i32
-          then ok max_size
-          else ok total_read
-        let i4 ← lift (IScalar.hcast .Usize total_read1)
-        let buf1 ← alloc.vec.Vec.resize core.clone.CloneU8 buf i4 0#u8
-        ok (some buf1, s2)
-
-/-- [rmpv_stream::stream_h::STREAM_READ_FILE_FLAGS_DEFAULT]
-    Source: 'crates/stream/src/stream_h.rs', lines 40:0-41:82
-    Visibility: public -/
-@[global_simps, irreducible]
-def stream_h.STREAM_READ_FILE_FLAGS_DEFAULT : Result Std.I32 := do
-  let i ← stream_h.STREAM_ORIGIN_DIRECT
-  let i1 ← lift (i ||| stream_h.STREAM_READ)
-  let i2 ← stream_h.STREAM_LOCAL_FS_ONLY
-  let i3 ← lift (i1 ||| i2)
-  let i4 ← stream_h.STREAM_LESS_NOISE
-  ok (i3 ||| i4)
-
-/-- [rmpv_stream::stream::stream_read_file2]:
-    Source: 'crates/stream/src/stream.rs', lines 1100:0-1125:1
-    Visibility: public -/
-def stream.stream_read_file2
-  (filename : Slice Std.U8) (flags : Std.I32) (g : global.MpvGlobal)
-  (max_size : Std.I32) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let c ← cancel.cancel_null
-  let s ← stream.stream_create filename flags c g
-  match s with
-  | none => ok none
-  | some s1 =>
-    let (res, s2) ←
-      if s1.is_directory
-      then
-        do
-        let s3 ←
-          lift (Array.to_slice
-            (Array.make 32#usize [
-              70#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 32#u8, 116#u8,
-              111#u8, 32#u8, 111#u8, 112#u8, 101#u8, 110#u8, 32#u8, 37#u8,
-              115#u8, 32#u8, 40#u8, 110#u8, 111#u8, 116#u8, 32#u8, 97#u8,
-              32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 41#u8, 46#u8, 10#u8
-              ]))
-        let s4 ←
-          lift (Array.to_slice
-            (Array.make 1#usize [ rmpv_misc.cprintf.CArg.Str (some filename) ]))
-        let i ← msg.MSGL_ERR
-        msg.mp_msg s1.log i s3 s4
-        ok (none, s1)
-      else stream.stream_read_complete s1 max_size
-    stream.free_stream (some s2)
-    ok res
-
 /-- [rmpv_stream::stream::stream_read_file]:
-    Source: 'crates/stream/src/stream.rs', lines 1094:0-1096:1
+    Source: 'crates/stream/src/stream.rs', lines 1077:0-1079:1
     Visibility: public -/
 def stream.stream_read_file
   (filename : Slice Std.U8) (g : global.MpvGlobal) (max_size : Std.I32) :
@@ -9823,7 +17637,7 @@ def stream.stream_read_file
   stream.stream_read_file2 filename i g max_size
 
 /-- [rmpv_stream::stream::proto_list_append]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1148:12-1153:13 -/
+    Source: 'crates/stream/src/stream.rs', lines 1131:12-1136:13 -/
 @[rust_loop]
 def stream.proto_list_append_loop
   (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
@@ -9851,7 +17665,7 @@ def stream.proto_list_append_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::proto_list_append]:
-    Source: 'crates/stream/src/stream.rs', lines 1144:0-1157:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1127:0-1140:1 -/
 def stream.proto_list_append
   (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
   (stream_info : backend.StreamInfo) :
@@ -9863,7 +17677,7 @@ def stream.proto_list_append
   | some protocols => stream.proto_list_append_loop list protocols 0#usize
 
 /-- [rmpv_stream::stream::stream_get_proto_list]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1133:4-1139:5
+    Source: 'crates/stream/src/stream.rs', lines 1116:4-1122:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_get_proto_list_loop
@@ -9894,16 +17708,16 @@ def stream.stream_get_proto_list_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_get_proto_list]:
-    Source: 'crates/stream/src/stream.rs', lines 1129:0-1141:1
+    Source: 'crates/stream/src/stream.rs', lines 1112:0-1124:1
     Visibility: public -/
 def stream.stream_get_proto_list
   (safe_only : Bool) : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8)) := do
-  let infos ← stream.stream_list
+  let infos ← backend.stream_list
   stream.stream_get_proto_list_loop safe_only (alloc.vec.Vec.new (alloc.vec.Vec
     Std.U8)) infos 0#usize
 
 /-- [rmpv_stream::stream::print_protos]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1164:4-1168:5 -/
+    Source: 'crates/stream/src/stream.rs', lines 1147:4-1151:5 -/
 @[rust_loop]
 def stream.print_protos_loop
   (log : msg.MpLog) (list : Slice (alloc.vec.Vec Std.U8)) (count : Std.I32)
@@ -9932,7 +17746,7 @@ def stream.print_protos_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::print_protos]:
-    Source: 'crates/stream/src/stream.rs', lines 1161:0-1170:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1144:0-1153:1 -/
 @[reducible]
 def stream.print_protos
   (log : msg.MpLog) (list : Slice (alloc.vec.Vec Std.U8)) :
@@ -9941,7 +17755,7 @@ def stream.print_protos
   stream.print_protos_loop log list 0#i32 0#usize
 
 /-- [rmpv_stream::stream::stream_print_proto_list]:
-    Source: 'crates/stream/src/stream.rs', lines 1173:0-1183:1
+    Source: 'crates/stream/src/stream.rs', lines 1156:0-1166:1
     Visibility: public -/
 def stream.stream_print_proto_list (log : msg.MpLog) : Result Unit := do
   let s ←
@@ -9969,7 +17783,7 @@ def stream.stream_print_proto_list (log : msg.MpLog) : Result Unit := do
   msg.mp_msg log i s3 s4
 
 /-- [rmpv_stream::stream::has_proto_in]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1204:12-1209:13 -/
+    Source: 'crates/stream/src/stream.rs', lines 1187:12-1192:13 -/
 @[rust_loop]
 def stream.has_proto_in_loop
   (proto : Slice Std.U8) (matched : Bool)
@@ -9996,7 +17810,7 @@ def stream.has_proto_in_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::has_proto_in]:
-    Source: 'crates/stream/src/stream.rs', lines 1199:0-1214:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1182:0-1197:1 -/
 def stream.has_proto_in
   (stream_info : backend.StreamInfo) (proto : Slice Std.U8) : Result Bool := do
   let o ← backend.info_protocols stream_info
@@ -10005,7 +17819,7 @@ def stream.has_proto_in
   | some protocols => stream.has_proto_in_loop proto false protocols 0#usize
 
 /-- [rmpv_stream::stream::stream_has_proto]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1190:4-1194:5
+    Source: 'crates/stream/src/stream.rs', lines 1173:4-1177:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_has_proto_loop
@@ -10030,11 +17844,17 @@ def stream.stream_has_proto_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_has_proto]:
-    Source: 'crates/stream/src/stream.rs', lines 1186:0-1196:1
+    Source: 'crates/stream/src/stream.rs', lines 1169:0-1179:1
     Visibility: public -/
 def stream.stream_has_proto (proto : Slice Std.U8) : Result Bool := do
-  let infos ← stream.stream_list
+  let infos ← backend.stream_list
   stream.stream_has_proto_loop proto infos 0#usize false
+
+/-- [rmpv_stream::stream_aes_ctr::MAX_BLOCKS]
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 19:0-19:34
+    Visibility: public -/
+@[global_simps, irreducible]
+def stream_aes_ctr.MAX_BLOCKS : Std.Usize := 256#usize
 
 /-- [rmpv_stream::stream_concat::stream_concat_open]:
     Source: 'crates/stream/src/stream_concat.rs', lines 277:0-297:1
@@ -10071,6 +17891,23 @@ def stream_concat.stream_concat_open
   | backend.SpecialArg.Bstr _ => ok (s1, alloc.vec.Vec.new stream_h.Stream)
   | backend.SpecialArg.Concat list => ok (s1, list)
 
+/-- [rmpv_stream::stream_file::mp_file_get_path]:
+    Source: 'crates/stream/src/stream_file.rs', lines 248:0-255:1
+    Visibility: public -/
+def stream_file.mp_file_get_path
+  (url : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
+  let i := Slice.len url
+  let s ←
+    core.slice.index.Slice.index
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) url
+      { start := i }
+  let (proto, _) ← rmpv_misc.path_utils.mp_split_proto url s
+  let b ← core.slice.Slice.is_empty proto
+  if b
+  then let v ← rmpv_misc.bstr.bstrto0 url
+       ok (some v)
+  else stream_file.mp_file_url_to_filename url
+
 /-- [rmpv_stream::stream_h::STREAM_BUFFER_SIZE]
     Source: 'crates/stream/src/stream_h.rs', lines 13:0-13:41
     Visibility: public -/
@@ -10078,18 +17915,27 @@ def stream_concat.stream_concat_open
 def stream_h.STREAM_BUFFER_SIZE : Std.I32 := 2048#i32
 
 /-- [rmpv_stream::stream_h::STREAM_MIN_BUFFER_SIZE]
-    Source: 'crates/stream/src/stream_h.rs', lines 57:0-57:63
+    Source: 'crates/stream/src/stream_h.rs', lines 75:0-75:63
     Visibility: public -/
 @[global_simps, irreducible]
 def stream_h.STREAM_MIN_BUFFER_SIZE : Result Std.I32 :=
   stream_h.STREAM_BUFFER_SIZE * 2#i32
 
 /-- [rmpv_stream::stream_h::stream_opts_default]:
-    Source: 'crates/stream/src/stream_h.rs', lines 72:0-77:1
+    Source: 'crates/stream/src/stream_h.rs', lines 90:0-95:1
     Visibility: public -/
 def stream_h.stream_opts_default : Result stream_h.StreamOpts := do
   let i ← 128#i64 * 1024#i64
   ok { buffer_size := i, load_unsafe_playlists := false }
+
+/-- [rmpv_stream::stream_lavf::interrupt_cb]:
+    Source: 'crates/stream/src/stream_lavf.rs', lines 208:0-210:1
+    Visibility: public -/
+def stream_lavf.interrupt_cb (ctx : stream_h.Stream) : Result Std.I32 := do
+  let b ← cancel.mp_cancel_test ctx.cancel
+  if b
+  then ok 1#i32
+  else ok 0#i32
 
 /-- [rmpv_stream::stream_memory::stream_memory_open]:
     Source: 'crates/stream/src/stream_memory.rs', lines 73:0-90:1

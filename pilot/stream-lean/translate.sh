@@ -33,6 +33,9 @@ crate="$here/../../crates/stream"
 #   cancel  mp_cancel, which rmpv-misc ports with a mutex
 #   global  mpv_global: options and the registered stream callbacks
 #   client  the callbacks of a libmpv client (libmpv/stream_cb.h)
+#   os      the system calls of stream_file.c and stream_env.c
+#   avio    libavformat, which stream_lavf.c calls
+#   cdouble the two operations on a double of stream_lavf.c
 exclude=(
 	rmpv_misc::thread_tools::_
 	rmpv_misc::rendezvous::_
@@ -42,6 +45,9 @@ exclude=(
 	rmpv_misc::cscanf::_
 	rmpv_misc::bstr::bstrtod
 	rmpv_misc::bstr::bstr_sscanf
+	# What stands for the libavformat library: traits used as `dyn` types,
+	# which Aeneas does not take. Only the opaque avio module names it.
+	rmpv_stream::avlib::_
 )
 opaque=(
 	rmpv_misc::cfloat::_
@@ -51,6 +57,9 @@ opaque=(
 	rmpv_stream::cancel::_
 	rmpv_stream::global::_
 	rmpv_stream::client::_
+	rmpv_stream::os::_
+	rmpv_stream::avio::_
+	rmpv_stream::cdouble::_
 )
 include=(
 	rmpv_misc::bstr::_
@@ -58,6 +67,7 @@ include=(
 	rmpv_misc::common::_
 	rmpv_misc::ctype::_
 	rmpv_misc::path_utils::_
+	rmpv_misc::charset_conv::_
 	# A log call passes its printf arguments as a slice of CArg. The type is
 	# kept so that the calls translate; the engine that reads it stays opaque.
 	rmpv_misc::cprintf::CArg

@@ -18,7 +18,7 @@ The Lean file is generated. Do not edit it; change the crate and run
 The tools and versions are those of `pilot/misc-lean`; see its README.
 
 ```bash
-pilot/stream-lean/translate.sh           # about 1 minute
+pilot/stream-lean/translate.sh           # about 5 minutes
 cd pilot/stream-lean && lake build       # under a minute once Mathlib is built
 ```
 
@@ -45,12 +45,28 @@ loops and early returns became:
 | `stream_cb` | `fill_buffer`, `seek`, `get_size`, `s_close`, `open_cb` |
 | `stream_concat` | `fill_buffer`, `seek`, `get_size`, `s_close`, `combine_origin`, `open2`, `stream_concat_open` |
 | `stream_slice` | `fill_buffer`, `seek`, `get_size`, `s_close`, `parse_slice_range`, `open2` |
+| `stream_file` | `get_size`, `fill_buffer`, `write_buffer`, `seek`, `s_close`, `mp_file_url_to_filename`, `mp_file_get_path`, `check_stream_network`, `open_f` |
+| `stream_lavf` | `fill_buffer`, `write_buffer`, `seek`, `get_size`, `close_f`, `control`, `interrupt_cb`, `mp_setup_av_network_options`, `get_safe_protocols`, `get_unsafe_protocols`, `normalize_url`, `open_f`, `read_icy` |
+| `stream_aes_ctr` | `apply_keystream`, `fill_buffer`, `seek`, `get_size`, `s_close`, `parse_url`, `open2` |
+| `stream_avdevice` | `open_f` |
+| `stream_edl` | `s_open` |
+| `stream_env` | `open2` |
+| `stream_mf` | `mf_stream_open` |
+| `stream_mpv` | `open_mpv` |
+| `network` | `mp_icy_new`, `mp_icy_reset`, `mp_icy_add_header`, `mp_icy_active`, `mp_icy_process`, `mp_icy_get_metadata`, `mp_parse_icy_metadata`, `header_to_utf8`, `mp_parse_content_disposition` |
+| `cookies` | `cookies_lavf_list`, `parse_line`, `col_dup`, `load_cookies_from_data`, `load_cookies_from`, `cookies_lavf` |
 | `backend` | The `call_*` functions that stand for calls through a C function pointer, and `stream_info`. |
 | `m_option` | `parse_byte_size` |
+| `aes` | `av_aes_init`, `av_aes_crypt`: the AES of libavutil that `stream_aes_ctr.c` calls, in plain Rust. |
+| `av_common` | `av_dict_set` (libavutil's `AVDictionary` as a list), `mp_set_avdict`, `mp_avdict_print_unset` |
+| `tags` | `mp_tags_new`, `mp_tags_set_bstr` |
+
+`priv_destructor` of `stream_aes_ctr.c` only frees the cipher, which the
+port drops with the stream, so it has no Rust function.
 
 The functions of `rmpv-misc` that these call (`bstr`, `clib`, `common`,
-`ctype`, `path_utils`) are translated again into this file with their
-bodies, under their own names (`rmpv_misc.bstr.bstr0`).
+`ctype`, `path_utils`, `charset_conv`) are translated again into this file
+with their bodies, under their own names (`rmpv_misc.bstr.bstr0`).
 
 `stream_read_partial` reaches itself through a backend: a slice or a
 concatenation reads its inner stream with it. So the buffered reader, the
@@ -62,7 +78,7 @@ show that the functions are well defined.
 
 ## What is opaque, and why
 
-The file has 57 axioms. None is a function of a ported C file. They are:
+The file has 111 axioms. None is a function of a ported C file. They are:
 
 - `msg` (`mp_msg`, `mp_log_new`, `mp_msg_set_max_level`, `mp_null_log`, the
   `MSGL_*` levels): mpv's logger, `common/msg.c`. A call out of `stream/`
@@ -79,6 +95,17 @@ The file has 57 axioms. None is a function of a ported C file. They are:
   the `has_*` tests): the callbacks of a libmpv client, which are boxed
   closures. A call through `mpv_stream_cb_info` is a call to unknown code
   on the C side too.
+- `os` (`open`, `fstat`, `read`, `write`, `lseek_set`, `poll_in`, `getenv`, ...):
+  the system calls of `stream_file.c` and `stream_env.c`, made through the
+  `nix` crate.
+- `avio` (`avio_open2`, `avio_read_partial`, `avio_seek`, `av_opt_get`,
+  the protocol and demuxer lists, ...): libavformat, which `stream_lavf.c`
+  calls. What stands for the library (`avlib`: traits used as `dyn` types)
+  is excluded; only `avio` names it.
+- `cdouble`: the two operations on a `double` of `stream_lavf.c`
+  (`--network-timeout` times 1e6, and the test that it is positive).
+- `alloc.vec.Vec.capacity` and `alloc.vec.Vec.reserve_exact`, which
+  `rmpv_misc::bstr` calls and Aeneas has no model of.
 - From `rmpv-misc`: `cprintf` and `cfloat` are opaque and the threaded
   modules are excluded, as in `pilot/misc-lean`. `cprintf::CArg` is kept
   as a type so that a log call, which passes its `printf` arguments as a
