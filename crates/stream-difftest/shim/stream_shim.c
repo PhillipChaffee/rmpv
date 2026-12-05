@@ -76,6 +76,8 @@ static int64_t cb_seek(void *cookie, int64_t offset)
     int64_t d = cb->num_seeks ? cb->seeks[k % cb->num_seeks] : 0;
     if (d < 0)
         return d;
+    if (offset < 0)
+        return -1;
     cb->off = offset;
     return d;
 }

@@ -18,6 +18,8 @@
               and shows with --show-output"
 )]
 
+mod open;
+mod ops;
 mod url;
 
 use rmpv_misc as _;

@@ -60,6 +60,9 @@ fn cb_read(state: &Mutex<CbState>, buf: &mut [u8]) -> i64 {
     let off = st.counters[0];
     let left = (st.script.data.len() as i64 - off).max(0);
     let n = (buf.len() as i64).min(d).min(left) as usize;
+    if n == 0 {
+        return 0;
+    }
     buf[..n].copy_from_slice(&st.script.data[off as usize..off as usize + n]);
     st.counters[0] += n as i64;
     n as i64
@@ -76,6 +79,9 @@ fn cb_seek(state: &Mutex<CbState>, offset: i64) -> i64 {
     };
     if d < 0 {
         return d;
+    }
+    if offset < 0 {
+        return -1;
     }
     st.counters[0] = offset;
     d
