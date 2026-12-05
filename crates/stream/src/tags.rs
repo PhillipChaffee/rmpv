@@ -25,15 +25,18 @@ pub fn mp_tags_new() -> MpTags {
 /// `mp_tags_set_bstr`: replaces the value of the first key equal to `key`
 /// without regard to case, or appends a new pair. Both strings are stored
 /// as C strings, so each ends at its first NUL byte.
-pub fn mp_tags_set_bstr(tags: &mut MpTags, key: &[u8], value: &[u8]) {
+///
+/// The C parameter `tags` is `t` here: in the Lean translation a variable
+/// named like its module hides the module.
+pub fn mp_tags_set_bstr(t: &mut MpTags, key: &[u8], value: &[u8]) {
     let mut n = 0;
-    while n < tags.keys.len() {
-        if bstrcasecmp0(key, &tags.keys[n]) == 0 {
-            tags.values[n] = bstrto0(value);
+    while n < t.keys.len() {
+        if bstrcasecmp0(key, &t.keys[n]) == 0 {
+            t.values[n] = bstrto0(value);
             return;
         }
         n += 1;
     }
-    tags.keys.push(bstrto0(key));
-    tags.values.push(bstrto0(value));
+    t.keys.push(bstrto0(key));
+    t.values.push(bstrto0(value));
 }

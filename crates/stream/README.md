@@ -26,3 +26,33 @@ functions of `stream/stream.c`, which `mp_parse_content_disposition` calls.
 `cookies::read_cookie_file` stands in for `stream_read_file2`: it reads a
 local file and does not take a URL. It is the only function of the two
 modules that Aeneas must keep opaque.
+
+## What Aeneas needed
+
+Found by running Charon, Aeneas and the Lean type checker on the two
+modules. None changes behaviour; the differential tests were rerun after
+each.
+
+- `mp_icy_write_fn` is the trait `MpIcyWriteFn`, and `write_cb` a value of a
+  type that implements it. Aeneas refuses the function pointer type
+  `fn(&mut C, &[u8])` ("arrow types with locally quantified regions").
+- The loop of `mp_parse_content_disposition` keeps copies of the `filename`
+  and `filename*` values, where the C keeps views. With two more views of
+  the header value alive across iterations, Aeneas "could not match the
+  contexts" of the loop.
+- `mp_icy_reset` and the end of a metadata block take a new `Vec` where the
+  C sets a length to 0. Aeneas has no model of `Vec::clear`.
+- The parameter `tags` of `mp_tags_set_bstr` is `t`. In the Lean file a
+  variable named like a module hides the module, and `tags.MpTags` then no
+  longer type-checks.
+- The `switch` of `mp_icy_process` and the body of the header loop are
+  helper functions (`icy_data`, `icy_len`, `icy_meta`, `disposition_param`,
+  `disposition_filenames`, `disposition_ext_name`), which also keeps each
+  function under the complexity limit.
+- Charon must be told `--include rmpv_misc::cprintf::CArg`: the port builds
+  `CArg` values for `bstr_xappend_asprintf` and `vsnprintf`, and Aeneas stops
+  with a fatal error on a constructor of an opaque type.
+- Charon must be told `--opaque rmpv_stream::cookies::read_cookie_file`.
+- Without `--include rmpv_misc::_` every function of `rmpv-misc` is an axiom
+  in the Lean file of this crate, because Charon keeps another crate's
+  functions opaque.

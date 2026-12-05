@@ -120,15 +120,17 @@ pub fn mp_icy_new() -> MpIcy {
     }
 }
 
-/// `mp_icy_reset`.
+/// `mp_icy_reset`. Where the C sets the length of a string to 0 and keeps
+/// its buffer, the port takes a new `Vec`: Aeneas has no model of
+/// `Vec::clear`.
 pub fn mp_icy_reset(i: &mut MpIcy) {
     i.metaint = 0;
     i.data_read = 0;
     i.state = IcyState::Data;
     i.meta_pending = 0;
     i.meta_pos = 0;
-    i.headers.clear();
-    i.packet.clear();
+    i.headers = Vec::new();
+    i.packet = Vec::new();
     i.dirty = false;
 }
 
@@ -231,7 +233,7 @@ fn icy_meta(i: &mut MpIcy, buf: &[u8], len: usize, pos: usize) -> usize {
     i.meta_pending -= take;
     if i.meta_pending == 0 {
         i.meta_buf[i.meta_pos] = 0;
-        i.packet.clear();
+        i.packet = Vec::new();
         // The C ignores the result too.
         let _ = bstr_xappend_asprintf(&mut i.packet, b"%s\n", &[CArg::Str(Some(&i.meta_buf))]);
         i.dirty = true;
