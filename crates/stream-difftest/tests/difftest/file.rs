@@ -622,10 +622,10 @@ struct Plan {
 
 /// The steps of a plan. A stream that waits for data (`use_poll`) is read
 /// only when the read returns: after the hangup, or with a cancel object
-/// that is triggered. A file that is taken as growing (a file that grew,
-/// by its path or as `fd://`, or any file as `appending://`) is read at its
-/// end only with a triggered cancel object, but for one wait of two seconds
-/// in every few hundred plans.
+/// that is triggered. A file that is taken as growing (one the test or the
+/// stream added to, or any file as `appending://`) is read at its end only
+/// with a triggered cancel object, but for one wait of two seconds in every
+/// few hundred plans: `fill_buffer` retries such a read for two seconds.
 fn plan(rng: &mut Rng) -> Plan {
     let kind = rng.pick(&[
         Kind::Pipe,
@@ -656,16 +656,20 @@ fn plan(rng: &mut Rng) -> Plan {
     for _ in 0..rng.below(14) {
         let may_read = if waits {
             hung_up || (with_cancel && triggered)
-        } else if matches!(kind, Kind::Growing | Kind::FileFd) {
-            !grown || (with_cancel && triggered) || patient
         } else {
-            true
+            !grown || (with_cancel && triggered) || patient
         };
         let step = match rng.below(12) {
             0..=2 if may_read => Step::ReadPartial(size(rng)),
             3 | 4 if may_read => Step::Read(size(rng)),
-            5 if writes || rng.chance(4) => Step::Write(bytes(rng, 3000)),
-            5 | 6 if writes => Step::Write(bytes(rng, 30)),
+            5 if writes || rng.chance(4) => {
+                grown |= writes;
+                Step::Write(bytes(rng, 3000))
+            }
+            5 | 6 if writes => {
+                grown = true;
+                Step::Write(bytes(rng, 30))
+            }
             7 if !waits => Step::Seek(rng.below(9000) as i64),
             8 => Step::Size,
             9 if !hung_up && !writes => {
