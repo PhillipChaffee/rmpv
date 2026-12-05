@@ -16,10 +16,10 @@ use rmpv_misc::path_utils::mp_is_url;
 pub use crate::stream_h::*;
 
 use crate::backend::{
-    CloseFn, ControlArg, ControlFn, FillBufferFn, GetProtocolsFn, GetSizeFn, Open2Fn, SeekFn,
-    SpecialArg, StreamInfo, StreamInfoRef, WriteBufferFn, call_close, call_control,
-    call_fill_buffer, call_get_protocols, call_get_size, call_open, call_open2, call_seek,
-    call_write_buffer, stream_info, stream_info_ref_copy,
+    CloseFn, ControlArg, FillBufferFn, GetSizeFn, Open2Fn, SpecialArg, StreamInfo, StreamInfoRef,
+    call_close, call_control, call_fill_buffer, call_get_size, call_open, call_open2, call_seek,
+    call_write_buffer, has_control, has_seek, has_write_buffer, info_protocols, stream_info,
+    stream_info_ref_copy,
 };
 use crate::cancel::{Cancel, cancel_null, cancel_share, mp_cancel_test};
 use crate::global::{MpvGlobal, get_access_references, get_stream_opts, global_log, global_share};
@@ -305,66 +305,6 @@ pub fn stream_resize_buffer(s: &mut Stream, keep: i32, new: i32) -> bool {
     s.buffer_mask = (new - 1) as u32;
 
     true
-}
-
-/// The protocol list `stream_create_instance` and the protocol functions
-/// walk: what `get_protocols` returns if it is set and returns a list, and
-/// `protocols` otherwise.
-fn info_protocols(sinfo: &StreamInfo) -> Option<Vec<Vec<u8>>> {
-    let get_protocols = if has_get_protocols(sinfo) {
-        call_get_protocols(&sinfo.get_protocols)
-    } else {
-        None
-    };
-    match get_protocols {
-        Some(list) => Some(list),
-        None => clone_protocols(&sinfo.protocols),
-    }
-}
-
-/// `sinfo->get_protocols != NULL`.
-fn has_get_protocols(sinfo: &StreamInfo) -> bool {
-    match sinfo.get_protocols {
-        GetProtocolsFn::Null => false,
-    }
-}
-
-/// `s->seek != NULL`.
-fn has_seek(s: &Stream) -> bool {
-    match s.seek {
-        SeekFn::Null => false,
-        _ => true,
-    }
-}
-
-/// `s->write_buffer != NULL`.
-fn has_write_buffer(s: &Stream) -> bool {
-    match s.write_buffer {
-        WriteBufferFn::Null => false,
-    }
-}
-
-/// `s->control != NULL`.
-fn has_control(s: &Stream) -> bool {
-    match s.control {
-        ControlFn::Null => false,
-    }
-}
-
-/// A copy of a protocol list.
-fn clone_protocols(protocols: &Option<Vec<Vec<u8>>>) -> Option<Vec<Vec<u8>>> {
-    match protocols {
-        Some(list) => {
-            let mut copy = Vec::new();
-            let mut n = 0;
-            while n < list.len() {
-                copy.push(list[n].clone());
-                n += 1;
-            }
-            Some(copy)
-        }
-        None => None,
-    }
 }
 
 /// The first part of `stream_create_instance`: the offset of the path in
@@ -1086,29 +1026,46 @@ pub fn stream_read_complete(s: &mut Stream, max_size: i32) -> Option<Vec<u8>> {
     let mut bufsize = read_complete_bufsize(s, size, max_size);
     let mut total_read: i32 = 0;
     let mut buf: Vec<u8> = Vec::new();
-    let mut done = false;
-    let mut failed = false;
-    while !done {
+    let mut state = 0;
+    while state == 0 {
         buf.resize(bufsize as usize, 0);
         let readsize = stream_read(s, &mut buf[total_read as usize..], bufsize - total_read);
         total_read += readsize;
-        if total_read >= max_size && s.allow_partial_read {
-            total_read = max_size;
-            done = true;
-        } else if total_read < bufsize {
-            done = true;
-        } else if bufsize > max_size {
-            failed = true;
-            done = true;
-        } else {
+        state = read_complete_state(s.allow_partial_read, total_read, bufsize, max_size);
+        if state == 0 {
             bufsize = min_int(bufsize + (bufsize >> 1), max_size + 1);
         }
     }
-    if failed {
+    if state == 3 {
         return None;
+    }
+    if state == 1 {
+        total_read = max_size;
     }
     buf.resize(total_read as usize, 0);
     Some(buf)
+}
+
+/// How a round of the loop of `stream_read_complete` ends: 0 to go on with
+/// a larger buffer, 1 for the `break` that cuts the result to `max_size`,
+/// 2 for the `break` at the end of the data, 3 for the `return` of the
+/// NULL string.
+fn read_complete_state(
+    allow_partial_read: bool,
+    total_read: i32,
+    bufsize: i32,
+    max_size: i32,
+) -> i32 {
+    if total_read >= max_size && allow_partial_read {
+        return 1;
+    }
+    if total_read < bufsize {
+        return 2;
+    }
+    if bufsize > max_size {
+        return 3;
+    }
+    0
 }
 
 /// `MPMIN` of two `int`s.

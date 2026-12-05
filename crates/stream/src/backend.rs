@@ -330,3 +330,68 @@ pub fn call_close(s: &mut Stream) {
         CloseFn::SliceClose => stream_slice::s_close(s),
     }
 }
+
+/// The protocol list `stream_create_instance` and the protocol functions
+/// walk: what `get_protocols` returns if it is set and returns a list, and
+/// `protocols` otherwise.
+#[must_use]
+pub fn info_protocols(sinfo: &StreamInfo) -> Option<Vec<Vec<u8>>> {
+    let get_protocols = if has_get_protocols(sinfo) {
+        call_get_protocols(&sinfo.get_protocols)
+    } else {
+        None
+    };
+    match get_protocols {
+        Some(list) => Some(list),
+        None => clone_protocols(&sinfo.protocols),
+    }
+}
+
+/// `sinfo->get_protocols != NULL`.
+#[must_use]
+pub fn has_get_protocols(sinfo: &StreamInfo) -> bool {
+    match sinfo.get_protocols {
+        GetProtocolsFn::Null => false,
+    }
+}
+
+/// `s->seek != NULL`.
+#[must_use]
+pub fn has_seek(s: &Stream) -> bool {
+    match s.seek {
+        SeekFn::Null => false,
+        _ => true,
+    }
+}
+
+/// `s->write_buffer != NULL`.
+#[must_use]
+pub fn has_write_buffer(s: &Stream) -> bool {
+    match s.write_buffer {
+        WriteBufferFn::Null => false,
+    }
+}
+
+/// `s->control != NULL`.
+#[must_use]
+pub fn has_control(s: &Stream) -> bool {
+    match s.control {
+        ControlFn::Null => false,
+    }
+}
+
+/// A copy of a protocol list.
+fn clone_protocols(protocols: &Option<Vec<Vec<u8>>>) -> Option<Vec<Vec<u8>>> {
+    match protocols {
+        Some(list) => {
+            let mut copy = Vec::new();
+            let mut n = 0;
+            while n < list.len() {
+                copy.push(list[n].clone());
+                n += 1;
+            }
+            Some(copy)
+        }
+        None => None,
+    }
+}

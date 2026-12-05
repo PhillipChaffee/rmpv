@@ -2,18 +2,21 @@
 //! open functions of the backends, and the functions that open a stream,
 //! read it and close it.
 
-use std::ffi::c_int;
+use std::ffi::{c_char, c_int};
 use std::ptr::null_mut;
 
 use rmpv_misc_difftest::ffi::Bstr;
 use rmpv_misc_difftest::input::{Rng, bytes, cstring, integer_text};
-use rmpv_misc_difftest::{copy_out, take_malloced};
+use rmpv_misc_difftest::{copy_cstr, copy_out, take_malloced};
+use rmpv_stream::backend::StreamInfoRef;
+use rmpv_stream::cancel::cancel_null;
 use rmpv_stream::global::global_log;
 use rmpv_stream::m_option::parse_byte_size;
 use rmpv_stream::stream::{
     self, STREAM_ALLOW_PARTIAL_READ, STREAM_LESS_NOISE, STREAM_LOCAL_FS_ONLY, STREAM_ORIGIN_DIRECT,
-    STREAM_ORIGIN_UNSAFE, STREAM_SILENT, STREAM_WRITE,
+    STREAM_ORIGIN_UNSAFE, STREAM_SILENT, STREAM_WRITE, stream_zeroed,
 };
+use rmpv_stream::stream_slice::parse_slice_range;
 use rmpv_stream_difftest::c;
 use rmpv_stream_difftest::harness::{
     CancelPair, Cb, CbScript, Env, LogLine, Pair, Special, assert_same, c_state, close, open,
@@ -540,6 +543,61 @@ fn parse_byte_size_c() {
             parse_byte_size(&log, b"size", &param, before),
             "{what}"
         );
+        assert_eq!(
+            texts(&w.env.c_logs()),
+            texts(&Env::r_logs()),
+            "{what}: messages"
+        );
+    });
+}
+
+/// `parse_slice_range` on a stream that has only its URL and its log, as
+/// `open2` of `stream_slice.c` calls it.
+#[test]
+fn parse_slice_range_c() {
+    let w = World::new();
+    run("parse_slice_range", 0x5308, 100_000, |rng| {
+        let mut url = rng
+            .pick(&[&b"slice://"[..], b"slice://", b"SLICE://", b"slice:/", b""])
+            .to_vec();
+        url.extend_from_slice(&range_text(rng));
+        if !rng.chance(6) {
+            url.push(b'@');
+        }
+        url.extend_from_slice(&printable(rng, 6));
+        let c_url = cstring(&url);
+        let (mut c_start, mut c_end) = (0_i64, 0_i64);
+        let mut c_path: *mut c_char = null_mut();
+        let c_ret = c!(dt_parse_slice_range(
+            c!(dt_env_log_ptr(w.env.c)),
+            c_url.as_ptr().cast(),
+            &raw mut c_start,
+            &raw mut c_end,
+            &raw mut c_path
+        ));
+        // The path stays NULL if the URL has no inner URL.
+        let c_path_bytes = if c_path.is_null() {
+            Vec::new()
+        } else {
+            copy_cstr(c_path)
+        };
+        c!(free(c_path.cast()));
+        let mut st = stream_zeroed(
+            StreamInfoRef::Slicing,
+            url.clone(),
+            Vec::new(),
+            global_log(&w.env.r),
+            w.env.r.clone(),
+            cancel_null(),
+        );
+        let (r_ret, r_start, r_end) = parse_slice_range(&mut st);
+        let what = format!("parse_slice_range({:?})", String::from_utf8_lossy(&url));
+        assert_eq!(c_ret, r_ret, "{what}");
+        assert_eq!(c_path_bytes, st.path, "{what}: stream->path");
+        // The port returns the range only with STREAM_OK.
+        if r_ret == stream::STREAM_OK {
+            assert_eq!((c_start, c_end), (r_start, r_end), "{what}: the range");
+        }
         assert_eq!(
             texts(&w.env.c_logs()),
             texts(&Env::r_logs()),

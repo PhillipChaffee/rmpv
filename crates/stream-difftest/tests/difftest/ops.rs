@@ -161,25 +161,28 @@ fn url(rng: &mut Rng, w: &mut World, seekable: bool, depth: usize) -> Vec<u8> {
             }
             out
         }
-        2 => {
-            let mut s = script(rng);
-            if seekable {
-                // stream_cb takes the stream as seekable if seek_fn is set
-                // and a seek to 0 at open succeeds.
-                s.fns |= 4;
-                if let Some(first) = s.seeks.first_mut() {
-                    *first = (*first).max(0);
-                }
-            }
-            let cb = Cb::new(&s);
-            w.env.next_cb(&cb);
-            w.cbs.push(cb);
-            let mut out = b"dtcb://".to_vec();
-            out.extend_from_slice(&printable(rng, 4));
-            out
-        }
+        2 => dtcb_url(rng, w, seekable),
         _ => slice_url(rng, w, depth),
     }
+}
+
+/// A `dtcb://` URL and its script, which `slice://` may wrap if `seekable`.
+fn dtcb_url(rng: &mut Rng, w: &mut World, seekable: bool) -> Vec<u8> {
+    let mut s = script(rng);
+    if seekable {
+        // stream_cb takes the stream as seekable if seek_fn is set and a
+        // seek to 0 at open succeeds.
+        s.fns |= 4;
+        if let Some(first) = s.seeks.first_mut() {
+            *first = (*first).max(0);
+        }
+    }
+    let cb = Cb::new(&s);
+    w.env.next_cb(&cb);
+    w.cbs.push(cb);
+    let mut out = b"dtcb://".to_vec();
+    out.extend_from_slice(&printable(rng, 4));
+    out
 }
 
 /// A `slice://` URL around a URL that opens and can seek.
