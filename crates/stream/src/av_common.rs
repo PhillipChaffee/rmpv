@@ -8,7 +8,8 @@
 use rmpv_misc::clib::strcasecmp;
 use rmpv_misc::cprintf::CArg;
 
-use crate::msg::{MpLog, mp_msg};
+use crate::host::Host;
+use crate::msg::MpLog;
 
 /// `AVDictionaryEntry`: a key and its value, both C strings.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]
@@ -83,10 +84,10 @@ pub fn mp_set_avdict(dict: &mut AvDictionary, kv: &[Vec<u8>]) {
 }
 
 /// `mp_avdict_print_unset`.
-pub fn mp_avdict_print_unset(log: &MpLog, msgl: i32, dict: &AvDictionary) {
+pub fn mp_avdict_print_unset<H: Host>(h: &mut H, log: &MpLog, msgl: i32, dict: &AvDictionary) {
     let mut n = 0;
     while n < dict.elems.len() {
-        mp_msg(
+        h.mp_msg(
             log,
             msgl,
             b"Could not set AVOption %s='%s'\n",

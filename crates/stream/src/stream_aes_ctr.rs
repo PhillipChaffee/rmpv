@@ -7,7 +7,8 @@ use crate::aes::{AvAes, av_aes_crypt, av_aes_init};
 use crate::backend::{
     self, CloseFn, FillBufferFn, GetProtocolsFn, GetSizeFn, Open2Fn, OpenFn, SeekFn, StreamInfo,
 };
-use crate::msg::{MSGL_ERR, MSGL_FATAL, mp_msg};
+use crate::host::Host;
+use crate::msg::{MSGL_ERR, MSGL_FATAL};
 use crate::stream::{
     STREAM_ERROR, STREAM_OK, Stream, StreamOpenArgs, free_stream, min_int, stream_close,
     stream_create_with_args, stream_get_size, stream_read_partial, stream_seek, stream_tell,
@@ -123,13 +124,13 @@ pub fn apply_keystream(p: &Priv, pos: u64, data: &mut [u8], len: i32) {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's, or has no inner stream.
-pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
+pub fn fill_buffer<H: Host>(h: &mut H, s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
     match &mut s.priv_ {
         backend::Priv::AesCtr(p) => {
             let (pos, r) = match &mut p.inner {
                 Some(inner) => {
                     let pos = stream_tell(inner);
-                    (pos, stream_read_partial(inner, buffer, len))
+                    (pos, stream_read_partial(h, inner, buffer, len))
                 }
                 None => unreachable!("no inner stream"),
             };
@@ -147,11 +148,11 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's, or has no inner stream.
-pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
+pub fn seek<H: Host>(h: &mut H, s: &mut Stream, newpos: i64) -> i32 {
     match &mut s.priv_ {
         backend::Priv::AesCtr(p) => match &mut p.inner {
             Some(inner) => {
-                if stream_seek(inner, newpos) {
+                if stream_seek(h, inner, newpos) {
                     1
                 } else {
                     0
@@ -168,10 +169,10 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's, or has no inner stream.
-pub fn get_size(s: &mut Stream) -> i64 {
+pub fn get_size<H: Host>(h: &mut H, s: &mut Stream) -> i64 {
     match &mut s.priv_ {
         backend::Priv::AesCtr(p) => match &mut p.inner {
-            Some(inner) => stream_get_size(inner),
+            Some(inner) => stream_get_size(h, inner),
             None => unreachable!("no inner stream"),
         },
         _ => unreachable!("not a stream_aes_ctr stream"),
@@ -184,11 +185,11 @@ pub fn get_size(s: &mut Stream) -> i64 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn s_close(s: &mut Stream) {
+pub fn s_close<H: Host>(h: &mut H, s: &mut Stream) {
     match &mut s.priv_ {
         backend::Priv::AesCtr(p) => {
             match &mut p.inner {
-                Some(inner) => stream_close(inner),
+                Some(inner) => stream_close(h, inner),
                 None => {}
             }
             p.inner = None;
@@ -198,14 +199,14 @@ pub fn s_close(s: &mut Stream) {
 }
 
 /// `MP_ERR(stream, format, stream->url)` followed by `return STREAM_ERROR`.
-fn url_error(st: &Stream, format: &[u8]) -> i32 {
-    mp_msg(&st.log, MSGL_ERR, format, &[CArg::Str(Some(&st.url))]);
+fn url_error<H: Host>(h: &mut H, st: &Stream, format: &[u8]) -> i32 {
+    h.mp_msg(&st.log, MSGL_ERR, format, &[CArg::Str(Some(&st.url))]);
     STREAM_ERROR
 }
 
 /// The key and the IV of `parse_url` from the text before the `@`:
 /// `STREAM_OK` with both, or `STREAM_ERROR` after the C's message.
-fn parse_params(st: &Stream, params: &[u8]) -> (i32, Vec<u8>, Vec<u8>) {
+fn parse_params<H: Host>(h: &mut H, st: &Stream, params: &[u8]) -> (i32, Vec<u8>, Vec<u8>) {
     let (_, key, iv) = bstr_split_tok(params, b":");
     let key = if key.len() != 32 && key.len() != 48 && key.len() != 64 {
         None
@@ -215,7 +216,7 @@ fn parse_params(st: &Stream, params: &[u8]) -> (i32, Vec<u8>, Vec<u8>) {
     let key = match key {
         Some(key) => key,
         None => {
-            let r = url_error(st, b"The key must have 32, 48 or 64 hex digits: '%s'\n");
+            let r = url_error(h, st, b"The key must have 32, 48 or 64 hex digits: '%s'\n");
             return (r, Vec::new(), Vec::new());
         }
     };
@@ -227,7 +228,7 @@ fn parse_params(st: &Stream, params: &[u8]) -> (i32, Vec<u8>, Vec<u8>) {
     match iv {
         Some(iv) => (STREAM_OK, key, iv),
         None => {
-            let r = url_error(st, b"The IV must have 32 hex digits: '%s'\n");
+            let r = url_error(h, st, b"The IV must have 32 hex digits: '%s'\n");
             (r, Vec::new(), Vec::new())
         }
     }
@@ -238,14 +239,14 @@ fn parse_params(st: &Stream, params: &[u8]) -> (i32, Vec<u8>, Vec<u8>) {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn parse_url(st: &mut Stream) -> i32 {
+pub fn parse_url<H: Host>(h: &mut H, st: &mut Stream) -> i32 {
     let path = st.path.clone();
     let (found, params, inner_url) = bstr_split_tok(bstr0(&path), b"@");
     if !found || inner_url.is_empty() {
-        return url_error(st, b"Expected aes-ctr://key:iv@URL: '%s'\n");
+        return url_error(h, st, b"Expected aes-ctr://key:iv@URL: '%s'\n");
     }
 
-    let (r, key, iv) = parse_params(st, params);
+    let (r, key, iv) = parse_params(h, st, params);
     if r != STREAM_OK {
         return r;
     }
@@ -273,7 +274,7 @@ pub fn parse_url(st: &mut Stream) -> i32 {
 
 /// `open2`. The C opens the inner stream with a copy of `args` whose URL is
 /// replaced; here the URL of `args` is replaced for that call and put back.
-pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
+pub fn open2<H: Host>(h: &mut H, st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     st.priv_ = backend::Priv::AesCtr(Priv {
         inner: None,
         aes: None,
@@ -284,13 +285,13 @@ pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     st.get_size = GetSizeFn::AesCtrGetSize;
     st.close = CloseFn::AesCtrClose;
 
-    let parse_ret = parse_url(st);
+    let parse_ret = parse_url(h, st);
     if parse_ret != STREAM_OK {
         return parse_ret;
     }
 
     let url = core::mem::replace(&mut args.url, st.path.clone());
-    let (inner_ret, inner) = stream_create_with_args(args);
+    let (inner_ret, inner) = stream_create_with_args(h, args);
     args.url = url;
     let inner = match inner {
         Some(inner) => inner,
@@ -298,13 +299,13 @@ pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     };
 
     if inner.is_directory {
-        mp_msg(
+        h.mp_msg(
             &st.log,
             MSGL_FATAL,
             b"Inner stream '%s' is a directory\n",
             &[CArg::Str(Some(&inner.url))],
         );
-        free_stream(Some(inner));
+        free_stream(h, Some(inner));
         return STREAM_ERROR;
     }
 

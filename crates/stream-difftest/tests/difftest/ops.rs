@@ -11,6 +11,7 @@ use std::ptr::null_mut;
 use rmpv_misc_difftest::input::{Rng, bytes};
 use rmpv_misc_difftest::{copy_out, take_malloced};
 use rmpv_stream::backend::{self, ControlArg};
+use rmpv_stream::real::RealHost;
 use rmpv_stream::stream::{
     self, STREAM_ALLOW_PARTIAL_READ, STREAM_LESS_NOISE, STREAM_ORIGIN_DIRECT, STREAM_SILENT,
 };
@@ -261,7 +262,7 @@ pub(crate) fn memory_open(env: &Env, bytes: &[u8]) -> Pair {
         bytes.as_ptr().cast_mut().cast(),
         bytes.len() as c_int
     ));
-    let r = stream_memory_open(&env.r, bytes, bytes.len() as i32);
+    let r = stream_memory_open(&mut RealHost, &env.r, bytes, bytes.len() as i32);
     Pair { c, r }
 }
 
@@ -280,7 +281,7 @@ pub(crate) fn concat_open(
         c_subs.as_mut_ptr(),
         c_subs.len() as c_int
     ));
-    let (r, rest) = stream_concat_open(&env.r, &r_cancel(cancel), r_subs);
+    let (r, rest) = stream_concat_open(&mut RealHost, &env.r, &r_cancel(cancel), r_subs);
     assert_eq!(c.is_null(), r.is_none(), "stream_concat_open");
     match r {
         Some(r) => {
@@ -355,22 +356,22 @@ fn op_read(rng: &mut Rng, p: &mut Pair) -> String {
         0 => (
             "stream_read_partial",
             c!(stream_read_partial(p.c, cb.as_mut_ptr().cast(), n)),
-            stream::stream_read_partial(&mut p.r, &mut rb, n),
+            stream::stream_read_partial(&mut RealHost, &mut p.r, &mut rb, n),
         ),
         1 => (
             "stream_read",
             c!(stream_read(p.c, cb.as_mut_ptr().cast(), n)),
-            stream::stream_read(&mut p.r, &mut rb, n),
+            stream::stream_read(&mut RealHost, &mut p.r, &mut rb, n),
         ),
         2 => (
             "stream_read_peek",
             c!(stream_read_peek(p.c, cb.as_mut_ptr().cast(), n)),
-            stream::stream_read_peek(&mut p.r, &mut rb, n),
+            stream::stream_read_peek(&mut RealHost, &mut p.r, &mut rb, n),
         ),
         3 => (
             "stream_read_unbuffered",
             c!(dt_stream_read_unbuffered(p.c, cb.as_mut_ptr().cast(), n)),
-            stream::stream_read_unbuffered(&mut p.r, &mut rb, n),
+            stream::stream_read_unbuffered(&mut RealHost, &mut p.r, &mut rb, n),
         ),
         _ => {
             // Any position: inside the buffered range, at its ends, outside.
@@ -400,17 +401,17 @@ fn op_seek(rng: &mut Rng, p: &mut Pair) -> String {
         0..=2 => (
             "stream_seek",
             c!(stream_seek(p.c, pos)),
-            stream::stream_seek(&mut p.r, pos),
+            stream::stream_seek(&mut RealHost, &mut p.r, pos),
         ),
         3 | 4 => (
             "stream_seek_skip",
             c!(stream_seek_skip(p.c, pos)),
-            stream::stream_seek_skip(&mut p.r, pos),
+            stream::stream_seek_skip(&mut RealHost, &mut p.r, pos),
         ),
         5 => (
             "stream_seek_unbuffered",
             c!(dt_stream_seek_unbuffered(p.c, pos)),
-            stream::stream_seek_unbuffered(&mut p.r, pos),
+            stream::stream_seek_unbuffered(&mut RealHost, &mut p.r, pos),
         ),
         _ => {
             let len = if rng.chance(4) {
@@ -421,7 +422,7 @@ fn op_seek(rng: &mut Rng, p: &mut Pair) -> String {
             let what = format!("stream_skip_read({len})");
             assert_eq!(
                 c!(dt_stream_skip_read(p.c, len)),
-                stream::stream_skip_read(&mut p.r, len),
+                stream::stream_skip_read(&mut RealHost, &mut p.r, len),
                 "{what}"
             );
             return what;
@@ -439,7 +440,7 @@ fn op_buffer(rng: &mut Rng, p: &mut Pair) -> String {
             let what = format!("stream_peek({n})");
             assert_eq!(
                 c!(stream_peek(p.c, n)),
-                stream::stream_peek(&mut p.r, n),
+                stream::stream_peek(&mut RealHost, &mut p.r, n),
                 "{what}"
             );
             what
@@ -449,19 +450,19 @@ fn op_buffer(rng: &mut Rng, p: &mut Pair) -> String {
             let what = format!("stream_read_more({n})");
             assert_eq!(
                 c!(dt_stream_read_more(p.c, n)),
-                stream::stream_read_more(&mut p.r, n),
+                stream::stream_read_more(&mut RealHost, &mut p.r, n),
                 "{what}"
             );
             what
         }
         2 => {
             c!(stream_drop_buffers(p.c));
-            stream::stream_drop_buffers(&mut p.r);
+            stream::stream_drop_buffers(&mut RealHost, &mut p.r);
             "stream_drop_buffers".to_owned()
         }
         3 if rng.chance(4) => {
             c!(stream_rebase_position(p.c));
-            stream::stream_rebase_position(&mut p.r);
+            stream::stream_rebase_position(&mut RealHost, &mut p.r);
             "stream_rebase_position".to_owned()
         }
         4 => {
@@ -475,7 +476,7 @@ fn op_buffer(rng: &mut Rng, p: &mut Pair) -> String {
             let what = format!("stream_resize_buffer({keep}, {new})");
             assert_eq!(
                 c!(dt_stream_resize_buffer(p.c, keep, new)),
-                stream::stream_resize_buffer(&mut p.r, keep, new),
+                stream::stream_resize_buffer(&mut RealHost, &mut p.r, keep, new),
                 "{what}"
             );
             what
@@ -485,13 +486,13 @@ fn op_buffer(rng: &mut Rng, p: &mut Pair) -> String {
             for _ in 0..n {
                 assert_eq!(
                     c!(dt_stream_read_char(p.c)),
-                    stream::stream_read_char(&mut p.r),
+                    stream::stream_read_char(&mut RealHost, &mut p.r),
                     "stream_read_char"
                 );
             }
             assert_eq!(
                 c!(stream_read_char_fallback(p.c)),
-                stream::stream_read_char_fallback(&mut p.r),
+                stream::stream_read_char_fallback(&mut RealHost, &mut p.r),
                 "stream_read_char_fallback"
             );
             format!("stream_read_char x{n}, stream_read_char_fallback")
@@ -509,7 +510,7 @@ fn op_backend(rng: &mut Rng, p: &mut Pair) -> String {
             let what = format!("s->fill_buffer({n})");
             assert_eq!(
                 c!(dt_call_fill_buffer(p.c, cb.as_mut_ptr().cast(), n)),
-                backend::call_fill_buffer(&mut p.r, &mut rb, n),
+                backend::call_fill_buffer(&mut RealHost, &mut p.r, &mut rb, n),
                 "{what}"
             );
             assert_eq!(cb, rb, "{what}: the bytes");
@@ -520,7 +521,7 @@ fn op_backend(rng: &mut Rng, p: &mut Pair) -> String {
             let what = format!("s->seek({pos})");
             assert_eq!(
                 c!(dt_call_seek(p.c, pos)),
-                backend::call_seek(&mut p.r, pos),
+                backend::call_seek(&mut RealHost, &mut p.r, pos),
                 "{what}"
             );
             what
@@ -528,7 +529,7 @@ fn op_backend(rng: &mut Rng, p: &mut Pair) -> String {
         _ if has & 8 != 0 => {
             assert_eq!(
                 c!(dt_call_get_size(p.c)),
-                backend::call_get_size(&mut p.r),
+                backend::call_get_size(&mut RealHost, &mut p.r),
                 "s->get_size()"
             );
             "s->get_size()".to_owned()
@@ -547,7 +548,7 @@ fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
             );
             assert_eq!(
                 c!(stream_get_size(p.c)),
-                stream::stream_get_size(&mut p.r),
+                stream::stream_get_size(&mut RealHost, &mut p.r),
                 "stream_get_size"
             );
             "stream_tell, stream_get_size".to_owned()
@@ -555,7 +556,7 @@ fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
         1 => {
             assert_eq!(
                 c!(stream_skip_bom(p.c)),
-                stream::stream_skip_bom(&mut p.r),
+                stream::stream_skip_bom(&mut RealHost, &mut p.r),
                 "stream_skip_bom"
             );
             "stream_skip_bom".to_owned()
@@ -569,7 +570,7 @@ fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
             if !lavf {
                 assert_eq!(
                     c!(stream_write_buffer(p.c, cb.as_mut_ptr().cast(), n)),
-                    stream::stream_write_buffer(&mut p.r, &rb, n),
+                    stream::stream_write_buffer(&mut RealHost, &mut p.r, &rb, n),
                     "stream_write_buffer"
                 );
             }
@@ -580,7 +581,7 @@ fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
                 let cmd = rng.below(8) as i32;
                 assert_eq!(
                     c!(stream_control(p.c, cmd, null_mut())),
-                    stream::stream_control(&mut p.r, cmd, &mut ControlArg::Null),
+                    stream::stream_control(&mut RealHost, &mut p.r, cmd, &mut ControlArg::Null),
                     "stream_control"
                 );
                 format!("stream_control({cmd})")
@@ -609,7 +610,7 @@ fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
             });
             assert_eq!(
                 c_out,
-                stream::stream_read_complete(&mut p.r, max_size),
+                stream::stream_read_complete(&mut RealHost, &mut p.r, max_size),
                 "{what}"
             );
             what

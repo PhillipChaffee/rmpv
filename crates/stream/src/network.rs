@@ -18,8 +18,8 @@ use rmpv_misc::charset_conv::{
 use rmpv_misc::clib::{cstr_at, strcasecmp, strcmp};
 use rmpv_misc::cprintf::CArg;
 
-use crate::global::get_meta_cp;
-use crate::msg::{MSGL_V, MpLog, mp_msg};
+use crate::host::Host;
+use crate::msg::{MSGL_V, MpLog};
 use crate::stream::{Stream, mp_url_unescape};
 use crate::tags::{MpTags, mp_tags_new, mp_tags_set_bstr};
 
@@ -278,18 +278,23 @@ pub fn mp_icy_process<C, F: MpIcyWriteFn<C>>(
 
 /// `mp_icy_get_metadata`: the tags of the headers and the last metadata
 /// block, if they changed since the last call.
-pub fn mp_icy_get_metadata(i: &mut MpIcy, s: &Stream) -> Option<MpTags> {
+pub fn mp_icy_get_metadata<H: Host>(h: &mut H, i: &mut MpIcy, s: &Stream) -> Option<MpTags> {
     if !i.dirty {
         return None;
     }
     i.dirty = false;
-    mp_parse_icy_metadata(s, &i.headers, &i.packet)
+    mp_parse_icy_metadata(h, s, &i.headers, &i.packet)
 }
 
 /// `mp_parse_icy_metadata`: `None` where the C returns NULL, when both
 /// `headers` and `packet` are empty.
 #[must_use]
-pub fn mp_parse_icy_metadata(s: &Stream, headers: &[u8], packet: &[u8]) -> Option<MpTags> {
+pub fn mp_parse_icy_metadata<H: Host>(
+    h: &mut H,
+    s: &Stream,
+    headers: &[u8],
+    packet: &[u8],
+) -> Option<MpTags> {
     if headers.is_empty() && packet.is_empty() {
         return None;
     }
@@ -316,8 +321,8 @@ pub fn mp_parse_icy_metadata(s: &Stream, headers: &[u8], packet: &[u8]) -> Optio
             packet = bstr_splice(packet, 0, end);
         }
 
-        let meta_cp = get_meta_cp(&s.global);
-        let charset = charset_guess(&s.log, packet, &meta_cp, 0);
+        let meta_cp = h.get_meta_cp(&s.global);
+        let charset = charset_guess(h, &s.log, packet, &meta_cp, 0);
         let conv = if mp_charset_is_utf8(charset) {
             None
         } else {
@@ -333,26 +338,32 @@ pub fn mp_parse_icy_metadata(s: &Stream, headers: &[u8], packet: &[u8]) -> Optio
 }
 
 /// `mp_verbose(log, format, text)`.
-fn verbose(log: &MpLog, format: &[u8], text: &[u8]) {
-    mp_msg(log, MSGL_V, format, &[CArg::Str(Some(text))]);
+fn verbose<H: Host>(h: &mut H, log: &MpLog, format: &[u8], text: &[u8]) {
+    h.mp_msg(log, MSGL_V, format, &[CArg::Str(Some(text))]);
 }
 
 /// `mp_verbose(log, text)`.
-fn verbose0(log: &MpLog, text: &[u8]) {
-    mp_msg(log, MSGL_V, text, &[]);
+fn verbose0<H: Host>(h: &mut H, log: &MpLog, text: &[u8]) {
+    h.mp_msg(log, MSGL_V, text, &[]);
 }
 
 /// `mp_charset_guess(.., log, buf, user_cp, flags)`: the result of the port
 /// in `rmpv_misc`, with the messages the C logs on the way to it.
-fn charset_guess<'a>(log: &MpLog, buf: &[u8], user_cp: &'a [u8], flags: i32) -> &'a [u8] {
+fn charset_guess<'a, H: Host>(
+    h: &mut H,
+    log: &MpLog,
+    buf: &[u8],
+    user_cp: &'a [u8],
+    flags: i32,
+) -> &'a [u8] {
     let res = mp_charset_guess(buf, user_cp, flags);
     if cstr_at(user_cp, 0) == b'+' {
-        verbose(log, b"Forcing charset '%s'.\n", res);
+        verbose(h, log, b"Forcing charset '%s'.\n", res);
         return res;
     }
     match ms_bom_guess(buf) {
         Some(bom_cp) => {
-            verbose(log, b"Data has a BOM, assuming %s as charset.\n", bom_cp);
+            verbose(h, log, b"Data has a BOM, assuming %s as charset.\n", bom_cp);
             return res;
         }
         None => {}
@@ -361,6 +372,7 @@ fn charset_guess<'a>(log: &MpLog, buf: &[u8], user_cp: &'a [u8], flags: i32) -> 
     if r >= 0 || (r > -8 && (flags & MP_ICONV_ALLOW_CUTOFF) != 0) {
         if strcmp(user_cp, b"auto") != 0 && !mp_charset_is_utf8(user_cp) {
             verbose0(
+                h,
                 log,
                 b"Data looks like UTF-8, ignoring user-provided charset.\n",
             );
@@ -368,9 +380,9 @@ fn charset_guess<'a>(log: &MpLog, buf: &[u8], user_cp: &'a [u8], flags: i32) -> 
         return res;
     }
     if strcasecmp(user_cp, b"auto") == 0 {
-        verbose0(log, b"Charset auto-detection failed.\n");
+        verbose0(h, log, b"Charset auto-detection failed.\n");
     }
-    verbose(log, b"Using charset '%s'.\n", res);
+    verbose(h, log, b"Using charset '%s'.\n", res);
     res
 }
 
@@ -378,8 +390,8 @@ fn charset_guess<'a>(log: &MpLog, buf: &[u8], user_cp: &'a [u8], flags: i32) -> 
 /// string) or a guessed one. `None` where the C returns `text` itself. The
 /// C reads only the log of `s`.
 #[must_use]
-pub fn header_to_utf8(s: &Stream, text: &[u8], cp: &[u8]) -> Option<Vec<u8>> {
-    let charset = charset_guess(&s.log, text, cp, 0);
+pub fn header_to_utf8<H: Host>(h: &mut H, s: &Stream, text: &[u8], cp: &[u8]) -> Option<Vec<u8>> {
+    let charset = charset_guess(h, &s.log, text, cp, 0);
     mp_iconv_to_utf8(text, charset, 0)
 }
 
@@ -453,7 +465,7 @@ fn disposition_filenames(value: &[u8]) -> (Vec<u8>, Vec<u8>) {
 
 /// The file name an RFC 5987 `filename*` value `ext` names, in UTF-8. Empty
 /// if `ext` does not have the two `'` of `charset'language'value`.
-fn disposition_ext_name(s: &Stream, ext: &[u8]) -> Vec<u8> {
+fn disposition_ext_name<H: Host>(h: &mut H, s: &Stream, ext: &[u8]) -> Vec<u8> {
     let (found, charset, rest) = bstr_split_tok(ext, b"'");
     if !found {
         return Vec::new();
@@ -464,7 +476,7 @@ fn disposition_ext_name(s: &Stream, ext: &[u8]) -> Vec<u8> {
     }
     let unescaped = mp_url_unescape(&bstrto0(rest));
     let decoded = bstr0(&unescaped);
-    match header_to_utf8(s, decoded, &bstrto0(charset)) {
+    match header_to_utf8(h, s, decoded, &bstrto0(charset)) {
         Some(conv) => conv,
         None => decoded.to_vec(),
     }
@@ -476,13 +488,17 @@ fn disposition_ext_name(s: &Stream, ext: &[u8]) -> Vec<u8> {
 /// `None` where the C returns NULL. The result is what the C copies with
 /// `bstrto0`; as a C string it ends at its first NUL byte.
 #[must_use]
-pub fn mp_parse_content_disposition(s: &Stream, value: &[u8]) -> Option<Vec<u8>> {
+pub fn mp_parse_content_disposition<H: Host>(
+    h: &mut H,
+    s: &Stream,
+    value: &[u8],
+) -> Option<Vec<u8>> {
     let (plain, ext) = disposition_filenames(value);
 
-    let mut name = disposition_ext_name(s, &ext);
+    let mut name = disposition_ext_name(h, s, &ext);
     if name.is_empty() && !plain.is_empty() {
-        let meta_cp = get_meta_cp(&s.global);
-        name = match header_to_utf8(s, &plain, &meta_cp) {
+        let meta_cp = h.get_meta_cp(&s.global);
+        name = match header_to_utf8(h, s, &plain, &meta_cp) {
             Some(conv) => conv,
             None => plain,
         };

@@ -10,8 +10,10 @@ use rmpv_misc_difftest::input::{Rng, bytes, cstring, integer_text};
 use rmpv_misc_difftest::{copy_cstr, copy_out, take_malloced};
 use rmpv_stream::backend::StreamInfoRef;
 use rmpv_stream::cancel::cancel_null;
-use rmpv_stream::global::global_log;
+use rmpv_stream::global::global_share;
 use rmpv_stream::m_option::parse_byte_size;
+use rmpv_stream::real::RealHost;
+use rmpv_stream::real::global::global_log;
 use rmpv_stream::stream::{
     self, STREAM_ALLOW_PARTIAL_READ, STREAM_LESS_NOISE, STREAM_LOCAL_FS_ONLY, STREAM_ORIGIN_DIRECT,
     STREAM_ORIGIN_UNSAFE, STREAM_SILENT, STREAM_WRITE, stream_zeroed,
@@ -208,13 +210,13 @@ pub(crate) fn exercise(rng: &mut Rng, w: &World, p: Option<Pair>, rest: Vec<Pair
             let (mut cb, mut rb) = (vec![0_u8; n as usize], vec![0_u8; n as usize]);
             assert_eq!(
                 c!(stream_read(p.c, cb.as_mut_ptr().cast(), n)),
-                stream::stream_read(&mut p.r, &mut rb, n),
+                stream::stream_read(&mut RealHost, &mut p.r, &mut rb, n),
                 "{what}: stream_read({n})"
             );
             assert_eq!(cb, rb, "{what}: stream_read({n}), the bytes");
             assert_eq!(
                 c!(stream_get_size(p.c)),
-                stream::stream_get_size(&mut p.r),
+                stream::stream_get_size(&mut RealHost, &mut p.r),
                 "{what}: stream_get_size"
             );
             assert_same(&p, &format!("{what}, read {n}"));
@@ -387,7 +389,7 @@ fn stream_create_with_args_c() {
                 cancel.map_or(null_mut(), |c| c.c),
                 w.env.global()
             ));
-            let r = stream::stream_create(&url, flags, &r_cancel(cancel), &w.env.r);
+            let r = stream::stream_create(&mut RealHost, &url, flags, &r_cancel(cancel), &w.env.r);
             assert_eq!(c.is_null(), r.is_none(), "stream_create({what})");
             r.map(|r| Pair { c, r })
         };
@@ -472,7 +474,7 @@ fn stream_read_file2_c() {
         );
         assert_eq!(
             read_result(len, out),
-            stream::stream_read_file2(&url, flags, &w.env.r, max_size),
+            stream::stream_read_file2(&mut RealHost, &url, flags, &w.env.r, max_size),
             "{what}"
         );
         w.assert_same(&what);
@@ -506,12 +508,12 @@ fn stream_read_file_c() {
         ));
         assert_eq!(
             read_result(len, out),
-            stream::stream_read_file(&url, &w.env.r, 1000),
+            stream::stream_read_file(&mut RealHost, &url, &w.env.r, 1000),
             "stream_read_file({:?})",
             String::from_utf8_lossy(&url)
         );
         let c_out = c!(open_output_stream(c_url.as_ptr().cast(), w.env.global()));
-        let r_out = stream::open_output_stream(&url, &w.env.r);
+        let r_out = stream::open_output_stream(&mut RealHost, &url, &w.env.r);
         assert_eq!(c_out.is_null(), r_out.is_none(), "open_output_stream");
         w.assert_same(&format!(
             "stream_read_file, open_output_stream({:?})",
@@ -525,13 +527,13 @@ fn stream_read_file_c() {
             let (mut cb, rb) = (vec![1_u8; n as usize], vec![1_u8; n as usize]);
             assert_eq!(
                 c!(stream_write_buffer(p.c, cb.as_mut_ptr().cast(), n)),
-                stream::stream_write_buffer(&mut p.r, &rb, n),
+                stream::stream_write_buffer(&mut RealHost, &mut p.r, &rb, n),
                 "stream_write_buffer({n})"
             );
             let pos = i64::from(size(rng)) - 5;
             assert_eq!(
                 c!(stream_seek(p.c, pos)),
-                stream::stream_seek(&mut p.r, pos),
+                stream::stream_seek(&mut RealHost, &mut p.r, pos),
                 "stream_seek({pos}) on a stream to write to"
             );
             assert_same(&p, "open_output_stream, written");
@@ -559,10 +561,13 @@ fn parse_byte_size_c() {
             },
             &raw mut c_dst
         ));
-        let what = format!("parse_byte_size({:?})", String::from_utf8_lossy(&param));
+        let what = format!(
+            "parse_byte_size(&mut RealHost, {:?})",
+            String::from_utf8_lossy(&param)
+        );
         assert_eq!(
             (c_ret, c_dst),
-            parse_byte_size(&log, b"size", &param, before),
+            parse_byte_size(&mut RealHost, &log, b"size", &param, before),
             "{what}"
         );
         assert_eq!(
@@ -609,11 +614,14 @@ fn parse_slice_range_c() {
             url.clone(),
             Vec::new(),
             global_log(&w.env.r),
-            w.env.r.clone(),
+            global_share(&w.env.r),
             cancel_null(),
         );
-        let (r_ret, r_start, r_end) = parse_slice_range(&mut st);
-        let what = format!("parse_slice_range({:?})", String::from_utf8_lossy(&url));
+        let (r_ret, r_start, r_end) = parse_slice_range(&mut RealHost, &mut st);
+        let what = format!(
+            "parse_slice_range(&mut RealHost, {:?})",
+            String::from_utf8_lossy(&url)
+        );
         assert_eq!(c_ret, r_ret, "{what}");
         assert_eq!(c_path_bytes, st.path, "{what}: stream->path");
         // The port returns the range only with STREAM_OK.
@@ -643,7 +651,7 @@ fn stream_print_proto_list_c() {
     let w = World::new();
     w.env.drain_logs();
     c!(dt_stream_print_proto_list(w.env.c));
-    stream::stream_print_proto_list(&global_log(&w.env.r));
+    stream::stream_print_proto_list(&mut RealHost, &global_log(&w.env.r));
     let c_lines = texts(&w.env.c_logs());
     assert!(c_lines.len() > 20, "{c_lines:?}");
     assert_eq!(c_lines, texts(&Env::r_logs()));

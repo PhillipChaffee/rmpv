@@ -7,8 +7,9 @@ use rmpv_misc::path_utils::mp_split_proto;
 use crate::backend::{
     self, CloseFn, FillBufferFn, GetProtocolsFn, GetSizeFn, Open2Fn, OpenFn, SeekFn, StreamInfo,
 };
+use crate::host::Host;
 use crate::m_option::parse_byte_size;
-use crate::msg::{MSGL_ERR, MSGL_FATAL, mp_msg};
+use crate::msg::{MSGL_ERR, MSGL_FATAL};
 use crate::stream::{
     STREAM_ERROR, STREAM_OK, Stream, StreamOpenArgs, free_stream, stream_close,
     stream_create_with_args, stream_get_size, stream_read_partial, stream_seek,
@@ -30,7 +31,7 @@ pub struct Priv {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's, or has no inner stream.
-pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
+pub fn fill_buffer<H: Host>(h: &mut H, s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
     let pos = s.pos;
     match &mut s.priv_ {
         backend::Priv::Slicing(p) => {
@@ -45,7 +46,7 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
                 }
             }
             match &mut p.inner {
-                Some(inner) => stream_read_partial(inner, buffer, len),
+                Some(inner) => stream_read_partial(h, inner, buffer, len),
                 None => unreachable!("no inner stream"),
             }
         }
@@ -58,7 +59,7 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's, or has no inner stream.
-pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
+pub fn seek<H: Host>(h: &mut H, s: &mut Stream, newpos: i64) -> i32 {
     match &mut s.priv_ {
         backend::Priv::Slicing(p) => {
             if newpos > i64::MAX - p.slice_start {
@@ -66,7 +67,7 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
             }
             match &mut p.inner {
                 Some(inner) => {
-                    if stream_seek(inner, newpos + p.slice_start) {
+                    if stream_seek(h, inner, newpos + p.slice_start) {
                         1
                     } else {
                         0
@@ -84,11 +85,11 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's, or has no inner stream.
-pub fn get_size(s: &mut Stream) -> i64 {
+pub fn get_size<H: Host>(h: &mut H, s: &mut Stream) -> i64 {
     match &mut s.priv_ {
         backend::Priv::Slicing(p) => {
             let mut size = match &mut p.inner {
-                Some(inner) => stream_get_size(inner),
+                Some(inner) => stream_get_size(h, inner),
                 None => unreachable!("no inner stream"),
             };
             if size <= 0 {
@@ -112,11 +113,11 @@ pub fn get_size(s: &mut Stream) -> i64 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn s_close(s: &mut Stream) {
+pub fn s_close<H: Host>(h: &mut H, s: &mut Stream) {
     match &mut s.priv_ {
         backend::Priv::Slicing(p) => {
             match &mut p.inner {
-                Some(inner) => stream_close(inner),
+                Some(inner) => stream_close(h, inner),
                 None => {}
             }
             p.inner = None;
@@ -126,25 +127,30 @@ pub fn s_close(s: &mut Stream) {
 }
 
 /// `MP_ERR(stream, format, stream->url)` followed by `return STREAM_ERROR`.
-fn range_error(st: &Stream, format: &[u8]) -> i32 {
-    mp_msg(&st.log, MSGL_ERR, format, &[CArg::Str(Some(&st.url))]);
+fn range_error<H: Host>(h: &mut H, st: &Stream, format: &[u8]) -> i32 {
+    h.mp_msg(&st.log, MSGL_ERR, format, &[CArg::Str(Some(&st.url))]);
     STREAM_ERROR
 }
 
 /// The first half of `parse_slice_range`: splits the URL, sets
 /// `stream->path`, and returns the texts of the start and the end and
 /// whether there is an end; or the C's error result.
-fn split_slice_range(st: &mut Stream) -> Result<(Vec<u8>, Vec<u8>, bool), i32> {
+fn split_slice_range<H: Host>(h: &mut H, st: &mut Stream) -> Result<(Vec<u8>, Vec<u8>, bool), i32> {
     let b_url = bstr0(&st.url);
 
     let (has_at, proto_with_range, inner_url) = bstr_split_tok(b_url, b"@");
 
     if !has_at {
-        return Err(range_error(st, b"Expected slice://start[-end]@URL: '%s'\n"));
+        return Err(range_error(
+            h,
+            st,
+            b"Expected slice://start[-end]@URL: '%s'\n",
+        ));
     }
 
     if inner_url.is_empty() {
         return Err(range_error(
+            h,
             st,
             b"URL expected to follow 'slice://start[-end]@': '%s'.\n",
         ));
@@ -161,6 +167,7 @@ fn split_slice_range(st: &mut Stream) -> Result<(Vec<u8>, Vec<u8>, bool), i32> {
 
     if start.is_empty() {
         return Err(range_error(
+            h,
             st,
             b"The byte range must have a start, and it can't be negative: '%s'\n",
         ));
@@ -168,6 +175,7 @@ fn split_slice_range(st: &mut Stream) -> Result<(Vec<u8>, Vec<u8>, bool), i32> {
 
     if has_end && end.is_empty() {
         return Err(range_error(
+            h,
             st,
             b"The byte range end can be omitted, but it can't be empty: '%s'\n",
         ));
@@ -178,13 +186,13 @@ fn split_slice_range(st: &mut Stream) -> Result<(Vec<u8>, Vec<u8>, bool), i32> {
 /// `parse_slice_range`. The C stores the range in `stream->priv`; here the
 /// start and the end are returned after the result, 0 each if it is not
 /// `STREAM_OK`.
-pub fn parse_slice_range(st: &mut Stream) -> (i32, i64, i64) {
-    let (start, end, has_end) = match split_slice_range(st) {
+pub fn parse_slice_range<H: Host>(h: &mut H, st: &mut Stream) -> (i32, i64, i64) {
+    let (start, end, has_end) = match split_slice_range(h, st) {
         Ok(parts) => parts,
         Err(r) => return (r, 0, 0),
     };
 
-    let (r, slice_start) = parse_byte_size(&st.log, b"slice_start", &start, 0);
+    let (r, slice_start) = parse_byte_size(h, &st.log, b"slice_start", &start, 0);
     if r < 0 {
         return (STREAM_ERROR, 0, 0);
     }
@@ -192,7 +200,7 @@ pub fn parse_slice_range(st: &mut Stream) -> (i32, i64, i64) {
     let max_end_is_offset = bstr_startswith0(&end, b"+");
     let mut slice_max_end: i64 = 0;
     if has_end {
-        let (r, parsed) = parse_byte_size(&st.log, b"slice_max_end", &end, 0);
+        let (r, parsed) = parse_byte_size(h, &st.log, b"slice_max_end", &end, 0);
         if r < 0 {
             return (STREAM_ERROR, 0, 0);
         }
@@ -202,7 +210,7 @@ pub fn parse_slice_range(st: &mut Stream) -> (i32, i64, i64) {
     if max_end_is_offset {
         if slice_max_end > i64::MAX - slice_start {
             return (
-                range_error(st, b"The byte range end overflows: '%s'\n"),
+                range_error(h, st, b"The byte range end overflows: '%s'\n"),
                 0,
                 0,
             );
@@ -212,7 +220,7 @@ pub fn parse_slice_range(st: &mut Stream) -> (i32, i64, i64) {
     }
 
     if slice_max_end != 0 && slice_max_end < slice_start {
-        mp_msg(
+        h.mp_msg(
             &st.log,
             MSGL_ERR,
             b"The byte range end (%ld) can't be smaller than the start (%ld): '%s'\n",
@@ -230,9 +238,9 @@ pub fn parse_slice_range(st: &mut Stream) -> (i32, i64, i64) {
 
 /// The checks of `open2` on the inner stream: `STREAM_OK`, or
 /// `STREAM_ERROR` after the C's message.
-fn check_inner(st: &Stream, inner: &Stream) -> i32 {
+fn check_inner<H: Host>(h: &mut H, st: &Stream, inner: &Stream) -> i32 {
     if inner.is_directory {
-        mp_msg(
+        h.mp_msg(
             &st.log,
             MSGL_FATAL,
             b"Inner stream '%s' is a directory\n",
@@ -240,7 +248,7 @@ fn check_inner(st: &Stream, inner: &Stream) -> i32 {
         );
         return STREAM_ERROR;
     } else if !inner.seekable {
-        mp_msg(
+        h.mp_msg(
             &st.log,
             MSGL_FATAL,
             b"Non-seekable stream '%s' can't be used with 'slice://'\n",
@@ -253,26 +261,26 @@ fn check_inner(st: &Stream, inner: &Stream) -> i32 {
 
 /// `open2`. The C opens the inner stream with a copy of `args` whose URL is
 /// replaced; here the URL of `args` is replaced for that call and put back.
-pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
+pub fn open2<H: Host>(h: &mut H, st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     st.fill_buffer = FillBufferFn::SliceFillBuffer;
     st.seek = SeekFn::SliceSeek;
     st.get_size = GetSizeFn::SliceGetSize;
     st.close = CloseFn::SliceClose;
 
-    let (parse_ret, slice_start, slice_max_end) = parse_slice_range(st);
+    let (parse_ret, slice_start, slice_max_end) = parse_slice_range(h, st);
     if parse_ret != STREAM_OK {
         return parse_ret;
     }
 
     let url = core::mem::replace(&mut args.url, st.path.clone());
-    let (inner_ret, inner) = stream_create_with_args(args);
+    let (inner_ret, inner) = stream_create_with_args(h, args);
     args.url = url;
     let inner = match inner {
         Some(inner) => inner,
         None => return inner_ret,
     };
-    if check_inner(st, &inner) != STREAM_OK {
-        free_stream(Some(inner));
+    if check_inner(h, st, &inner) != STREAM_OK {
+        free_stream(h, Some(inner));
         return STREAM_ERROR;
     }
     st.seekable = true;
@@ -284,7 +292,7 @@ pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     });
 
     if slice_start != 0 {
-        seek(st, 0);
+        seek(h, st, 0);
     }
 
     STREAM_OK

@@ -8,7 +8,8 @@ use crate::backend::{
 };
 use crate::cancel::{Cancel, cancel_share};
 use crate::global::{MpvGlobal, global_share};
-use crate::msg::{MSGL_FATAL, MSGL_WARN, mp_msg};
+use crate::host::Host;
+use crate::msg::{MSGL_FATAL, MSGL_WARN};
 use crate::stream::{
     STREAM_ERROR, STREAM_OK, STREAM_ORIGIN_DIRECT, STREAM_ORIGIN_FS, STREAM_ORIGIN_NET,
     STREAM_ORIGIN_UNSAFE, STREAM_READ, STREAM_SILENT, Stream, StreamOpenArgs, stream_close,
@@ -31,20 +32,20 @@ pub struct Priv {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
+pub fn fill_buffer<H: Host>(h: &mut H, s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
     let seekable = s.seekable;
     match &mut s.priv_ {
         backend::Priv::Concat(p) => {
             let mut res = 0;
             let mut done = false;
             while !done {
-                res = stream_read_partial(&mut p.streams[p.cur as usize], buffer, len);
+                res = stream_read_partial(h, &mut p.streams[p.cur as usize], buffer, len);
                 if res != 0 || p.cur == p.streams.len() as i32 - 1 {
                     done = true;
                 } else {
                     p.cur += 1;
                     if seekable {
-                        stream_seek(&mut p.streams[p.cur as usize], 0);
+                        stream_seek(h, &mut p.streams[p.cur as usize], 0);
                     }
                 }
             }
@@ -60,7 +61,7 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], len: i32) -> i32 {
 /// `next_pos` and `base_pos` are the C's locals, which start at 0. They are
 /// parameters because Aeneas finds no fixed point for this loop when the
 /// two start as constants.
-fn seek_find(p: &mut Priv, newpos: i64, next_pos: i64, base_pos: i64) -> i64 {
+fn seek_find<H: Host>(h: &mut H, p: &mut Priv, newpos: i64, next_pos: i64, base_pos: i64) -> i64 {
     let mut next_pos = next_pos;
     let mut base_pos = base_pos;
 
@@ -73,7 +74,7 @@ fn seek_find(p: &mut Priv, newpos: i64, next_pos: i64, base_pos: i64) -> i64 {
             base_pos = next_pos;
             p.cur = n;
 
-            let size = stream_get_size(&mut p.streams[n as usize]);
+            let size = stream_get_size(h, &mut p.streams[n as usize]);
             if size < 0 {
                 done = true;
             } else {
@@ -90,12 +91,12 @@ fn seek_find(p: &mut Priv, newpos: i64, next_pos: i64, base_pos: i64) -> i64 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
+pub fn seek<H: Host>(h: &mut H, s: &mut Stream, newpos: i64) -> i32 {
     match &mut s.priv_ {
         backend::Priv::Concat(p) => {
-            let base_pos = seek_find(p, newpos, 0, 0);
+            let base_pos = seek_find(h, p, newpos, 0, 0);
 
-            let ok = stream_seek(&mut p.streams[p.cur as usize], newpos - base_pos);
+            let ok = stream_seek(h, &mut p.streams[p.cur as usize], newpos - base_pos);
             s.pos = base_pos + stream_tell(&p.streams[p.cur as usize]);
             if ok { 1 } else { 0 }
         }
@@ -121,12 +122,12 @@ pub fn get_size(s: &mut Stream) -> i64 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn s_close(s: &mut Stream) {
+pub fn s_close<H: Host>(h: &mut H, s: &mut Stream) {
     match &mut s.priv_ {
         backend::Priv::Concat(p) => {
             let mut n = 0;
             while n < p.streams.len() {
-                stream_close(&mut p.streams[n]);
+                stream_close(h, &mut p.streams[n]);
                 n += 1;
             }
             p.streams = Vec::new();
@@ -153,7 +154,7 @@ pub fn combine_origin(cur: i32, new: i32) -> i32 {
 /// The loop of `open2` over the sub-streams: false where the C returns
 /// `STREAM_ERROR` from inside it. Sets `seekable` and `stream_origin` of
 /// `stream` and returns the size for `p->size`.
-fn open2_scan(st: &mut Stream, list: &mut [Stream]) -> (bool, i64) {
+fn open2_scan<H: Host>(h: &mut H, st: &mut Stream, list: &mut [Stream]) -> (bool, i64) {
     let mut size_sum: i64 = 0;
     let mut ok = true;
     let num_streams = list.len() as i32;
@@ -161,7 +162,7 @@ fn open2_scan(st: &mut Stream, list: &mut [Stream]) -> (bool, i64) {
     while ok && n < num_streams {
         let sub = &mut list[n as usize];
         if sub.is_directory {
-            mp_msg(
+            h.mp_msg(
                 &st.log,
                 MSGL_FATAL,
                 b"Sub stream %d is a directory.\n",
@@ -169,7 +170,7 @@ fn open2_scan(st: &mut Stream, list: &mut [Stream]) -> (bool, i64) {
             );
             ok = false;
         } else {
-            size_sum = open2_sub(st, sub, n, n != num_streams - 1, size_sum);
+            size_sum = open2_sub(h, st, sub, n, n != num_streams - 1, size_sum);
             n += 1;
         }
     }
@@ -178,11 +179,18 @@ fn open2_scan(st: &mut Stream, list: &mut [Stream]) -> (bool, i64) {
 
 /// The body of the loop of `open2` for a sub-stream that is not a
 /// directory. `p_size` is `p->size` before; returns it after.
-fn open2_sub(st: &mut Stream, sub: &mut Stream, n: i32, not_last: bool, p_size: i64) -> i64 {
+fn open2_sub<H: Host>(
+    h: &mut H,
+    st: &mut Stream,
+    sub: &mut Stream,
+    n: i32,
+    not_last: bool,
+    p_size: i64,
+) -> i64 {
     let mut size_sum = p_size;
-    let size = stream_get_size(sub);
+    let size = stream_get_size(h, sub);
     if not_last && size < 0 {
-        mp_msg(
+        h.mp_msg(
             &st.log,
             MSGL_WARN,
             b"Sub stream %d has unknown size.\n",
@@ -203,8 +211,8 @@ fn open2_sub(st: &mut Stream, sub: &mut Stream, n: i32, not_last: bool, p_size: 
 }
 
 /// The error of `open2` for a NULL or empty list.
-fn no_sub_streams(st: &Stream) -> i32 {
-    mp_msg(&st.log, MSGL_FATAL, b"No sub-streams.\n", &[]);
+fn no_sub_streams<H: Host>(h: &mut H, st: &Stream) -> i32 {
+    h.mp_msg(&st.log, MSGL_FATAL, b"No sub-streams.\n", &[]);
     STREAM_ERROR
 }
 
@@ -215,7 +223,7 @@ fn no_sub_streams(st: &Stream) -> i32 {
 ///
 /// If `args.special_arg` is set and is not a stream list, which the C
 /// would read as one.
-pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
+pub fn open2<H: Host>(h: &mut H, st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     st.fill_buffer = FillBufferFn::ConcatFillBuffer;
     st.get_size = GetSizeFn::ConcatGetSize;
     st.close = CloseFn::ConcatClose;
@@ -224,17 +232,17 @@ pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
 
     let mut list = match core::mem::replace(&mut args.special_arg, SpecialArg::Null) {
         SpecialArg::Concat(list) => list,
-        SpecialArg::Null => return no_sub_streams(st),
+        SpecialArg::Null => return no_sub_streams(h, st),
         SpecialArg::Bstr(_) => unreachable!("special_arg is not a stream list"),
     };
     if list.is_empty() {
         args.special_arg = SpecialArg::Concat(list);
-        return no_sub_streams(st);
+        return no_sub_streams(h, st);
     }
 
     st.stream_origin = 0;
 
-    let (ok, size) = open2_scan(st, &mut list);
+    let (ok, size) = open2_scan(h, st, &mut list);
     if !ok {
         args.special_arg = SpecialArg::Concat(list);
         return STREAM_ERROR;
@@ -274,7 +282,8 @@ pub fn stream_info_concat() -> StreamInfo {
 /// streams, which the caller still owns then. On success the second value
 /// is empty. `num_streams` is the length of `streams`.
 #[must_use]
-pub fn stream_concat_open(
+pub fn stream_concat_open<H: Host>(
+    h: &mut H,
     g: &MpvGlobal,
     c: &Cancel,
     streams: Vec<Stream>,
@@ -288,7 +297,7 @@ pub fn stream_concat_open(
         special_arg: SpecialArg::Concat(streams),
     };
 
-    let (_, s) = stream_create_with_args(&mut sargs);
+    let (_, s) = stream_create_with_args(h, &mut sargs);
     let rest = match sargs.special_arg {
         SpecialArg::Concat(list) => list,
         _ => Vec::new(),

@@ -8,8 +8,9 @@ use rmpv_misc_difftest::input::cstring;
 use rmpv_misc_difftest::{copy_cstr, copy_out};
 use rmpv_stream::backend::StreamInfoRef;
 use rmpv_stream::cancel::cancel_null;
-use rmpv_stream::global::{mpv_global_with, options_default};
-use rmpv_stream::msg::mp_null_log;
+use rmpv_stream::global::global_share;
+use rmpv_stream::real::global::{mpv_global_free, mpv_global_with, options_default};
+use rmpv_stream::real::msg::mp_null_log;
 use rmpv_stream::stream::{Stream, stream_zeroed};
 
 /// `struct dt_network_opts` of `shim/network_shim.c`.
@@ -137,6 +138,7 @@ impl Env {
 
 impl Drop for Env {
     fn drop(&mut self) {
+        mpv_global_free(global_share(&self.r.global));
         lc!(ta_free(self.c));
     }
 }

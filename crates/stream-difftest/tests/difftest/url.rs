@@ -6,6 +6,7 @@ use std::ptr::null;
 
 use rmpv_misc_difftest::copy_cstr;
 use rmpv_misc_difftest::input::{Rng, bytes, cstring, text};
+use rmpv_stream::real::RealHost;
 use rmpv_stream::stream::{
     STREAM_ORIGIN_DIRECT, STREAM_ORIGIN_FS, STREAM_ORIGIN_NET, STREAM_ORIGIN_UNSAFE, check_origin,
     hex2dec, match_proto, mp_url_escape, mp_url_unescape, mp_url_unescape_inplace,
@@ -209,8 +210,8 @@ fn stream_get_proto_list_c() {
             .collect();
         assert_eq!(
             c_list,
-            stream_get_proto_list(safe_only),
-            "stream_get_proto_list({safe_only})"
+            stream_get_proto_list(&mut RealHost, safe_only),
+            "stream_get_proto_list(&mut RealHost, {safe_only})"
         );
         protocols += c_list.len();
     }
@@ -220,7 +221,7 @@ fn stream_get_proto_list_c() {
 #[test]
 fn stream_has_proto_c() {
     rmpv_stream_difftest::lavf::install();
-    let known = stream_get_proto_list(false);
+    let known = stream_get_proto_list(&mut RealHost, false);
     run("stream_has_proto", 0x5107, N, |rng| {
         let proto: Vec<u8> = match rng.below(3) {
             0 => known[rng.below(known.len())].clone(),
@@ -235,8 +236,8 @@ fn stream_has_proto_c() {
         let c_proto = cstring(&proto);
         assert_eq!(
             c!(stream_has_proto(c_proto.as_ptr().cast())),
-            stream_has_proto(&proto),
-            "stream_has_proto({proto:?})"
+            stream_has_proto(&mut RealHost, &proto),
+            "stream_has_proto(&mut RealHost, {proto:?})"
         );
     });
 }

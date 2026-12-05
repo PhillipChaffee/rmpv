@@ -9,7 +9,8 @@ use rmpv_misc::clib::{cstr_at, strndup};
 use rmpv_misc::cprintf::{CArg, vsnprintf};
 
 use crate::global::MpvGlobal;
-use crate::msg::{MSGL_V, MpLog, mp_msg};
+use crate::host::Host;
+use crate::msg::{MSGL_V, MpLog};
 use crate::stream::{STREAM_LOCAL_FS_ONLY, STREAM_READ_FILE_FLAGS_DEFAULT, stream_read_file2};
 
 /// `cookie_list_t` without its `next` pointer.
@@ -112,14 +113,20 @@ pub fn load_cookies_from_data(data: &[u8]) -> Vec<CookieListType> {
 /// `load_cookies_from`: the cookies in the file `filename`, a C string, in
 /// file order. Empty where the C returns NULL.
 #[must_use]
-pub fn load_cookies_from(g: &MpvGlobal, log: &MpLog, filename: &[u8]) -> Vec<CookieListType> {
-    mp_msg(
+pub fn load_cookies_from<H: Host>(
+    h: &mut H,
+    g: &MpvGlobal,
+    log: &MpLog,
+    filename: &[u8],
+) -> Vec<CookieListType> {
+    h.mp_msg(
         log,
         MSGL_V,
         b"Loading cookie file: %s\n",
         &[CArg::Str(Some(filename))],
     );
     let data = stream_read_file2(
+        h,
         filename,
         STREAM_READ_FILE_FLAGS_DEFAULT & !STREAM_LOCAL_FS_ONLY,
         g,
@@ -128,7 +135,7 @@ pub fn load_cookies_from(g: &MpvGlobal, log: &MpLog, filename: &[u8]) -> Vec<Coo
     match data {
         Some(data) => load_cookies_from_data(&data),
         None => {
-            mp_msg(log, MSGL_V, b"Error reading\n", &[]);
+            h.mp_msg(log, MSGL_V, b"Error reading\n", &[]);
             Vec::new()
         }
     }
@@ -173,9 +180,9 @@ pub fn cookies_lavf_list(list: &[CookieListType]) -> Vec<u8> {
 /// expects them. `file` is a C string; empty stands for NULL too, and both
 /// give the empty result.
 #[must_use]
-pub fn cookies_lavf(g: &MpvGlobal, log: &MpLog, file: &[u8]) -> Vec<u8> {
+pub fn cookies_lavf<H: Host>(h: &mut H, g: &MpvGlobal, log: &MpLog, file: &[u8]) -> Vec<u8> {
     let list = if cstr_at(file, 0) != 0 {
-        load_cookies_from(g, log, file)
+        load_cookies_from(h, g, log, file)
     } else {
         Vec::new()
     };

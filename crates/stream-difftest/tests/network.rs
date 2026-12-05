@@ -12,6 +12,7 @@
 
 use rmpv_misc_difftest::input::{self, Rng};
 use rmpv_stream::network::{self, IcyState, MpIcy, MpIcyWriteFn};
+use rmpv_stream::real::RealHost;
 use rmpv_stream::tags::{self, MpTags};
 use rmpv_stream_difftest::network::{self as c, Env, Icy, IcyDump, Tags};
 use rmpv_stream_difftest::{N, run};
@@ -219,7 +220,7 @@ fn icy_step(
             let (cp, env) = &envs[rng.below(envs.len())];
             log.push(format!("get_metadata {cp:?}"));
             let w = want.get_metadata(env);
-            let g = network::mp_icy_get_metadata(got, &env.r).map(tags_of);
+            let g = network::mp_icy_get_metadata(&mut RealHost, got, &env.r).map(tags_of);
             assert_eq!(w, g, "{log:#?}");
         }
         _ => {
@@ -310,7 +311,8 @@ fn mp_parse_icy_metadata() {
             icy_packet(rng)
         };
         let want = c::parse_icy_metadata(env, &headers, &packet);
-        let got = network::mp_parse_icy_metadata(&env.r, &headers, &packet).map(tags_of);
+        let got =
+            network::mp_parse_icy_metadata(&mut RealHost, &env.r, &headers, &packet).map(tags_of);
         assert_eq!(want, got, "{cp:?} {headers:?} {packet:?}");
     });
 }
@@ -378,7 +380,7 @@ fn header_to_utf8() {
         let want = c::header_to_utf8(&env, &text, &cp);
         assert_eq!(
             want,
-            network::header_to_utf8(&env.r, &text, &cp),
+            network::header_to_utf8(&mut RealHost, &env.r, &text, &cp),
             "{text:?} {cp:?}"
         );
     });
@@ -479,7 +481,7 @@ fn mp_parse_content_disposition() {
         let (cp, env) = &envs[rng.below(envs.len())];
         let value = disposition(rng);
         let want = c::parse_content_disposition(env, &value);
-        let got = network::mp_parse_content_disposition(&env.r, &value);
+        let got = network::mp_parse_content_disposition(&mut RealHost, &env.r, &value);
         assert_eq!(want, got, "{cp:?} {value:?}");
         named += usize::from(want.is_some());
     });

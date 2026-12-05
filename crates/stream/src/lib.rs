@@ -16,13 +16,13 @@ pub mod av_common;
 pub mod avio;
 pub mod avlib;
 pub mod cancel;
-pub mod cdouble;
 pub mod client;
 pub mod global;
 pub mod handle;
+pub mod host;
 pub mod m_option;
 pub mod msg;
-pub mod os;
+pub mod real;
 
 pub mod backend;
 pub mod cookies;

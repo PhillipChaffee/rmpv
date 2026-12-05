@@ -2,9 +2,8 @@
 //! plain numbers.
 //!
 //! Each function is one call with C's result convention (-1 for a failed
-//! call). Charon is told to keep the module opaque: in Lean each function
-//! is a declaration without a body, as a system call is on the C side. The
-//! `nix` crate makes the calls, so that this crate needs no `unsafe`.
+//! call). The `nix` crate makes the calls, so that this crate needs no
+//! `unsafe`.
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};

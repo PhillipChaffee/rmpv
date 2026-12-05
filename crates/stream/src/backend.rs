@@ -7,6 +7,7 @@
 //! A backend added to the port adds its variants and its arms here.
 
 use crate::avio::AvioContext;
+use crate::host::Host;
 use crate::stream::{Stream, StreamAvseek, StreamOpenArgs};
 use crate::tags::MpTags;
 use crate::{
@@ -339,16 +340,16 @@ pub fn stream_info_ref_copy(sinfo: &StreamInfoRef) -> StreamInfoRef {
 /// # Panics
 ///
 /// If `open` is NULL.
-pub fn call_open(open: &OpenFn, s: &mut Stream) -> i32 {
+pub fn call_open<H: Host>(h: &mut H, open: &OpenFn, s: &mut Stream) -> i32 {
     match open {
         OpenFn::Null => unreachable!("call through a NULL open"),
         OpenFn::NullOpenS => stream_null::open_s(s),
-        OpenFn::CbOpenCb => stream_cb::open_cb(s),
+        OpenFn::CbOpenCb => stream_cb::open_cb(h, s),
         OpenFn::MpvOpenMpv => stream_mpv::open_mpv(s),
         OpenFn::AvdeviceOpenF => stream_avdevice::open_f(s),
         OpenFn::MfStreamOpen => stream_mf::mf_stream_open(s),
         OpenFn::EdlSOpen => stream_edl::s_open(s),
-        OpenFn::LavfOpenF => stream_lavf::open_f(s),
+        OpenFn::LavfOpenF => stream_lavf::open_f(h, s),
     }
 }
 
@@ -357,15 +358,20 @@ pub fn call_open(open: &OpenFn, s: &mut Stream) -> i32 {
 /// # Panics
 ///
 /// If `open2` is NULL.
-pub fn call_open2(open2: &Open2Fn, s: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
+pub fn call_open2<H: Host>(
+    h: &mut H,
+    open2: &Open2Fn,
+    s: &mut Stream,
+    args: &mut StreamOpenArgs,
+) -> i32 {
     match open2 {
         Open2Fn::Null => unreachable!("call through a NULL open2"),
-        Open2Fn::MemoryOpen2 => stream_memory::open2(s, args),
-        Open2Fn::ConcatOpen2 => stream_concat::open2(s, args),
-        Open2Fn::SliceOpen2 => stream_slice::open2(s, args),
-        Open2Fn::FileOpenF => stream_file::open_f(s, args),
-        Open2Fn::AesCtrOpen2 => stream_aes_ctr::open2(s, args),
-        Open2Fn::EnvOpen2 => stream_env::open2(s, args),
+        Open2Fn::MemoryOpen2 => stream_memory::open2(h, s, args),
+        Open2Fn::ConcatOpen2 => stream_concat::open2(h, s, args),
+        Open2Fn::SliceOpen2 => stream_slice::open2(h, s, args),
+        Open2Fn::FileOpenF => stream_file::open_f(h, s, args),
+        Open2Fn::AesCtrOpen2 => stream_aes_ctr::open2(h, s, args),
+        Open2Fn::EnvOpen2 => stream_env::open2(h, s, args),
     }
 }
 
@@ -375,11 +381,14 @@ pub fn call_open2(open2: &Open2Fn, s: &mut Stream, args: &mut StreamOpenArgs) ->
 ///
 /// If `get_protocols` is NULL.
 #[must_use]
-pub fn call_get_protocols(get_protocols: &GetProtocolsFn) -> Option<Vec<Vec<u8>>> {
+pub fn call_get_protocols<H: Host>(
+    h: &mut H,
+    get_protocols: &GetProtocolsFn,
+) -> Option<Vec<Vec<u8>>> {
     match get_protocols {
         GetProtocolsFn::Null => unreachable!("call through a NULL get_protocols"),
-        GetProtocolsFn::LavfGetSafeProtocols => Some(stream_lavf::get_safe_protocols()),
-        GetProtocolsFn::LavfGetUnsafeProtocols => Some(stream_lavf::get_unsafe_protocols()),
+        GetProtocolsFn::LavfGetSafeProtocols => Some(stream_lavf::get_safe_protocols(h)),
+        GetProtocolsFn::LavfGetUnsafeProtocols => Some(stream_lavf::get_unsafe_protocols(h)),
     }
 }
 
@@ -388,16 +397,21 @@ pub fn call_get_protocols(get_protocols: &GetProtocolsFn) -> Option<Vec<Vec<u8>>
 /// # Panics
 ///
 /// If `fill_buffer` is NULL.
-pub fn call_fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
+pub fn call_fill_buffer<H: Host>(
+    h: &mut H,
+    s: &mut Stream,
+    buffer: &mut [u8],
+    max_len: i32,
+) -> i32 {
     match s.fill_buffer {
         FillBufferFn::Null => unreachable!("call through a NULL fill_buffer"),
         FillBufferFn::BsFillBuffer => stream_bstr::bs_fill_buffer(s, buffer, max_len),
-        FillBufferFn::CbFillBuffer => stream_cb::fill_buffer(s, buffer, max_len),
-        FillBufferFn::ConcatFillBuffer => stream_concat::fill_buffer(s, buffer, max_len),
-        FillBufferFn::SliceFillBuffer => stream_slice::fill_buffer(s, buffer, max_len),
-        FillBufferFn::FileFillBuffer => stream_file::fill_buffer(s, buffer, max_len),
-        FillBufferFn::AesCtrFillBuffer => stream_aes_ctr::fill_buffer(s, buffer, max_len),
-        FillBufferFn::LavfFillBuffer => stream_lavf::fill_buffer(s, buffer, max_len),
+        FillBufferFn::CbFillBuffer => stream_cb::fill_buffer(h, s, buffer, max_len),
+        FillBufferFn::ConcatFillBuffer => stream_concat::fill_buffer(h, s, buffer, max_len),
+        FillBufferFn::SliceFillBuffer => stream_slice::fill_buffer(h, s, buffer, max_len),
+        FillBufferFn::FileFillBuffer => stream_file::fill_buffer(h, s, buffer, max_len),
+        FillBufferFn::AesCtrFillBuffer => stream_aes_ctr::fill_buffer(h, s, buffer, max_len),
+        FillBufferFn::LavfFillBuffer => stream_lavf::fill_buffer(h, s, buffer, max_len),
     }
 }
 
@@ -406,11 +420,11 @@ pub fn call_fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 
 /// # Panics
 ///
 /// If `write_buffer` is NULL.
-pub fn call_write_buffer(s: &mut Stream, buffer: &[u8], len: i32) -> i32 {
+pub fn call_write_buffer<H: Host>(h: &mut H, s: &mut Stream, buffer: &[u8], len: i32) -> i32 {
     match s.write_buffer {
         WriteBufferFn::Null => unreachable!("call through a NULL write_buffer"),
-        WriteBufferFn::FileWriteBuffer => stream_file::write_buffer(s, buffer, len),
-        WriteBufferFn::LavfWriteBuffer => stream_lavf::write_buffer(s, buffer, len),
+        WriteBufferFn::FileWriteBuffer => stream_file::write_buffer(h, s, buffer, len),
+        WriteBufferFn::LavfWriteBuffer => stream_lavf::write_buffer(h, s, buffer, len),
     }
 }
 
@@ -419,16 +433,16 @@ pub fn call_write_buffer(s: &mut Stream, buffer: &[u8], len: i32) -> i32 {
 /// # Panics
 ///
 /// If `seek` is NULL.
-pub fn call_seek(s: &mut Stream, pos: i64) -> i32 {
+pub fn call_seek<H: Host>(h: &mut H, s: &mut Stream, pos: i64) -> i32 {
     match s.seek {
         SeekFn::Null => unreachable!("call through a NULL seek"),
         SeekFn::BsSeek => stream_bstr::bs_seek(s, pos),
-        SeekFn::CbSeek => stream_cb::seek(s, pos),
-        SeekFn::ConcatSeek => stream_concat::seek(s, pos),
-        SeekFn::SliceSeek => stream_slice::seek(s, pos),
-        SeekFn::FileSeek => stream_file::seek(s, pos),
-        SeekFn::AesCtrSeek => stream_aes_ctr::seek(s, pos),
-        SeekFn::LavfSeek => stream_lavf::seek(s, pos),
+        SeekFn::CbSeek => stream_cb::seek(h, s, pos),
+        SeekFn::ConcatSeek => stream_concat::seek(h, s, pos),
+        SeekFn::SliceSeek => stream_slice::seek(h, s, pos),
+        SeekFn::FileSeek => stream_file::seek(h, s, pos),
+        SeekFn::AesCtrSeek => stream_aes_ctr::seek(h, s, pos),
+        SeekFn::LavfSeek => stream_lavf::seek(h, s, pos),
     }
 }
 
@@ -437,16 +451,16 @@ pub fn call_seek(s: &mut Stream, pos: i64) -> i32 {
 /// # Panics
 ///
 /// If `get_size` is NULL.
-pub fn call_get_size(s: &mut Stream) -> i64 {
+pub fn call_get_size<H: Host>(h: &mut H, s: &mut Stream) -> i64 {
     match s.get_size {
         GetSizeFn::Null => unreachable!("call through a NULL get_size"),
         GetSizeFn::BsGetSize => stream_bstr::bs_get_size(s),
-        GetSizeFn::CbGetSize => stream_cb::get_size(s),
+        GetSizeFn::CbGetSize => stream_cb::get_size(h, s),
         GetSizeFn::ConcatGetSize => stream_concat::get_size(s),
-        GetSizeFn::SliceGetSize => stream_slice::get_size(s),
-        GetSizeFn::FileGetSize => stream_file::get_size(s),
-        GetSizeFn::AesCtrGetSize => stream_aes_ctr::get_size(s),
-        GetSizeFn::LavfGetSize => stream_lavf::get_size(s),
+        GetSizeFn::SliceGetSize => stream_slice::get_size(h, s),
+        GetSizeFn::FileGetSize => stream_file::get_size(h, s),
+        GetSizeFn::AesCtrGetSize => stream_aes_ctr::get_size(h, s),
+        GetSizeFn::LavfGetSize => stream_lavf::get_size(h, s),
     }
 }
 
@@ -455,10 +469,10 @@ pub fn call_get_size(s: &mut Stream) -> i64 {
 /// # Panics
 ///
 /// If `control` is NULL.
-pub fn call_control(s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
+pub fn call_control<H: Host>(h: &mut H, s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
     match s.control {
         ControlFn::Null => unreachable!("call through a NULL control"),
-        ControlFn::LavfControl => stream_lavf::control(s, cmd, arg),
+        ControlFn::LavfControl => stream_lavf::control(h, s, cmd, arg),
     }
 }
 
@@ -467,15 +481,15 @@ pub fn call_control(s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
 /// # Panics
 ///
 /// If `close` is NULL.
-pub fn call_close(s: &mut Stream) {
+pub fn call_close<H: Host>(h: &mut H, s: &mut Stream) {
     match s.close {
         CloseFn::Null => unreachable!("call through a NULL close"),
-        CloseFn::CbClose => stream_cb::s_close(s),
-        CloseFn::ConcatClose => stream_concat::s_close(s),
-        CloseFn::SliceClose => stream_slice::s_close(s),
-        CloseFn::FileClose => stream_file::s_close(s),
-        CloseFn::AesCtrClose => stream_aes_ctr::s_close(s),
-        CloseFn::LavfCloseF => stream_lavf::close_f(s),
+        CloseFn::CbClose => stream_cb::s_close(h, s),
+        CloseFn::ConcatClose => stream_concat::s_close(h, s),
+        CloseFn::SliceClose => stream_slice::s_close(h, s),
+        CloseFn::FileClose => stream_file::s_close(h, s),
+        CloseFn::AesCtrClose => stream_aes_ctr::s_close(h, s),
+        CloseFn::LavfCloseF => stream_lavf::close_f(h, s),
     }
 }
 
@@ -483,9 +497,9 @@ pub fn call_close(s: &mut Stream) {
 /// walk: what `get_protocols` returns if it is set and returns a list, and
 /// `protocols` otherwise.
 #[must_use]
-pub fn info_protocols(sinfo: &StreamInfo) -> Option<Vec<Vec<u8>>> {
+pub fn info_protocols<H: Host>(h: &mut H, sinfo: &StreamInfo) -> Option<Vec<Vec<u8>>> {
     let get_protocols = if has_get_protocols(sinfo) {
-        call_get_protocols(&sinfo.get_protocols)
+        call_get_protocols(h, &sinfo.get_protocols)
     } else {
         None
     };

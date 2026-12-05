@@ -15,7 +15,8 @@ use rmpv_stream::av_common::{
     AvDictionary, av_dict_new, av_dict_set, mp_avdict_print_unset, mp_set_avdict,
 };
 use rmpv_stream::backend::ControlArg;
-use rmpv_stream::global::global_log;
+use rmpv_stream::real::RealHost;
+use rmpv_stream::real::global::global_log;
 use rmpv_stream::stream::{
     self, STREAM_CTRL_AVSEEK, STREAM_CTRL_GET_METADATA, STREAM_CTRL_HAS_AVSEEK,
     STREAM_ORIGIN_DIRECT, STREAM_WRITE, StreamAvseek,
@@ -109,7 +110,7 @@ fn av_dict_set_c() {
                 // test reads the C's messages from.
                 let msgl = rng.pick(&[0, 1, 2, 3, 5, 6]);
                 c_avdict_print_unset(c!(dt_env_log_ptr(w.env.c)), msgl, &all);
-                mp_avdict_print_unset(&global_log(&w.env.r), msgl, &dict);
+                mp_avdict_print_unset(&mut RealHost, &global_log(&w.env.r), msgl, &dict);
                 assert_eq!(
                     texts(&w.env.c_logs()),
                     texts(&Env::r_logs()),
@@ -131,12 +132,16 @@ fn get_safe_protocols_c() {
         |_| {
             let safe = c_get_safe_protocols();
             assert!(safe.iter().any(|p| p == b"http"), "libavformat has no http");
-            assert_eq!(safe, get_safe_protocols(), "get_safe_protocols");
+            assert_eq!(
+                safe,
+                get_safe_protocols(&mut RealHost,),
+                "get_safe_protocols"
+            );
             let unsafe_protocols = c_get_unsafe_protocols();
             assert!(unsafe_protocols.iter().any(|p| p == b"file"));
             assert_eq!(
                 unsafe_protocols,
-                get_unsafe_protocols(),
+                get_unsafe_protocols(&mut RealHost,),
                 "get_unsafe_protocols"
             );
         },
@@ -292,7 +297,13 @@ fn mp_setup_av_network_options_c() {
                 c!(dt_env_log_ptr(env.c)),
             );
             let mut dict = r_dict(&before);
-            mp_setup_av_network_options(&mut dict, target_fmt, &env.r, &global_log(&env.r));
+            mp_setup_av_network_options(
+                &mut RealHost,
+                &mut dict,
+                target_fmt,
+                &env.r,
+                &global_log(&env.r),
+            );
             assert_eq!(c_entries, entries(&dict), "{what}");
             assert_eq!(
                 texts(&env.c_logs()),
@@ -337,7 +348,7 @@ pub(crate) fn control(rng: &mut Rng, p: &mut Pair) -> String {
     };
     assert_eq!(
         c_ret,
-        stream::stream_control(&mut p.r, cmd, &mut arg),
+        stream::stream_control(&mut RealHost, &mut p.r, cmd, &mut arg),
         "{what}"
     );
     let r_tags = match arg {
@@ -513,7 +524,7 @@ fn stream_lavf_write_c() {
                 let n = data.len() as i32;
                 assert_eq!(
                     c!(stream_write_buffer(p.c, data.as_ptr().cast_mut().cast(), n)),
-                    stream::stream_write_buffer(&mut p.r, &data, n),
+                    stream::stream_write_buffer(&mut RealHost, &mut p.r, &data, n),
                     "{what}: stream_write_buffer({n})"
                 );
                 written.extend_from_slice(&data);
@@ -644,7 +655,7 @@ fn stream_lavf_http_c() {
                     let (mut cb, mut rb) = (vec![0_u8; n as usize], vec![0_u8; n as usize]);
                     assert_eq!(
                         c!(stream_read(p.c, cb.as_mut_ptr().cast(), n)),
-                        stream::stream_read(&mut p.r, &mut rb, n),
+                        stream::stream_read(&mut RealHost, &mut p.r, &mut rb, n),
                         "{what}: stream_read({n}) after {trail:?}"
                     );
                     assert_eq!(
@@ -660,7 +671,7 @@ fn stream_lavf_http_c() {
                     let c_n = c!(stream_read(p.c, cb.as_mut_ptr().cast(), all));
                     assert_eq!(
                         c_n,
-                        stream::stream_read(&mut p.r, &mut rb, all),
+                        stream::stream_read(&mut RealHost, &mut p.r, &mut rb, all),
                         "{what}: the rest"
                     );
                     assert_eq!(cb, rb, "{what}: the rest, the bytes");

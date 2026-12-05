@@ -21,12 +21,10 @@ use crate::backend::{
     call_write_buffer, has_control, has_seek, has_write_buffer, info_protocols, stream_info,
     stream_info_ref_copy, stream_list,
 };
-use crate::cancel::{Cancel, cancel_null, cancel_share, mp_cancel_test};
-use crate::global::{MpvGlobal, get_access_references, get_stream_opts, global_log, global_share};
-use crate::msg::{
-    MSGL_DEBUG, MSGL_ERR, MSGL_INFO, MSGL_TRACE, MSGL_V, MSGL_WARN, MpLog, mp_log_new, mp_msg,
-    mp_msg_set_max_level, mp_null_log,
-};
+use crate::cancel::{Cancel, cancel_null, cancel_share};
+use crate::global::{MpvGlobal, global_share};
+use crate::host::Host;
+use crate::msg::{MSGL_DEBUG, MSGL_ERR, MSGL_INFO, MSGL_TRACE, MSGL_V, MSGL_WARN, MpLog};
 
 /// `hex2dec`: -1 if `c` is not a hexadecimal digit.
 #[must_use]
@@ -231,7 +229,7 @@ pub fn ring_copy(s: &Stream, dst: &mut [u8], len: i32, pos: i32) -> i32 {
 /// # Panics
 ///
 /// As the C asserts.
-pub fn stream_resize_buffer(s: &mut Stream, keep: i32, new: i32) -> bool {
+pub fn stream_resize_buffer<H: Host>(h: &mut H, s: &mut Stream, keep: i32, new: i32) -> bool {
     assert!(keep as u32 >= s.buf_end.wrapping_sub(s.buf_cur));
     assert!(keep <= new);
 
@@ -259,7 +257,7 @@ pub fn stream_resize_buffer(s: &mut Stream, keep: i32, new: i32) -> bool {
         0
     };
 
-    mp_msg(
+    h.mp_msg(
         &s.log,
         MSGL_DEBUG,
         b"resize stream to %d bytes, drop %d bytes\n",
@@ -292,7 +290,7 @@ pub fn stream_resize_buffer(s: &mut Stream, keep: i32, new: i32) -> bool {
 
 /// The first part of `stream_create_instance`: the offset of the path in
 /// `url`, or `None` where the C returns `STREAM_NO_MATCH`.
-fn instance_path(sinfo: &StreamInfo, url: &[u8], flags: i32) -> Option<usize> {
+fn instance_path<H: Host>(h: &mut H, sinfo: &StreamInfo, url: &[u8], flags: i32) -> Option<usize> {
     let mut path = Some(0);
 
     if flags & STREAM_LOCAL_FS_ONLY != 0 {
@@ -300,7 +298,7 @@ fn instance_path(sinfo: &StreamInfo, url: &[u8], flags: i32) -> Option<usize> {
             return None;
         }
     } else {
-        match info_protocols(sinfo) {
+        match info_protocols(h, sinfo) {
             Some(protocols) => {
                 let mut n = 0;
                 let mut found = false;
@@ -320,7 +318,8 @@ fn instance_path(sinfo: &StreamInfo, url: &[u8], flags: i32) -> Option<usize> {
 
 /// The `talloc_zero` and the assignments of `stream_create_instance` up to
 /// the access checks.
-fn instance_new(
+fn instance_new<H: Host>(
+    h: &mut H,
     sinfo_ref: &StreamInfoRef,
     sinfo: &StreamInfo,
     args: &StreamOpenArgs,
@@ -330,9 +329,10 @@ fn instance_new(
     let url = cstr(&args.url);
     let flags = args.flags;
     let log = if flags & STREAM_SILENT != 0 {
-        mp_null_log()
+        h.mp_null_log()
     } else {
-        mp_log_new(&global_log(&args.global), &sinfo.name)
+        let parent = h.global_log(&args.global);
+        h.mp_log_new(&parent, &sinfo.name)
     };
     let mut s = stream_zeroed(
         stream_info_ref_copy(sinfo_ref),
@@ -348,26 +348,32 @@ fn instance_new(
     s.allow_partial_read = flags & STREAM_ALLOW_PARTIAL_READ != 0;
 
     if flags & STREAM_LESS_NOISE != 0 {
-        mp_msg_set_max_level(&mut s.log, MSGL_WARN);
+        h.mp_msg_set_max_level(&mut s.log, MSGL_WARN);
     }
 
-    s.access_references = get_access_references(&s.global);
+    s.access_references = h.get_access_references(&s.global);
     s
 }
 
 /// The checks of `stream_create_instance` between the creation of the
 /// stream and the call of its `open`: `STREAM_OK` if it may be opened, and
 /// otherwise what the C returns.
-fn instance_check(s: &mut Stream, sinfo: &StreamInfo, flags: i32, opts: &StreamOpts) -> i32 {
-    mp_msg(&s.log, MSGL_V, b"Opening %s\n", &[CArg::Str(Some(&s.url))]);
+fn instance_check<H: Host>(
+    h: &mut H,
+    s: &mut Stream,
+    sinfo: &StreamInfo,
+    flags: i32,
+    opts: &StreamOpts,
+) -> i32 {
+    h.mp_msg(&s.log, MSGL_V, b"Opening %s\n", &[CArg::Str(Some(&s.url))]);
 
     if s.url.len() > (i32::MAX / 8) as usize {
-        mp_msg(&s.log, MSGL_ERR, b"URL too large.\n", &[]);
+        h.mp_msg(&s.log, MSGL_ERR, b"URL too large.\n", &[]);
         return STREAM_ERROR;
     }
 
     if s.mode & STREAM_WRITE != 0 && !sinfo.can_write {
-        mp_msg(&s.log, MSGL_DEBUG, b"No write access implemented.\n", &[]);
+        h.mp_msg(&s.log, MSGL_DEBUG, b"No write access implemented.\n", &[]);
         return STREAM_NO_MATCH;
     }
 
@@ -385,14 +391,19 @@ fn instance_check(s: &mut Stream, sinfo: &StreamInfo, flags: i32, opts: &StreamO
 }
 
 /// The call of `open2` or `open` in `stream_create_instance`.
-fn instance_open(s: &mut Stream, sinfo: &StreamInfo, args: &mut StreamOpenArgs) -> i32 {
+fn instance_open<H: Host>(
+    h: &mut H,
+    s: &mut Stream,
+    sinfo: &StreamInfo,
+    args: &mut StreamOpenArgs,
+) -> i32 {
     let mut r = STREAM_UNSUPPORTED;
     match sinfo.open2 {
         Open2Fn::Null => match args.special_arg {
-            SpecialArg::Null => r = call_open(&sinfo.open, s),
+            SpecialArg::Null => r = call_open(h, &sinfo.open, s),
             _ => {}
         },
-        _ => r = call_open2(&sinfo.open2, s, args),
+        _ => r = call_open2(h, &sinfo.open2, s, args),
     }
     r
 }
@@ -403,7 +414,8 @@ fn instance_open(s: &mut Stream, sinfo: &StreamInfo, args: &mut StreamOpenArgs) 
 ///
 /// As the C asserts: if the backend left `seekable` and `seek` in
 /// disagreement.
-pub fn stream_create_instance(
+pub fn stream_create_instance<H: Host>(
+    h: &mut H,
     sinfo: &StreamInfoRef,
     args: &mut StreamOpenArgs,
 ) -> (i32, Option<Stream>) {
@@ -411,33 +423,35 @@ pub fn stream_create_instance(
     let sinfo = stream_info(sinfo_ref);
     let flags = args.flags;
 
-    let path = match instance_path(&sinfo, &args.url, flags) {
+    let path = match instance_path(h, &sinfo, &args.url, flags) {
         Some(path) => path,
         None => return (STREAM_NO_MATCH, None),
     };
 
-    let opts = get_stream_opts(&args.global);
-    let mut s = instance_new(sinfo_ref, &sinfo, args, path, &opts);
+    let opts = h.get_stream_opts(&args.global);
+    let mut s = instance_new(h, sinfo_ref, &sinfo, args, path, &opts);
 
-    let check = instance_check(&mut s, &sinfo, flags, &opts);
+    let check = instance_check(h, &mut s, &sinfo, flags, &opts);
     if check != STREAM_OK {
+        h.talloc_free(s);
         return (check, None);
     }
 
-    let r = instance_open(&mut s, &sinfo, args);
+    let r = instance_open(h, &mut s, &sinfo, args);
     if r != STREAM_OK {
+        h.talloc_free(s);
         return (r, None);
     }
 
-    if !stream_resize_buffer(&mut s, 0, 0) {
-        free_stream(Some(s));
+    if !stream_resize_buffer(h, &mut s, 0, 0) {
+        free_stream(h, Some(s));
         return (STREAM_ERROR, None);
     }
 
     assert!(s.seekable == has_seek(&s));
 
     match &s.mime_type {
-        Some(mime_type) => mp_msg(
+        Some(mime_type) => h.mp_msg(
             &s.log,
             MSGL_V,
             b"Mime-type: '%s'\n",
@@ -446,7 +460,7 @@ pub fn stream_create_instance(
         None => {}
     }
     match &s.server_filename {
-        Some(server_filename) => mp_msg(
+        Some(server_filename) => h.mp_msg(
             &s.log,
             MSGL_V,
             b"Server filename: '%s'\n",
@@ -455,20 +469,20 @@ pub fn stream_create_instance(
         None => {}
     }
 
-    mp_msg(&s.log, MSGL_DEBUG, b"Stream opened successfully.\n", &[]);
+    h.mp_msg(&s.log, MSGL_DEBUG, b"Stream opened successfully.\n", &[]);
 
     (STREAM_OK, Some(s))
 }
 
 /// The loop of `stream_create_with_args` over `stream_list`.
-fn create_autoprobe(args: &mut StreamOpenArgs) -> (i32, Option<Stream>) {
+fn create_autoprobe<H: Host>(h: &mut H, args: &mut StreamOpenArgs) -> (i32, Option<Stream>) {
     let list = stream_list();
     let mut r = STREAM_NO_MATCH;
     let mut ret = None;
     let mut i = 0;
     let mut done = false;
     while !done && i < list.len() {
-        let (r1, ret1) = stream_create_instance(&list[i], args);
+        let (r1, ret1) = stream_create_instance(h, &list[i], args);
         r = r1;
         ret = ret1;
         if r != STREAM_NO_MATCH && r != STREAM_UNSUPPORTED && r != STREAM_UNSAFE {
@@ -480,20 +494,24 @@ fn create_autoprobe(args: &mut StreamOpenArgs) -> (i32, Option<Stream>) {
 }
 
 /// `stream_create_with_args`: the result and `*ret`.
-pub fn stream_create_with_args(args: &mut StreamOpenArgs) -> (i32, Option<Stream>) {
+pub fn stream_create_with_args<H: Host>(
+    h: &mut H,
+    args: &mut StreamOpenArgs,
+) -> (i32, Option<Stream>) {
     let (r, ret) = match &args.sinfo {
         Some(sinfo) => {
             let sinfo = stream_info_ref_copy(sinfo);
-            stream_create_instance(&sinfo, args)
+            stream_create_instance(h, &sinfo, args)
         }
-        None => create_autoprobe(args),
+        None => create_autoprobe(h, args),
     };
 
-    if ret.is_none() && args.flags & STREAM_SILENT == 0 && !mp_cancel_test(&args.cancel) {
-        let log = mp_log_new(&global_log(&args.global), b"!stream");
+    if ret.is_none() && args.flags & STREAM_SILENT == 0 && !h.mp_cancel_test(&args.cancel) {
+        let parent = h.global_log(&args.global);
+        let log = h.mp_log_new(&parent, b"!stream");
 
         if r == STREAM_UNSAFE {
-            mp_msg(
+            h.mp_msg(
                 &log,
                 MSGL_ERR,
                 b"\nRefusing to load potentially unsafe URL from a playlist.\n\
@@ -501,20 +519,20 @@ pub fn stream_create_with_args(args: &mut StreamOpenArgs) -> (i32, Option<Stream
                 &[],
             );
         } else if r == STREAM_NO_MATCH || r == STREAM_UNSUPPORTED {
-            mp_msg(
+            h.mp_msg(
                 &log,
                 MSGL_ERR,
                 b"No protocol handler found to open URL %s\n",
                 &[CArg::Str(Some(&args.url))],
             );
-            mp_msg(
+            h.mp_msg(
                 &log,
                 MSGL_ERR,
                 b"The protocol is either unsupported, or was disabled at compile-time.\n",
                 &[],
             );
         } else {
-            mp_msg(
+            h.mp_msg(
                 &log,
                 MSGL_ERR,
                 b"Failed to open %s.\n",
@@ -528,7 +546,13 @@ pub fn stream_create_with_args(args: &mut StreamOpenArgs) -> (i32, Option<Stream
 
 /// `stream_create`.
 #[must_use]
-pub fn stream_create(url: &[u8], flags: i32, c: &Cancel, g: &MpvGlobal) -> Option<Stream> {
+pub fn stream_create<H: Host>(
+    h: &mut H,
+    url: &[u8],
+    flags: i32,
+    c: &Cancel,
+    g: &MpvGlobal,
+) -> Option<Stream> {
     let mut args = StreamOpenArgs {
         global: global_share(g),
         cancel: cancel_share(c),
@@ -537,14 +561,15 @@ pub fn stream_create(url: &[u8], flags: i32, c: &Cancel, g: &MpvGlobal) -> Optio
         sinfo: None,
         special_arg: SpecialArg::Null,
     };
-    let (_, s) = stream_create_with_args(&mut args);
+    let (_, s) = stream_create_with_args(h, &mut args);
     s
 }
 
 /// `open_output_stream`.
 #[must_use]
-pub fn open_output_stream(filename: &[u8], g: &MpvGlobal) -> Option<Stream> {
+pub fn open_output_stream<H: Host>(h: &mut H, filename: &[u8], g: &MpvGlobal) -> Option<Stream> {
     let s = stream_create(
+        h,
         filename,
         STREAM_ORIGIN_DIRECT | STREAM_WRITE,
         &cancel_null(),
@@ -553,7 +578,7 @@ pub fn open_output_stream(filename: &[u8], g: &MpvGlobal) -> Option<Stream> {
     match s {
         Some(s) => {
             if s.is_directory {
-                free_stream(Some(s));
+                free_stream(h, Some(s));
                 None
             } else {
                 Some(s)
@@ -569,7 +594,7 @@ pub fn open_output_stream(filename: &[u8], g: &MpvGlobal) -> Option<Stream> {
 ///
 /// As the C asserts: if `len` is negative, or the backend returned more
 /// than `len`.
-pub fn stream_read_unbuffered(s: &mut Stream, buf: &mut [u8], len: i32) -> i32 {
+pub fn stream_read_unbuffered<H: Host>(h: &mut H, s: &mut Stream, buf: &mut [u8], len: i32) -> i32 {
     assert!(len >= 0);
     if len <= 0 {
         return 0;
@@ -580,8 +605,8 @@ pub fn stream_read_unbuffered(s: &mut Stream, buf: &mut [u8], len: i32) -> i32 {
         FillBufferFn::Null => false,
         _ => true,
     };
-    if has_fill_buffer && !mp_cancel_test(&s.cancel) {
-        res = call_fill_buffer(s, buf, len);
+    if has_fill_buffer && !h.mp_cancel_test(&s.cancel) {
+        res = call_fill_buffer(h, s, buf, len);
     }
     if res <= 0 {
         s.eof = 1;
@@ -603,7 +628,7 @@ pub fn stream_read_unbuffered(s: &mut Stream, buf: &mut [u8], len: i32) -> i32 {
 /// # Panics
 ///
 /// As the C asserts.
-pub fn stream_read_more(s: &mut Stream, forward: i32) -> bool {
+pub fn stream_read_more<H: Host>(h: &mut H, s: &mut Stream, forward: i32) -> bool {
     assert!(forward >= 0);
 
     let forward_avail = s.buf_end.wrapping_sub(s.buf_cur) as i32;
@@ -629,7 +654,7 @@ pub fn stream_read_more(s: &mut Stream, forward: i32) -> bool {
         s.buffer_mask.wrapping_add(1) as i32
     };
 
-    if !stream_resize_buffer(s, buf_old + forward_avail, new_size) {
+    if !stream_resize_buffer(h, s, buf_old + forward_avail, new_size) {
         return false;
     }
 
@@ -649,7 +674,7 @@ pub fn stream_read_more(s: &mut Stream, forward: i32) -> bool {
     }
 
     let mut buffer = core::mem::replace(&mut s.buffer, Vec::new());
-    read = stream_read_unbuffered(s, &mut buffer[pos as usize..(pos + read) as usize], read);
+    read = stream_read_unbuffered(h, s, &mut buffer[pos as usize..(pos + read) as usize], read);
     s.buffer = buffer;
 
     s.buf_end = s.buf_end.wrapping_add(read as u32);
@@ -688,15 +713,20 @@ fn read_more_wrap(s: &mut Stream, buf_alloc: i32) {
 /// # Panics
 ///
 /// As the C asserts.
-pub fn stream_read_partial(s: &mut Stream, buf: &mut [u8], buf_size: i32) -> i32 {
+pub fn stream_read_partial<H: Host>(
+    h: &mut H,
+    s: &mut Stream,
+    buf: &mut [u8],
+    buf_size: i32,
+) -> i32 {
     assert!(s.buf_cur <= s.buf_end);
     assert!(buf_size >= 0);
     if s.buf_cur == s.buf_end && buf_size > 0 {
         if buf_size as u32 > s.buffer_mask.wrapping_add(1) / 2 {
-            stream_drop_buffers(s);
-            return stream_read_unbuffered(s, buf, buf_size);
+            stream_drop_buffers(h, s);
+            return stream_read_unbuffered(h, s, buf, buf_size);
         }
-        stream_read_more(s, 1);
+        stream_read_more(h, s, 1);
     }
     let res = ring_copy(s, buf, buf_size, s.buf_cur as i32);
     s.buf_cur = s.buf_cur.wrapping_add(res as u32);
@@ -704,20 +734,20 @@ pub fn stream_read_partial(s: &mut Stream, buf: &mut [u8], buf_size: i32) -> i32
 }
 
 /// `stream_read_char` of `stream.h`.
-pub fn stream_read_char(s: &mut Stream) -> i32 {
+pub fn stream_read_char<H: Host>(h: &mut H, s: &mut Stream) -> i32 {
     if s.buf_cur < s.buf_end {
         let c = s.buffer[(s.buf_cur & s.buffer_mask) as usize];
         s.buf_cur = s.buf_cur.wrapping_add(1);
         c as i32
     } else {
-        stream_read_char_fallback(s)
+        stream_read_char_fallback(h, s)
     }
 }
 
 /// `stream_read_char_fallback`.
-pub fn stream_read_char_fallback(s: &mut Stream) -> i32 {
+pub fn stream_read_char_fallback<H: Host>(h: &mut H, s: &mut Stream) -> i32 {
     let mut c = [0_u8; 1];
-    if stream_read_partial(s, &mut c, 1) != 0 {
+    if stream_read_partial(h, s, &mut c, 1) != 0 {
         c[0] as i32
     } else {
         STREAM_EOF
@@ -725,12 +755,12 @@ pub fn stream_read_char_fallback(s: &mut Stream) -> i32 {
 }
 
 /// `stream_read`. `mem` has room for `total` bytes.
-pub fn stream_read(s: &mut Stream, mem: &mut [u8], total: i32) -> i32 {
+pub fn stream_read<H: Host>(h: &mut H, s: &mut Stream, mem: &mut [u8], total: i32) -> i32 {
     let mut len = total;
     let mut at: usize = 0;
     let mut eof = false;
     while !eof && len > 0 {
-        let read = stream_read_partial(s, &mut mem[at..], len);
+        let read = stream_read_partial(h, s, &mut mem[at..], len);
         if read <= 0 {
             eof = true;
         } else {
@@ -742,19 +772,19 @@ pub fn stream_read(s: &mut Stream, mem: &mut [u8], total: i32) -> i32 {
 }
 
 /// `stream_peek`.
-pub fn stream_peek(s: &mut Stream, forward_size: i32) -> i32 {
-    while stream_read_more(s, forward_size) {}
+pub fn stream_peek<H: Host>(h: &mut H, s: &mut Stream, forward_size: i32) -> i32 {
+    while stream_read_more(h, s, forward_size) {}
     s.buf_end.wrapping_sub(s.buf_cur) as i32
 }
 
 /// `stream_read_peek`. `buf` has room for `buf_size` bytes.
-pub fn stream_read_peek(s: &mut Stream, buf: &mut [u8], buf_size: i32) -> i32 {
-    stream_peek(s, buf_size);
+pub fn stream_read_peek<H: Host>(h: &mut H, s: &mut Stream, buf: &mut [u8], buf_size: i32) -> i32 {
+    stream_peek(h, s, buf_size);
     ring_copy(s, buf, buf_size, s.buf_cur as i32)
 }
 
 /// `stream_write_buffer`. `buf` holds `len` bytes.
-pub fn stream_write_buffer(s: &mut Stream, buf: &[u8], len: i32) -> i32 {
+pub fn stream_write_buffer<H: Host>(h: &mut H, s: &mut Stream, buf: &[u8], len: i32) -> i32 {
     if !has_write_buffer(s) {
         return -1;
     }
@@ -763,7 +793,7 @@ pub fn stream_write_buffer(s: &mut Stream, buf: &[u8], len: i32) -> i32 {
     let mut at: usize = 0;
     let mut failed = false;
     while !failed && len != 0 {
-        let w = call_write_buffer(s, &buf[at..], len);
+        let w = call_write_buffer(h, s, &buf[at..], len);
         if w <= 0 {
             failed = true;
         } else {
@@ -776,13 +806,13 @@ pub fn stream_write_buffer(s: &mut Stream, buf: &[u8], len: i32) -> i32 {
 }
 
 /// `stream_skip_read`.
-pub fn stream_skip_read(s: &mut Stream, len: i64) -> bool {
+pub fn stream_skip_read<H: Host>(h: &mut H, s: &mut Stream, len: i64) -> bool {
     let mut len = len;
     let mut ok = true;
     while ok && len > 0 {
         let left = s.buf_end.wrapping_sub(s.buf_cur);
         if left == 0 {
-            if !stream_read_more(s, 1) {
+            if !stream_read_more(h, s, 1) {
                 ok = false;
             }
         } else {
@@ -801,25 +831,25 @@ pub fn stream_tell(s: &Stream) -> i64 {
 }
 
 /// `stream_drop_buffers`.
-pub fn stream_drop_buffers(s: &mut Stream) {
+pub fn stream_drop_buffers<H: Host>(h: &mut H, s: &mut Stream) {
     s.pos = stream_tell(s);
     s.buf_start = 0;
     s.buf_cur = 0;
     s.buf_end = 0;
     s.eof = 0;
-    stream_resize_buffer(s, 0, 0);
+    stream_resize_buffer(h, s, 0, 0);
 }
 
 /// `stream_rebase_position`.
-pub fn stream_rebase_position(s: &mut Stream) {
-    stream_drop_buffers(s);
+pub fn stream_rebase_position<H: Host>(h: &mut H, s: &mut Stream) {
+    stream_drop_buffers(h, s);
     s.pos = 0;
 }
 
 /// `stream_seek_unbuffered`.
-pub fn stream_seek_unbuffered(s: &mut Stream, newpos: i64) -> bool {
+pub fn stream_seek_unbuffered<H: Host>(h: &mut H, s: &mut Stream, newpos: i64) -> bool {
     if newpos != s.pos {
-        mp_msg(
+        h.mp_msg(
             &s.log,
             MSGL_V,
             b"stream level seek from %ld to %ld\n",
@@ -829,7 +859,7 @@ pub fn stream_seek_unbuffered(s: &mut Stream, newpos: i64) -> bool {
         s.total_stream_seeks = s.total_stream_seeks.wrapping_add(1);
 
         if newpos > s.pos && !s.seekable {
-            mp_msg(
+            h.mp_msg(
                 &s.log,
                 MSGL_ERR,
                 b"Cannot seek forward in this stream\n",
@@ -838,7 +868,7 @@ pub fn stream_seek_unbuffered(s: &mut Stream, newpos: i64) -> bool {
             return false;
         }
         if newpos < s.pos && !s.seekable {
-            mp_msg(
+            h.mp_msg(
                 &s.log,
                 MSGL_ERR,
                 b"Cannot seek backward in linear streams!\n",
@@ -846,14 +876,14 @@ pub fn stream_seek_unbuffered(s: &mut Stream, newpos: i64) -> bool {
             );
             return false;
         }
-        if call_seek(s, newpos) <= 0 {
-            let level = if mp_cancel_test(&s.cancel) {
+        if call_seek(h, s, newpos) <= 0 {
+            let level = if h.mp_cancel_test(&s.cancel) {
                 MSGL_V
             } else {
                 MSGL_ERR
             };
-            let size = stream_get_size(s);
-            mp_msg(
+            let size = stream_get_size(h, s);
+            h.mp_msg(
                 &s.log,
                 level,
                 b"Seek failed (to %lld, size %lld)\n",
@@ -861,7 +891,7 @@ pub fn stream_seek_unbuffered(s: &mut Stream, newpos: i64) -> bool {
             );
             return false;
         }
-        stream_drop_buffers(s);
+        stream_drop_buffers(h, s);
         s.pos = newpos;
     }
     true
@@ -872,8 +902,8 @@ pub fn stream_seek_unbuffered(s: &mut Stream, newpos: i64) -> bool {
 /// # Panics
 ///
 /// As the C asserts.
-pub fn stream_seek(s: &mut Stream, pos: i64) -> bool {
-    mp_msg(
+pub fn stream_seek<H: Host>(h: &mut H, s: &mut Stream, pos: i64) -> bool {
+    h.mp_msg(
         &s.log,
         MSGL_TRACE,
         b"seek request from %ld to %ld\n",
@@ -884,7 +914,7 @@ pub fn stream_seek(s: &mut Stream, pos: i64) -> bool {
 
     let mut pos = pos;
     if pos < 0 {
-        mp_msg(
+        h.mp_msg(
             &s.log,
             MSGL_ERR,
             b"Invalid seek to negative position %lld!\n",
@@ -904,20 +934,20 @@ pub fn stream_seek(s: &mut Stream, pos: i64) -> bool {
     }
 
     if s.mode == STREAM_WRITE {
-        return s.seekable && call_seek(s, pos) != 0;
+        return s.seekable && call_seek(h, s, pos) != 0;
     }
 
     if pos >= s.pos
         && ((!s.seekable && s.fast_skip) || pos - s.pos <= s.requested_buffer_size as i64)
     {
-        return stream_skip_read(s, pos - stream_tell(s));
+        return stream_skip_read(h, s, pos - stream_tell(s));
     }
 
-    stream_seek_unbuffered(s, pos)
+    stream_seek_unbuffered(h, s, pos)
 }
 
 /// `stream_seek_skip`. The C compares the positions as `uint64_t`.
-pub fn stream_seek_skip(s: &mut Stream, pos: i64) -> bool {
+pub fn stream_seek_skip<H: Host>(h: &mut H, s: &mut Stream, pos: i64) -> bool {
     let cur_pos = stream_tell(s) as u64;
 
     if cur_pos == pos as u64 {
@@ -925,44 +955,47 @@ pub fn stream_seek_skip(s: &mut Stream, pos: i64) -> bool {
     }
 
     if !s.seekable && pos as u64 > cur_pos {
-        stream_skip_read(s, (pos as u64).wrapping_sub(cur_pos) as i64)
+        stream_skip_read(h, s, (pos as u64).wrapping_sub(cur_pos) as i64)
     } else {
-        stream_seek(s, pos)
+        stream_seek(h, s, pos)
     }
 }
 
 /// `stream_control`.
-pub fn stream_control(s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
+pub fn stream_control<H: Host>(h: &mut H, s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
     if has_control(s) {
-        call_control(s, cmd, arg)
+        call_control(h, s, cmd, arg)
     } else {
         STREAM_UNSUPPORTED
     }
 }
 
 /// `stream_get_size`.
-pub fn stream_get_size(s: &mut Stream) -> i64 {
+pub fn stream_get_size<H: Host>(h: &mut H, s: &mut Stream) -> i64 {
     match s.get_size {
         GetSizeFn::Null => -1,
-        _ => call_get_size(s),
+        _ => call_get_size(h, s),
     }
 }
 
-/// `free_stream`. The stream's memory is freed when the value is dropped.
-pub fn free_stream(s: Option<Stream>) {
+/// `free_stream`.
+pub fn free_stream<H: Host>(h: &mut H, s: Option<Stream>) {
     match s {
         None => {}
-        Some(mut s) => stream_close(&mut s),
+        Some(mut s) => {
+            stream_close(h, &mut s);
+            h.talloc_free(s);
+        }
     }
 }
 
 /// The call of `close` in `free_stream`, for a stream that another stream
-/// owns: the owner calls this where the C calls `free_stream`, and drops
-/// the stream afterwards.
-pub fn stream_close(s: &mut Stream) {
+/// owns: the owner calls this where the C calls `free_stream`, and the
+/// `talloc_free` of the owner frees the stream afterwards.
+pub fn stream_close<H: Host>(h: &mut H, s: &mut Stream) {
     match s.close {
         CloseFn::Null => {}
-        _ => call_close(s),
+        _ => call_close(h, s),
     }
 }
 
@@ -970,9 +1003,9 @@ pub fn stream_close(s: &mut Stream) {
 static BOM: [[u8; 3]; 3] = [[0xEF, 0xBB, 0xBF], [0xFF, 0xFE, 0], [0xFE, 0xFF, 0]];
 
 /// `stream_skip_bom`.
-pub fn stream_skip_bom(s: &mut Stream) -> i32 {
+pub fn stream_skip_bom<H: Host>(h: &mut H, s: &mut Stream) -> i32 {
     let mut buf = [0_u8; 4];
-    let len = stream_read_peek(s, &mut buf, 4);
+    let len = stream_read_peek(h, s, &mut buf, 4);
     let data = &buf[..len as usize];
     let mut n: i32 = 0;
     let mut found: i32 = -1;
@@ -985,7 +1018,7 @@ pub fn stream_skip_bom(s: &mut Stream) -> i32 {
     }
     if found >= 0 {
         let skip = strlen(&BOM[found as usize]) as i64;
-        stream_seek_skip(s, stream_tell(s) + skip);
+        stream_seek_skip(h, s, stream_tell(s) + skip);
     }
     found
 }
@@ -996,13 +1029,13 @@ pub fn stream_skip_bom(s: &mut Stream) -> i32 {
 ///
 /// As the C aborts: if `max_size` is negative or above
 /// [`STREAM_MAX_READ_SIZE`].
-pub fn stream_read_complete(s: &mut Stream, max_size: i32) -> Option<Vec<u8>> {
+pub fn stream_read_complete<H: Host>(h: &mut H, s: &mut Stream, max_size: i32) -> Option<Vec<u8>> {
     assert!(max_size >= 0 && max_size <= STREAM_MAX_READ_SIZE);
     if s.is_directory {
         return None;
     }
 
-    let size = stream_get_size(s) - stream_tell(s);
+    let size = stream_get_size(h, s) - stream_tell(s);
     if size > max_size as i64 && !s.allow_partial_read {
         return None;
     }
@@ -1012,7 +1045,7 @@ pub fn stream_read_complete(s: &mut Stream, max_size: i32) -> Option<Vec<u8>> {
     let mut state = 0;
     while state == 0 {
         buf.resize(bufsize as usize, 0);
-        let readsize = stream_read(s, &mut buf[total_read as usize..], bufsize - total_read);
+        let readsize = stream_read(h, s, &mut buf[total_read as usize..], bufsize - total_read);
         total_read += readsize;
         state = read_complete_state(s.allow_partial_read, total_read, bufsize, max_size);
         if state == 0 {
@@ -1074,33 +1107,39 @@ fn read_complete_bufsize(s: &Stream, size: i64, max_size: i32) -> i32 {
 
 /// `stream_read_file`.
 #[must_use]
-pub fn stream_read_file(filename: &[u8], g: &MpvGlobal, max_size: i32) -> Option<Vec<u8>> {
-    stream_read_file2(filename, STREAM_READ_FILE_FLAGS_DEFAULT, g, max_size)
+pub fn stream_read_file<H: Host>(
+    h: &mut H,
+    filename: &[u8],
+    g: &MpvGlobal,
+    max_size: i32,
+) -> Option<Vec<u8>> {
+    stream_read_file2(h, filename, STREAM_READ_FILE_FLAGS_DEFAULT, g, max_size)
 }
 
 /// `stream_read_file2`.
 #[must_use]
-pub fn stream_read_file2(
+pub fn stream_read_file2<H: Host>(
+    h: &mut H,
     filename: &[u8],
     flags: i32,
     g: &MpvGlobal,
     max_size: i32,
 ) -> Option<Vec<u8>> {
     let mut res = None;
-    let s = stream_create(filename, flags, &cancel_null(), g);
+    let s = stream_create(h, filename, flags, &cancel_null(), g);
     match s {
         Some(mut s) => {
             if s.is_directory {
-                mp_msg(
+                h.mp_msg(
                     &s.log,
                     MSGL_ERR,
                     b"Failed to open %s (not a file).\n",
                     &[CArg::Str(Some(filename))],
                 );
             } else {
-                res = stream_read_complete(&mut s, max_size);
+                res = stream_read_complete(h, &mut s, max_size);
             }
-            free_stream(Some(s));
+            free_stream(h, Some(s));
         }
         None => {}
     }
@@ -1109,14 +1148,14 @@ pub fn stream_read_file2(
 
 /// `stream_get_proto_list`. The list has no NULL at its end.
 #[must_use]
-pub fn stream_get_proto_list(safe_only: bool) -> Vec<Vec<u8>> {
+pub fn stream_get_proto_list<H: Host>(h: &mut H, safe_only: bool) -> Vec<Vec<u8>> {
     let mut list = Vec::new();
     let infos = stream_list();
     let mut i = 0;
     while i < infos.len() {
         let stream_info = stream_info(&infos[i]);
         if !(safe_only && stream_info.stream_origin & STREAM_ORIGIN_UNSAFE != 0) {
-            proto_list_append(&mut list, &stream_info);
+            proto_list_append(h, &mut list, &stream_info);
         }
         i += 1;
     }
@@ -1124,8 +1163,8 @@ pub fn stream_get_proto_list(safe_only: bool) -> Vec<Vec<u8>> {
 }
 
 /// The inner loop of `stream_get_proto_list`.
-fn proto_list_append(list: &mut Vec<Vec<u8>>, stream_info: &StreamInfo) {
-    match info_protocols(stream_info) {
+fn proto_list_append<H: Host>(h: &mut H, list: &mut Vec<Vec<u8>>, stream_info: &StreamInfo) {
+    match info_protocols(h, stream_info) {
         Some(protocols) => {
             let mut j = 0;
             while j < protocols.len() {
@@ -1141,11 +1180,11 @@ fn proto_list_append(list: &mut Vec<Vec<u8>>, stream_info: &StreamInfo) {
 
 /// The loop of `stream_print_proto_list`: prints each protocol and returns
 /// the count.
-fn print_protos(log: &MpLog, list: &[Vec<u8>]) -> i32 {
+fn print_protos<H: Host>(h: &mut H, log: &MpLog, list: &[Vec<u8>]) -> i32 {
     let mut count: i32 = 0;
     let mut i = 0;
     while i < list.len() {
-        mp_msg(log, MSGL_INFO, b" %s://\n", &[CArg::Str(Some(&list[i]))]);
+        h.mp_msg(log, MSGL_INFO, b" %s://\n", &[CArg::Str(Some(&list[i]))]);
         count += 1;
         i += 1;
     }
@@ -1153,11 +1192,11 @@ fn print_protos(log: &MpLog, list: &[Vec<u8>]) -> i32 {
 }
 
 /// `stream_print_proto_list`.
-pub fn stream_print_proto_list(log: &MpLog) {
-    mp_msg(log, MSGL_INFO, b"Protocols:\n\n", &[]);
-    let list = stream_get_proto_list(false);
-    let count = print_protos(log, &list);
-    mp_msg(
+pub fn stream_print_proto_list<H: Host>(h: &mut H, log: &MpLog) {
+    h.mp_msg(log, MSGL_INFO, b"Protocols:\n\n", &[]);
+    let list = stream_get_proto_list(h, false);
+    let count = print_protos(h, log, &list);
+    h.mp_msg(
         log,
         MSGL_INFO,
         b"\nTotal: %d protocols\n",
@@ -1166,22 +1205,22 @@ pub fn stream_print_proto_list(log: &MpLog) {
 }
 /// `stream_has_proto`.
 #[must_use]
-pub fn stream_has_proto(proto: &[u8]) -> bool {
+pub fn stream_has_proto<H: Host>(h: &mut H, proto: &[u8]) -> bool {
     let infos = stream_list();
     let mut i = 0;
     let mut matched = false;
     while !matched && i < infos.len() {
         let stream_info = stream_info(&infos[i]);
-        matched = has_proto_in(&stream_info, proto);
+        matched = has_proto_in(h, &stream_info, proto);
         i += 1;
     }
     matched
 }
 
 /// The inner loop of `stream_has_proto`.
-fn has_proto_in(stream_info: &StreamInfo, proto: &[u8]) -> bool {
+fn has_proto_in<H: Host>(h: &mut H, stream_info: &StreamInfo, proto: &[u8]) -> bool {
     let mut matched = false;
-    match info_protocols(stream_info) {
+    match info_protocols(h, stream_info) {
         Some(protocols) => {
             let mut j = 0;
             while !matched && j < protocols.len() {

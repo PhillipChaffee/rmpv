@@ -5,7 +5,8 @@
 use rmpv_misc::bstr::{bstrcasecmp0, bstrtoll};
 use rmpv_misc::cprintf::CArg;
 
-use crate::msg::{MSGL_ERR, MpLog, mp_msg};
+use crate::host::Host;
+use crate::msg::{MSGL_ERR, MpLog};
 
 /// `M_OPT_MISSING_PARAM`.
 pub const M_OPT_MISSING_PARAM: i32 = -2;
@@ -43,7 +44,13 @@ fn byte_size_unit(r: &[u8]) -> i64 {
 /// `parse_byte_size` for an option without `min` and `max`. Returns the C
 /// result and `*dst`, which is `dst` unless the result is 1.
 #[must_use]
-pub fn parse_byte_size(log: &MpLog, name: &[u8], param: &[u8], dst: i64) -> (i32, i64) {
+pub fn parse_byte_size<H: Host>(
+    h: &mut H,
+    log: &MpLog,
+    name: &[u8],
+    param: &[u8],
+    dst: i64,
+) -> (i32, i64) {
     if param.is_empty() {
         return (M_OPT_MISSING_PARAM, dst);
     }
@@ -53,7 +60,7 @@ pub fn parse_byte_size(log: &MpLog, name: &[u8], param: &[u8], dst: i64) -> (i32
     if !r.is_empty() {
         unit = byte_size_unit(r);
         if unit == 0 {
-            mp_msg(
+            h.mp_msg(
                 log,
                 MSGL_ERR,
                 b"The %.*s option must be an integer: %.*s\n",
@@ -64,7 +71,7 @@ pub fn parse_byte_size(log: &MpLog, name: &[u8], param: &[u8], dst: i64) -> (i32
                     CArg::Str(Some(param)),
                 ],
             );
-            mp_msg(
+            h.mp_msg(
                 log,
                 MSGL_ERR,
                 b"The following suffixes are also allowed: KiB, MiB, GiB, TiB, B, K, M, G, T.\n",
@@ -75,7 +82,7 @@ pub fn parse_byte_size(log: &MpLog, name: &[u8], param: &[u8], dst: i64) -> (i32
     }
 
     if tmp_int < 0 {
-        mp_msg(
+        h.mp_msg(
             log,
             MSGL_ERR,
             b"The %.*s option does not support negative numbers: %.*s\n",
@@ -90,7 +97,7 @@ pub fn parse_byte_size(log: &MpLog, name: &[u8], param: &[u8], dst: i64) -> (i32
     }
 
     if i64::MAX / unit < tmp_int {
-        mp_msg(
+        h.mp_msg(
             log,
             MSGL_ERR,
             b"The %.*s option overflows: %.*s\n",

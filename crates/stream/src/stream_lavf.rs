@@ -16,20 +16,16 @@ use crate::av_common::{
 };
 use crate::avio::{
     AVERROR_PROTOCOL_NOT_FOUND, AVIO_FLAG_READ, AVIO_FLAG_WRITE, AVIO_SEEKABLE_NORMAL, AvioContext,
-    SEEK_SET, av_opt_get, av_opt_set, avio_close, avio_error, avio_flush, avio_has_av_class,
-    avio_has_read_seek, avio_open2, avio_protocol_name, avio_read_partial, avio_seek,
-    avio_seek_time, avio_seekable, avio_size, avio_write, mp_get_lavf_demuxers,
-    mp_get_lavf_protocols,
+    SEEK_SET,
 };
 use crate::backend::{
     self, CloseFn, ControlArg, ControlFn, FillBufferFn, GetProtocolsFn, GetSizeFn, Open2Fn, OpenFn,
     SeekFn, StreamInfo, WriteBufferFn, stream_info,
 };
-use crate::cancel::mp_cancel_test;
-use crate::cdouble::{double_gt_zero, double_micros};
 use crate::cookies::cookies_lavf;
-use crate::global::{MpvGlobal, get_network_opts, get_stream_lavf_avopts, mp_get_user_path};
-use crate::msg::{MSGL_ERR, MSGL_V, MpLog, mp_msg};
+use crate::global::MpvGlobal;
+use crate::host::Host;
+use crate::msg::{MSGL_ERR, MSGL_V, MpLog};
 use crate::network::{MpNetworkOpts, mp_parse_icy_metadata};
 use crate::stream::{
     STREAM_CTRL_AVSEEK, STREAM_CTRL_GET_METADATA, STREAM_CTRL_HAS_AVSEEK, STREAM_ERROR, STREAM_OK,
@@ -54,10 +50,10 @@ fn http_like() -> Vec<Vec<u8>> {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
+pub fn fill_buffer<H: Host>(h: &mut H, s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
     match &mut s.priv_ {
         backend::Priv::Lavf(pb) => {
-            let r = avio_read_partial(pb, buffer, max_len);
+            let r = h.avio_read_partial(pb, buffer, max_len);
             if r <= 0 { -1 } else { r }
         }
         _ => unreachable!("not a stream_lavf stream"),
@@ -69,12 +65,12 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn write_buffer(s: &mut Stream, buffer: &[u8], len: i32) -> i32 {
+pub fn write_buffer<H: Host>(h: &mut H, s: &mut Stream, buffer: &[u8], len: i32) -> i32 {
     match &mut s.priv_ {
         backend::Priv::Lavf(pb) => {
-            avio_write(pb, buffer, len);
-            avio_flush(pb);
-            if avio_error(pb) != 0 {
+            h.avio_write(pb, buffer, len);
+            h.avio_flush(pb);
+            if h.avio_error(pb) != 0 {
                 return -1;
             }
             len
@@ -88,10 +84,10 @@ pub fn write_buffer(s: &mut Stream, buffer: &[u8], len: i32) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
+pub fn seek<H: Host>(h: &mut H, s: &mut Stream, newpos: i64) -> i32 {
     match &mut s.priv_ {
         backend::Priv::Lavf(pb) => {
-            if avio_seek(pb, newpos, SEEK_SET) < 0 {
+            if h.avio_seek(pb, newpos, SEEK_SET) < 0 {
                 return 0;
             }
             1
@@ -105,20 +101,20 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn get_size(s: &mut Stream) -> i64 {
+pub fn get_size<H: Host>(h: &mut H, s: &mut Stream) -> i64 {
     match &mut s.priv_ {
-        backend::Priv::Lavf(pb) => avio_size(pb),
+        backend::Priv::Lavf(pb) => h.avio_size(pb),
         _ => unreachable!("not a stream_lavf stream"),
     }
 }
 
 /// `close_f`. The context is taken out of the stream, where the C leaves
 /// a pointer to freed memory.
-pub fn close_f(st: &mut Stream) {
+pub fn close_f<H: Host>(h: &mut H, st: &mut Stream) {
     let pb = core::mem::replace(&mut st.priv_, backend::Priv::Null);
     match pb {
         backend::Priv::Lavf(pb) => {
-            let _ = avio_close(pb);
+            let _ = h.avio_close(pb);
         }
         _ => {}
     }
@@ -138,25 +134,25 @@ fn has_read_seek() -> Vec<Vec<u8>> {
 }
 
 /// The case `STREAM_CTRL_AVSEEK` of `control`.
-fn control_avseek(s: &mut Stream, arg: &ControlArg) -> i32 {
+fn control_avseek<H: Host>(h: &mut H, s: &mut Stream, arg: &ControlArg) -> i32 {
     let r = match &mut s.priv_ {
         backend::Priv::Lavf(pb) => match arg {
-            ControlArg::Avseek(c) => avio_seek_time(pb, c.stream_index, c.timestamp, c.flags),
+            ControlArg::Avseek(c) => h.avio_seek_time(pb, c.stream_index, c.timestamp, c.flags),
             _ => unreachable!("arg is not a struct stream_avseek"),
         },
         _ => unreachable!("not a stream_lavf stream"),
     };
     if r >= 0 {
-        stream_drop_buffers(s);
+        stream_drop_buffers(h, s);
         return 1;
     }
     STREAM_UNSUPPORTED
 }
 
 /// The case `STREAM_CTRL_HAS_AVSEEK` of `control`.
-fn control_has_avseek(s: &mut Stream) -> i32 {
+fn control_has_avseek<H: Host>(h: &mut H, s: &mut Stream) -> i32 {
     let (proto, read_seek) = match &mut s.priv_ {
-        backend::Priv::Lavf(pb) => (avio_protocol_name(pb), avio_has_read_seek(pb)),
+        backend::Priv::Lavf(pb) => (h.avio_protocol_name(pb), h.avio_has_read_seek(pb)),
         _ => unreachable!("not a stream_lavf stream"),
     };
     let list = has_read_seek();
@@ -182,15 +178,15 @@ fn control_has_avseek(s: &mut Stream) -> i32 {
 ///
 /// If the stream's `priv` is not this backend's, or `arg` is not what
 /// `cmd` takes.
-pub fn control(s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
+pub fn control<H: Host>(h: &mut H, s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
     if cmd == STREAM_CTRL_AVSEEK {
-        return control_avseek(s, arg);
+        return control_avseek(h, s, arg);
     }
     if cmd == STREAM_CTRL_HAS_AVSEEK {
-        return control_has_avseek(s);
+        return control_has_avseek(h, s);
     }
     if cmd == STREAM_CTRL_GET_METADATA {
-        let tags = read_icy(s);
+        let tags = read_icy(h, s);
         let found = tags.is_some();
         match arg {
             ControlArg::Metadata(out) => *out = tags,
@@ -205,27 +201,33 @@ pub fn control(s: &mut Stream, cmd: i32, arg: &mut ControlArg) -> i32 {
 
 /// `interrupt_cb`, on the stream that is its `ctx`.
 #[must_use]
-pub fn interrupt_cb(ctx: &Stream) -> i32 {
-    if mp_cancel_test(&ctx.cancel) { 1 } else { 0 }
+pub fn interrupt_cb<H: Host>(h: &mut H, ctx: &Stream) -> i32 {
+    if h.mp_cancel_test(&ctx.cancel) { 1 } else { 0 }
 }
 
 /// `mp_get_user_path(.., global, file)` if `file` is not the empty string,
 /// which is where `cookies_lavf` reads no file.
-fn cookies_path(g: &MpvGlobal, file: &[u8]) -> Vec<u8> {
+fn cookies_path<H: Host>(h: &mut H, g: &MpvGlobal, file: &[u8]) -> Vec<u8> {
     if cstr_at(file, 0) != 0 {
-        return mp_get_user_path(g, file);
+        return h.mp_get_user_path(g, file);
     }
     Vec::new()
 }
 
 /// The cookie option of `mp_setup_av_network_options`.
-fn setup_cookies(dict: &mut AvDictionary, opts: &MpNetworkOpts, g: &MpvGlobal, log: &MpLog) {
+fn setup_cookies<H: Host>(
+    h: &mut H,
+    dict: &mut AvDictionary,
+    opts: &MpNetworkOpts,
+    g: &MpvGlobal,
+    log: &MpLog,
+) {
     if opts.cookies_enabled {
         let file = match &opts.cookies_file {
-            Some(file) => cookies_path(g, file),
+            Some(file) => cookies_path(h, g, file),
             None => Vec::new(),
         };
-        let cookies = cookies_lavf(g, log, &file);
+        let cookies = cookies_lavf(h, g, log, &file);
         if cstr_at(&cookies, 0) != 0 {
             av_dict_set(dict, b"cookies", &cookies);
         }
@@ -234,10 +236,16 @@ fn setup_cookies(dict: &mut AvDictionary, opts: &MpNetworkOpts, g: &MpvGlobal, l
 
 /// `av_dict_set(dict, key, mp_get_user_path(.., global, file), 0)` if
 /// `file` is not NULL.
-fn setup_file(dict: &mut AvDictionary, key: &[u8], file: &Option<Vec<u8>>, g: &MpvGlobal) {
+fn setup_file<H: Host>(
+    h: &mut H,
+    dict: &mut AvDictionary,
+    key: &[u8],
+    file: &Option<Vec<u8>>,
+    g: &MpvGlobal,
+) {
     match file {
         Some(file) => {
-            let file = mp_get_user_path(g, file);
+            let file = h.mp_get_user_path(g, file);
             av_dict_set(dict, key, &file);
         }
         None => {}
@@ -270,26 +278,27 @@ fn setup_headers(dict: &mut AvDictionary, opts: &MpNetworkOpts) {
 }
 
 /// The `timeout` option of `mp_setup_av_network_options`.
-fn setup_timeout(
+fn setup_timeout<H: Host>(
+    h: &mut H,
     dict: &mut AvDictionary,
     target_fmt: Option<&[u8]>,
     opts: &MpNetworkOpts,
     log: &MpLog,
 ) {
-    if double_gt_zero(opts.timeout) {
+    if h.double_gt_zero(opts.timeout) {
         let rtsp = match target_fmt {
             Some(target_fmt) => strcmp(target_fmt, b"rtsp") == 0,
             None => false,
         };
         if rtsp {
-            mp_msg(
+            h.mp_msg(
                 log,
                 MSGL_V,
                 b"Broken FFmpeg RTSP API => not setting timeout.\n",
                 &[],
             );
         } else {
-            match vsnprintf(b"%lld", &[CArg::Long(double_micros(opts.timeout))]) {
+            match vsnprintf(b"%lld", &[CArg::Long(h.double_micros(opts.timeout))]) {
                 Ok(buf) => av_dict_set(dict, b"timeout", &buf),
                 Err(_) => {}
             }
@@ -298,28 +307,29 @@ fn setup_timeout(
 }
 
 /// `mp_setup_av_network_options`. `target_fmt` is `None` for NULL.
-pub fn mp_setup_av_network_options(
+pub fn mp_setup_av_network_options<H: Host>(
+    h: &mut H,
     dict: &mut AvDictionary,
     target_fmt: Option<&[u8]>,
     g: &MpvGlobal,
     log: &MpLog,
 ) {
-    let opts = get_network_opts(g);
+    let opts = h.get_network_opts(g);
 
     // HTTP specific options (other protocols ignore them)
     match &opts.useragent {
         Some(useragent) => av_dict_set(dict, b"user_agent", useragent),
         None => {}
     }
-    setup_cookies(dict, &opts, g, log);
+    setup_cookies(h, dict, &opts, g, log);
     let tls_verify: &[u8] = if opts.tls_verify { b"1" } else { b"0" };
     av_dict_set(dict, b"tls_verify", tls_verify);
-    setup_file(dict, b"ca_file", &opts.tls_ca_file, g);
-    setup_file(dict, b"cert_file", &opts.tls_cert_file, g);
-    setup_file(dict, b"key_file", &opts.tls_key_file, g);
+    setup_file(h, dict, b"ca_file", &opts.tls_ca_file, g);
+    setup_file(h, dict, b"cert_file", &opts.tls_cert_file, g);
+    setup_file(h, dict, b"key_file", &opts.tls_key_file, g);
     setup_headers(dict, &opts);
     av_dict_set(dict, b"icy", b"1");
-    setup_timeout(dict, target_fmt, &opts, log);
+    setup_timeout(h, dict, target_fmt, &opts, log);
     match &opts.http_proxy {
         Some(http_proxy) => {
             if cstr_at(http_proxy, 0) != 0 {
@@ -329,7 +339,7 @@ pub fn mp_setup_av_network_options(
         None => {}
     }
 
-    let avopts = get_stream_lavf_avopts(g);
+    let avopts = h.get_stream_lavf_avopts(g);
     mp_set_avdict(dict, &avopts);
 }
 
@@ -392,10 +402,10 @@ fn append_safe(protocols: &mut Vec<Vec<u8>>, safe: &[Vec<Vec<u8>>], ffmpeg_proto
 
 /// `get_safe_protocols`. The list has no NULL at its end.
 #[must_use]
-pub fn get_safe_protocols() -> Vec<Vec<u8>> {
+pub fn get_safe_protocols<H: Host>(h: &mut H) -> Vec<Vec<u8>> {
     let mut protocols = Vec::new();
-    let ffmpeg_demuxers = mp_get_lavf_demuxers();
-    let ffmpeg_protos = mp_get_lavf_protocols();
+    let ffmpeg_demuxers = h.mp_get_lavf_demuxers();
+    let ffmpeg_protos = h.mp_get_lavf_protocols();
     let safe = safe_protos();
 
     let mut i = 0;
@@ -443,10 +453,10 @@ fn is_builtin(name: &[u8]) -> bool {
 
 /// `get_unsafe_protocols`. The list has no NULL at its end.
 #[must_use]
-pub fn get_unsafe_protocols() -> Vec<Vec<u8>> {
+pub fn get_unsafe_protocols<H: Host>(h: &mut H) -> Vec<Vec<u8>> {
     let mut protocols = Vec::new();
-    let safe_protocols = get_safe_protocols();
-    let ffmpeg_protos = mp_get_lavf_protocols();
+    let safe_protocols = get_safe_protocols(h);
+    let ffmpeg_protos = h.mp_get_lavf_protocols();
 
     let mut i = 0;
     while i < ffmpeg_protos.len() {
@@ -558,14 +568,13 @@ fn origin_is_net(st: &Stream) -> bool {
 }
 
 /// The part of `open_f` after `avio_open2` succeeded.
-fn open_finish(st: &mut Stream, pb: AvioContext) {
-    let mut pb = pb;
-    if avio_has_av_class(&pb) {
-        match av_opt_get(&mut pb, b"mime_type") {
+fn open_finish<H: Host>(h: &mut H, st: &mut Stream, pb: AvioContext) {
+    if h.avio_has_av_class(&pb) {
+        match h.av_opt_get(&pb, b"mime_type") {
             Some(mt) => st.mime_type = Some(mt),
             None => {}
         }
-        match av_opt_get(&mut pb, b"location") {
+        match h.av_opt_get(&pb, b"location") {
             Some(location) => {
                 if cstr_at(&location, 0) != 0 {
                     st.effective_url = Some(location);
@@ -575,7 +584,7 @@ fn open_finish(st: &mut Stream, pb: AvioContext) {
         }
     }
 
-    st.seekable = avio_seekable(&pb) & AVIO_SEEKABLE_NORMAL != 0;
+    st.seekable = h.avio_seekable(&pb) & AVIO_SEEKABLE_NORMAL != 0;
     st.priv_ = backend::Priv::Lavf(pb);
     st.seek = if st.seekable {
         SeekFn::LavfSeek
@@ -595,7 +604,7 @@ fn open_finish(st: &mut Stream, pb: AvioContext) {
 }
 
 /// `open_f`.
-pub fn open_f(st: &mut Stream) -> i32 {
+pub fn open_f<H: Host>(h: &mut H, st: &mut Stream) -> i32 {
     st.seek = SeekFn::Null;
     st.seekable = false;
 
@@ -629,7 +638,7 @@ pub fn open_f(st: &mut Stream) -> i32 {
     av_dict_set(&mut dict, b"reconnect", b"1");
     av_dict_set(&mut dict, b"reconnect_delay_max", b"7");
 
-    mp_setup_av_network_options(&mut dict, None, &st.global, &st.log);
+    mp_setup_av_network_options(h, &mut dict, None, &st.global, &st.log);
 
     let filename = normalize_url(&filename);
 
@@ -640,12 +649,12 @@ pub fn open_f(st: &mut Stream) -> i32 {
         av_dict_set(&mut dict, b"timeout", b"0");
     }
 
-    let (err, pb) = avio_open2(&filename, flags, &st.cancel, &mut dict);
+    let (err, pb) = h.avio_open2(&filename, flags, &st.cancel, &mut dict);
     let pb = match pb {
         Some(pb) => pb,
         None => {
             if err == AVERROR_PROTOCOL_NOT_FOUND {
-                mp_msg(
+                h.mp_msg(
                     &st.log,
                     MSGL_ERR,
                     b"Protocol not found. Make sure FFmpeg is compiled with networking support.\n",
@@ -656,9 +665,9 @@ pub fn open_f(st: &mut Stream) -> i32 {
         }
     };
 
-    mp_avdict_print_unset(&st.log, MSGL_V, &dict);
+    mp_avdict_print_unset(h, &st.log, MSGL_V, &dict);
 
-    open_finish(st, pb);
+    open_finish(h, st, pb);
     STREAM_OK
 }
 
@@ -667,15 +676,15 @@ pub fn open_f(st: &mut Stream) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn read_icy(s: &mut Stream) -> Option<MpTags> {
+pub fn read_icy<H: Host>(h: &mut H, s: &mut Stream) -> Option<MpTags> {
     let (icy_header, icy_packet) = match &mut s.priv_ {
         backend::Priv::Lavf(pb) => {
-            if !avio_has_av_class(pb) {
+            if !h.avio_has_av_class(pb) {
                 return None;
             }
             (
-                av_opt_get(pb, b"icy_metadata_headers"),
-                av_opt_get(pb, b"icy_metadata_packet"),
+                h.av_opt_get(pb, b"icy_metadata_headers"),
+                h.av_opt_get(pb, b"icy_metadata_packet"),
             )
         }
         _ => unreachable!("not a stream_lavf stream"),
@@ -695,13 +704,13 @@ pub fn read_icy(s: &mut Stream) -> Option<MpTags> {
     let mut res = None;
     let packet = bstr0(&icy_packet);
     if !bstr_equals0(packet, b"-") {
-        res = mp_parse_icy_metadata(s, bstr0(&icy_header), packet);
+        res = mp_parse_icy_metadata(h, s, bstr0(&icy_header), packet);
     }
 
     if res.is_some() {
         match &mut s.priv_ {
             backend::Priv::Lavf(pb) => {
-                let _ = av_opt_set(pb, b"icy_metadata_packet", b"-");
+                let _ = h.av_opt_set(pb, b"icy_metadata_packet", b"-");
             }
             _ => {}
         }

@@ -9,13 +9,13 @@ use rmpv_misc::path_utils::mp_split_proto;
 use crate::backend::{
     self, CloseFn, FillBufferFn, GetProtocolsFn, GetSizeFn, Open2Fn, OpenFn, SeekFn, StreamInfo,
 };
-use crate::cancel::{Cancel, cancel_is_null, cancel_null, mp_cancel_new_child};
+use crate::cancel::{Cancel, cancel_is_null, cancel_null};
 use crate::client::{
-    self, MPV_ERROR_LOADING_FAILED, StreamCbInfo, has_cancel_fn, has_close_fn, has_read_fn,
-    has_seek_fn, has_size_fn, open_ro_fn,
+    MPV_ERROR_LOADING_FAILED, StreamCbInfo, has_cancel_fn, has_close_fn, has_read_fn, has_seek_fn,
+    has_size_fn,
 };
-use crate::global::mp_streamcb_lookup;
-use crate::msg::{MSGL_FATAL, MSGL_WARN, mp_msg};
+use crate::host::Host;
+use crate::msg::{MSGL_FATAL, MSGL_WARN};
 use crate::stream::{STREAM_ERROR, STREAM_OK, STREAM_ORIGIN_UNSAFE, STREAM_UNSUPPORTED, Stream};
 
 /// `struct priv`.
@@ -32,11 +32,9 @@ pub struct Priv {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
+pub fn fill_buffer<H: Host>(h: &mut H, s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
     match &mut s.priv_ {
-        backend::Priv::Cb(p) => {
-            client::read_fn(&mut p.info, &mut buffer[..max_len as usize]) as i32
-        }
+        backend::Priv::Cb(p) => h.read_fn(&p.info, &mut buffer[..max_len as usize]) as i32,
         _ => unreachable!("not a stream_cb stream"),
     }
 }
@@ -46,10 +44,10 @@ pub fn fill_buffer(s: &mut Stream, buffer: &mut [u8], max_len: i32) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
+pub fn seek<H: Host>(h: &mut H, s: &mut Stream, newpos: i64) -> i32 {
     match &mut s.priv_ {
         backend::Priv::Cb(p) => {
-            if client::seek_fn(&mut p.info, newpos) >= 0 {
+            if h.seek_fn(&p.info, newpos) >= 0 {
                 1
             } else {
                 0
@@ -64,11 +62,11 @@ pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn get_size(s: &mut Stream) -> i64 {
+pub fn get_size<H: Host>(h: &mut H, s: &mut Stream) -> i64 {
     match &mut s.priv_ {
         backend::Priv::Cb(p) => {
             if has_size_fn(&p.info) {
-                let size = client::size_fn(&mut p.info);
+                let size = h.size_fn(&p.info);
                 if size >= 0 {
                     return size;
                 }
@@ -84,18 +82,18 @@ pub fn get_size(s: &mut Stream) -> i64 {
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
-pub fn s_close(s: &mut Stream) {
+pub fn s_close<H: Host>(h: &mut H, s: &mut Stream) {
     match &mut s.priv_ {
-        backend::Priv::Cb(p) => client::close_fn(&mut p.info),
+        backend::Priv::Cb(p) => h.close_fn(&p.info),
         _ => unreachable!("not a stream_cb stream"),
     }
 }
 
 /// `p->info.seek_fn && p->info.seek_fn(p->info.cookie, 0) >= 0` of
 /// `open_cb`.
-fn probe_seek(info: &mut StreamCbInfo) -> bool {
+fn probe_seek<H: Host>(h: &mut H, info: &StreamCbInfo) -> bool {
     if has_seek_fn(info) {
-        client::seek_fn(info, 0) >= 0
+        h.seek_fn(info, 0) >= 0
     } else {
         false
     }
@@ -109,18 +107,18 @@ fn url_proto(url: &[u8]) -> Vec<u8> {
 }
 
 /// `open_cb`.
-pub fn open_cb(st: &mut Stream) -> i32 {
+pub fn open_cb<H: Host>(h: &mut H, st: &mut Stream) -> i32 {
     let proto = url_proto(&st.url);
 
-    let open_fn = match mp_streamcb_lookup(&st.global, &proto) {
+    let open_fn = match h.mp_streamcb_lookup(&st.global, &proto) {
         Some(open_fn) => open_fn,
         None => return STREAM_UNSUPPORTED,
     };
 
-    let (r, info) = open_ro_fn(&open_fn, &st.url);
+    let (r, info) = h.open_ro_fn(&open_fn, &st.url);
     if r < 0 {
         if r != MPV_ERROR_LOADING_FAILED {
-            mp_msg(
+            h.mp_msg(
                 &st.log,
                 MSGL_WARN,
                 b"unknown error from user callback\n",
@@ -131,7 +129,7 @@ pub fn open_cb(st: &mut Stream) -> i32 {
     }
 
     if !has_read_fn(&info) || !has_close_fn(&info) {
-        mp_msg(
+        h.mp_msg(
             &st.log,
             MSGL_FATAL,
             b"required read_fn or close_fn callbacks not set.\n",
@@ -140,8 +138,7 @@ pub fn open_cb(st: &mut Stream) -> i32 {
         return STREAM_ERROR;
     }
 
-    let mut info = info;
-    let can_seek = probe_seek(&mut info);
+    let can_seek = probe_seek(h, &info);
     let mut p = Priv {
         info,
         cancel: cancel_null(),
@@ -158,7 +155,7 @@ pub fn open_cb(st: &mut Stream) -> i32 {
     st.close = CloseFn::CbClose;
 
     if has_cancel_fn(&p.info) && !cancel_is_null(&st.cancel) {
-        p.cancel = mp_cancel_new_child(&st.cancel, &p.info);
+        p.cancel = h.mp_cancel_new_child(&st.cancel, &p.info);
     }
 
     st.priv_ = backend::Priv::Cb(p);

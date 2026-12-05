@@ -18,7 +18,9 @@ use rmpv_misc_difftest::input::{Rng, bytes, cstring};
 use rmpv_misc_difftest::{copy_cstr, take_malloced};
 use rmpv_stream::backend::{self, StreamInfoRef};
 use rmpv_stream::cancel::cancel_null;
-use rmpv_stream::global::global_log;
+use rmpv_stream::global::global_share;
+use rmpv_stream::real::RealHost;
+use rmpv_stream::real::global::global_log;
 use rmpv_stream::stream::{
     self, STREAM_LOCAL_FS_ONLY, STREAM_ORIGIN_DIRECT, STREAM_WRITE, Stream, StreamOpenArgs,
     stream_zeroed,
@@ -185,8 +187,8 @@ fn check_stream_network_c() {
     ] {
         assert_eq!(
             c!(dt_check_stream_network(fd)),
-            check_stream_network(fd),
-            "check_stream_network({fd})"
+            check_stream_network(&mut RealHost, fd),
+            "check_stream_network(&mut RealHost, {fd})"
         );
     }
     c!(close(pipe[0]));
@@ -201,7 +203,7 @@ fn file_stream(env: &Env, fd: c_int, seekable: bool) -> Stream {
         Vec::new(),
         Vec::new(),
         global_log(&env.r),
-        env.r.clone(),
+        global_share(&env.r),
         cancel_null(),
     );
     s.seekable = seekable;
@@ -240,7 +242,7 @@ fn get_size_c() {
         let mut s = file_stream(&w.env, fd, seekable);
         assert_eq!(
             c!(dt_file_get_size(fd, seekable)),
-            stream_file::get_size(&mut s),
+            stream_file::get_size(&mut RealHost, &mut s),
             "get_size on fd {fd}, seekable {seekable}"
         );
     });
@@ -396,19 +398,19 @@ pub(crate) fn read_and_seek(rng: &mut Rng, p: &mut Pair, what: &str) {
         let (mut cb, mut rb) = (vec![0_u8; n as usize], vec![0_u8; n as usize]);
         assert_eq!(
             c!(stream_read(p.c, cb.as_mut_ptr().cast(), n)),
-            stream::stream_read(&mut p.r, &mut rb, n),
+            stream::stream_read(&mut RealHost, &mut p.r, &mut rb, n),
             "{what}: stream_read({n})"
         );
         assert_eq!(cb, rb, "{what}: stream_read({n}), the bytes");
         assert_eq!(
             c!(stream_get_size(p.c)),
-            stream::stream_get_size(&mut p.r),
+            stream::stream_get_size(&mut RealHost, &mut p.r),
             "{what}: stream_get_size"
         );
         let pos = rng.below(150_000) as i64;
         assert_eq!(
             c!(stream_seek(p.c, pos)),
-            stream::stream_seek(&mut p.r, pos),
+            stream::stream_seek(&mut RealHost, &mut p.r, pos),
             "{what}: stream_seek({pos})"
         );
         assert_same(p, &format!("{what}, read {n}, seek {pos}"));
@@ -484,14 +486,14 @@ fn open_one(
         (ret, (!s.is_null()).then_some(One::C(s)))
     } else {
         let mut args = StreamOpenArgs {
-            global: env.r.clone(),
+            global: global_share(&env.r),
             cancel: r_cancel(cancel),
             url: url.to_vec(),
             flags,
             sinfo: sinfo_ref(sinfo),
             special_arg: backend::SpecialArg::Null,
         };
-        let (ret, s) = stream::stream_create_with_args(&mut args);
+        let (ret, s) = stream::stream_create_with_args(&mut RealHost, &mut args);
         (ret, s.map(|s| One::R(Box::new(s))))
     }
 }
@@ -532,7 +534,7 @@ impl One {
         let mut buf = vec![0_u8; n as usize];
         let ret = match self {
             Self::C(s) => c!(stream_read_partial(*s, buf.as_mut_ptr().cast(), n)),
-            Self::R(s) => stream::stream_read_partial(s, &mut buf, n),
+            Self::R(s) => stream::stream_read_partial(&mut RealHost, s, &mut buf, n),
         };
         (ret, buf)
     }
@@ -541,7 +543,7 @@ impl One {
         let mut buf = vec![0_u8; n as usize];
         let ret = match self {
             Self::C(s) => c!(stream_read(*s, buf.as_mut_ptr().cast(), n)),
-            Self::R(s) => stream::stream_read(s, &mut buf, n),
+            Self::R(s) => stream::stream_read(&mut RealHost, s, &mut buf, n),
         };
         (ret, buf)
     }
@@ -553,28 +555,28 @@ impl One {
                 data.as_ptr().cast_mut().cast(),
                 data.len() as c_int
             )),
-            Self::R(s) => stream::stream_write_buffer(s, data, data.len() as i32),
+            Self::R(s) => stream::stream_write_buffer(&mut RealHost, s, data, data.len() as i32),
         }
     }
 
     fn seek(&mut self, pos: i64) -> bool {
         match self {
             Self::C(s) => c!(stream_seek(*s, pos)),
-            Self::R(s) => stream::stream_seek(s, pos),
+            Self::R(s) => stream::stream_seek(&mut RealHost, s, pos),
         }
     }
 
     fn size(&mut self) -> i64 {
         match self {
             Self::C(s) => c!(stream_get_size(*s)),
-            Self::R(s) => stream::stream_get_size(s),
+            Self::R(s) => stream::stream_get_size(&mut RealHost, s),
         }
     }
 
     fn close(self) {
         match self {
             Self::C(s) => c!(free_stream(s)),
-            Self::R(s) => stream::free_stream(Some(*s)),
+            Self::R(s) => stream::free_stream(&mut RealHost, Some(*s)),
         }
     }
 }
@@ -879,7 +881,7 @@ fn stream_file_whole_c() {
             let what = format!("stream_read_file({:?}, {max_size})", show(&path));
             assert_eq!(
                 c_out,
-                stream::stream_read_file(&path, &w.env.r, max_size),
+                stream::stream_read_file(&mut RealHost, &path, &w.env.r, max_size),
                 "{what}"
             );
             w.assert_same(&what);
@@ -895,7 +897,8 @@ fn stream_file_whole_c() {
                     let s = c!(open_output_stream(c_target.as_ptr().cast(), w.env.global()));
                     (!s.is_null()).then_some(One::C(s))
                 } else {
-                    stream::open_output_stream(&target, &w.env.r).map(|s| One::R(Box::new(s)))
+                    stream::open_output_stream(&mut RealHost, &target, &w.env.r)
+                        .map(|s| One::R(Box::new(s)))
                 };
                 let mut seen = vec![format!("{}", one.is_some())];
                 if let Some(one) = one.as_mut() {

@@ -9,12 +9,15 @@ use rmpv_misc::thread_tools::{self, MpCancel};
 use rmpv_misc_difftest::input::cstring;
 use rmpv_misc_difftest::{copy_cstr, copy_out};
 use rmpv_stream::backend::{self, SpecialArg, StreamInfoRef};
-use rmpv_stream::cancel::{Cancel, cancel_from, cancel_is_null, cancel_null};
-use rmpv_stream::client::{Callbacks, OpenRoFn, info_zero};
-use rmpv_stream::global::{
-    MpvGlobal, Options, mpv_global_with, options_default, streamcb_register,
+use rmpv_stream::cancel::{Cancel, cancel_is_null, cancel_null, cancel_share};
+use rmpv_stream::global::{MpvGlobal, global_share};
+use rmpv_stream::real::RealHost;
+use rmpv_stream::real::cancel::{cancel_free, cancel_from};
+use rmpv_stream::real::client::{Callbacks, OpenRoFn, info_zero};
+use rmpv_stream::real::global::{
+    Options, mpv_global_free, mpv_global_with, options_default, streamcb_register,
 };
-use rmpv_stream::msg;
+use rmpv_stream::real::msg;
 use rmpv_stream::stream::{Stream, StreamOpenArgs, StreamOpts, stream_create_with_args};
 
 use crate::c;
@@ -186,15 +189,19 @@ pub struct CancelPair {
     pub c: *mut c_void,
     /// The port's object.
     pub r: Arc<MpCancel>,
+    /// The port's pointer to it.
+    ptr: Cancel,
 }
 
 impl CancelPair {
     /// A new pair, not triggered.
     #[must_use]
     pub fn new() -> Self {
+        let r = thread_tools::mp_cancel_new();
         Self {
             c: c!(mp_cancel_new(null_mut())),
-            r: thread_tools::mp_cancel_new(),
+            ptr: cancel_from(&r),
+            r,
         }
     }
 
@@ -219,6 +226,7 @@ impl Default for CancelPair {
 
 impl Drop for CancelPair {
     fn drop(&mut self) {
+        cancel_free(cancel_share(&self.ptr));
         c!(ta_free(self.c));
     }
 }
@@ -411,6 +419,7 @@ impl Drop for Env {
     fn drop(&mut self) {
         // The capture of the port's messages stays on: another `Env` of
         // this thread may still use it.
+        mpv_global_free(global_share(&self.r));
         c!(dt_env_free(self.c));
     }
 }
@@ -549,7 +558,7 @@ pub const fn sinfo_ref(sinfo: i32) -> Option<StreamInfoRef> {
 /// The port's pointer for an optional cancel pair.
 #[must_use]
 pub fn r_cancel(cancel: Option<&CancelPair>) -> Cancel {
-    cancel.map_or_else(cancel_null, |c| cancel_from(&c.r))
+    cancel.map_or_else(cancel_null, |c| cancel_share(&c.ptr))
 }
 
 /// `stream_create_with_args` on both sides.
@@ -573,7 +582,7 @@ pub fn open(
     let mut c_stream: *mut c_void = null_mut();
     let c_cancel = cancel.map_or(null_mut(), |c| c.c);
     let mut args = StreamOpenArgs {
-        global: env.r.clone(),
+        global: global_share(&env.r),
         cancel: r_cancel(cancel),
         url: url.to_vec(),
         flags,
@@ -628,11 +637,11 @@ pub fn open(
             ))
         }
     };
-    let (r_ret, r_stream) = stream_create_with_args(&mut args);
+    let (r_ret, r_stream) = stream_create_with_args(&mut RealHost, &mut args);
     let what = String::from_utf8_lossy(url).into_owned();
     assert_eq!(
         c_ret, r_ret,
-        "stream_create_with_args({what:?}, {flags:#x}, {sinfo})"
+        "stream_create_with_args(&mut RealHost, {what:?}, {flags:#x}, {sinfo})"
     );
     assert_eq!(c_stream.is_null(), r_stream.is_none(), "{what:?}: *ret");
     let mut rest = Vec::new();
@@ -649,7 +658,7 @@ pub fn open(
 /// `free_stream` on both sides.
 pub fn close(pair: Pair) {
     c!(free_stream(pair.c));
-    rmpv_stream::stream::free_stream(Some(pair.r));
+    rmpv_stream::stream::free_stream(&mut RealHost, Some(pair.r));
 }
 
 /// The scalar fields of the port's stream, as `dt_stream_get` reports the

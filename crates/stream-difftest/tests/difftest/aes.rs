@@ -10,7 +10,9 @@ use rmpv_misc_difftest::input::{Rng, bytes, cstring};
 use rmpv_stream::aes::{av_aes_crypt, av_aes_init};
 use rmpv_stream::backend::{self, StreamInfoRef};
 use rmpv_stream::cancel::cancel_null;
-use rmpv_stream::global::global_log;
+use rmpv_stream::global::global_share;
+use rmpv_stream::real::RealHost;
+use rmpv_stream::real::global::global_log;
 use rmpv_stream::stream::stream_zeroed;
 use rmpv_stream::stream_aes_ctr::{self, apply_keystream, parse_url};
 use rmpv_stream_difftest::c;
@@ -176,7 +178,7 @@ fn parse_url_c() {
             url.clone(),
             path,
             global_log(&w.env.r),
-            w.env.r.clone(),
+            global_share(&w.env.r),
             cancel_null(),
         );
         st.priv_ = backend::Priv::AesCtr(stream_aes_ctr::Priv {
@@ -184,7 +186,7 @@ fn parse_url_c() {
             aes: None,
             iv: [0; 16],
         });
-        let r_ret = parse_url(&mut st);
+        let r_ret = parse_url(&mut RealHost, &mut st);
         let backend::Priv::AesCtr(p) = &st.priv_ else {
             panic!("parse_url changed the kind of priv")
         };
@@ -193,7 +195,10 @@ fn parse_url_c() {
         if let Some(aes) = &p.aes {
             av_aes_crypt(aes, &mut r_block, 1);
         }
-        let what = format!("parse_url({:?})", String::from_utf8_lossy(&url));
+        let what = format!(
+            "parse_url(&mut RealHost, {:?})",
+            String::from_utf8_lossy(&url)
+        );
         assert_eq!(c_ret, r_ret, "{what}");
         assert_eq!(c_path_out, st.path, "{what}: stream->path");
         assert_eq!(

@@ -4,21 +4,21 @@ use rmpv_misc::bstr::{bstr_eatstart0, bstr0, bstrdup, bstrdup0};
 use rmpv_misc::cprintf::CArg;
 
 use crate::backend::{GetProtocolsFn, Open2Fn, OpenFn, StreamInfo};
-use crate::msg::{MSGL_FATAL, mp_msg};
-use crate::os;
+use crate::host::Host;
+use crate::msg::MSGL_FATAL;
 use crate::stream::{STREAM_ERROR, STREAM_ORIGIN_DIRECT, Stream, StreamOpenArgs};
 use crate::stream_bstr::stream_bstr_open2;
 
 /// `open2`.
-pub fn open2(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
+pub fn open2<H: Host>(h: &mut H, st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     let (_, data) = bstr_eatstart0(bstr0(&st.url), b"env://");
 
     let name = bstrdup0(data);
-    let val = os::getenv(&name);
+    let val = h.getenv(&name);
 
     match val {
         None => {
-            mp_msg(
+            h.mp_msg(
                 &st.log,
                 MSGL_FATAL,
                 b"Could not read from environment variable '%.*s'\n",
