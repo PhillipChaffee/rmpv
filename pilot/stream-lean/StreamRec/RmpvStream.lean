@@ -3118,7 +3118,11 @@ def av_common.mp_set_avdict
 /-- [rmpv_stream::msg::MpLog]
     Source: 'crates/stream/src/msg.rs', lines 31:0-40:1
     Visibility: public -/
-axiom msg.MpLog : Type
+structure msg.MpLog where
+  null : Bool
+  «prefix» : alloc.vec.Vec Std.U8
+  verbose_prefix : alloc.vec.Vec Std.U8
+  max_level : Std.I32
 
 /-- [rmpv_stream::msg::mp_msg]:
     Source: 'crates/stream/src/msg.rs', lines 136:0-151:1
@@ -3201,28 +3205,44 @@ axiom avio.AVIO_SEEKABLE_NORMAL : Result Std.I32
 axiom avio.SEEK_SET : Result Std.I32
 
 /-- [rmpv_stream::avio::AvioContext]
-    Source: 'crates/stream/src/avio.rs', lines 32:0-34:1
+    Source: 'crates/stream/src/avio.rs', lines 78:0-80:1
     Visibility: public -/
-axiom avio.AvioContext : Type
+structure avio.AvioContext where
+  id : Std.U64
+
+/-- [rmpv_stream::avio::{impl core::ops::drop::Drop for rmpv_stream::avio::AvioContext}::drop]:
+    Source: 'crates/stream/src/avio.rs', lines 83:4-85:5
+    Visibility: public -/
+axiom avio.AvioContext.Insts.CoreOpsDropDrop.drop
+  : avio.AvioContext → Result avio.AvioContext
+
+/-- Trait implementation: [rmpv_stream::avio::{impl core::ops::drop::Drop for rmpv_stream::avio::AvioContext}]
+    Source: 'crates/stream/src/avio.rs', lines 82:0-86:1 -/
+@[reducible]
+def avio.AvioContext.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  avio.AvioContext := {
+  drop := avio.AvioContext.Insts.CoreOpsDropDrop.drop
+}
 
 /-- [rmpv_stream::avio::mp_get_lavf_protocols]:
-    Source: 'crates/stream/src/avio.rs', lines 46:0-48:1
+    Source: 'crates/stream/src/avio.rs', lines 98:0-100:1
     Visibility: public -/
 axiom avio.mp_get_lavf_protocols
   : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
 
 /-- [rmpv_stream::avio::mp_get_lavf_demuxers]:
-    Source: 'crates/stream/src/avio.rs', lines 53:0-55:1
+    Source: 'crates/stream/src/avio.rs', lines 105:0-107:1
     Visibility: public -/
 axiom avio.mp_get_lavf_demuxers : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
 
 /-- [rmpv_stream::cancel::Cancel]
-    Source: 'crates/stream/src/cancel.rs', lines 16:0-18:1
+    Source: 'crates/stream/src/cancel.rs', lines 47:0-49:1
     Visibility: public -/
-axiom cancel.Cancel : Type
+structure cancel.Cancel where
+  ptr : Option Std.U64
 
 /-- [rmpv_stream::avio::avio_open2]:
-    Source: 'crates/stream/src/avio.rs', lines 60:0-74:1
+    Source: 'crates/stream/src/avio.rs', lines 112:0-126:1
     Visibility: public -/
 axiom avio.avio_open2
   :
@@ -3230,7 +3250,7 @@ axiom avio.avio_open2
     Result ((Std.I32 × (Option avio.AvioContext)) × av_common.AvDictionary)
 
 /-- [rmpv_stream::avio::avio_read_partial]:
-    Source: 'crates/stream/src/avio.rs', lines 77:0-79:1
+    Source: 'crates/stream/src/avio.rs', lines 129:0-131:1
     Visibility: public -/
 axiom avio.avio_read_partial
   :
@@ -3238,23 +3258,23 @@ axiom avio.avio_read_partial
     avio.AvioContext × (Slice Std.U8))
 
 /-- [rmpv_stream::avio::avio_write]:
-    Source: 'crates/stream/src/avio.rs', lines 82:0-84:1
+    Source: 'crates/stream/src/avio.rs', lines 134:0-136:1
     Visibility: public -/
 axiom avio.avio_write
   : avio.AvioContext → Slice Std.U8 → Std.I32 → Result avio.AvioContext
 
 /-- [rmpv_stream::avio::avio_flush]:
-    Source: 'crates/stream/src/avio.rs', lines 87:0-89:1
+    Source: 'crates/stream/src/avio.rs', lines 139:0-141:1
     Visibility: public -/
 axiom avio.avio_flush : avio.AvioContext → Result avio.AvioContext
 
 /-- [rmpv_stream::avio::avio_error]:
-    Source: 'crates/stream/src/avio.rs', lines 93:0-95:1
+    Source: 'crates/stream/src/avio.rs', lines 145:0-147:1
     Visibility: public -/
 axiom avio.avio_error : avio.AvioContext → Result Std.I32
 
 /-- [rmpv_stream::avio::avio_seek]:
-    Source: 'crates/stream/src/avio.rs', lines 98:0-100:1
+    Source: 'crates/stream/src/avio.rs', lines 150:0-152:1
     Visibility: public -/
 axiom avio.avio_seek
   :
@@ -3262,18 +3282,18 @@ axiom avio.avio_seek
     avio.AvioContext)
 
 /-- [rmpv_stream::avio::avio_size]:
-    Source: 'crates/stream/src/avio.rs', lines 103:0-105:1
+    Source: 'crates/stream/src/avio.rs', lines 155:0-157:1
     Visibility: public -/
 axiom avio.avio_size
   : avio.AvioContext → Result (Std.I64 × avio.AvioContext)
 
 /-- [rmpv_stream::avio::avio_close]:
-    Source: 'crates/stream/src/avio.rs', lines 109:0-111:1
+    Source: 'crates/stream/src/avio.rs', lines 161:0-165:1
     Visibility: public -/
 axiom avio.avio_close : avio.AvioContext → Result Std.I32
 
 /-- [rmpv_stream::avio::avio_seek_time]:
-    Source: 'crates/stream/src/avio.rs', lines 114:0-116:1
+    Source: 'crates/stream/src/avio.rs', lines 168:0-170:1
     Visibility: public -/
 axiom avio.avio_seek_time
   :
@@ -3281,12 +3301,12 @@ axiom avio.avio_seek_time
     avio.AvioContext)
 
 /-- [rmpv_stream::avio::avio_has_av_class]:
-    Source: 'crates/stream/src/avio.rs', lines 120:0-122:1
+    Source: 'crates/stream/src/avio.rs', lines 174:0-176:1
     Visibility: public -/
 axiom avio.avio_has_av_class : avio.AvioContext → Result Bool
 
 /-- [rmpv_stream::avio::av_opt_get]:
-    Source: 'crates/stream/src/avio.rs', lines 126:0-129:1
+    Source: 'crates/stream/src/avio.rs', lines 180:0-183:1
     Visibility: public -/
 axiom avio.av_opt_get
   :
@@ -3294,7 +3314,7 @@ axiom avio.av_opt_get
     × avio.AvioContext)
 
 /-- [rmpv_stream::avio::av_opt_set]:
-    Source: 'crates/stream/src/avio.rs', lines 132:0-134:1
+    Source: 'crates/stream/src/avio.rs', lines 186:0-188:1
     Visibility: public -/
 axiom avio.av_opt_set
   :
@@ -3302,17 +3322,17 @@ axiom avio.av_opt_set
     avio.AvioContext)
 
 /-- [rmpv_stream::avio::avio_seekable]:
-    Source: 'crates/stream/src/avio.rs', lines 138:0-140:1
+    Source: 'crates/stream/src/avio.rs', lines 192:0-194:1
     Visibility: public -/
 axiom avio.avio_seekable : avio.AvioContext → Result Std.I32
 
 /-- [rmpv_stream::avio::avio_has_read_seek]:
-    Source: 'crates/stream/src/avio.rs', lines 144:0-146:1
+    Source: 'crates/stream/src/avio.rs', lines 198:0-200:1
     Visibility: public -/
 axiom avio.avio_has_read_seek : avio.AvioContext → Result Bool
 
 /-- [rmpv_stream::avio::avio_protocol_name]:
-    Source: 'crates/stream/src/avio.rs', lines 151:0-153:1
+    Source: 'crates/stream/src/avio.rs', lines 205:0-207:1
     Visibility: public -/
 axiom avio.avio_protocol_name
   :
@@ -3474,9 +3494,10 @@ structure stream_file.Priv where
   cancel : cancel.Cancel
 
 /-- [rmpv_stream::client::StreamCbInfo]
-    Source: 'crates/stream/src/client.rs', lines 34:0-45:1
+    Source: 'crates/stream/src/client.rs', lines 96:0-98:1
     Visibility: public -/
-axiom client.StreamCbInfo : Type
+structure client.StreamCbInfo where
+  id : Std.U64
 
 /-- [rmpv_stream::stream_cb::Priv]
     Source: 'crates/stream/src/stream_cb.rs', lines 23:0-28:1
@@ -3492,9 +3513,10 @@ structure stream_bstr.Priv where
   data : alloc.vec.Vec Std.U8
 
 /-- [rmpv_stream::global::MpvGlobal]
-    Source: 'crates/stream/src/global.rs', lines 63:0-65:1
+    Source: 'crates/stream/src/global.rs', lines 88:0-90:1
     Visibility: public -/
-axiom global.MpvGlobal : Type
+structure global.MpvGlobal where
+  id : Std.U64
 
 mutual
 
@@ -6270,6 +6292,18 @@ theorem stream_slice.Priv.inner._simpLemma_ (slice_start : Std.I64)
   (stream_slice.Priv.mk slice_start slice_max_end inner).inner = inner :=
   by rfl
 
+/-- [rmpv_stream::cancel::{impl core::ops::drop::Drop for rmpv_stream::cancel::Cancel}::drop]:
+    Source: 'crates/stream/src/cancel.rs', lines 52:4-56:5
+    Visibility: public -/
+axiom cancel.Cancel.Insts.CoreOpsDropDrop.drop
+  : cancel.Cancel → Result cancel.Cancel
+
+/-- [rmpv_stream::client::{impl core::ops::drop::Drop for rmpv_stream::client::StreamCbInfo}::drop]:
+    Source: 'crates/stream/src/client.rs', lines 101:4-103:5
+    Visibility: public -/
+axiom client.StreamCbInfo.Insts.CoreOpsDropDrop.drop
+  : client.StreamCbInfo → Result client.StreamCbInfo
+
 /-- [rmpv_stream::backend::SpecialArg]
     Source: 'crates/stream/src/backend.rs', lines 250:0-258:1
     Visibility: public -/
@@ -7610,7 +7644,7 @@ def stream_file.warn_grew (log : msg.MpLog) : Result Unit := do
 @[global_simps, irreducible] def stream_file.RETRY_TIMEOUT : Std.I32 := 200#i32
 
 /-- [rmpv_stream::cancel::mp_cancel_wait]:
-    Source: 'crates/stream/src/cancel.rs', lines 114:0-119:1
+    Source: 'crates/stream/src/cancel.rs', lines 164:0-169:1
     Visibility: public -/
 axiom cancel.mp_cancel_wait : cancel.Cancel → Std.I32 → Result Bool
 
@@ -7750,7 +7784,7 @@ def stream_file.fill_retry_ends
 axiom os.poll_in : Std.I32 → Std.I32 → Result Bool
 
 /-- [rmpv_stream::cancel::mp_cancel_get_fd]:
-    Source: 'crates/stream/src/cancel.rs', lines 100:0-105:1
+    Source: 'crates/stream/src/cancel.rs', lines 150:0-155:1
     Visibility: public -/
 axiom cancel.mp_cancel_get_fd : cancel.Cancel → Result Std.I32
 
@@ -7875,13 +7909,13 @@ def stream_concat.get_size
   | backend.Priv.Lavf _ => fail panic
 
 /-- [rmpv_stream::client::size_fn]:
-    Source: 'crates/stream/src/client.rs', lines 139:0-144:1
+    Source: 'crates/stream/src/client.rs', lines 185:0-190:1
     Visibility: public -/
 axiom client.size_fn
   : client.StreamCbInfo → Result (Std.I64 × client.StreamCbInfo)
 
 /-- [rmpv_stream::client::has_size_fn]:
-    Source: 'crates/stream/src/client.rs', lines 86:0-88:1
+    Source: 'crates/stream/src/client.rs', lines 139:0-141:1
     Visibility: public -/
 axiom client.has_size_fn : client.StreamCbInfo → Result Bool
 
@@ -8281,7 +8315,7 @@ def stream_concat.seek_find
   stream_concat.seek_find_loop p newpos next_pos base_pos 0#i32 false
 
 /-- [rmpv_stream::client::seek_fn]:
-    Source: 'crates/stream/src/client.rs', lines 127:0-132:1
+    Source: 'crates/stream/src/client.rs', lines 173:0-178:1
     Visibility: public -/
 axiom client.seek_fn
   : client.StreamCbInfo → Std.I64 → Result (Std.I64 × client.StreamCbInfo)
@@ -8326,7 +8360,7 @@ def stream_cb.seek
   | backend.Priv.Lavf _ => fail panic
 
 /-- [rmpv_stream::client::read_fn]:
-    Source: 'crates/stream/src/client.rs', lines 115:0-120:1
+    Source: 'crates/stream/src/client.rs', lines 161:0-166:1
     Visibility: public -/
 axiom client.read_fn
   :
@@ -8922,7 +8956,7 @@ axiom msg.MSGL_TRACE : Result Std.I32
 axiom msg.MSGL_V : Result Std.I32
 
 /-- [rmpv_stream::cancel::mp_cancel_test]:
-    Source: 'crates/stream/src/cancel.rs', lines 56:0-58:1
+    Source: 'crates/stream/src/cancel.rs', lines 109:0-111:1
     Visibility: public -/
 axiom cancel.mp_cancel_test : cancel.Cancel → Result Bool
 
@@ -11169,7 +11203,7 @@ def stream_lavf.setup_headers
   else ok dict
 
 /-- [rmpv_stream::global::mp_get_user_path]:
-    Source: 'crates/stream/src/global.rs', lines 168:0-185:1
+    Source: 'crates/stream/src/global.rs', lines 206:0-223:1
     Visibility: public -/
 axiom global.mp_get_user_path
   : global.MpvGlobal → Slice Std.U8 → Result (alloc.vec.Vec Std.U8)
@@ -11199,6 +11233,12 @@ def stream_lavf.cookies_path
   if i != 0#u8
   then global.mp_get_user_path g file
   else ok (alloc.vec.Vec.new Std.U8)
+
+/-- [rmpv_stream::global::{impl core::ops::drop::Drop for rmpv_stream::global::MpvGlobal}::drop]:
+    Source: 'crates/stream/src/global.rs', lines 93:4-95:5
+    Visibility: public -/
+axiom global.MpvGlobal.Insts.CoreOpsDropDrop.drop
+  : global.MpvGlobal → Result global.MpvGlobal
 
 /-- [rmpv_stream::stream_h::StreamOpts]
     Source: 'crates/stream/src/stream_h.rs', lines 81:0-86:1
@@ -11974,23 +12014,23 @@ def stream_file.check_stream_network (fd : Std.I32) : Result Bool := do
 axiom os.lseek_end : Std.I32 → Result Std.I64
 
 /-- [rmpv_stream::cancel::mp_cancel_set_parent]:
-    Source: 'crates/stream/src/cancel.rs', lines 87:0-92:1
+    Source: 'crates/stream/src/cancel.rs', lines 137:0-142:1
     Visibility: public -/
 axiom cancel.mp_cancel_set_parent
   : cancel.Cancel → cancel.Cancel → Result Unit
 
 /-- [rmpv_stream::cancel::mp_cancel_new]:
-    Source: 'crates/stream/src/cancel.rs', lines 76:0-80:1
+    Source: 'crates/stream/src/cancel.rs', lines 128:0-130:1
     Visibility: public -/
 axiom cancel.mp_cancel_new : Result cancel.Cancel
 
 /-- [rmpv_stream::cancel::cancel_is_null]:
-    Source: 'crates/stream/src/cancel.rs', lines 43:0-45:1
+    Source: 'crates/stream/src/cancel.rs', lines 96:0-98:1
     Visibility: public -/
 axiom cancel.cancel_is_null : cancel.Cancel → Result Bool
 
 /-- [rmpv_stream::cancel::cancel_null]:
-    Source: 'crates/stream/src/cancel.rs', lines 22:0-24:1
+    Source: 'crates/stream/src/cancel.rs', lines 75:0-77:1
     Visibility: public -/
 axiom cancel.cancel_null : Result cancel.Cancel
 
@@ -12528,7 +12568,7 @@ def stream_cb.url_proto
   rmpv_misc.bstr.bstrto0 bproto
 
 /-- [rmpv_stream::client::has_seek_fn]:
-    Source: 'crates/stream/src/client.rs', lines 80:0-82:1
+    Source: 'crates/stream/src/client.rs', lines 133:0-135:1
     Visibility: public -/
 axiom client.has_seek_fn : client.StreamCbInfo → Result Bool
 
@@ -12543,44 +12583,44 @@ def stream_cb.probe_seek
   else ok (false, info)
 
 /-- [rmpv_stream::client::OpenRo]
-    Source: 'crates/stream/src/client.rs', lines 160:0-163:1
+    Source: 'crates/stream/src/client.rs', lines 206:0-209:1
     Visibility: public -/
 axiom client.OpenRo : Type
 
 /-- [rmpv_stream::global::mp_streamcb_lookup]:
-    Source: 'crates/stream/src/global.rs', lines 213:0-225:1
+    Source: 'crates/stream/src/global.rs', lines 251:0-263:1
     Visibility: public -/
 axiom global.mp_streamcb_lookup
   : global.MpvGlobal → Slice Std.U8 → Result (Option client.OpenRo)
 
 /-- [rmpv_stream::client::open_ro_fn]:
-    Source: 'crates/stream/src/client.rs', lines 174:0-176:1
+    Source: 'crates/stream/src/client.rs', lines 220:0-223:1
     Visibility: public -/
 axiom client.open_ro_fn
   : client.OpenRo → Slice Std.U8 → Result (Std.I32 × client.StreamCbInfo)
 
 /-- [rmpv_stream::client::has_cancel_fn]:
-    Source: 'crates/stream/src/client.rs', lines 98:0-100:1
+    Source: 'crates/stream/src/client.rs', lines 151:0-153:1
     Visibility: public -/
 axiom client.has_cancel_fn : client.StreamCbInfo → Result Bool
 
 /-- [rmpv_stream::client::has_close_fn]:
-    Source: 'crates/stream/src/client.rs', lines 92:0-94:1
+    Source: 'crates/stream/src/client.rs', lines 145:0-147:1
     Visibility: public -/
 axiom client.has_close_fn : client.StreamCbInfo → Result Bool
 
 /-- [rmpv_stream::client::has_read_fn]:
-    Source: 'crates/stream/src/client.rs', lines 74:0-76:1
+    Source: 'crates/stream/src/client.rs', lines 127:0-129:1
     Visibility: public -/
 axiom client.has_read_fn : client.StreamCbInfo → Result Bool
 
 /-- [rmpv_stream::client::MPV_ERROR_LOADING_FAILED]
-    Source: 'crates/stream/src/client.rs', lines 15:0-15:46
+    Source: 'crates/stream/src/client.rs', lines 17:0-17:46
     Visibility: public -/
 axiom client.MPV_ERROR_LOADING_FAILED : Result Std.I32
 
 /-- [rmpv_stream::cancel::mp_cancel_new_child]:
-    Source: 'crates/stream/src/cancel.rs', lines 64:0-72:1
+    Source: 'crates/stream/src/cancel.rs', lines 117:0-124:1
     Visibility: public -/
 axiom cancel.mp_cancel_new_child
   : cancel.Cancel → client.StreamCbInfo → Result cancel.Cancel
@@ -13309,7 +13349,7 @@ def stream_file.s_close (s : stream_h.Stream) : Result stream_h.Stream := do
   | backend.Priv.Lavf _ => fail panic
 
 /-- [rmpv_stream::client::close_fn]:
-    Source: 'crates/stream/src/client.rs', lines 151:0-156:1
+    Source: 'crates/stream/src/client.rs', lines 197:0-202:1
     Visibility: public -/
 axiom client.close_fn : client.StreamCbInfo → Result client.StreamCbInfo
 
@@ -13809,22 +13849,22 @@ axiom msg.mp_log_new : msg.MpLog → Slice Std.U8 → Result msg.MpLog
 axiom msg.mp_null_log : Result msg.MpLog
 
 /-- [rmpv_stream::global::get_access_references]:
-    Source: 'crates/stream/src/global.rs', lines 125:0-127:1
+    Source: 'crates/stream/src/global.rs', lines 162:0-164:1
     Visibility: public -/
 axiom global.get_access_references : global.MpvGlobal → Result Bool
 
 /-- [rmpv_stream::global::global_log]:
-    Source: 'crates/stream/src/global.rs', lines 110:0-112:1
+    Source: 'crates/stream/src/global.rs', lines 146:0-148:1
     Visibility: public -/
 axiom global.global_log : global.MpvGlobal → Result msg.MpLog
 
 /-- [rmpv_stream::global::global_share]:
-    Source: 'crates/stream/src/global.rs', lines 102:0-106:1
+    Source: 'crates/stream/src/global.rs', lines 138:0-142:1
     Visibility: public -/
 axiom global.global_share : global.MpvGlobal → Result global.MpvGlobal
 
 /-- [rmpv_stream::cancel::cancel_share]:
-    Source: 'crates/stream/src/cancel.rs', lines 37:0-39:1
+    Source: 'crates/stream/src/cancel.rs', lines 88:0-92:1
     Visibility: public -/
 axiom cancel.cancel_share : cancel.Cancel → Result cancel.Cancel
 
@@ -14499,19 +14539,19 @@ def stream.instance_path
       stream.instance_path_loop url (some 0#usize) protocols 0#usize false
 
 /-- [rmpv_stream::global::get_stream_lavf_avopts]:
-    Source: 'crates/stream/src/global.rs', lines 157:0-159:1
+    Source: 'crates/stream/src/global.rs', lines 195:0-197:1
     Visibility: public -/
 axiom global.get_stream_lavf_avopts
   : global.MpvGlobal → Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
 
 /-- [rmpv_stream::global::get_network_opts]:
-    Source: 'crates/stream/src/global.rs', lines 137:0-152:1
+    Source: 'crates/stream/src/global.rs', lines 174:0-190:1
     Visibility: public -/
 axiom global.get_network_opts
   : global.MpvGlobal → Result network.MpNetworkOpts
 
 /-- [rmpv_stream::global::get_stream_opts]:
-    Source: 'crates/stream/src/global.rs', lines 116:0-121:1
+    Source: 'crates/stream/src/global.rs', lines 152:0-158:1
     Visibility: public -/
 axiom global.get_stream_opts : global.MpvGlobal → Result stream_h.StreamOpts
 
@@ -16068,7 +16108,7 @@ def network.charset_guess
       ok res
 
 /-- [rmpv_stream::global::get_meta_cp]:
-    Source: 'crates/stream/src/global.rs', lines 131:0-133:1
+    Source: 'crates/stream/src/global.rs', lines 168:0-170:1
     Visibility: public -/
 axiom global.get_meta_cp : global.MpvGlobal → Result (alloc.vec.Vec Std.U8)
 
@@ -16594,67 +16634,95 @@ def backend.has_control (s : stream_h.Stream) : Result Bool := do
   | backend.ControlFn.Null => ok false
   | backend.ControlFn.LavfControl => ok true
 
+/-- Trait implementation: [rmpv_stream::cancel::{impl core::ops::drop::Drop for rmpv_stream::cancel::Cancel}]
+    Source: 'crates/stream/src/cancel.rs', lines 51:0-57:1 -/
+@[reducible]
+def cancel.Cancel.Insts.CoreOpsDropDrop : core.ops.drop.Drop cancel.Cancel := {
+  drop := cancel.Cancel.Insts.CoreOpsDropDrop.drop
+}
+
 /-- [rmpv_stream::client::ReadFn]
-    Source: 'crates/stream/src/client.rs', lines 19:0-19:58
+    Source: 'crates/stream/src/client.rs', lines 21:0-21:58
     Visibility: public -/
 axiom client.ReadFn : Type
 
 /-- [rmpv_stream::client::SeekFn]
-    Source: 'crates/stream/src/client.rs', lines 21:0-21:52
+    Source: 'crates/stream/src/client.rs', lines 23:0-23:52
     Visibility: public -/
 axiom client.SeekFn : Type
 
 /-- [rmpv_stream::client::SizeFn]
-    Source: 'crates/stream/src/client.rs', lines 23:0-23:49
+    Source: 'crates/stream/src/client.rs', lines 25:0-25:49
     Visibility: public -/
 axiom client.SizeFn : Type
 
 /-- [rmpv_stream::client::CloseFn]
-    Source: 'crates/stream/src/client.rs', lines 25:0-25:43
+    Source: 'crates/stream/src/client.rs', lines 27:0-27:43
     Visibility: public -/
 axiom client.CloseFn : Type
 
 /-- [rmpv_stream::client::CancelFn]
-    Source: 'crates/stream/src/client.rs', lines 27:0-27:48
+    Source: 'crates/stream/src/client.rs', lines 29:0-29:48
     Visibility: public -/
 axiom client.CancelFn : Type
 
 /-- [rmpv_stream::client::OpenRoFn]
-    Source: 'crates/stream/src/client.rs', lines 30:0-30:76
+    Source: 'crates/stream/src/client.rs', lines 32:0-32:73
     Visibility: public -/
 axiom client.OpenRoFn : Type
 
-/-- [rmpv_stream::client::info_zero]:
-    Source: 'crates/stream/src/client.rs', lines 62:0-70:1
+/-- [rmpv_stream::client::Callbacks]
+    Source: 'crates/stream/src/client.rs', lines 36:0-47:1
     Visibility: public -/
-axiom client.info_zero : Result client.StreamCbInfo
+axiom client.Callbacks : Type
+
+/-- Trait implementation: [rmpv_stream::client::{impl core::ops::drop::Drop for rmpv_stream::client::StreamCbInfo}]
+    Source: 'crates/stream/src/client.rs', lines 100:0-104:1 -/
+@[reducible]
+def client.StreamCbInfo.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  client.StreamCbInfo := {
+  drop := client.StreamCbInfo.Insts.CoreOpsDropDrop.drop
+}
+
+/-- [rmpv_stream::client::info_zero]:
+    Source: 'crates/stream/src/client.rs', lines 115:0-123:1
+    Visibility: public -/
+axiom client.info_zero : Result client.Callbacks
 
 /-- [rmpv_stream::global::CustomProtocol]
-    Source: 'crates/stream/src/global.rs', lines 22:0-25:1 -/
+    Source: 'crates/stream/src/global.rs', lines 23:0-26:1 -/
 axiom global.CustomProtocol : Type
 
 /-- [rmpv_stream::global::Options]
-    Source: 'crates/stream/src/global.rs', lines 29:0-41:1
+    Source: 'crates/stream/src/global.rs', lines 30:0-42:1
     Visibility: public -/
 axiom global.Options : Type
 
 /-- [rmpv_stream::global::options_default]:
-    Source: 'crates/stream/src/global.rs', lines 45:0-53:1
+    Source: 'crates/stream/src/global.rs', lines 46:0-54:1
     Visibility: public -/
 axiom global.options_default : Result global.Options
 
 /-- [rmpv_stream::global::Inner]
-    Source: 'crates/stream/src/global.rs', lines 55:0-59:1 -/
+    Source: 'crates/stream/src/global.rs', lines 56:0-60:1 -/
 axiom global.Inner : Type
 
+/-- Trait implementation: [rmpv_stream::global::{impl core::ops::drop::Drop for rmpv_stream::global::MpvGlobal}]
+    Source: 'crates/stream/src/global.rs', lines 92:0-96:1 -/
+@[reducible]
+def global.MpvGlobal.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  global.MpvGlobal := {
+  drop := global.MpvGlobal.Insts.CoreOpsDropDrop.drop
+}
+
 /-- [rmpv_stream::global::mpv_global_new]:
-    Source: 'crates/stream/src/global.rs', lines 80:0-85:1
+    Source: 'crates/stream/src/global.rs', lines 118:0-123:1
     Visibility: public -/
 axiom global.mpv_global_new
   : stream_h.StreamOpts → Bool → Bool → Result global.MpvGlobal
 
 /-- [rmpv_stream::global::mpv_global_with]:
-    Source: 'crates/stream/src/global.rs', lines 90:0-98:1
+    Source: 'crates/stream/src/global.rs', lines 128:0-134:1
     Visibility: public -/
 axiom global.mpv_global_with
   : global.Options → Bool → Result global.MpvGlobal

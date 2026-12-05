@@ -28,7 +28,10 @@ crate="$here/../../crates/stream"
 #
 # The stand-ins of this crate for code outside stream/ are opaque: their
 # functions become declarations without a body, which is what a call out of
-# the folder is on the C side too.
+# the folder is on the C side too. The types a Stream holds are translated
+# all the same (see `include`), so that Stream is defined without an axiom:
+# each is plain data, or the number of an entry in a table of `handle`,
+# which only the opaque functions reach.
 #   msg     the logger (common/msg.h)
 #   cancel  mp_cancel, which rmpv-misc ports with a mutex
 #   global  mpv_global: options and the registered stream callbacks
@@ -48,6 +51,15 @@ exclude=(
 	# What stands for the libavformat library: traits used as `dyn` types,
 	# which Aeneas does not take. Only the opaque avio module names it.
 	rmpv_stream::avlib::_
+	# The tables behind the handle types of the opaque modules below: their
+	# signatures name closures, `dyn` types and the excluded MpCancel. Only
+	# the bodies of opaque functions, and the destructors of the handle
+	# types (opaque too), reach them.
+	rmpv_stream::handle::_
+	rmpv_stream::cancel::table::_
+	rmpv_stream::client::table::_
+	rmpv_stream::global::table::_
+	rmpv_stream::avio::table::_
 )
 opaque=(
 	rmpv_misc::cfloat::_
@@ -71,6 +83,12 @@ include=(
 	# A log call passes its printf arguments as a slice of CArg. The type is
 	# kept so that the calls translate; the engine that reads it stays opaque.
 	rmpv_misc::cprintf::CArg
+	# The types of the fields of a Stream that the opaque modules define.
+	rmpv_stream::msg::MpLog
+	rmpv_stream::cancel::Cancel
+	rmpv_stream::client::StreamCbInfo
+	rmpv_stream::global::MpvGlobal
+	rmpv_stream::avio::AvioContext
 )
 args=()
 for name in "${include[@]}"; do args+=(--include "$name"); done
