@@ -17,9 +17,10 @@ this crate's shims.
 
 - An exported function (`stream_read`, `stream_seek`, `stream_create`, ...)
   is called in `libmpv.a`.
-- A `static` function gets a `dt_*` wrapper in `shim/static_stream.c`,
-  `shim/static_stream_concat.c` or `shim/static_stream_slice.c`, each of
-  which includes the mpv source file, as in `crates/misc-difftest`.
+- A `static` function gets a `dt_*` wrapper in a `shim/static_*.c` file
+  named after the C file (`static_stream.c`, `static_stream_file.c`,
+  `static_stream_lavf.c`, `static_stream_aes_ctr.c`, ...), each of which
+  includes the mpv source file, as in `crates/misc-difftest`.
   `stream_create_instance` has no wrapper: the second copy of `stream.c`
   has its own `stream_conf`, which the option system of the core does not
   know. It is called through `stream_create_with_args` with the backend
@@ -28,6 +29,10 @@ this crate's shims.
   (for a real `struct mpv_global` with the stream options set), a log
   buffer that collects what the C logs, accessors for the fields of
   `struct stream`, and a `stream_cb` client whose callbacks follow a script.
+  `shim/lavf_shim.c` gives the port's side the libavformat that
+  `libmpv.a` is linked with (`src/lavf.rs` installs it through
+  `rmpv_stream::avlib`), and `shim/network_shim.c` holds what
+  `tests/network.rs` and `tests/cookies.rs` need.
 
 `src/harness.rs` has the same on the port's side: `Env` is a core next to
 the port's `MpvGlobal` with the same options, `Cb` is one scripted stream
@@ -51,6 +56,12 @@ After every call on a `Pair` the test compares:
 | `tests/difftest/url.rs` | The functions that take no stream: `hex2dec`, `mp_url_unescape_inplace`, `mp_url_unescape`, `mp_url_escape`, `match_proto`, `check_origin`, `combine_origin`, `stream_get_proto_list`, `stream_has_proto`. |
 | `tests/difftest/ops.rs` | Sequences of 60 random calls on one open stream of a random backend, alone or nested (a slice of a slice of a callback stream, a concatenation of those): every read, peek, seek and buffer function of `stream.c`, its static functions, calls straight to the backend's functions, changes of the fields other code may change, and `mp_cancel_trigger`. The functions of the backends run under these. |
 | `tests/difftest/open.rs` | `stream_create_instance` with each backend named and any URL, flags and special argument; `stream_create_with_args` and `stream_create` without a backend named; `stream_concat_open`, `stream_memory_open`, `stream_read_file2`, `stream_read_file`, `open_output_stream`, `parse_slice_range`, `parse_byte_size`, `stream_print_proto_list`. |
+| `tests/difftest/file.rs` | `stream_file.c`: `mp_file_url_to_filename`, `mp_file_get_path`, `check_stream_network`, `get_size`, and `open_f` with its callbacks on real files, directories, devices, descriptors (`fd://`, `fdclose://`), pipes, FIFOs, files that are written and files that grow (`appending://`); `stream_read_file` and `open_output_stream` on files. |
+| `tests/difftest/aes.rs` | `stream_aes_ctr.c`: the port's AES against libavutil's, `apply_keystream`, `parse_url`, and `open2` on every kind of inner stream. |
+| `tests/difftest/lavf.rs` | `stream_lavf.c`: `av_dict_set`, `mp_set_avdict` and `mp_avdict_print_unset` against libavutil, `mp_setup_av_network_options` with every network option, `get_safe_protocols`, `get_unsafe_protocols`, `normalize_url`, and `open_f` with its callbacks on files, `data:` URLs, files written through libavformat, and an HTTP server with ICY metadata on the loopback address. |
+| `tests/difftest/small.rs` | `stream_mpv.c`, `stream_avdevice.c`, `stream_mf.c`, `stream_edl.c` and `stream_env.c`. |
+| `tests/difftest/files.rs` | Not a test: the sample files the others read. |
+| `tests/network.rs`, `tests/cookies.rs` | `network.c` and `cookies.c`. |
 
 Sizes and positions are drawn around what the buffering code branches on:
 the buffer size (4096 bytes in most cores), half of it, the size of the
@@ -58,13 +69,21 @@ stream, and negative and far positions.
 
 ## Limits
 
-- The port's `stream_list` has only the ported backends. A test without a
-  backend named uses URLs that one of them takes, or refuses with
-  `STREAM_ERROR`, after which the C tries no other. For any other URL the
-  C goes on to `stream_file`, `stream_lavf` and the rest, and the two
-  sides differ until those are ported. `stream_get_proto_list` and
-  `stream_print_proto_list` are compared on the ported backends' part, and
-  `stream_read_file` and `open_output_stream` on their results only.
+- Nothing leaves the machine. The URLs that reach libavformat are files,
+  `data:` URLs, URLs it refuses without a connection, and the test's own
+  HTTP server on the loopback address.
+- What libavformat logs by itself is dropped on both sides
+  (`av_log_set_callback` in `shim/stream_shim.c`): mpv sends it to the
+  first core of the process, which belongs to any test, and the port has
+  no part in it.
+- mpv keeps `MSGL_STATUS` messages out of the log buffer the C's messages
+  are read from, so the tests log nothing at that level.
+- `env://` reads variables that `.cargo/config.toml` sets for the test
+  process: a test must not change its environment while other threads
+  read it.
+- The client API takes no `--name-append` option before the core runs, so
+  `Env::with` sets such a list option whole, to what the port's options
+  hold.
 - mpv's logging (`common/msg.c`) rewrites control characters and bytes
   that are not UTF-8. The port's stand-in does not, so the URLs of the
   tests are printable ASCII. Bytes of every value reach the streams as

@@ -11,7 +11,9 @@ use rmpv_misc_difftest::{copy_cstr, copy_out};
 use rmpv_stream::backend::{self, SpecialArg, StreamInfoRef};
 use rmpv_stream::cancel::{Cancel, cancel_from, cancel_is_null, cancel_null};
 use rmpv_stream::client::{OpenRoFn, StreamCbInfo, info_zero};
-use rmpv_stream::global::{MpvGlobal, mpv_global_new, streamcb_register};
+use rmpv_stream::global::{
+    MpvGlobal, Options, mpv_global_with, options_default, streamcb_register,
+};
 use rmpv_stream::msg;
 use rmpv_stream::stream::{Stream, StreamOpenArgs, StreamOpts, stream_create_with_args};
 
@@ -259,20 +261,48 @@ impl Env {
         access_references: bool,
         register_cb: bool,
     ) -> Self {
+        Self::with(
+            buffer_size,
+            load_unsafe_playlists,
+            access_references,
+            register_cb,
+            &[],
+        )
+    }
+
+    /// As [`Env::new`], with more options set: each is the name of an mpv
+    /// option that [`set_option`] knows and its value, which mpv must
+    /// accept.
+    ///
+    /// # Panics
+    ///
+    /// As [`Env::new`], and if mpv refuses an option.
+    #[must_use]
+    pub fn with(
+        buffer_size: i64,
+        load_unsafe_playlists: bool,
+        access_references: bool,
+        register_cb: bool,
+        more: &[(&str, Vec<u8>)],
+    ) -> Self {
         let c = c!(dt_env_new(
             buffer_size,
             c_int::from(load_unsafe_playlists),
             c_int::from(access_references),
             c_int::from(register_cb)
         ));
-        let r = mpv_global_new(
-            StreamOpts {
-                buffer_size,
-                load_unsafe_playlists,
-            },
-            access_references,
-            false,
-        );
+        let mut options = options_default();
+        options.stream_opts = StreamOpts {
+            buffer_size,
+            load_unsafe_playlists,
+        };
+        options.access_references = access_references;
+        for (name, value) in more {
+            set_option(&mut options, name, value);
+            let ret = c_set_option(c, &options, name, value);
+            assert!(ret >= 0, "mpv refuses --{name}: {ret}");
+        }
+        let r = mpv_global_with(options, false);
         let next: Arc<Mutex<Option<Arc<Mutex<CbState>>>>> = Arc::new(Mutex::new(None));
         if register_cb {
             let slot = Arc::clone(&next);
@@ -383,6 +413,93 @@ impl Drop for Env {
         // this thread may still use it.
         c!(dt_env_free(self.c));
     }
+}
+
+/// A string option set to `value`. mpv leaves the option as it is when the
+/// two are equal as strings, and NULL equals the empty string there.
+fn set_text(option: &mut Option<Vec<u8>>, value: &[u8]) {
+    if option.as_deref().unwrap_or_default() != value {
+        *option = Some(value.to_vec());
+    }
+}
+
+/// Sets in the port's options what `--name=value` sets in mpv's, for the
+/// options the tests set. A list option takes `name-append`, which adds
+/// `value` as it is. For `stream-lavf-o-append` the value is split at its
+/// first `=`, and the pair replaces one with the same key.
+///
+/// # Panics
+///
+/// If the name is not one of them, or the value is not what the option
+/// takes.
+pub fn set_option(o: &mut Options, name: &str, value: &[u8]) {
+    let flag = || match value {
+        b"yes" => true,
+        b"no" => false,
+        _ => panic!("--{name} takes yes or no"),
+    };
+    let n = &mut o.network_opts;
+    match name {
+        "metadata-codepage" => o.meta_cp = value.to_vec(),
+        "cookies" => n.cookies_enabled = flag(),
+        "cookies-file" => set_text(&mut n.cookies_file, value),
+        "user-agent" => set_text(&mut n.useragent, value),
+        "referrer" => set_text(&mut n.referrer, value),
+        "http-header-fields-append" => n.http_header_fields.push(value.to_vec()),
+        "tls-verify" => n.tls_verify = flag(),
+        "tls-ca-file" => set_text(&mut n.tls_ca_file, value),
+        "tls-cert-file" => set_text(&mut n.tls_cert_file, value),
+        "tls-key-file" => set_text(&mut n.tls_key_file, value),
+        "network-timeout" => {
+            let seconds: f64 = std::str::from_utf8(value).unwrap().parse().unwrap();
+            n.timeout = seconds.to_bits();
+        }
+        "http-proxy" => set_text(&mut n.http_proxy, value),
+        "stream-lavf-o-append" => {
+            let at = value.iter().position(|&b| b == b'=').expect("key=value");
+            let list = &mut o.stream_lavf_avopts;
+            if let Some(i) = list.chunks(2).position(|kv| kv[0] == value[..at]) {
+                list.drain(2 * i..2 * i + 2);
+            }
+            list.push(value[..at].to_vec());
+            list.push(value[at + 1..].to_vec());
+        }
+        _ => panic!("set_option does not know --{name}"),
+    }
+}
+
+/// Sets `--name=value` in the C core whose port's options are `o`, after
+/// [`set_option`]. The client API takes no `name-append` before the core
+/// runs, so a list is set whole, to what the port's options hold.
+fn c_set_option(c: *mut c_void, o: &Options, name: &str, value: &[u8]) -> c_int {
+    let list = match name {
+        "http-header-fields-append" => {
+            Some(("http-header-fields", 0, &o.network_opts.http_header_fields))
+        }
+        "stream-lavf-o-append" => Some(("stream-lavf-o", 1, &o.stream_lavf_avopts)),
+        _ => None,
+    };
+    let Some((list_name, map, items)) = list else {
+        let (c_name, c_value) = (cstring(name.as_bytes()), cstring(value));
+        return c!(dt_env_set(
+            c,
+            c_name.as_ptr().cast(),
+            c_value.as_ptr().cast()
+        ));
+    };
+    let c_items: Vec<_> = items.iter().map(|item| cstring(item)).collect();
+    let mut ptrs: Vec<*mut c_char> = c_items
+        .iter()
+        .map(|item| item.as_ptr().cast_mut().cast())
+        .collect();
+    let c_name = cstring(list_name.as_bytes());
+    c!(dt_env_set_list(
+        c,
+        c_name.as_ptr().cast(),
+        map,
+        ptrs.as_mut_ptr(),
+        ptrs.len() as c_int
+    ))
 }
 
 /// A C stream and the ported stream opened the same way.
@@ -594,6 +711,35 @@ fn c_fields(s: *mut c_void) -> StreamState {
     st
 }
 
+/// A C stream as text, for a test that runs the two sides one after the
+/// other: the fields, the buffered bytes and the strings that
+/// [`assert_same`] compares.
+#[must_use]
+pub fn c_summary(c: *mut c_void) -> String {
+    let strings: Vec<Option<Vec<u8>>> = (0..7)
+        .map(|which| {
+            let p = c!(dt_stream_str(c, which));
+            (!p.is_null()).then(|| copy_cstr(p))
+        })
+        .collect();
+    format!("{:?} {:?} {strings:?}", c_fields(c), c_ring(c))
+}
+
+/// The port's stream as [`c_summary`] writes the C's.
+#[must_use]
+pub fn r_summary(r: &Stream) -> String {
+    let strings = vec![
+        Some(r.url.clone()),
+        Some(r.path.clone()),
+        Some(backend::stream_info(&r.info).name),
+        r.demuxer.clone(),
+        r.lavf_type.clone(),
+        r.mime_type.clone(),
+        r.effective_url.clone(),
+    ];
+    format!("{:?} {:?} {strings:?}", r_state(r), r_ring(r))
+}
+
 /// Sets the fields `dt_stream_set` sets, on both sides.
 pub fn set_state(pair: &mut Pair, st: &StreamState) {
     c!(dt_stream_set(pair.c, st));
@@ -635,9 +781,13 @@ fn c_ring(s: *mut c_void) -> Vec<u8> {
 
 /// Fails unless the C stream and the ported one are in the same state.
 ///
-/// That is: every scalar field, which pointers are set, the URL, the path, the name
-/// of the backend, the buffered bytes, the backend's private data, and the
-/// same of every stream inside a concatenation or a slice.
+/// That is: every scalar field, which pointers are set, the URL, the path,
+/// the name of the backend, `demuxer`, `lavf_type`, `mime_type`,
+/// `effective_url`, the
+/// buffered bytes, the backend's private data, and the same of every stream
+/// inside a concatenation, a slice or an `aes-ctr://` stream. Of a
+/// `stream_lavf` stream the private data is libavformat's and is not
+/// compared.
 ///
 /// # Panics
 ///
@@ -656,7 +806,50 @@ fn same(c: *mut c_void, r: &Stream, what: &str) {
         backend::stream_info(&r.info).name,
         "{what}: info->name"
     );
+    for (which, field) in [
+        (3, &r.demuxer),
+        (4, &r.lavf_type),
+        (5, &r.mime_type),
+        (6, &r.effective_url),
+    ] {
+        let p = c!(dt_stream_str(c, which));
+        let c_field = (!p.is_null()).then(|| copy_cstr(p));
+        assert_eq!(&c_field, field, "{what}: string {which}");
+    }
     match &r.priv_ {
+        backend::Priv::File(p) => {
+            let (mut fd, mut flags, mut orig_size) = (0, [0; 5], 0_i64);
+            c!(dt_file_priv(
+                c,
+                &raw mut fd,
+                flags.as_mut_ptr(),
+                &raw mut orig_size
+            ));
+            let r_flags = [
+                p.close,
+                p.use_poll,
+                p.regular_file,
+                p.appending,
+                !cancel_is_null(&p.cancel),
+            ]
+            .map(c_int::from);
+            // The descriptors are two, so only whether each is one is the same.
+            assert_eq!(
+                (fd >= 0, flags, orig_size),
+                (p.fd >= 0, r_flags, p.orig_size),
+                "{what}: file priv"
+            );
+        }
+        backend::Priv::AesCtr(p) => {
+            let mut iv = [0_u8; 16];
+            c!(dt_aes_priv(c, iv.as_mut_ptr()));
+            assert_eq!(iv, p.iv, "{what}: aes-ctr priv");
+            let c_inner = c!(dt_aes_inner(c));
+            assert_eq!(c_inner.is_null(), p.inner.is_none(), "{what}: inner");
+            if let Some(inner) = &p.inner {
+                same(c_inner, inner, &format!("{what} inner"));
+            }
+        }
         backend::Priv::Concat(p) => {
             let (mut num, mut size, mut cur) = (0, 0_i64, 0);
             c!(dt_concat_priv(c, &raw mut num, &raw mut size, &raw mut cur));

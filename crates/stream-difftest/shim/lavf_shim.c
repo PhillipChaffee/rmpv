@@ -12,7 +12,10 @@
 #include <libavutil/opt.h>
 
 #include "common/av_common.h"
+#include "common/global.h"
+#include "common/tags.h"
 #include "mpv_talloc.h"
+#include "stream/stream.h"
 
 // A list of C strings as one malloc'ed block: each string with its NUL,
 // and an empty string at the end.
@@ -137,4 +140,25 @@ const char *dt_avio_protocol_name(AVIOContext *avio)
             proto = cl->item_name(child);
     }
     return proto;
+}
+
+// mp_setup_av_network_options on *dict, which the caller made and frees.
+// target_fmt may be NULL.
+void dt_setup_av_network_options(AVDictionary **dict, const char *target_fmt,
+                                 struct mpv_global *global, struct mp_log *log)
+{
+    mp_setup_av_network_options(dict, target_fmt, global, log);
+}
+
+// stream_control with a struct stream_avseek, STREAM_CTRL_HAS_AVSEEK or
+// STREAM_CTRL_GET_METADATA. For the last, *tags is the result the caller
+// frees with talloc_free, or NULL.
+int dt_lavf_control(struct stream *s, int cmd, int stream_index, int64_t timestamp, int flags,
+                    struct mp_tags **tags)
+{
+    struct stream_avseek avseek = {stream_index, timestamp, flags};
+    *tags = NULL;
+    void *arg = cmd == STREAM_CTRL_AVSEEK ? (void *)&avseek
+              : cmd == STREAM_CTRL_GET_METADATA ? (void *)tags : NULL;
+    return stream_control(s, cmd, arg);
 }

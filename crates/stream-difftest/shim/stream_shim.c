@@ -5,6 +5,7 @@
 
 #include <mpv/client.h>
 #include <mpv/stream_cb.h>
+#include <libavutil/log.h>
 
 #include "common/common.h"
 #include "common/global.h"
@@ -156,6 +157,12 @@ void dt_cb_free(struct dt_cb *cb)
     free(cb);
 }
 
+// What libavformat logs by itself goes nowhere. mpv sends it to the first
+// core of the process, which is any test's, and the port has no part in it.
+static void drop_av_log(void *avcl, int level, const char *fmt, va_list vl)
+{
+}
+
 // A core that is created but not initialized: it has the option tables and
 // the client API that stream/ reads, and plays nothing. With register_cb the
 // protocol dtcb:// is a stream_cb protocol.
@@ -166,6 +173,7 @@ struct dt_env *dt_env_new(int64_t buffer_size, int load_unsafe_playlists, int ac
     env->h = mpv_create();
     if (!env->h)
         abort();
+    av_log_set_callback(drop_av_log);
     char buf[64];
     snprintf(buf, sizeof(buf), "%lld", (long long)buffer_size);
     if (mpv_set_option_string(env->h, "terminal", "no") < 0 ||
@@ -178,6 +186,39 @@ struct dt_env *dt_env_new(int64_t buffer_size, int load_unsafe_playlists, int ac
         abort();
     env->logs = mp_msg_log_buffer_new(mp_client_get_global(env->h), 4096, MSGL_TRACE, NULL, NULL);
     return env;
+}
+
+// Sets an option of the core, as --name=value does. Returns mpv's error.
+int dt_env_set(struct dt_env *env, const char *name, const char *value)
+{
+    return mpv_set_option_string(env->h, name, value);
+}
+
+// Sets the list option `name` to the n strings of items, or, if map, to the
+// n / 2 pairs of a key and a value in them. The client API has no `-append`
+// form of an option before the core runs, so a test sets the whole list.
+int dt_env_set_list(struct dt_env *env, const char *name, int map, char **items, int n)
+{
+    int count = map ? n / 2 : n;
+    struct mpv_node_list list = {.num = count};
+    list.values = talloc_zero_array(NULL, struct mpv_node, count + 1);
+    if (map)
+        list.keys = talloc_zero_array(list.values, char *, count + 1);
+    for (int i = 0; i < count; i++) {
+        if (map)
+            list.keys[i] = items[2 * i];
+        list.values[i] = (struct mpv_node){
+            .format = MPV_FORMAT_STRING,
+            .u.string = items[map ? 2 * i + 1 : i],
+        };
+    }
+    struct mpv_node node = {
+        .format = map ? MPV_FORMAT_NODE_MAP : MPV_FORMAT_NODE_ARRAY,
+        .u.list = &list,
+    };
+    int r = mpv_set_option(env->h, name, MPV_FORMAT_NODE, &node);
+    talloc_free(list.values);
+    return r;
 }
 
 struct mpv_global *dt_env_global(struct dt_env *env)
@@ -208,6 +249,7 @@ void dt_env_free(struct dt_env *env)
 {
     mp_msg_log_buffer_destroy(env->logs);
     mpv_terminate_destroy(env->h);
+    av_log_set_callback(drop_av_log);
     free(env);
 }
 
@@ -321,10 +363,20 @@ uint8_t *dt_stream_ring(struct stream *s, size_t *len)
     return out;
 }
 
-// which: 0 url, 1 path, 2 info->name. Not NULL for an open stream.
+// which: 0 url, 1 path, 2 info->name, which are not NULL for an open
+// stream; 3 demuxer, 4 lavf_type, 5 mime_type, 6 effective_url, which may
+// be.
 const char *dt_stream_str(struct stream *s, int which)
 {
-    return which == 0 ? s->url : which == 1 ? s->path : s->info->name;
+    switch (which) {
+    case 0: return s->url;
+    case 1: return s->path;
+    case 2: return s->info->name;
+    case 3: return s->demuxer;
+    case 4: return s->lavf_type;
+    case 5: return s->mime_type;
+    }
+    return s->effective_url;
 }
 
 int dt_call_fill_buffer(struct stream *s, void *buffer, int max_len)

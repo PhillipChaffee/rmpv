@@ -1,6 +1,6 @@
 //! mpv's stream functions and the entry points of the C shims.
 
-use std::ffi::{c_char, c_int, c_void};
+use std::ffi::{c_char, c_int, c_long, c_void};
 
 pub use rmpv_misc_difftest::ffi::Bstr;
 
@@ -45,6 +45,14 @@ pub struct StreamState {
 unsafe extern "C" {
     pub fn free(p: *mut c_void);
 
+    // libc, for the tests that hand a stream a descriptor or a FIFO
+    pub fn dup2(old: c_int, new: c_int) -> c_int;
+    pub fn pipe(fds: *mut c_int) -> c_int;
+    pub fn close(fd: c_int) -> c_int;
+    pub fn mkfifo(path: *const c_char, mode: u32) -> c_int;
+    pub fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+    pub fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
+
     // misc/thread_tools.c
     pub fn mp_cancel_new(talloc_ctx: *mut c_void) -> *mut c_void;
     pub fn mp_cancel_trigger(c: *mut c_void);
@@ -71,6 +79,14 @@ unsafe extern "C" {
         access_references: c_int,
         register_cb: c_int,
     ) -> *mut c_void;
+    pub fn dt_env_set(env: *mut c_void, name: *const c_char, value: *const c_char) -> c_int;
+    pub fn dt_env_set_list(
+        env: *mut c_void,
+        name: *const c_char,
+        map: c_int,
+        items: *mut *mut c_char,
+        n: c_int,
+    ) -> c_int;
     pub fn dt_env_global(env: *mut c_void) -> *mut c_void;
     pub fn dt_env_next_cb(env: *mut c_void, cb: *mut c_void);
     pub fn dt_env_log(
@@ -150,6 +166,36 @@ unsafe extern "C" {
         slice_max_end: *mut i64,
         path: *mut *mut c_char,
     ) -> c_int;
+
+    // shim/static_stream_file.c
+    pub fn dt_file_priv(s: *mut c_void, fd: *mut c_int, flags: *mut c_int, orig_size: *mut i64);
+    pub fn dt_file_get_size(fd: c_int, seekable: bool) -> i64;
+    pub fn dt_check_stream_network(fd: c_int) -> bool;
+    pub fn dt_check_stream_network_type(f_type: c_long) -> bool;
+    pub fn dt_mp_file_url_to_filename(url: Bstr) -> *mut c_char;
+    pub fn dt_mp_file_get_path(url: Bstr) -> *mut c_char;
+
+    // shim/static_stream_aes_ctr.c
+    pub fn dt_aes_priv(s: *mut c_void, iv: *mut u8);
+    pub fn dt_aes_inner(s: *mut c_void) -> *mut c_void;
+    pub fn dt_apply_keystream(
+        key: *const u8,
+        key_len: c_int,
+        iv: *const u8,
+        pos: u64,
+        data: *mut u8,
+        len: c_int,
+    );
+    pub fn dt_aes_parse_url(
+        log: *mut c_void,
+        url: *const c_char,
+        path_in: *const c_char,
+        iv: *mut u8,
+        has_aes: *mut c_int,
+        block: *mut u8,
+        path: *mut *mut c_char,
+    ) -> c_int;
+    pub fn dt_av_aes(key: *const u8, key_bits: c_int, buf: *mut u8, count: c_int) -> c_int;
 
     // stream/stream.c, stream_memory.c and stream_concat.c in libmpv.a
     pub fn stream_read(s: *mut c_void, mem: *mut c_void, total: c_int) -> c_int;

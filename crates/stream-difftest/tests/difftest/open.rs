@@ -156,7 +156,7 @@ fn any_url(rng: &mut Rng) -> Vec<u8> {
     out
 }
 
-fn any_flags(rng: &mut Rng) -> i32 {
+pub(crate) fn any_flags(rng: &mut Rng) -> i32 {
     let mut flags = (rng.pick(&[1, 1, 1, 2, 3, 4, 4, 0, 5, 7])) << 2;
     for (one_in, flag) in [
         (6, STREAM_WRITE),
@@ -199,7 +199,7 @@ fn sub_streams(rng: &mut Rng, w: &mut World) -> Vec<Pair> {
 }
 
 /// Uses a stream that opened a little, and closes it.
-fn exercise(rng: &mut Rng, w: &World, p: Option<Pair>, rest: Vec<Pair>, what: &str) {
+pub(crate) fn exercise(rng: &mut Rng, w: &World, p: Option<Pair>, rest: Vec<Pair>, what: &str) {
     w.assert_same(what);
     if let Some(mut p) = p {
         assert_same(&p, what);
@@ -283,10 +283,23 @@ fn hard_url(rng: &mut Rng, w: &mut World) -> Vec<u8> {
     let cb = Cb::new(&s);
     w.env.next_cb(&cb);
     w.cbs.push(cb);
-    let leaf: Vec<u8> = match rng.below(6) {
+    let leaf: Vec<u8> = match rng.below(9) {
         0 => {
             let mut out = b"memory://".to_vec();
             out.extend_from_slice(&printable(rng, 40));
+            out
+        }
+        6 => {
+            // The backends at the end of the list: a file by its path, a
+            // variable, a demuxer, or no protocol handler at all.
+            let mut out = rng
+                .pick(&[&b"file://"[..], b"", b"env://", b"mpv://", b"nosuch://"])
+                .to_vec();
+            if out == b"file://" || out.is_empty() {
+                out.extend_from_slice(&crate::files::sample(rng).0);
+            } else {
+                out.extend_from_slice(rng.pick(&[&b"RMPV_DT_ENV_TEXT"[..], b"x"]));
+            }
             out
         }
         1 => {
@@ -323,11 +336,8 @@ fn hard_url(rng: &mut Rng, w: &mut World) -> Vec<u8> {
     out
 }
 
-/// `stream_create_with_args` and `stream_create` without a backend named.
-///
-/// The port's `stream_list` holds only the ported backends, so only URLs
-/// that one of them takes or refuses for good are compared: for any other
-/// URL the C goes on to backends that are not ported yet.
+/// `stream_create_with_args` and `stream_create` without a backend named,
+/// on URLs that any entry of `stream_list` takes, or none.
 #[test]
 fn stream_create_with_args_c() {
     let mut worlds = worlds();
@@ -459,11 +469,9 @@ fn stream_read_file2_c() {
     });
 }
 
-/// `stream_read_file` and `open_output_stream`. The first asks for a local
-/// file, which only a backend that is not ported yet gives, so both sides
-/// fail; the second opens `null://` and fails on the rest. The C logs the
-/// attempts of its other backends, so the logs of the opens are not
-/// compared.
+/// `stream_read_file` and `open_output_stream` on URLs that are not files.
+/// The first asks for a local file, which only `stream_file` gives, so both
+/// sides fail; the second opens `null://` and fails on the rest.
 #[test]
 fn stream_read_file_c() {
     let w = World::new();
@@ -494,7 +502,10 @@ fn stream_read_file_c() {
         let c_out = c!(open_output_stream(c_url.as_ptr().cast(), w.env.global()));
         let r_out = stream::open_output_stream(&url, &w.env.r);
         assert_eq!(c_out.is_null(), r_out.is_none(), "open_output_stream");
-        w.env.drain_logs();
+        w.assert_same(&format!(
+            "stream_read_file, open_output_stream({:?})",
+            String::from_utf8_lossy(&url)
+        ));
         // null:// can be written to.
         if let Some(r) = r_out {
             let mut p = Pair { c: c_out, r };
@@ -608,7 +619,7 @@ fn parse_slice_range_c() {
 
 /// Level and text of each line; the name of the log is left out where the
 /// two sides log to logs with different names.
-fn texts(lines: &[LogLine]) -> Vec<(c_int, String)> {
+pub(crate) fn texts(lines: &[LogLine]) -> Vec<(c_int, String)> {
     lines
         .iter()
         .map(|(level, _, text)| (*level, String::from_utf8_lossy(text).into_owned()))

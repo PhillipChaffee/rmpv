@@ -23,6 +23,7 @@ use rmpv_stream_difftest::harness::{
     set_state,
 };
 
+use crate::files::sample;
 use crate::run;
 
 /// Both sides of one test case.
@@ -145,7 +146,7 @@ pub(crate) fn script(rng: &mut Rng) -> CbScript {
 
 /// A URL that opens, and that `slice://` may wrap if `seekable`.
 fn url(rng: &mut Rng, w: &mut World, seekable: bool, depth: usize) -> Vec<u8> {
-    let kind = rng.below(if depth == 0 { 3 } else { 5 });
+    let kind = rng.below(if depth == 0 { 5 } else { 9 });
     // Without the protocol, a `hex://` URL instead.
     match if kind == 2 && !w.env.dtcb { 1 } else { kind } {
         0 => {
@@ -162,8 +163,41 @@ fn url(rng: &mut Rng, w: &mut World, seekable: bool, depth: usize) -> Vec<u8> {
             out
         }
         2 => dtcb_url(rng, w, seekable),
-        _ => slice_url(rng, w, depth),
+        3 => {
+            // A sample file through stream_file.c.
+            let (path, _) = sample(rng);
+            let mut out = rng.pick(&[&b"file://"[..], b""]).to_vec();
+            out.extend_from_slice(&path);
+            out
+        }
+        4 => {
+            // A sample file through libavformat and stream_lavf.c.
+            let (path, _) = sample(rng);
+            let mut out = rng.pick(&[&b"ffmpeg://file:"[..], b"lavf://"]).to_vec();
+            out.extend_from_slice(&path);
+            out
+        }
+        5 | 6 => slice_url(rng, w, depth),
+        _ => aes_url(rng, w, seekable, depth),
     }
+}
+
+/// An `aes-ctr://` URL around a URL that opens.
+fn aes_url(rng: &mut Rng, w: &mut World, seekable: bool, depth: usize) -> Vec<u8> {
+    let mut out = b"aes-ctr://".to_vec();
+    for _ in 0..rng.pick(&[16, 24, 32]) {
+        out.extend_from_slice(format!("{:02x}", rng.below(256)).as_bytes());
+    }
+    out.push(b':');
+    // A counter that wraps, at times: in its low half and in all of it.
+    let ones = rng.pick(&[0, 0, 8, 16]);
+    for n in 0..16 {
+        let byte = if n >= 16 - ones { 0xff } else { rng.below(256) };
+        out.extend_from_slice(format!("{byte:02X}").as_bytes());
+    }
+    out.push(b'@');
+    out.extend_from_slice(&url(rng, w, seekable, depth - 1));
+    out
 }
 
 /// A `dtcb://` URL and its script, which `slice://` may wrap if `seekable`.
@@ -529,18 +563,29 @@ fn op_misc(rng: &mut Rng, p: &mut Pair) -> String {
         2 => {
             let n = size(rng);
             let (mut cb, rb) = buffers(rng, n);
-            assert_eq!(
-                c!(stream_write_buffer(p.c, cb.as_mut_ptr().cast(), n)),
-                stream::stream_write_buffer(&mut p.r, &rb, n),
-                "stream_write_buffer"
-            );
-            let cmd = rng.below(8) as i32;
-            assert_eq!(
-                c!(stream_control(p.c, cmd, null_mut())),
-                stream::stream_control(&mut p.r, cmd, &mut ControlArg::Null),
-                "stream_control"
-            );
-            format!("stream_write_buffer({n}), stream_control({cmd})")
+            let lavf = p.r.control == backend::ControlFn::LavfControl;
+            // libavformat's avio_write loops without end on a context opened
+            // for reading, on either side; `stream_lavf_write_c` writes.
+            if !lavf {
+                assert_eq!(
+                    c!(stream_write_buffer(p.c, cb.as_mut_ptr().cast(), n)),
+                    stream::stream_write_buffer(&mut p.r, &rb, n),
+                    "stream_write_buffer"
+                );
+            }
+            let control = if lavf {
+                // Its commands take arguments.
+                crate::lavf::control(rng, p)
+            } else {
+                let cmd = rng.below(8) as i32;
+                assert_eq!(
+                    c!(stream_control(p.c, cmd, null_mut())),
+                    stream::stream_control(&mut p.r, cmd, &mut ControlArg::Null),
+                    "stream_control"
+                );
+                format!("stream_control({cmd})")
+            };
+            format!("stream_write_buffer({n}), {control}")
         }
         3 => {
             let max_size = match rng.below(4) {

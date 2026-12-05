@@ -18,8 +18,13 @@
               and shows with --show-output"
 )]
 
+mod aes;
+mod file;
+mod files;
+mod lavf;
 mod open;
 mod ops;
+mod small;
 mod url;
 
 use rmpv_misc as _;

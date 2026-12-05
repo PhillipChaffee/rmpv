@@ -185,7 +185,8 @@ pub fn network_defaults() -> NetworkDefaults {
 pub type Tags = (Vec<Vec<u8>>, Vec<Vec<u8>>);
 
 /// Copies and frees the tags a C function returned; `None` for NULL.
-fn take_tags(tags: *mut c_void) -> Option<Tags> {
+#[must_use]
+pub fn take_tags(tags: *mut c_void) -> Option<Tags> {
     if tags.is_null() {
         return None;
     }

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use rmpv_misc_difftest::copy_cstr;
 use rmpv_misc_difftest::input::cstring;
 use rmpv_stream::av_common::{AvDictionary, AvDictionaryEntry};
-use rmpv_stream::avio::{self, AvFormat, Avio, InterruptCb};
+use rmpv_stream::avlib::{self, AvFormat, Avio, InterruptCb};
 
 unsafe extern "C" {
     fn free(p: *mut c_void);
@@ -48,6 +48,104 @@ unsafe extern "C" {
     fn dt_av_opt_get(avio: *mut c_void, name: *const c_char, out: *mut *mut c_char) -> c_int;
     fn dt_av_opt_set(avio: *mut c_void, name: *const c_char, val: *const c_char) -> c_int;
     fn dt_avio_protocol_name(avio: *mut c_void) -> *const c_char;
+    fn dt_setup_av_network_options(
+        dict: *mut *mut c_void,
+        target_fmt: *const c_char,
+        global: *mut c_void,
+        log: *mut c_void,
+    );
+    fn dt_lavf_control(
+        s: *mut c_void,
+        cmd: c_int,
+        stream_index: c_int,
+        timestamp: i64,
+        flags: c_int,
+        tags: *mut *mut c_void,
+    ) -> c_int;
+
+    // shim/static_stream_lavf.c
+    fn dt_get_safe_protocols() -> *mut c_char;
+    fn dt_get_unsafe_protocols() -> *mut c_char;
+    fn dt_normalize_url(filename: *const c_char) -> *mut c_char;
+
+    // common/av_common.c in libmpv.a
+    fn mp_avdict_print_unset(log: *mut c_void, msgl: c_int, dict: *mut c_void);
+}
+
+/// The C's `get_safe_protocols`.
+#[must_use]
+pub fn c_get_safe_protocols() -> Vec<Vec<u8>> {
+    take_list(lc!(dt_get_safe_protocols()))
+}
+
+/// The C's `get_unsafe_protocols`.
+#[must_use]
+pub fn c_get_unsafe_protocols() -> Vec<Vec<u8>> {
+    take_list(lc!(dt_get_unsafe_protocols()))
+}
+
+/// The C's `normalize_url`.
+#[must_use]
+pub fn c_normalize_url(filename: &[u8]) -> Vec<u8> {
+    let c_filename = cstring(filename);
+    let p = lc!(dt_normalize_url(c_filename.as_ptr().cast()));
+    let out = copy_cstr(p);
+    lc!(free(p.cast()));
+    out
+}
+
+/// The C's `mp_setup_av_network_options` on a dictionary that holds
+/// `before`: the entries after the call. `global` and `log` are the C's.
+#[must_use]
+pub fn c_setup_av_network_options(
+    before: &[(Vec<u8>, Vec<u8>)],
+    target_fmt: Option<&[u8]>,
+    global: *mut c_void,
+    log: *mut c_void,
+) -> Vec<(Vec<u8>, Vec<u8>)> {
+    let mut dict = to_av_dict(before);
+    let c_fmt = target_fmt.map(cstring);
+    lc!(dt_setup_av_network_options(
+        &raw mut dict,
+        c_fmt
+            .as_ref()
+            .map_or(std::ptr::null(), |f| f.as_ptr().cast()),
+        global,
+        log
+    ));
+    let out = dict_entries(dict);
+    lc!(dt_av_dict_free(dict));
+    out
+}
+
+/// The C's `mp_avdict_print_unset` on a dictionary that holds `pairs`.
+pub fn c_avdict_print_unset(log: *mut c_void, msgl: c_int, pairs: &[(Vec<u8>, Vec<u8>)]) {
+    let dict = to_av_dict(pairs);
+    lc!(mp_avdict_print_unset(log, msgl, dict));
+    lc!(dt_av_dict_free(dict));
+}
+
+/// The C's `stream_control` with the argument `cmd` takes of
+/// `STREAM_CTRL_AVSEEK`, `STREAM_CTRL_HAS_AVSEEK` and
+/// `STREAM_CTRL_GET_METADATA`: the result, and the tags of the last.
+#[must_use]
+pub fn c_lavf_control(
+    s: *mut c_void,
+    cmd: c_int,
+    stream_index: c_int,
+    timestamp: i64,
+    flags: c_int,
+) -> (c_int, Option<crate::network::Tags>) {
+    let mut tags: *mut c_void = null_mut();
+    let ret = lc!(dt_lavf_control(
+        s,
+        cmd,
+        stream_index,
+        timestamp,
+        flags,
+        &raw mut tags
+    ));
+    (ret, crate::network::take_tags(tags))
 }
 
 /// Copies and frees a list `dt_join` of the shim made.
@@ -246,5 +344,5 @@ impl AvFormat for Library {
 
 /// Makes libavformat the library of the port, for the whole process.
 pub fn install() {
-    avio::install(Some(Arc::new(Library)));
+    avlib::install(Some(Arc::new(Library)));
 }
