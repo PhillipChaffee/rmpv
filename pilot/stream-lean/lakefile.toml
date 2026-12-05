@@ -1,0 +1,14 @@
+name = "stream"
+defaultTargets = ["StreamRec"]
+
+# The Aeneas release that produced the file: its Lean library must match.
+# This is the copy the pilot used; change the path for another machine.
+[[require]]
+name = "aeneas"
+path = "/home/user/spike-aeneas/dist/backends/lean"
+
+# Generated code must not bind an unknown name as an implicit variable,
+# which is what Lean does by default.
+[[lean_lib]]
+name = "StreamRec"
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }

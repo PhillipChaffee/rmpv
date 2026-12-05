@@ -7,3 +7,6 @@
 /pilot/misc-lean/.lake
 /pilot/misc-lean/out
 /pilot/scratch
+/pilot/stream-lean/.lake
+/pilot/stream-lean/out
+/pilot/stream-lean/probe/target
