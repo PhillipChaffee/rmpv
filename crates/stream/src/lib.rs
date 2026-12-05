@@ -18,6 +18,8 @@ pub mod m_option;
 pub mod msg;
 
 pub mod backend;
+pub mod cookies;
+pub mod network;
 pub mod stream;
 pub mod stream_bstr;
 pub mod stream_cb;
@@ -26,3 +28,4 @@ pub mod stream_h;
 pub mod stream_memory;
 pub mod stream_null;
 pub mod stream_slice;
+pub mod tags;

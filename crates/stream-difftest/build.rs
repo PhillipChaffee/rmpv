@@ -11,5 +11,8 @@ fn main() {
         "static_stream",
         "static_stream_concat",
         "static_stream_slice",
+        "network_shim",
+        "static_network",
+        "static_cookies",
     ]);
 }
