@@ -527,7 +527,7 @@ pub fn has_write_buffer(s: &Stream) -> bool {
 pub fn has_control(s: &Stream) -> bool {
     match s.control {
         ControlFn::Null => false,
-        _ => true,
+        ControlFn::LavfControl => true,
     }
 }
 

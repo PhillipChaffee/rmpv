@@ -208,10 +208,10 @@ pub fn write_buffer(s: &mut Stream, buffer: &[u8], len: i32) -> i32 {
 ///
 /// If the stream's `priv` is not this backend's.
 pub fn seek(s: &mut Stream, newpos: i64) -> i32 {
-    if os::lseek_set(priv_fd(s), newpos) != -1 {
-        1
-    } else {
+    if os::lseek_set(priv_fd(s), newpos) == -1 {
         0
+    } else {
+        1
     }
 }
 
@@ -366,14 +366,15 @@ fn open_descriptor(st: &mut Stream, p: &mut Priv, strict_fs: bool) -> i32 {
             O_RDONLY
         };
 
-    let mut url = Vec::new();
-    if !strict_fs {
+    let url = if strict_fs {
+        Vec::new()
+    } else {
         match mp_file_url_to_filename(bstr0(&st.url)) {
             Some(filename) => st.path = filename,
             None => {}
         }
-        url = st.url.clone();
-    }
+        st.url.clone()
+    };
 
     let is_fdclose = strncmp(&url, b"fdclose://", 10) == 0;
     if strncmp(&url, b"fd://", 5) == 0 || is_fdclose {
@@ -454,7 +455,7 @@ pub fn open_f(st: &mut Stream, args: &mut StreamOpenArgs) -> i32 {
     let is_sock_or_fifo = open_stat(st, &mut p);
 
     let len = os::lseek_end(p.fd);
-    os::lseek_set(p.fd, 0);
+    let _ = os::lseek_set(p.fd, 0);
     if len != -1 {
         st.seek = SeekFn::FileSeek;
         st.seekable = true;

@@ -219,10 +219,10 @@ fn parse_params(st: &Stream, params: &[u8]) -> (i32, Vec<u8>, Vec<u8>) {
             return (r, Vec::new(), Vec::new());
         }
     };
-    let iv = if iv.len() != 2 * BLOCKSIZE {
-        None
-    } else {
+    let iv = if iv.len() == 2 * BLOCKSIZE {
         bstr_decode_hex(iv)
+    } else {
+        None
     };
     match iv {
         Some(iv) => (STREAM_OK, key, iv),

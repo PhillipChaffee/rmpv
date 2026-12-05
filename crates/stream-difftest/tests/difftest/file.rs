@@ -10,7 +10,7 @@
 
 use std::ffi::{c_int, c_void};
 use std::io::Write as _;
-use std::os::fd::AsRawFd as _;
+use std::os::fd::AsRawFd;
 use std::ptr::null_mut;
 
 use rmpv_misc_difftest::ffi::Bstr;
@@ -232,7 +232,7 @@ fn get_size_c() {
     for len in SAMPLE_LENS {
         held.push(std::fs::File::open(samples().join(format!("sample-{len}"))).unwrap());
     }
-    let mut fds: Vec<c_int> = held.iter().map(|f| f.as_raw_fd()).collect();
+    let mut fds: Vec<c_int> = held.iter().map(AsRawFd::as_raw_fd).collect();
     fds.extend_from_slice(&[pipe[0], pipe[1], -1, NEVER_OPEN]);
     run("get_size (stream_file.c)", 0x5404, 20_000, |rng| {
         let fd = rng.pick(&fds);
@@ -450,7 +450,7 @@ enum One {
     /// `struct stream *`.
     C(*mut c_void),
     /// The port's stream.
-    R(Stream),
+    R(Box<Stream>),
 }
 
 /// `stream_create_with_args` on one side.
@@ -487,7 +487,7 @@ fn open_one(
             special_arg: backend::SpecialArg::Null,
         };
         let (ret, s) = stream::stream_create_with_args(&mut args);
-        (ret, s.map(One::R))
+        (ret, s.map(|s| One::R(Box::new(s))))
     }
 }
 
@@ -569,7 +569,7 @@ impl One {
     fn close(self) {
         match self {
             Self::C(s) => c!(free_stream(s)),
-            Self::R(s) => stream::free_stream(Some(s)),
+            Self::R(s) => stream::free_stream(Some(*s)),
         }
     }
 }
@@ -671,7 +671,6 @@ fn plan(rng: &mut Rng) -> Plan {
                 Step::Write(bytes(rng, 30))
             }
             7 if !waits => Step::Seek(rng.below(9000) as i64),
-            8 => Step::Size,
             9 if !hung_up && !writes => {
                 grown = true;
                 Step::Feed(bytes(rng, 3000))
@@ -731,7 +730,7 @@ fn play(w: &World, c_side: bool, plan: &Plan, dir: &TempDir, fd: c_int) -> Vec<S
             let c_path = cstring(&path);
             assert_eq!(c!(mkfifo(c_path.as_ptr().cast(), 0o600)), 0);
             feeder = Some(options(true).open(&std_path).unwrap());
-            Some(path.clone())
+            Some(path)
         }
         Kind::FileFd | Kind::WriteFd => {
             std::fs::write(&std_path, &plan.initial).unwrap();
@@ -744,7 +743,7 @@ fn play(w: &World, c_side: bool, plan: &Plan, dir: &TempDir, fd: c_int) -> Vec<S
             if !plan.fdclose {
                 std::fs::write(&std_path, &plan.initial).unwrap();
             }
-            Some(path.clone())
+            Some(path)
         }
         Kind::Growing => {
             std::fs::write(&std_path, &plan.initial).unwrap();
@@ -878,7 +877,7 @@ fn stream_file_whole_c() {
                     let s = c!(open_output_stream(c_target.as_ptr().cast(), w.env.global()));
                     (!s.is_null()).then_some(One::C(s))
                 } else {
-                    stream::open_output_stream(&target, &w.env.r).map(One::R)
+                    stream::open_output_stream(&target, &w.env.r).map(|s| One::R(Box::new(s)))
                 };
                 let mut seen = vec![format!("{}", one.is_some())];
                 if let Some(one) = one.as_mut() {

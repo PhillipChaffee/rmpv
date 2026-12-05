@@ -105,6 +105,7 @@ pub fn avio_size(s: &mut AvioContext) -> i64 {
 }
 
 /// `avio_close`.
+#[must_use]
 pub fn avio_close(s: AvioContext) -> i32 {
     s.inner.close()
 }

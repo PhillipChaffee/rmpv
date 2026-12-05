@@ -42,7 +42,7 @@ pub(crate) fn sample_bytes(len: usize) -> Vec<u8> {
     let mut out: Vec<u8> = (0..len).map(|_| rng.next_u64() as u8).collect();
     // Text at the start of some, for the calls that look for a byte order
     // mark.
-    if len % 3 == 0 && len >= 3 {
+    if len.is_multiple_of(3) && len >= 3 {
         out[..3].copy_from_slice(b"\xef\xbb\xbf");
     }
     out

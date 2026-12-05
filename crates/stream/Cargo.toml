@@ -96,3 +96,8 @@ single_match_else = "allow"
 struct_excessive_bools = "allow"
 trivially_copy_pass_by_ref = "allow"
 vec_init_then_push = "allow"
+# The suggested `is_multiple_of`, `unwrap_or_default` and match guards are
+# not in what the Aeneas probes covered; the plain forms are.
+manual_is_multiple_of = "allow"
+manual_unwrap_or_default = "allow"
+collapsible_match = "allow"

@@ -186,6 +186,10 @@ pub type Tags = (Vec<Vec<u8>>, Vec<Vec<u8>>);
 
 /// Copies and frees the tags a C function returned; `None` for NULL.
 #[must_use]
+#[expect(
+    clippy::not_unsafe_ptr_arg_deref,
+    reason = "test helper, always passed a pointer the C side of the test made"
+)]
 pub fn take_tags(tags: *mut c_void) -> Option<Tags> {
     if tags.is_null() {
         return None;

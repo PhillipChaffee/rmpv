@@ -97,6 +97,10 @@ pub fn c_normalize_url(filename: &[u8]) -> Vec<u8> {
 /// The C's `mp_setup_av_network_options` on a dictionary that holds
 /// `before`: the entries after the call. `global` and `log` are the C's.
 #[must_use]
+#[expect(
+    clippy::not_unsafe_ptr_arg_deref,
+    reason = "test helper, always passed a pointer the C side of the test made"
+)]
 pub fn c_setup_av_network_options(
     before: &[(Vec<u8>, Vec<u8>)],
     target_fmt: Option<&[u8]>,
@@ -119,6 +123,10 @@ pub fn c_setup_av_network_options(
 }
 
 /// The C's `mp_avdict_print_unset` on a dictionary that holds `pairs`.
+#[expect(
+    clippy::not_unsafe_ptr_arg_deref,
+    reason = "test helper, always passed a pointer the C side of the test made"
+)]
 pub fn c_avdict_print_unset(log: *mut c_void, msgl: c_int, pairs: &[(Vec<u8>, Vec<u8>)]) {
     let dict = to_av_dict(pairs);
     lc!(mp_avdict_print_unset(log, msgl, dict));
@@ -129,6 +137,10 @@ pub fn c_avdict_print_unset(log: *mut c_void, msgl: c_int, pairs: &[(Vec<u8>, Ve
 /// `STREAM_CTRL_AVSEEK`, `STREAM_CTRL_HAS_AVSEEK` and
 /// `STREAM_CTRL_GET_METADATA`: the result, and the tags of the last.
 #[must_use]
+#[expect(
+    clippy::not_unsafe_ptr_arg_deref,
+    reason = "test helper, always passed a pointer the C side of the test made"
+)]
 pub fn c_lavf_control(
     s: *mut c_void,
     cmd: c_int,
@@ -168,6 +180,10 @@ fn take_list(block: *mut c_char) -> Vec<Vec<u8>> {
 
 /// The entries of an `AVDictionary` of libavutil, in its order.
 #[must_use]
+#[expect(
+    clippy::not_unsafe_ptr_arg_deref,
+    reason = "test helper, always passed a pointer the C side of the test made"
+)]
 pub fn dict_entries(dict: *const c_void) -> Vec<(Vec<u8>, Vec<u8>)> {
     (0..lc!(dt_av_dict_count(dict)))
         .map(|n| {

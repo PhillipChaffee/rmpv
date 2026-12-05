@@ -423,8 +423,9 @@ fn set_text(option: &mut Option<Vec<u8>>, value: &[u8]) {
     }
 }
 
-/// Sets in the port's options what `--name=value` sets in mpv's, for the
-/// options the tests set. A list option takes `name-append`, which adds
+/// Sets in the port's options what `--name=value` sets in mpv's.
+///
+/// It knows the options the tests set. A list option takes `name-append`, which adds
 /// `value` as it is. For `stream-lavf-o-append` the value is split at its
 /// first `=`, and the pair replaces one with the same key.
 ///
@@ -715,6 +716,10 @@ fn c_fields(s: *mut c_void) -> StreamState {
 /// other: the fields, the buffered bytes and the strings that
 /// [`assert_same`] compares.
 #[must_use]
+#[expect(
+    clippy::not_unsafe_ptr_arg_deref,
+    reason = "test helper, always passed a pointer the C side of the test made"
+)]
 pub fn c_summary(c: *mut c_void) -> String {
     let strings: Vec<Option<Vec<u8>>> = (0..7)
         .map(|which| {

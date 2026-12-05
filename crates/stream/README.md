@@ -141,3 +141,4 @@ for the reasons) with these relaxed in addition:
 | `vec_init_then_push` | The suggested `vec![..]` is a boxed array turned into a `Vec`, which Aeneas does not read. |
 | `ref_option`, `trivially_copy_pass_by_ref` | The enums that stand for C pointers are passed as `&T`, like the pointers. They are `Copy` only without `--cfg aeneas`, because Aeneas rejects the derived implementations. |
 | `struct_excessive_bools` | `Stream` has the bit-fields of `struct stream`. |
+| `manual_is_multiple_of`, `manual_unwrap_or_default`, `collapsible_match` | The suggested `is_multiple_of`, `unwrap_or_default` and match guards are outside what the Aeneas probes covered; `%`, a plain `match` and an `if` inside an arm are inside it. |

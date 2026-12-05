@@ -36,16 +36,19 @@ pub fn read(fd: i32, buffer: &mut [u8], len: i32) -> i32 {
 }
 
 /// `write(fd, buffer, len)`, with the result as an `int`.
+#[must_use]
 pub fn write(fd: i32, buffer: &[u8], len: i32) -> i32 {
     nix::unistd::write(fd, &buffer[..len as usize]).map_or(-1, |n| n as i32)
 }
 
 /// `lseek(fd, offset, SEEK_SET)`.
+#[must_use]
 pub fn lseek_set(fd: i32, offset: i64) -> i64 {
     nix::unistd::lseek(fd, offset, Whence::SeekSet).unwrap_or(-1)
 }
 
 /// `lseek(fd, 0, SEEK_END)`.
+#[must_use]
 pub fn lseek_end(fd: i32) -> i64 {
     nix::unistd::lseek(fd, 0, Whence::SeekEnd).unwrap_or(-1)
 }
@@ -78,10 +81,11 @@ pub fn fcntl_setfl(fd: i32, val: i32) {
     let _ = nix::fcntl::fcntl(fd, FcntlArg::F_SETFL(OFlag::from_bits_truncate(val)));
 }
 
-/// The `poll` of `fill_buffer` in `stream_file.c`: waits without a timeout
-/// until `fd` or, if it is not negative, `c` is readable, and returns
-/// `fds[1].revents & POLLIN`, which is whether `c` is. The C ignores the
-/// result of `poll`.
+/// The `poll` of `fill_buffer` in `stream_file.c`.
+///
+/// Waits without a timeout until `fd` or, if it is not negative, `c` is
+/// readable, and returns `fds[1].revents & POLLIN`, which is whether `c`
+/// is. The C ignores the result of `poll`.
 #[must_use]
 pub fn poll_in(fd: i32, c: i32) -> bool {
     let mut fds = [

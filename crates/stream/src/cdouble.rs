@@ -1,5 +1,7 @@
 //! The two operations on a C `double` that `stream_lavf.c` does on
-//! `--network-timeout`. A `double` is its bit pattern, as in
+//! `--network-timeout`.
+//!
+//! A `double` is its bit pattern, as in
 //! `rmpv_misc::cfloat`. Aeneas takes no floating point, so Charon is told
 //! to keep the module opaque.
 
