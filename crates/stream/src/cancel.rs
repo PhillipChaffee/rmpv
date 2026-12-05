@@ -1,0 +1,72 @@
+//! The `struct mp_cancel *` a stream holds.
+//!
+//! `mp_cancel` is ported in `rmpv_misc::thread_tools` with a mutex and a
+//! condition variable, which Aeneas does not translate. This module wraps
+//! the nullable pointer in a type Aeneas keeps opaque, with the calls
+//! `stream/` makes on it.
+
+use std::sync::Arc;
+
+use rmpv_misc::thread_tools::{self, MpCancel};
+
+use crate::client::StreamCbInfo;
+
+/// `struct mp_cancel *`, possibly NULL.
+#[cfg_attr(not(aeneas), derive(Debug, Clone))]
+pub struct Cancel {
+    ptr: Option<Arc<MpCancel>>,
+}
+
+/// The NULL pointer.
+#[must_use]
+pub fn cancel_null() -> Cancel {
+    Cancel { ptr: None }
+}
+
+/// A pointer to `c`.
+#[cfg(not(aeneas))]
+#[must_use]
+pub fn cancel_from(c: &Arc<MpCancel>) -> Cancel {
+    Cancel {
+        ptr: Some(Arc::clone(c)),
+    }
+}
+
+/// A second pointer to the same object.
+#[must_use]
+pub fn cancel_share(c: &Cancel) -> Cancel {
+    Cancel { ptr: c.ptr.clone() }
+}
+
+/// Whether the pointer is NULL.
+#[must_use]
+pub fn cancel_is_null(c: &Cancel) -> bool {
+    c.ptr.is_none()
+}
+
+/// The object, for a caller that triggers it.
+#[cfg(not(aeneas))]
+#[must_use]
+pub fn cancel_get(c: &Cancel) -> Option<&Arc<MpCancel>> {
+    c.ptr.as_ref()
+}
+
+/// `mp_cancel_test`.
+#[must_use]
+pub fn mp_cancel_test(c: &Cancel) -> bool {
+    thread_tools::mp_cancel_test(c.ptr.as_deref())
+}
+
+/// `mp_cancel_new` followed by `mp_cancel_set_parent(new, parent)` and
+/// `mp_cancel_set_cb(new, info.cancel_fn, info.cookie)`, as `stream_cb.c`
+/// chains them. Without a `cancel_fn` no callback is set.
+#[must_use]
+pub fn mp_cancel_new_child(parent: &Cancel, info: &StreamCbInfo) -> Cancel {
+    let c = thread_tools::mp_cancel_new();
+    thread_tools::mp_cancel_set_parent(&c, parent.ptr.as_ref());
+    if let Some(cb) = info.cancel_fn.as_ref() {
+        let cb = Arc::clone(cb);
+        thread_tools::mp_cancel_set_cb(&c, Some(Box::new(move || cb())));
+    }
+    Cancel { ptr: Some(c) }
+}
