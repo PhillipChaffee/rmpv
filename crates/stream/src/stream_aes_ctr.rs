@@ -9,7 +9,7 @@ use crate::backend::{
 };
 use crate::msg::{MSGL_ERR, MSGL_FATAL, mp_msg};
 use crate::stream::{
-    STREAM_ERROR, STREAM_OK, Stream, StreamOpenArgs, free_stream, stream_close,
+    STREAM_ERROR, STREAM_OK, Stream, StreamOpenArgs, free_stream, min_int, stream_close,
     stream_create_with_args, stream_get_size, stream_read_partial, stream_seek, stream_tell,
 };
 
@@ -17,6 +17,9 @@ use crate::stream::{
 pub const BLOCKSIZE: usize = 16;
 /// `MAX_BLOCKS`: the number of key stream blocks generated at once.
 pub const MAX_BLOCKS: usize = 256;
+
+/// `sizeof(keystream)` in `apply_keystream`: `MAX_BLOCKS * BLOCKSIZE`.
+const KEYSTREAM_SIZE: usize = 4096;
 
 /// `struct priv`.
 #[cfg_attr(not(aeneas), derive(Debug))]
@@ -66,6 +69,42 @@ fn counter_blocks(keystream: &mut [u8], iv_high: u64, iv_low: u64, index: u64, b
     }
 }
 
+/// The XOR of `apply_keystream`: `n` bytes of `keystream` from `offset`
+/// onto `data` from `at`.
+fn xor_keystream(data: &mut [u8], at: usize, keystream: &[u8], offset: i32, n: i32) {
+    let mut i = 0;
+    while i < n {
+        data[at + i as usize] ^= keystream[(offset + i) as usize];
+        i += 1;
+    }
+}
+
+/// `apply_keystream` with the cipher of `p`.
+fn apply_keystream_with(cipher: &AvAes, iv: &[u8], pos: u64, data: &mut [u8], len: i32) {
+    let mut keystream = vec![0_u8; KEYSTREAM_SIZE];
+    let iv_high = rb64(iv, 0);
+    let iv_low = rb64(iv, 8);
+    let mut index = pos / 16;
+    let mut offset = (pos % 16) as i32;
+    let mut len = len;
+    let mut at: usize = 0;
+
+    while len > 0 {
+        let n = min_int(len, 4096 - offset);
+        let blocks = (offset + n + 15) / 16;
+
+        counter_blocks(&mut keystream, iv_high, iv_low, index, blocks);
+        av_aes_crypt(cipher, &mut keystream, blocks);
+
+        xor_keystream(data, at, &keystream, offset, n);
+
+        at += n as usize;
+        len -= n;
+        index = index.wrapping_add(blocks as u64);
+        offset = 0;
+    }
+}
+
 /// `apply_keystream`: XORs the key stream onto the `len` bytes of `data`,
 /// which start at byte `pos` of the stream.
 ///
@@ -73,36 +112,9 @@ fn counter_blocks(keystream: &mut [u8], iv_high: u64, iv_low: u64, index: u64, b
 ///
 /// If `p` has no key.
 pub fn apply_keystream(p: &Priv, pos: u64, data: &mut [u8], len: i32) {
-    let aes = match &p.aes {
-        Some(aes) => aes,
+    match &p.aes {
+        Some(cipher) => apply_keystream_with(cipher, &p.iv, pos, data, len),
         None => unreachable!("no key"),
-    };
-    let mut keystream = [0_u8; MAX_BLOCKS * BLOCKSIZE];
-    let iv_high = rb64(&p.iv, 0);
-    let iv_low = rb64(&p.iv, 8);
-    let mut index = pos / BLOCKSIZE as u64;
-    let mut offset = (pos % BLOCKSIZE as u64) as i32;
-    let mut len = len;
-    let mut at: usize = 0;
-
-    while len > 0 {
-        let room = (MAX_BLOCKS * BLOCKSIZE) as i32 - offset;
-        let n = if len > room { room } else { len };
-        let blocks = (offset + n + BLOCKSIZE as i32 - 1) / BLOCKSIZE as i32;
-
-        counter_blocks(&mut keystream, iv_high, iv_low, index, blocks);
-        av_aes_crypt(aes, &mut keystream, blocks);
-
-        let mut i = 0;
-        while i < n {
-            data[at + i as usize] ^= keystream[(offset + i) as usize];
-            i += 1;
-        }
-
-        at += n as usize;
-        len -= n;
-        index = index.wrapping_add(blocks as u64);
-        offset = 0;
     }
 }
 
@@ -238,13 +250,13 @@ pub fn parse_url(st: &mut Stream) -> i32 {
         return r;
     }
 
-    let aes = av_aes_init(&key, (key.len() * 8) as i32);
+    let cipher = av_aes_init(&key, (key.len() * 8) as i32);
     match &mut st.priv_ {
         backend::Priv::AesCtr(p) => {
-            if aes.is_none() {
+            if cipher.is_none() {
                 return STREAM_ERROR;
             }
-            p.aes = aes;
+            p.aes = cipher;
             let mut i = 0;
             while i < BLOCKSIZE {
                 p.iv[i] = iv[i];

@@ -1052,7 +1052,7 @@ fn read_complete_state(
 }
 
 /// `MPMIN` of two `int`s.
-fn min_int(a: i32, b: i32) -> i32 {
+pub(crate) fn min_int(a: i32, b: i32) -> i32 {
     if a > b { b } else { a }
 }
 

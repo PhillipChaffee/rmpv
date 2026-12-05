@@ -14,6 +14,7 @@
 pub mod aes;
 pub mod av_common;
 pub mod avio;
+pub mod avlib;
 pub mod cancel;
 pub mod cdouble;
 pub mod client;

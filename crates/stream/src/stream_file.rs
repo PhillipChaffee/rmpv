@@ -19,7 +19,7 @@ use crate::cancel::{
     Cancel, cancel_is_null, cancel_null, mp_cancel_get_fd, mp_cancel_new, mp_cancel_set_parent,
     mp_cancel_wait,
 };
-use crate::msg::{MSGL_ERR, MSGL_INFO, MSGL_WARN, mp_msg};
+use crate::msg::{MSGL_ERR, MSGL_INFO, MSGL_WARN, MpLog, mp_msg};
 use crate::os;
 use crate::stream::{
     STREAM_ERROR, STREAM_LOCAL_FS_ONLY, STREAM_OK, STREAM_ORIGIN_FS, STREAM_ORIGIN_UNSAFE,
@@ -116,38 +116,53 @@ fn fill_poll(s: &Stream) -> bool {
     }
 }
 
+/// The test of `fill_buffer` for a file that grew: sets `appending` and
+/// returns true if the C warns.
+fn fill_grew(s: &mut Stream, size: i64) -> bool {
+    match &mut s.priv_ {
+        backend::Priv::File(p) => {
+            if p.regular_file && size > p.orig_size && !p.appending {
+                p.appending = true;
+                return true;
+            }
+            false
+        }
+        _ => unreachable!("not a stream_file stream"),
+    }
+}
+
+/// The end of a round of the loop of `fill_buffer`: whether the loop ends.
+fn fill_stops(s: &Stream) -> bool {
+    match &s.priv_ {
+        backend::Priv::File(p) => {
+            if !p.appending || p.use_poll {
+                return true;
+            }
+            mp_cancel_wait(&p.cancel, RETRY_TIMEOUT)
+        }
+        _ => unreachable!("not a stream_file stream"),
+    }
+}
+
+/// The warning of `fill_buffer` for a file that grew.
+fn warn_grew(log: &MpLog) {
+    mp_msg(
+        log,
+        MSGL_WARN,
+        b"File is apparently being appended to, will keep retrying with timeouts.\n",
+        &[],
+    );
+}
+
 /// A round of the loop of `fill_buffer` after a read that returned no
 /// data: whether the loop ends.
 fn fill_retry_ends(s: &mut Stream) -> bool {
     let size = get_size(s);
-    let mut warn = false;
-    match &mut s.priv_ {
-        backend::Priv::File(p) => {
-            if p.regular_file && size > p.orig_size && !p.appending {
-                warn = true;
-                p.appending = true;
-            }
-        }
-        _ => unreachable!("not a stream_file stream"),
+    let grew = fill_grew(s, size);
+    if grew {
+        warn_grew(&s.log);
     }
-    if warn {
-        mp_msg(
-            &s.log,
-            MSGL_WARN,
-            b"File is apparently being appended to, will keep retrying with timeouts.\n",
-            &[],
-        );
-    }
-    match &s.priv_ {
-        backend::Priv::File(p) => {
-            if !p.appending || p.use_poll {
-                true
-            } else {
-                mp_cancel_wait(&p.cancel, RETRY_TIMEOUT)
-            }
-        }
-        _ => unreachable!("not a stream_file stream"),
-    }
+    fill_stops(s)
 }
 
 /// `fill_buffer`. `buffer` has room for `max_len` bytes.

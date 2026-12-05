@@ -135,7 +135,20 @@ pub fn get_meta_cp(g: &MpvGlobal) -> Vec<u8> {
 /// `mp_get_config_group(.., global, &mp_network_conf)`.
 #[must_use]
 pub fn get_network_opts(g: &MpvGlobal) -> MpNetworkOpts {
-    g.inner.options.network_opts.clone()
+    let o = &g.inner.options.network_opts;
+    MpNetworkOpts {
+        cookies_enabled: o.cookies_enabled,
+        cookies_file: o.cookies_file.clone(),
+        useragent: o.useragent.clone(),
+        referrer: o.referrer.clone(),
+        http_header_fields: o.http_header_fields.clone(),
+        tls_verify: o.tls_verify,
+        tls_ca_file: o.tls_ca_file.clone(),
+        tls_cert_file: o.tls_cert_file.clone(),
+        tls_key_file: o.tls_key_file.clone(),
+        timeout: o.timeout,
+        http_proxy: o.http_proxy.clone(),
+    }
 }
 
 /// `avopts` of `mp_get_config_group(.., global, &stream_lavf_conf)`,

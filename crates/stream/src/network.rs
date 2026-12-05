@@ -2,19 +2,24 @@
 //! Icecast) metadata, and the `Content-Disposition` header.
 //!
 //! Of its `struct stream *s` the C reads two things: the log, for the
-//! character set functions of `misc/`, whose ports do not log, and through
-//! `s->global` the `--metadata-codepage` option (`demux_opts.meta_cp`).
-//! `header_to_utf8` only logs through `s`, so it takes none.
+//! character set functions of `misc/`, and through `s->global` the
+//! `--metadata-codepage` option (`demux_opts.meta_cp`). The port of
+//! `mp_charset_guess` in `rmpv_misc` does not log, so [`charset_guess`]
+//! logs what the C function does.
 
 use rmpv_misc::bstr::{
     bstr_case_startswith, bstr_cut, bstr_eatstart0, bstr_find, bstr_getline, bstr_lstrip,
-    bstr_splice, bstr_split_tok, bstr_strip, bstr_strip_linebreaks, bstr_xappend_asprintf, bstr0,
-    bstrcasecmp0, bstrchr, bstrrchr, bstrto0, bstrtoll,
+    bstr_splice, bstr_split_tok, bstr_strip, bstr_strip_linebreaks, bstr_validate_utf8,
+    bstr_xappend_asprintf, bstr0, bstrcasecmp0, bstrchr, bstrrchr, bstrto0, bstrtoll,
 };
-use rmpv_misc::charset_conv::{mp_charset_guess, mp_charset_is_utf8, mp_iconv_to_utf8};
+use rmpv_misc::charset_conv::{
+    MP_ICONV_ALLOW_CUTOFF, mp_charset_guess, mp_charset_is_utf8, mp_iconv_to_utf8, ms_bom_guess,
+};
+use rmpv_misc::clib::{cstr_at, strcasecmp, strcmp};
 use rmpv_misc::cprintf::CArg;
 
 use crate::global::get_meta_cp;
+use crate::msg::{MSGL_V, MpLog, mp_msg};
 use crate::stream::{Stream, mp_url_unescape};
 use crate::tags::{MpTags, mp_tags_new, mp_tags_set_bstr};
 
@@ -312,7 +317,7 @@ pub fn mp_parse_icy_metadata(s: &Stream, headers: &[u8], packet: &[u8]) -> Optio
         }
 
         let meta_cp = get_meta_cp(&s.global);
-        let charset = mp_charset_guess(packet, &meta_cp, 0);
+        let charset = charset_guess(&s.log, packet, &meta_cp, 0);
         let conv = if mp_charset_is_utf8(charset) {
             None
         } else {
@@ -327,12 +332,54 @@ pub fn mp_parse_icy_metadata(s: &Stream, headers: &[u8], packet: &[u8]) -> Optio
     Some(res)
 }
 
+/// `mp_verbose(log, format, text)`.
+fn verbose(log: &MpLog, format: &[u8], text: &[u8]) {
+    mp_msg(log, MSGL_V, format, &[CArg::Str(Some(text))]);
+}
+
+/// `mp_verbose(log, text)`.
+fn verbose0(log: &MpLog, text: &[u8]) {
+    mp_msg(log, MSGL_V, text, &[]);
+}
+
+/// `mp_charset_guess(.., log, buf, user_cp, flags)`: the result of the port
+/// in `rmpv_misc`, with the messages the C logs on the way to it.
+fn charset_guess<'a>(log: &MpLog, buf: &[u8], user_cp: &'a [u8], flags: i32) -> &'a [u8] {
+    let res = mp_charset_guess(buf, user_cp, flags);
+    if cstr_at(user_cp, 0) == b'+' {
+        verbose(log, b"Forcing charset '%s'.\n", res);
+        return res;
+    }
+    match ms_bom_guess(buf) {
+        Some(bom_cp) => {
+            verbose(log, b"Data has a BOM, assuming %s as charset.\n", bom_cp);
+            return res;
+        }
+        None => {}
+    }
+    let r = bstr_validate_utf8(buf);
+    if r >= 0 || (r > -8 && (flags & MP_ICONV_ALLOW_CUTOFF) != 0) {
+        if strcmp(user_cp, b"auto") != 0 && !mp_charset_is_utf8(user_cp) {
+            verbose0(
+                log,
+                b"Data looks like UTF-8, ignoring user-provided charset.\n",
+            );
+        }
+        return res;
+    }
+    if strcasecmp(user_cp, b"auto") == 0 {
+        verbose0(log, b"Charset auto-detection failed.\n");
+    }
+    verbose(log, b"Using charset '%s'.\n", res);
+    res
+}
+
 /// `header_to_utf8`: `text` in UTF-8, read in the character set `cp` (a C
 /// string) or a guessed one. `None` where the C returns `text` itself. The
 /// C reads only the log of `s`.
 #[must_use]
-pub fn header_to_utf8(_s: &Stream, text: &[u8], cp: &[u8]) -> Option<Vec<u8>> {
-    let charset = mp_charset_guess(text, cp, 0);
+pub fn header_to_utf8(s: &Stream, text: &[u8], cp: &[u8]) -> Option<Vec<u8>> {
+    let charset = charset_guess(&s.log, text, cp, 0);
     mp_iconv_to_utf8(text, charset, 0)
 }
 

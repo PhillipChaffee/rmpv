@@ -1,9 +1,12 @@
 # rmpv-stream
 
-A safe Rust port of the core of mpv's `stream/` folder at the commit pinned
-in `formal/mpv.lock.toml`: `stream.c` and the backends that need nothing
-outside mpv (`stream_memory.c`, `stream_null.c`, `stream_bstr.c`,
-`stream_cb.c`, `stream_concat.c`, `stream_slice.c`). It has the two aims of
+A safe Rust port of mpv's `stream/` folder at the commit pinned in
+`formal/mpv.lock.toml`: the 17 files mpv's build compiles (`stream.c`,
+`cookies.c`, `network.c` and the backends `stream_aes_ctr.c`,
+`stream_avdevice.c`, `stream_bstr.c`, `stream_cb.c`, `stream_concat.c`,
+`stream_edl.c`, `stream_env.c`, `stream_file.c`, `stream_lavf.c`,
+`stream_memory.c`, `stream_mf.c`, `stream_mpv.c`, `stream_null.c`,
+`stream_slice.c`). It has the two aims of
 `crates/misc`, in the same order: behave exactly like mpv's compiled C
 (`crates/stream-difftest` checks this), and be Rust that Aeneas translates
 to Lean function by function (`pilot/stream-lean`).
@@ -21,7 +24,15 @@ with mpv's name and parameter order. These modules have no C file in
 | `msg` | Stand-in for `common/msg.h`: `mp_log_new`, `mp_msg`, `mp_msg_set_max_level`. A message is formatted with `rmpv_misc::cprintf` and kept in a list a test can read. Opaque to Aeneas. |
 | `cancel` | The `struct mp_cancel *` a stream holds, around `rmpv_misc::thread_tools`. Opaque to Aeneas. |
 | `client` | Stand-in for `mpv_stream_cb_info` of `libmpv/stream_cb.h`: the callbacks of a client are boxed closures, called through `read_fn`, `seek_fn`, `size_fn`, `close_fn`. Opaque to Aeneas. |
-| `global` | Stand-in for `struct mpv_global`: the log, the options the stream code reads (`stream_opts`, `access_references`) and the `stream_cb` protocols of the clients. Opaque to Aeneas. |
+| `global` | Stand-in for `struct mpv_global`: the log, the options the stream code reads (`stream_opts`, `access_references`, the network and `stream-lavf-o` options, `--metadata-codepage`) and the `stream_cb` protocols of the clients. Opaque to Aeneas. |
+| `stream_h` | The types and constants of `stream/stream.h`. |
+| `tags` | The parts of `common/tags.c` that `network.c` and `stream_lavf.c` call. |
+| `os` | The system calls of `stream_file.c` and `stream_env.c`, one call per function, on descriptor numbers as C has them, made through `nix`. Opaque to Aeneas. |
+| `aes` | AES encryption as `stream_aes_ctr.c` uses it from libavutil (`av_aes_init`, `av_aes_crypt`), in plain Rust. Translated with bodies. |
+| `av_common` | `AVDictionary` as a list of entries, and `mp_set_avdict` and `mp_avdict_print_unset` of `common/av_common.c`. Translated with bodies. |
+| `avio` | The `AVIOContext` functions and the protocol and demuxer lists of libavformat that `stream_lavf.c` calls. Opaque to Aeneas. |
+| `avlib` | What stands for libavformat behind `avio`: traits the embedding program implements and installs; the tests install the real library. Left out of the translation (`dyn` types). |
+| `cdouble` | The two operations on a C `double` of `stream_lavf.c`. Opaque to Aeneas. |
 
 A function in an opaque module is a declaration without a body in the Lean
 translation. Each is a call out of `stream/` on the C side too.
@@ -55,10 +66,17 @@ order, and:
 | `s->priv` | `Priv`: `Null`, or the backend's `Priv` struct. |
 | `const stream_info_t *` | `StreamInfoRef`, the name of the entry; `backend::stream_info` gives its fields. |
 | `args->special_arg` | `SpecialArg`: NULL, the `bstr` of a memory stream, or the stream list of a concatenation. |
-| `void *arg` of `stream_control` | `ControlArg`. No ported backend has a `control` function, so it has one variant. |
+| `void *arg` of `stream_control` | `ControlArg`: NULL, or the argument of a command `stream_lavf.c` takes. |
 
-A later backend adds a variant to each enum it uses and an arm to each
-`call_*` function.
+## Adding a backend
+
+A backend adds, in `backend.rs`, a variant to each `*Fn` enum for each
+function whose address it takes, a variant to `Priv` if it has a `struct
+priv`, a variant to `StreamInfoRef` for each `stream_info_t`, and to
+`SpecialArg` or `ControlArg` if it reads one. Each new `*Fn` variant gets
+an arm in its `call_*` function, and each `StreamInfoRef` an arm in
+`stream_info`. The entry goes into `stream_list()` in `stream.c` at the
+place of the C's `stream_list[]`, so that the list equals the C's.
 
 ## How C maps to Rust
 
@@ -81,18 +99,15 @@ calls `s->close`, for a stream another stream owns.
 
 ## Not ported
 
-Every function of the seven C files is ported. Two things are narrower
-than the C until the other backends are:
+Every function of the 17 C files is ported, and `stream_list` has every
+entry of the C's, in its order. What stands outside the port:
 
-- `stream_list` holds the entries of the ported backends (memory, null,
-  slice, `stream_cb`), in the C's order. A URL none of them takes ends with
-  the result of the last one here, where the C goes on to `stream_file`,
-  `stream_lavf` and the rest. `stream_get_proto_list` and
-  `stream_has_proto` know the same four backends. `stream_read_file` asks
-  for a local file and so finds no backend.
-- No ported backend has `write_buffer`, `control` or `get_protocols`, so
-  their enums have only `Null`, and the `call_*` functions for them cannot
-  be reached.
+- libavformat. The crate has no `unsafe`, so `stream_lavf.c` calls it
+  through the traits of `avlib`, which a program installs. Without one,
+  libavformat has no protocols and every open fails with
+  `AVERROR_PROTOCOL_NOT_FOUND`.
+- The `_WIN32` and BSD branches of `stream_file.c`; the port follows the
+  Linux build (`HAVE_LINUX_FSTATFS`, no `HAVE_DOS_PATHS`).
 
 ## What Aeneas needed
 
