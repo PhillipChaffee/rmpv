@@ -8,6 +8,7 @@ Rust half of the statements "this Rust function equals that C function".
 | --- | --- |
 | `translate.sh` | Runs Charon and Aeneas on the crate and writes the file below. |
 | `StreamRec/RmpvStream.lean` | The translation with `-loops-to-rec`: a Rust loop is a recursive Lean function. |
+| `StreamChecks.lean` | Fails the build if `Stream` or `StreamOpenArgs` depends on an axiom beyond `propext`, `Classical.choice` and `Quot.sound`. |
 | `probe/` | The two candidate shapes for C's function pointers, on `ring_copy`, `stream_read_more` and `stream_read_partial`. |
 
 The Lean file is generated. Do not edit it; change the crate and run
@@ -29,7 +30,8 @@ first: `mkdir .lake && ln -s /home/user/spike-aeneas/lean/.lake/packages
 
 `lake build` must end without an error and without `declaration uses
 'sorry'`, and the file must hold no `axiom` for a function of the modules
-listed under "What has a body".
+listed under "What has a body". It also builds `StreamChecks.lean`, which
+fails if `Stream` or `StreamOpenArgs` depends on an axiom again.
 
 ## What has a body
 
@@ -78,7 +80,18 @@ show that the functions are well defined.
 
 ## What is opaque, and why
 
-The file has 111 axioms. None is a function of a ported C file. They are:
+The file has 111 axioms. None is a function of a ported C file, and none
+is a type a `Stream` holds: `#print axioms rmpv_stream.stream_h.Stream`
+lists only `propext`, `Classical.choice` and `Quot.sound`, which
+`StreamChecks.lean` checks. The modules below are opaque, but the types of
+the fields of a `Stream` that they define are translated (`include` in
+`translate.sh`): `msg.MpLog` is plain data, and `cancel.Cancel`,
+`client.StreamCbInfo`, `global.MpvGlobal` and `avio.AvioContext` are
+handles, structures with the number of an entry in a table of the module
+`handle`, which holds what Aeneas cannot take and which only the opaque
+functions reach. The destructor of each handle releases its entry; the four
+are axioms (`...Insts.CoreOpsDropDrop.drop`) that no translated function
+calls. The axioms are:
 
 - `msg` (`mp_msg`, `mp_log_new`, `mp_msg_set_max_level`, `mp_null_log`, the
   `MSGL_*` levels): mpv's logger, `common/msg.c`. A call out of `stream/`
@@ -91,10 +104,10 @@ The file has 111 axioms. None is a function of a ported C file. They are:
 - `global` (`get_stream_opts`, `get_access_references`, `global_log`,
   `mp_streamcb_lookup`): `struct mpv_global`, the option system and the
   protocol list of `player/client.c`.
-- `client` (`read_fn`, `seek_fn`, `size_fn`, `close_fn`, `open_ro_fn` and
-  the `has_*` tests): the callbacks of a libmpv client, which are boxed
-  closures. A call through `mpv_stream_cb_info` is a call to unknown code
-  on the C side too.
+- `client` (`read_fn`, `seek_fn`, `size_fn`, `close_fn`, `open_ro_fn`, the
+  `has_*` tests, and the types `Callbacks` and `OpenRo`): the callbacks of
+  a libmpv client, which are boxed closures. A call through
+  `mpv_stream_cb_info` is a call to unknown code on the C side too.
 - `os` (`open`, `fstat`, `read`, `write`, `lseek_set`, `poll_in`, `getenv`, ...):
   the system calls of `stream_file.c` and `stream_env.c`, made through the
   `nix` crate.
@@ -111,10 +124,12 @@ The file has 111 axioms. None is a function of a ported C file. They are:
   as a type so that a log call, which passes its `printf` arguments as a
   slice of `CArg`, translates.
 
-`cancel::cancel_from`, `cancel::cancel_get`, `client::cancel_fn` and
+`cancel::cancel_from`, `cancel::cancel_get` and
 `global::streamcb_register` exist only without `--cfg aeneas`: their
-signatures have an `Arc` or a closure type, which Aeneas rejects even in an
-opaque module. Only tests and the opaque modules call them.
+signatures name `MpCancel`, which is excluded, or a closure type. Only
+tests call them. The tables of `handle` and the functions that reach them
+are in a module `table` of each opaque module, which `translate.sh`
+excludes for the same reason.
 
 ## The probe
 
