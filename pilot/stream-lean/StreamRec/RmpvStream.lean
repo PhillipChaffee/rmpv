@@ -3268,12 +3268,12 @@ axiom avio.avio_size
   : avio.AvioContext → Result (Std.I64 × avio.AvioContext)
 
 /-- [rmpv_stream::avio::avio_close]:
-    Source: 'crates/stream/src/avio.rs', lines 108:0-110:1
+    Source: 'crates/stream/src/avio.rs', lines 109:0-111:1
     Visibility: public -/
 axiom avio.avio_close : avio.AvioContext → Result Std.I32
 
 /-- [rmpv_stream::avio::avio_seek_time]:
-    Source: 'crates/stream/src/avio.rs', lines 113:0-115:1
+    Source: 'crates/stream/src/avio.rs', lines 114:0-116:1
     Visibility: public -/
 axiom avio.avio_seek_time
   :
@@ -3281,12 +3281,12 @@ axiom avio.avio_seek_time
     avio.AvioContext)
 
 /-- [rmpv_stream::avio::avio_has_av_class]:
-    Source: 'crates/stream/src/avio.rs', lines 119:0-121:1
+    Source: 'crates/stream/src/avio.rs', lines 120:0-122:1
     Visibility: public -/
 axiom avio.avio_has_av_class : avio.AvioContext → Result Bool
 
 /-- [rmpv_stream::avio::av_opt_get]:
-    Source: 'crates/stream/src/avio.rs', lines 125:0-128:1
+    Source: 'crates/stream/src/avio.rs', lines 126:0-129:1
     Visibility: public -/
 axiom avio.av_opt_get
   :
@@ -3294,7 +3294,7 @@ axiom avio.av_opt_get
     × avio.AvioContext)
 
 /-- [rmpv_stream::avio::av_opt_set]:
-    Source: 'crates/stream/src/avio.rs', lines 131:0-133:1
+    Source: 'crates/stream/src/avio.rs', lines 132:0-134:1
     Visibility: public -/
 axiom avio.av_opt_set
   :
@@ -3302,17 +3302,17 @@ axiom avio.av_opt_set
     avio.AvioContext)
 
 /-- [rmpv_stream::avio::avio_seekable]:
-    Source: 'crates/stream/src/avio.rs', lines 137:0-139:1
+    Source: 'crates/stream/src/avio.rs', lines 138:0-140:1
     Visibility: public -/
 axiom avio.avio_seekable : avio.AvioContext → Result Std.I32
 
 /-- [rmpv_stream::avio::avio_has_read_seek]:
-    Source: 'crates/stream/src/avio.rs', lines 143:0-145:1
+    Source: 'crates/stream/src/avio.rs', lines 144:0-146:1
     Visibility: public -/
 axiom avio.avio_has_read_seek : avio.AvioContext → Result Bool
 
 /-- [rmpv_stream::avio::avio_protocol_name]:
-    Source: 'crates/stream/src/avio.rs', lines 150:0-152:1
+    Source: 'crates/stream/src/avio.rs', lines 151:0-153:1
     Visibility: public -/
 axiom avio.avio_protocol_name
   :
@@ -6515,7 +6515,7 @@ def stream_lavf.stream_info_ffmpeg : Result backend.StreamInfo := do
     }
 
 /-- [rmpv_stream::stream_file::stream_info_fd]:
-    Source: 'crates/stream/src/stream_file.rs', lines 509:0-523:1
+    Source: 'crates/stream/src/stream_file.rs', lines 510:0-524:1
     Visibility: public -/
 def stream_file.stream_info_fd : Result backend.StreamInfo := do
   let s ← lift (Array.to_slice (Array.make 2#usize [ 102#u8, 100#u8 ]))
@@ -6545,7 +6545,7 @@ def stream_file.stream_info_fd : Result backend.StreamInfo := do
     }
 
 /-- [rmpv_stream::stream_file::stream_info_file]:
-    Source: 'crates/stream/src/stream_file.rs', lines 490:0-505:1
+    Source: 'crates/stream/src/stream_file.rs', lines 491:0-506:1
     Visibility: public -/
 def stream_file.stream_info_file : Result backend.StreamInfo := do
   let s ←
@@ -7564,7 +7564,7 @@ def stream_file.priv_fd (s : stream_h.Stream) : Result Std.I32 := do
   | backend.Priv.Lavf _ => fail panic
 
 /-- [rmpv_stream::os::lseek_set]:
-    Source: 'crates/stream/src/os.rs', lines 44:0-46:1
+    Source: 'crates/stream/src/os.rs', lines 46:0-48:1
     Visibility: public -/
 axiom os.lseek_set : Std.I32 → Std.I64 → Result Std.I64
 
@@ -7577,9 +7577,9 @@ def stream_file.seek
   := do
   let i ← stream_file.priv_fd s
   let i1 ← os.lseek_set i newpos
-  if i1 != (-1)#i64
-  then ok (1#i32, s)
-  else ok (0#i32, s)
+  if i1 = (-1)#i64
+  then ok (0#i32, s)
+  else ok (1#i32, s)
 
 /-- [rmpv_stream::msg::MSGL_WARN]
     Source: 'crates/stream/src/msg.rs', lines 17:0-17:29
@@ -7704,7 +7704,7 @@ def stream_file.fill_grew
 @[global_simps, irreducible] def stream_file.S_IFMT : Std.U32 := 61440#u32
 
 /-- [rmpv_stream::os::fstat]:
-    Source: 'crates/stream/src/os.rs', lines 60:0-62:1
+    Source: 'crates/stream/src/os.rs', lines 63:0-65:1
     Visibility: public -/
 axiom os.fstat : Std.I32 → Result (Bool × Std.U32 × Std.I64)
 
@@ -7745,7 +7745,7 @@ def stream_file.fill_retry_ends
   ok (b, s3)
 
 /-- [rmpv_stream::os::poll_in]:
-    Source: 'crates/stream/src/os.rs', lines 86:0-97:1
+    Source: 'crates/stream/src/os.rs', lines 90:0-101:1
     Visibility: public -/
 axiom os.poll_in : Std.I32 → Std.I32 → Result Bool
 
@@ -11028,12 +11028,12 @@ structure network.MpNetworkOpts where
   http_proxy : Option (alloc.vec.Vec Std.U8)
 
 /-- [rmpv_stream::cdouble::double_micros]:
-    Source: 'crates/stream/src/cdouble.rs', lines 15:0-17:1
+    Source: 'crates/stream/src/cdouble.rs', lines 17:0-19:1
     Visibility: public -/
 axiom cdouble.double_micros : Std.U64 → Result Std.I64
 
 /-- [rmpv_stream::cdouble::double_gt_zero]:
-    Source: 'crates/stream/src/cdouble.rs', lines 8:0-10:1
+    Source: 'crates/stream/src/cdouble.rs', lines 10:0-12:1
     Visibility: public -/
 axiom cdouble.double_gt_zero : Std.U64 → Result Bool
 
@@ -11276,17 +11276,17 @@ def stream_h.STREAM_SILENT : Result Std.I32 := 1#i32 <<< 1#i32
 @[global_simps, irreducible] def stream_file.O_NONBLOCK : Std.I32 := 2048#i32
 
 /-- [rmpv_stream::os::fcntl_setfl]:
-    Source: 'crates/stream/src/os.rs', lines 77:0-79:1
+    Source: 'crates/stream/src/os.rs', lines 80:0-82:1
     Visibility: public -/
 axiom os.fcntl_setfl : Std.I32 → Std.I32 → Result Unit
 
 /-- [rmpv_stream::os::fcntl_getfl]:
-    Source: 'crates/stream/src/os.rs', lines 72:0-74:1
+    Source: 'crates/stream/src/os.rs', lines 75:0-77:1
     Visibility: public -/
 axiom os.fcntl_getfl : Std.I32 → Result Std.I32
 
 /-- [rmpv_stream::stream_file::open_stat]:
-    Source: 'crates/stream/src/stream_file.rs', lines 414:0-433:1 -/
+    Source: 'crates/stream/src/stream_file.rs', lines 415:0-434:1 -/
 def stream_file.open_stat
   (st : stream_h.Stream) (p : stream_file.Priv) :
   Result (Bool × stream_h.Stream × stream_file.Priv)
@@ -11333,7 +11333,7 @@ def stream_file.open_stat
   else ok (false, st, p)
 
 /-- [rmpv_stream::os::mp_strerror]:
-    Source: 'crates/stream/src/os.rs', lines 124:0-131:1
+    Source: 'crates/stream/src/os.rs', lines 128:0-135:1
     Visibility: public -/
 axiom os.mp_strerror : Std.I32 → Result (alloc.vec.Vec Std.U8)
 
@@ -11377,7 +11377,7 @@ def stream_file.open_path
   else ok (stream_h.STREAM_OK, fd)
 
 /-- [rmpv_stream::os::fcntl_getfd]:
-    Source: 'crates/stream/src/os.rs', lines 66:0-68:1
+    Source: 'crates/stream/src/os.rs', lines 69:0-71:1
     Visibility: public -/
 axiom os.fcntl_getfd : Std.I32 → Result Std.I32
 
@@ -11709,7 +11709,7 @@ def stream_file.mp_file_url_to_filename
 axiom msg.MSGL_INFO : Result Std.I32
 
 /-- [rmpv_stream::stream_file::open_descriptor]:
-    Source: 'crates/stream/src/stream_file.rs', lines 360:0-410:1 -/
+    Source: 'crates/stream/src/stream_file.rs', lines 360:0-411:1 -/
 def stream_file.open_descriptor
   (st : stream_h.Stream) (p : stream_file.Priv) (strict_fs : Bool) :
   Result (Std.I32 × stream_h.Stream × stream_file.Priv)
@@ -12040,7 +12040,7 @@ def stream_file.is_network_fs_type (f_type : Std.I64) : Result Bool := do
   stream_file.is_network_fs_type_loop f_type false 0#usize
 
 /-- [rmpv_stream::os::fstatfs_type]:
-    Source: 'crates/stream/src/os.rs', lines 101:0-103:1
+    Source: 'crates/stream/src/os.rs', lines 105:0-107:1
     Visibility: public -/
 axiom os.fstatfs_type : Std.I32 → Result (Bool × Std.I64)
 
@@ -12054,7 +12054,7 @@ def stream_file.check_stream_network (fd : Std.I32) : Result Bool := do
   else ok false
 
 /-- [rmpv_stream::os::lseek_end]:
-    Source: 'crates/stream/src/os.rs', lines 49:0-51:1
+    Source: 'crates/stream/src/os.rs', lines 52:0-54:1
     Visibility: public -/
 axiom os.lseek_end : Std.I32 → Result Std.I64
 
@@ -12080,7 +12080,7 @@ axiom cancel.cancel_is_null : cancel.Cancel → Result Bool
 axiom cancel.cancel_null : Result cancel.Cancel
 
 /-- [rmpv_stream::stream_file::open_f]:
-    Source: 'crates/stream/src/stream_file.rs', lines 436:0-486:1
+    Source: 'crates/stream/src/stream_file.rs', lines 437:0-487:1
     Visibility: public -/
 def stream_file.open_f
   (st : stream_h.Stream) (args : stream_h.StreamOpenArgs) :
@@ -12248,7 +12248,7 @@ def stream_file.open_f
         st4.buf_cur st4.buf_end st4.buffer_mask st4.buffer, args)
 
 /-- [rmpv_stream::os::getenv]:
-    Source: 'crates/stream/src/os.rs', lines 109:0-120:1
+    Source: 'crates/stream/src/os.rs', lines 113:0-124:1
     Visibility: public -/
 axiom os.getenv : Slice Std.U8 → Result (Option (alloc.vec.Vec Std.U8))
 
@@ -12863,9 +12863,9 @@ def stream_aes_ctr.parse_params
   | some key2 =>
     let i1 := Slice.len iv
     let i2 ← 2#usize * stream_aes_ctr.BLOCKSIZE
-    let iv1 ← if i1 != i2
-                then ok none
-                else rmpv_misc.bstr.bstr_decode_hex iv
+    let iv1 ← if i1 = i2
+                then rmpv_misc.bstr.bstr_decode_hex iv
+                else ok none
     match iv1 with
     | none =>
       let s1 ←
@@ -13353,7 +13353,7 @@ def stream_lavf.close_f (st : stream_h.Stream) : Result stream_h.Stream := do
       st.buffer_mask st.buffer)
 
 /-- [rmpv_stream::os::close]:
-    Source: 'crates/stream/src/os.rs', lines 54:0-56:1
+    Source: 'crates/stream/src/os.rs', lines 57:0-59:1
     Visibility: public -/
 axiom os.close : Std.I32 → Result Unit
 
@@ -15880,7 +15880,7 @@ def stream_lavf.write_buffer
         s.buffer)
 
 /-- [rmpv_stream::os::write]:
-    Source: 'crates/stream/src/os.rs', lines 39:0-41:1
+    Source: 'crates/stream/src/os.rs', lines 40:0-42:1
     Visibility: public -/
 axiom os.write : Std.I32 → Slice Std.U8 → Std.I32 → Result Std.I32
 
