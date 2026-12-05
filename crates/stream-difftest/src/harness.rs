@@ -229,6 +229,8 @@ pub struct Env {
     pub c: *mut c_void,
     /// The port's global.
     pub r: MpvGlobal,
+    /// Whether `dtcb://` is a protocol here.
+    pub dtcb: bool,
     next: Arc<Mutex<Option<Arc<Mutex<CbState>>>>>,
 }
 
@@ -274,7 +276,12 @@ impl Env {
             assert!(streamcb_register(&r, b"dtcb", open_fn));
         }
         msg::capture(true);
-        let env = Self { c, r, next };
+        let env = Self {
+            c,
+            r,
+            dtcb: register_cb,
+            next,
+        };
         env.drain_logs();
         env
     }
@@ -360,8 +367,9 @@ fn show_logs(lines: &[LogLine]) -> Vec<(i32, String, String)> {
 
 impl Drop for Env {
     fn drop(&mut self) {
+        // The capture of the port's messages stays on: another `Env` of
+        // this thread may still use it.
         c!(dt_env_free(self.c));
-        msg::capture(false);
     }
 }
 

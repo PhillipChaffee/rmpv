@@ -144,7 +144,9 @@ pub fn script(rng: &mut Rng) -> CbScript {
 
 /// A URL that opens, and that `slice://` may wrap if `seekable`.
 fn url(rng: &mut Rng, w: &mut World, seekable: bool, depth: usize) -> Vec<u8> {
-    match rng.below(if depth == 0 { 3 } else { 5 }) {
+    let kind = rng.below(if depth == 0 { 3 } else { 5 });
+    // Without the protocol, a `hex://` URL instead.
+    match if kind == 2 && !w.env.dtcb { 1 } else { kind } {
         0 => {
             let mut out = b"memory://".to_vec();
             let len = if rng.chance(2) { 300 } else { 3000 };
