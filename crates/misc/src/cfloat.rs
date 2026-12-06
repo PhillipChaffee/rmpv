@@ -1,12 +1,10 @@
-//! Stand-ins for the C library routines that Aeneas is not asked to
-//! translate: `strtod`, `strtof`, and the two `printf` conversions `misc/`
-//! uses.
+//! Stand-ins for the C library routines `strtod` and `strtof`, the two
+//! `printf` conversions `misc/` uses, and the decimal digits of a double
+//! that the `printf` engine prints.
 //!
-//! Their signatures have no floating point: a `double` crosses as its bit
-//! pattern. Charon is told to keep this module opaque, so in Lean these are
-//! declarations without a body, as a C library call is on the C side.
-
-use core::cmp::Ordering;
+//! They have no floating point: a `double` crosses as its bit pattern, and
+//! every conversion is exact or correctly rounded in integer arithmetic on
+//! arrays of 32-bit limbs. So Aeneas translates them with their bodies.
 
 use crate::clib::{Strtod, cstr_at, digit_value, isspace, scan_integer, tolower};
 
@@ -14,7 +12,12 @@ const SIGN_BIT: u64 = 1 << 63;
 const INF_BITS: u64 = 0x7ff0_0000_0000_0000;
 
 const QNAN_BITS: u64 = 0x7ff8_0000_0000_0000;
-const MIN_NORMAL_BITS: u64 = 1 << 52;
+
+/// The significant digits of a decimal mantissa that decide its rounding:
+/// a halfway point between two doubles, the largest double plus half its
+/// step, and the bound below which a value is tiny each have at most 767.
+/// Digits beyond these are replaced by one nonzero digit or none.
+const MAX_DIGITS: usize = 800;
 
 fn is_xdigit(c: u8) -> bool {
     digit_value(c) < 16
@@ -25,84 +28,207 @@ fn is_digit(c: u8) -> bool {
 }
 
 fn starts_with_ci(s: &[u8], at: usize, word: &[u8]) -> bool {
+    let mut same = true;
     let mut i = 0;
-    while i < word.len() {
-        if tolower(cstr_at(s, at + i)) != word[i] {
-            return false;
-        }
+    while same && i < word.len() {
+        same = tolower(cstr_at(s, at + i)) == word[i];
         i += 1;
     }
-    true
+    same
 }
 
-/// An unsigned integer of any size, least significant limb first.
-struct Big(Vec<u32>);
-
-impl Big {
-    fn from_u64(v: u64) -> Self {
-        Self(vec![v as u32, (v >> 32) as u32])
+/// `v = v * mul + add` on an unsigned integer of any size, held as 32-bit
+/// limbs, least significant first.
+fn big_mul_add(v: &mut Vec<u32>, mul: u32, add: u32) {
+    let mut carry = add as u64;
+    let mut i = 0;
+    while i < v.len() {
+        let x = v[i] as u64 * mul as u64 + carry;
+        v[i] = x as u32;
+        carry = x >> 32;
+        i += 1;
     }
-
-    fn mul_add_small(&mut self, mul: u32, add: u32) {
-        let mut carry = add as u64;
-        for limb in &mut self.0 {
-            let v = *limb as u64 * mul as u64 + carry;
-            *limb = v as u32;
-            carry = v >> 32;
-        }
-        if carry != 0 {
-            self.0.push(carry as u32);
-        }
-    }
-
-    fn mul_pow(&mut self, base: u32, mut exp: u64) {
-        // The largest powers of 2 and 10 that fit a limb multiplication.
-        let (chunk, chunk_exp) = if base == 2 {
-            (1 << 31, 31)
-        } else {
-            (1_000_000_000, 9)
-        };
-        while exp >= chunk_exp {
-            self.mul_add_small(chunk, 0);
-            exp -= chunk_exp;
-        }
-        while exp > 0 {
-            self.mul_add_small(base, 0);
-            exp -= 1;
-        }
-    }
-
-    fn cmp(&self, other: &Self) -> Ordering {
-        let len = self.0.len().max(other.0.len());
-        for i in (0..len).rev() {
-            let a = self.0.get(i).copied().unwrap_or(0);
-            let b = other.0.get(i).copied().unwrap_or(0);
-            if a != b {
-                return a.cmp(&b);
-            }
-        }
-        Ordering::Equal
+    if carry != 0 {
+        v.push(carry as u32);
     }
 }
 
-/// Compares `digits * 10^e10` with `m * 2^e2` exactly.
-fn cmp_decimal_binary(digits: &[u8], e10: i64, m: u64, e2: i64) -> Ordering {
-    let mut lhs = Big(vec![0]);
-    for &d in digits {
-        lhs.mul_add_small(10, (d - b'0') as u32);
+/// `v = v * base^exp` for `base` 2, 5 or 10.
+fn big_mul_pow(v: &mut Vec<u32>, base: u32, exp: u64) {
+    // The largest power of the base that fits a limb.
+    let (chunk, chunk_exp) = if base == 2 {
+        (1 << 31, 31)
+    } else if base == 5 {
+        (1_220_703_125, 13)
+    } else {
+        (1_000_000_000, 9)
+    };
+    let mut exp = exp;
+    while exp >= chunk_exp {
+        big_mul_add(v, chunk, 0);
+        exp -= chunk_exp;
     }
-    let mut rhs = Big::from_u64(m);
+    while exp > 0 {
+        big_mul_add(v, base, 0);
+        exp -= 1;
+    }
+}
+
+/// `v = v / div` for a nonzero `div`; returns the remainder.
+fn big_div(v: &mut [u32], div: u32) -> u32 {
+    let mut rem: u64 = 0;
+    let mut i = v.len();
+    while i > 0 {
+        i -= 1;
+        let x = (rem << 32) | v[i] as u64;
+        v[i] = (x / div as u64) as u32;
+        rem = x % div as u64;
+    }
+    rem as u32
+}
+
+/// Whether `v` is 0.
+fn big_is_zero(v: &[u32]) -> bool {
+    let mut zero = true;
+    let mut i = 0;
+    while zero && i < v.len() {
+        zero = v[i] == 0;
+        i += 1;
+    }
+    zero
+}
+
+/// Bit `i` of `v`.
+fn big_bit(v: &[u32], i: u64) -> bool {
+    let limb = (i / 32) as usize;
+    limb < v.len() && (v[limb] >> (i % 32)) & 1 == 1
+}
+
+/// The number of bits of `v`, 0 for 0.
+fn big_bits(v: &[u32]) -> u64 {
+    let mut n = v.len() as u64 * 32;
+    while n > 0 && !big_bit(v, n - 1) {
+        n -= 1;
+    }
+    n
+}
+
+/// `v` as `m * 2^e2` with `m` its top 64 bits, and whether a bit below
+/// them is set.
+fn big_top64(v: &[u32]) -> (u64, i64, bool) {
+    let bits = big_bits(v);
+    let drop = bits.saturating_sub(64);
+    let mut m: u64 = 0;
+    let mut i = bits;
+    while i > drop {
+        i -= 1;
+        m = (m << 1) | big_bit(v, i) as u64;
+    }
+    let mut sticky = false;
+    while i > 0 {
+        i -= 1;
+        sticky = sticky || big_bit(v, i);
+    }
+    (m, drop as i64, sticky)
+}
+
+/// The decimal digits of `v`, most significant first, without leading
+/// zeros: "0" for 0.
+fn big_to_decimal(mut v: Vec<u32>) -> Vec<u8> {
+    let mut rev = Vec::new();
+    while !big_is_zero(&v) {
+        let mut chunk = big_div(&mut v, 1_000_000_000);
+        let mut k = 0;
+        while k < 9 {
+            rev.push(b'0' + (chunk % 10) as u8);
+            chunk /= 10;
+            k += 1;
+        }
+    }
+    while rev.len() > 1 && rev[rev.len() - 1] == b'0' {
+        rev.resize(rev.len() - 1, 0);
+    }
+    if rev.is_empty() {
+        rev.push(b'0');
+    }
+    let mut out = Vec::with_capacity(rev.len());
+    let mut i = rev.len();
+    while i > 0 {
+        i -= 1;
+        out.push(rev[i]);
+    }
+    out
+}
+
+/// The decimal digits `digits` (at least one, the first not `0`) as an
+/// integer, with at most [`MAX_DIGITS`] of them: a longer run keeps its
+/// first ones and stands for the rest with one `1` if any of them is not
+/// `0`. Returns the integer, its number of digits, and the power of ten
+/// the dropped digits add.
+fn decimal_mantissa(digits: &[u8]) -> (Vec<u32>, i64, i64) {
+    let mut n = digits.len();
+    let mut tail = false;
+    if n > MAX_DIGITS {
+        n = MAX_DIGITS;
+        let mut i = n;
+        while i < digits.len() {
+            tail = tail || digits[i] != b'0';
+            i += 1;
+        }
+    }
+    let mut v = Vec::new();
+    v.push(0);
+    let mut i = 0;
+    while i < n {
+        big_mul_add(&mut v, 10, (digits[i] - b'0') as u32);
+        i += 1;
+    }
+    let mut dropped = (digits.len() - n) as i64;
+    let mut count = n as i64;
+    if tail {
+        big_mul_add(&mut v, 10, 1);
+        dropped -= 1;
+        count += 1;
+    }
+    (v, count, dropped)
+}
+
+/// `digits * 10^e10` (at least one digit, the first not `0`) as
+/// `m * 2^e2` with `m` of 64 bits, and whether the exact value is above
+/// that: what rounding to a `double` or a `float` needs. A value far
+/// beyond either's range comes back as one that rounds the same way.
+fn decimal_to_binary(digits: &[u8], e10: i64) -> (u64, i64, bool) {
+    let (mut v, n, dropped) = decimal_mantissa(digits);
+    let e10 = e10.saturating_add(dropped);
+    // The value is in [10^(n - 1 + e10), 10^(n + e10)).
+    if n + e10 > 311 {
+        return (1 << 63, 2000, false);
+    }
+    if n + e10 < -330 {
+        return (1 << 63, -3000, false);
+    }
     if e10 >= 0 {
-        lhs.mul_pow(10, e10.unsigned_abs());
-    } else {
-        rhs.mul_pow(10, e10.unsigned_abs());
+        big_mul_pow(&mut v, 10, e10 as u64);
+        return big_top64(&v);
     }
-    if e2 >= 0 {
-        rhs.mul_pow(2, e2.unsigned_abs());
-    } else {
-        lhs.mul_pow(2, e2.unsigned_abs());
+    // v / 10^k, scaled by 2^s so that the quotient has more than 66 bits:
+    // 10^k has fewer than 4k bits.
+    let k = (-e10) as u64;
+    let s = 4 * k + 68;
+    big_mul_pow(&mut v, 2, s);
+    let mut inexact = false;
+    let mut left = k;
+    while left > 0 {
+        let (div, step) = if left >= 9 {
+            (1_000_000_000, 9)
+        } else {
+            (10, 1)
+        };
+        inexact = big_div(&mut v, div) != 0 || inexact;
+        left -= step;
     }
-    lhs.cmp(&rhs)
+    let (m, e2, sticky) = big_top64(&v);
+    (m, e2 - s as i64, sticky || inexact)
 }
 
 /// Rounds `m * 2^e2`, plus a little more if `sticky`, to the nearest
@@ -237,14 +363,15 @@ fn scan_exponent(s: &[u8], at: usize, marker: u8) -> (i64, usize) {
     if !is_digit(cstr_at(s, i)) {
         return (0, at);
     }
+    // Far outside any exponent a double can have, but safe to add to.
+    let limit: i64 = 1 << 40;
     let mut value: i64 = 0;
     while is_digit(cstr_at(s, i)) {
-        value = value
-            .saturating_mul(10)
-            .saturating_add((cstr_at(s, i) - b'0') as i64);
+        if value <= limit {
+            value = value * 10 + (cstr_at(s, i) - b'0') as i64;
+        }
         i += 1;
     }
-    // Far outside any exponent a double can have, but safe to add to.
     let value = value.min(1 << 40);
     (if negative { -value } else { value }, i)
 }
@@ -253,26 +380,25 @@ fn scan_exponent(s: &[u8], at: usize, marker: u8) -> (i64, usize) {
 /// ten that scales them, and the index after the last digit.
 fn scan_decimal_mantissa(s: &[u8], start: usize) -> (Vec<u8>, i64, usize) {
     let mut i = start;
-    let mut digits = Vec::new();
-    let mut e10: i64 = 0;
-    let mut in_fraction = false;
-    loop {
-        let c = cstr_at(s, i);
-        if c == b'.' && !in_fraction {
-            in_fraction = true;
-            i += 1;
-            continue;
-        }
-        if !is_digit(c) {
-            break;
-        }
-        if c != b'0' || !digits.is_empty() {
-            digits.push(c);
-        }
-        if in_fraction {
-            e10 -= 1;
-        }
+    while cstr_at(s, i) == b'0' {
         i += 1;
+    }
+    let mut digits = Vec::new();
+    while is_digit(cstr_at(s, i)) {
+        digits.push(cstr_at(s, i));
+        i += 1;
+    }
+    let mut e10: i64 = 0;
+    if cstr_at(s, i) == b'.' {
+        i += 1;
+        while is_digit(cstr_at(s, i)) {
+            let c = cstr_at(s, i);
+            if c != b'0' || !digits.is_empty() {
+                digits.push(c);
+            }
+            e10 -= 1;
+            i += 1;
+        }
     }
     (digits, e10, i)
 }
@@ -282,31 +408,8 @@ fn round_decimal(digits: &[u8], e10: i64) -> (u64, bool) {
     if digits.is_empty() {
         return (0, false);
     }
-    let mut text = String::with_capacity(digits.len() + 24);
-    for &d in digits {
-        text.push(char::from(d));
-    }
-    text.push('e');
-    text.push_str(&e10.to_string());
-    let bits = text.parse::<f64>().map_or(0, f64::to_bits);
-    if bits == INF_BITS {
-        return (bits, true);
-    }
-    if bits == 0 {
-        return (bits, true);
-    }
-    if bits < MIN_NORMAL_BITS {
-        let exact = cmp_decimal_binary(digits, e10, bits, -1074) == Ordering::Equal;
-        return (bits, !exact);
-    }
-    if bits == MIN_NORMAL_BITS {
-        // Values in [2^-1022 - 2^-1075, 2^-1022 - 2^-1076) round to the
-        // smallest normal number here but stay tiny with an unbounded
-        // exponent, which is what glibc tests on x86.
-        let below = cmp_decimal_binary(digits, e10, (1 << 54) - 1, -1076) == Ordering::Less;
-        return (bits, below);
-    }
-    (bits, false)
+    let (m, e2, sticky) = decimal_to_binary(digits, e10);
+    round_binary(m, e2, sticky)
 }
 
 /// The payload of `nan(...)`, as glibc reads it with `strtoull` in base 0,
@@ -321,7 +424,7 @@ fn nan_payload(s: &[u8], start: usize, end: usize) -> (Option<u64>, bool) {
     let value = if overflow {
         u64::MAX
     } else if negative {
-        acc.wrapping_neg()
+        0_u64.wrapping_sub(acc)
     } else {
         acc
     };
@@ -522,15 +625,148 @@ pub fn strtof(s: &[u8]) -> (u32, usize) {
     if digits.is_empty() {
         return (sign, d.consumed);
     }
-    let mut text = String::with_capacity(digits.len() + 24);
-    for &c in &digits {
-        text.push(char::from(c));
+    let (m, e2, sticky) = decimal_to_binary(&digits, e10.saturating_add(exp));
+    (sign | round_binary_f32(m, e2, sticky), d.consumed)
+}
+
+/// The exact decimal value of the finite double `|x|` with the bits
+/// `magnitude`.
+///
+/// Returns its digits without leading zeros ("0" for zero) and the decimal
+/// exponent of the first, so that `|x| = 0.d1d2.. * 10^(exp + 1)`.
+#[must_use]
+pub fn decimal_expansion(magnitude: u64) -> (Vec<u8>, i64) {
+    let biased = (magnitude >> 52) as i64;
+    let frac = magnitude & ((1 << 52) - 1);
+    let (m, e2) = if biased == 0 {
+        (frac, -1074)
+    } else {
+        (frac | (1 << 52), biased - 1075)
+    };
+    let mut v = Vec::new();
+    v.push(m as u32);
+    v.push((m >> 32) as u32);
+    let mut places = 0;
+    if e2 >= 0 {
+        big_mul_pow(&mut v, 2, e2 as u64);
+    } else {
+        // m / 2^k = m * 5^k / 10^k.
+        big_mul_pow(&mut v, 5, (-e2) as u64);
+        places = -e2;
     }
-    text.push('e');
-    text.push_str(&e10.saturating_add(exp).to_string());
-    // Rust's parser rounds correctly, as glibc does.
-    let bits = text.parse::<f32>().map_or(0, f32::to_bits);
-    (sign | bits, d.consumed)
+    let digits = big_to_decimal(v);
+    if digits[0] == b'0' {
+        return (digits, 0);
+    }
+    let exp = digits.len() as i64 - 1 - places;
+    (digits, exp)
+}
+
+/// The first `keep` of the decimal digits `digits`, rounded to nearest,
+/// ties to even, at the digit after them: the digits of the rounded
+/// integer, with zeros after `digits` where `keep` is beyond them. A carry
+/// out of the first digit adds a `1` in front. `keep` may be 0 or less, for
+/// a value below the last kept place.
+fn round_digits(digits: &[u8], keep: i64) -> Vec<u8> {
+    let len = digits.len() as i64;
+    let mut out = Vec::new();
+    if keep >= len {
+        out.extend_from_slice(digits);
+        out.resize(keep as usize, b'0');
+        return out;
+    }
+    if keep < 0 {
+        return out;
+    }
+    let k = keep as usize;
+    out.extend_from_slice(&digits[..k]);
+    let next = digits[k];
+    let mut rest = false;
+    let mut i = k + 1;
+    while i < digits.len() {
+        rest = rest || digits[i] != b'0';
+        i += 1;
+    }
+    let odd = k > 0 && (digits[k - 1] - b'0') % 2 == 1;
+    if next > b'5' || (next == b'5' && (rest || odd)) {
+        increment_digits(&mut out);
+    }
+    out
+}
+
+/// Adds one to the decimal digits `out`, growing it by a `1` in front
+/// when every digit is a `9` (or there is none).
+fn increment_digits(out: &mut Vec<u8>) {
+    let mut i = out.len();
+    let mut carry = true;
+    while carry && i > 0 {
+        i -= 1;
+        if out[i] == b'9' {
+            out[i] = b'0';
+        } else {
+            out[i] += 1;
+            carry = false;
+        }
+    }
+    if carry {
+        let mut grown = Vec::with_capacity(out.len() + 1);
+        grown.push(b'1');
+        grown.extend_from_slice(out);
+        *out = grown;
+    }
+}
+
+/// What `printf("%.*f", places, x)` writes for the finite `|x|` with the
+/// bits `magnitude`: the integer part, then a point and `places` digits if
+/// `places` is above 0.
+#[must_use]
+pub fn fixed_text(magnitude: u64, places: i64) -> Vec<u8> {
+    let (digits, exp) = decimal_expansion(magnitude);
+    let mut r = round_digits(&digits, exp + places + 1);
+    if digits[0] == b'0' {
+        r = Vec::new();
+    }
+    // r holds |x| * 10^places, rounded; it needs a digit before the point.
+    let width = places as usize + 1;
+    let mut text = Vec::with_capacity(width + 1);
+    let mut pad = r.len();
+    while pad < width {
+        text.push(b'0');
+        pad += 1;
+    }
+    text.extend_from_slice(&r);
+    if places > 0 {
+        let point = text.len() - places as usize;
+        let mut out = Vec::with_capacity(text.len() + 1);
+        out.extend_from_slice(&text[..point]);
+        out.push(b'.');
+        out.extend_from_slice(&text[point..]);
+        text = out;
+    }
+    text
+}
+
+/// The first `count` significant decimal digits of the finite `|x|` with
+/// the bits `magnitude`, rounded to nearest, ties to even.
+///
+/// Returns them and the decimal exponent of the first: `|x| ~ d.ddd *
+/// 10^exp`. Zero is `count` zeros with exponent 0.
+#[must_use]
+pub fn sig_digits(magnitude: u64, count: i64) -> (Vec<u8>, i64) {
+    let (digits, exp) = decimal_expansion(magnitude);
+    if digits[0] == b'0' {
+        let mut zeros = Vec::new();
+        zeros.resize(count as usize, b'0');
+        return (zeros, 0);
+    }
+    let mut r = round_digits(&digits, count);
+    let mut exp = exp;
+    if r.len() as i64 > count {
+        // A carry made 10..0: one digit more, and the exponent goes up.
+        r.resize(count as usize, b'0');
+        exp += 1;
+    }
+    (r, exp)
 }
 
 /// What `printf("%f")` writes for the `double` with these bits.
@@ -538,42 +774,49 @@ pub fn strtof(s: &[u8]) -> (u32, usize) {
 pub fn format_f(bits: u64) -> Vec<u8> {
     let negative = bits & SIGN_BIT != 0;
     let magnitude = bits & !SIGN_BIT;
-    let body = if magnitude == INF_BITS {
-        "inf".to_owned()
-    } else if magnitude > INF_BITS {
-        "nan".to_owned()
-    } else {
-        format!("{:.6}", f64::from_bits(magnitude))
-    };
-    let mut out = Vec::with_capacity(body.len() + 1);
+    let mut out = Vec::new();
     if negative {
         out.push(b'-');
     }
-    out.extend_from_slice(body.as_bytes());
+    if magnitude == INF_BITS {
+        out.extend_from_slice(b"inf");
+    } else if magnitude > INF_BITS {
+        out.extend_from_slice(b"nan");
+    } else {
+        out.extend_from_slice(&fixed_text(magnitude, 6));
+    }
     out
+}
+
+/// `|v|` as an unsigned number; `i64::MIN` has one.
+#[must_use]
+pub fn abs_u64(v: i64) -> u64 {
+    if v < 0 {
+        0_u64.wrapping_sub(v as u64)
+    } else {
+        v as u64
+    }
 }
 
 /// What `printf("%" PRId64)` writes.
 #[must_use]
 pub fn format_d(v: i64) -> Vec<u8> {
-    let mut digits = [0_u8; 20];
-    let mut n = 0;
-    let mut rest = v.unsigned_abs();
-    loop {
-        digits[n] = b'0' + (rest % 10) as u8;
+    let mut rest = abs_u64(v);
+    let mut rev = Vec::new();
+    let mut done = false;
+    while !done {
+        rev.push(b'0' + (rest % 10) as u8);
         rest /= 10;
-        n += 1;
-        if rest == 0 {
-            break;
-        }
+        done = rest == 0;
     }
-    let mut out = Vec::with_capacity(n + 1);
+    let mut out = Vec::with_capacity(rev.len() + 1);
     if v < 0 {
         out.push(b'-');
     }
+    let mut n = rev.len();
     while n > 0 {
         n -= 1;
-        out.push(digits[n]);
+        out.push(rev[n]);
     }
     out
 }

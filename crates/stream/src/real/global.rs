@@ -166,7 +166,7 @@ pub fn mp_get_user_path(g: &MpvGlobal, path: &[u8]) -> Vec<u8> {
     let Some(rest) = path.strip_prefix(b"~/") else {
         return path.to_vec();
     };
-    let home = rmpv_misc::os::getenv("HOME").unwrap_or_default();
+    let home = rmpv_misc::real::os::getenv(b"HOME").unwrap_or_default();
     let res = rmpv_misc::path_utils::mp_path_join_bstr(cstr(&home), rest);
     mp_msg(
         &get(g).log,

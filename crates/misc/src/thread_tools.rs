@@ -5,7 +5,7 @@
 use std::sync::PoisonError;
 use std::sync::{Arc, Weak};
 
-use crate::os::WakeupPipe;
+use crate::real::os::WakeupPipe;
 use crate::threads::{
     AtomicBool, Condvar, Mutex, Ordering, lock, mp_time_ns, mp_time_ns_add, timedwait_until,
 };

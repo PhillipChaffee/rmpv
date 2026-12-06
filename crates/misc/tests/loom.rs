@@ -15,6 +15,8 @@
 // Without --cfg loom the file holds no test.
 #[cfg(not(loom))]
 use rmpv_misc as _;
+// The port's system calls use nix; these tests do not.
+use nix as _;
 
 #[cfg(loom)]
 mod models {

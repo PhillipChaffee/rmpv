@@ -464,6 +464,13 @@ callees. The other 24:
 calls, which are declarations on the C side as well. The `Vec` capacity
 axioms are not; see "What to change".
 
+Since then, every one of these axioms is gone, and `MiscChecks.lean`
+fails the build if one comes back. `cfloat` and `cprintf` work in integer
+arithmetic only and are translated with their bodies. The system calls
+moved behind the trait `host::Host` (implemented by `real::RealHost`), so
+the 8 functions above take a `Host` and have bodies too. The `Vec`
+capacity and `truncate` calls were rewritten with `resize`.
+
 ## Conventions
 
 The crate's `README.md` has the full mapping. The memory rule in short:
@@ -482,8 +489,9 @@ The crate's `README.md` has the full mapping. The memory rule in short:
 | `unsigned` wraparound | `wrapping_*`; signed arithmetic uses plain operators (C UB, Rust debug panic) |
 | `double` passed on or stored | `u64` bit pattern, so only `bstrtod` and `mp_rand_next_double` have `f64` |
 | `mpv_node` | `enum MpvNode` |
-| `errno` | `Result<_, i32>` |
-| file descriptor | `std::fs::File` |
+| `errno` | `Host::errno` and `Host::set_errno` |
+| file descriptor | `i32`, as in the C |
+| system call | a method of `host::Host`; `real::RealHost` calls the system |
 | `mp_assert` | `assert!` |
 | variadic `printf` arguments | `&[cprintf::CArg]`, each argument after the default promotions |
 | variadic `scanf` pointers | `&mut [cscanf::ScanArg]`, a `&mut` of the pointed-to type |
@@ -491,16 +499,16 @@ The crate's `README.md` has the full mapping. The memory rule in short:
 | `mp_mutex`, `mp_cond`, `atomic_bool` | `Mutex`, `Condvar`, `AtomicBool` from `threads` (loom's under `--cfg loom`) |
 | object freed with `talloc_free` and a destructor | `Drop` (`queue_dtor`, `thread_pool_dtor`, `cancel_destroy`) |
 | `mp_cancel *` shared between threads | `Arc<MpCancel>`; a parent holds its slaves weakly |
-| wakeup pipe | `os::WakeupPipe`, a real non-blocking pipe |
+| wakeup pipe | `real::os::WakeupPipe`, a real non-blocking pipe |
 
 Other conventions:
 
 - One module per C file, one Rust function per C function, mpv's name in
   snake case (`ucdLookup` is `ucd_lookup`). Helpers added for Aeneas say in
   their comment which C loop they stand for.
-- C library calls are ported too, in `clib` (translated by Aeneas), or in
-  `cfloat` and `os` (opaque to Aeneas). Each is tested against glibc as the
-  pinned build links it.
+- C library calls are ported too, in `clib` and `cfloat` (translated by
+  Aeneas), or behind `host::Host` (system calls, implemented in `real`).
+  Each is tested against glibc as the pinned build links it.
 - The crate has its own lint table; every relaxed lint has its reason in
   the README.
 
@@ -512,8 +520,8 @@ name; no byte-string literal of equal bytes (rustc gives Charon a repeat
 constant); no derived trait impls under `--cfg aeneas`; `wrapping_neg` is
 `0.wrapping_sub(x)`; the `bstr_decode_utf8` out-variable became the input
 itself on an error (every caller in mpv passes its own string or ignores
-it). The floating-point and formatting code moved from `clib` to `cfloat`
-so that Aeneas can keep it opaque.
+it). The floating-point and formatting code moved from `clib` to `cfloat`,
+which first was opaque to Aeneas and now uses integer arithmetic only.
 
 ## Behavioural traps
 
@@ -656,7 +664,7 @@ tests make on both sides.
   freed while it has slaves, which the C asserts against at run time. A
   slave whose last reference is being dropped is skipped by a concurrent
   trigger of its parent, one of the outcomes the C's race allows.
-- **The wakeup pipe is opened twice.** `os::WakeupPipe` makes a pipe with
+- **The wakeup pipe is opened twice.** `real::os::WakeupPipe` makes a pipe with
   `std::io::pipe` and opens each end again through `/proc/self/fd/N` with
   `O_NONBLOCK`, which needs no `unsafe` code; without `/proc` it fails and
   `mp_cancel_get_fd` returns -1, as the C does when `pipe` fails. It is a

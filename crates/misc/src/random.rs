@@ -5,7 +5,7 @@
 //! either.
 
 use crate::common::mp_round_next_power_of_2;
-use crate::os;
+use crate::host::Host;
 
 /// `mp_rand_state`.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, Copy, PartialEq, Eq))]
@@ -43,14 +43,18 @@ pub fn mp_rand_seed_from(seed: u64) -> MpRandState {
     ret
 }
 
-/// `mp_rand_seed`. A seed of 0 asks for a state from the operating system.
-#[must_use]
-pub fn mp_rand_seed(seed: u64) -> MpRandState {
+/// `mp_rand_seed`: the state for `seed`.
+///
+/// A seed of 0 asks libavutil for random bytes, and the clock where it has
+/// none. The C then also mixes the addresses of `mp_rand_seed` and of a
+/// local into the clock's value, which safe Rust cannot see; the port seeds
+/// from the clock alone.
+pub fn mp_rand_seed<H: Host>(h: &mut H, seed: u64) -> MpRandState {
     if seed == 0 {
-        if let Some(v) = os::random_state() {
+        if let Some(v) = h.av_random_bytes() {
             return MpRandState { v };
         }
-        return mp_rand_seed_from(os::clock_seed());
+        return mp_rand_seed_from(h.mp_raw_time_ns());
     }
     mp_rand_seed_from(seed)
 }

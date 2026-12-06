@@ -18,6 +18,7 @@
 #![cfg(mpv_build)]
 
 pub mod ffi;
+pub mod host;
 pub mod input;
 pub mod node_wire;
 

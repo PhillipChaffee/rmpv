@@ -10,8 +10,11 @@ use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::sync::Mutex;
 
+use rmpv_misc::host::Host as _;
+use rmpv_misc::real::RealHost;
 use rmpv_misc::{io_utils, path_utils, random};
 use rmpv_misc_difftest::ffi::Bstr;
+use rmpv_misc_difftest::host::TestHost;
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::{c, c_view, copy_cstr, r_view, same_view};
 
@@ -259,7 +262,11 @@ fn cwd_and_normalize() {
     ];
     for pwd in pwds {
         set_pwd(pwd);
-        assert_eq!(Some(c_getcwd()), path_utils::mp_getcwd(), "PWD={pwd:?}");
+        assert_eq!(
+            Some(c_getcwd()),
+            path_utils::mp_getcwd(&mut RealHost::new()),
+            "PWD={pwd:?}"
+        );
     }
     println!("difftest mp_getcwd: {} inputs agree", pwds.len());
 
@@ -306,7 +313,7 @@ fn cwd_and_normalize() {
         }
         assert_eq!(
             c_normalize(&s),
-            path_utils::mp_normalize_path(&s),
+            path_utils::mp_normalize_path(&mut RealHost::new(), &s),
             "{:?}",
             String::from_utf8_lossy(&s)
         );
@@ -341,7 +348,7 @@ fn cwd_and_normalize() {
         let s0 = cstring(&s);
         assert_eq!(
             c!(mp_path_exists(s0.as_ptr().cast())),
-            path_utils::mp_path_exists(&s),
+            path_utils::mp_path_exists(&mut RealHost::new(), &s),
             "{:?}",
             String::from_utf8_lossy(&s)
         );
@@ -351,7 +358,7 @@ fn cwd_and_normalize() {
         let s0 = cstring(&s);
         assert_eq!(
             c!(mp_path_isdir(s0.as_ptr().cast())),
-            path_utils::mp_path_isdir(&s),
+            path_utils::mp_path_isdir(&mut RealHost::new(), &s),
             "{:?}",
             String::from_utf8_lossy(&s)
         );
@@ -403,7 +410,7 @@ fn mp_mkdirp() {
         };
         let c_path = cstring(&full(&c_root));
         c!(mp_mkdirp(c_path.as_ptr().cast()));
-        path_utils::mp_mkdirp(&full(&r_root));
+        path_utils::mp_mkdirp(&mut RealHost::new(), &full(&r_root));
         assert_eq!(
             tree(&c_root),
             tree(&r_root),
@@ -542,9 +549,11 @@ impl MkostempsCase {
         let c_errno = errno();
         c!(dt_fix_random_bytes(self.seed_bytes.as_ptr(), 0));
         let mut r_template = self.template(r_dir);
-        let mut state = random::MpRandState { v: self.v };
-        let got =
-            io_utils::mp_mkostemps_with(&mut r_template, self.suffixlen, self.flags, &mut state);
+        let mut host = TestHost {
+            words: Some(self.v),
+            ..TestHost::default()
+        };
+        let r_fd = io_utils::mp_mkostemps(&mut host, &mut r_template, self.suffixlen, self.flags);
 
         let shown = String::from_utf8_lossy(&self.name).into_owned();
         let suffixlen = self.suffixlen;
@@ -554,27 +563,24 @@ impl MkostempsCase {
             &r_template[prefix..],
             "{shown:?} {suffixlen}"
         );
-        match got {
-            Ok(file) => {
-                assert!(
-                    fd >= 0,
-                    "{shown:?} {suffixlen}: C failed with errno {c_errno}"
-                );
-                let c_meta =
-                    std::fs::metadata(OsStr::from_bytes(&c_template[..c_template.len() - 1]))
-                        .unwrap();
-                let r_meta = file.metadata().unwrap();
-                assert_eq!(
-                    c_meta.permissions().mode(),
-                    r_meta.permissions().mode(),
-                    "{shown:?}"
-                );
-                c!(close(fd));
-            }
-            Err(r_errno) => {
-                assert!(fd < 0, "{shown:?} {suffixlen}: C succeeded");
-                assert_eq!(c_errno, r_errno, "{shown:?} {suffixlen}");
-            }
+        if r_fd >= 0 {
+            assert!(
+                fd >= 0,
+                "{shown:?} {suffixlen}: C failed with errno {c_errno}"
+            );
+            let c_meta =
+                std::fs::metadata(OsStr::from_bytes(&c_template[..c_template.len() - 1])).unwrap();
+            let r_meta = std::fs::metadata(OsStr::from_bytes(&r_template)).unwrap();
+            assert_eq!(
+                c_meta.permissions().mode(),
+                r_meta.permissions().mode(),
+                "{shown:?}"
+            );
+            c!(close(fd));
+            c!(close(r_fd));
+        } else {
+            assert!(fd < 0, "{shown:?} {suffixlen}: C succeeded");
+            assert_eq!(c_errno, host.errno(), "{shown:?} {suffixlen}");
         }
     }
 }
@@ -610,7 +616,7 @@ fn mp_save_to_file() {
             data.as_ptr().cast(),
             data.len()
         ));
-        let got = io_utils::mp_save_to_file(&path("r"), &data);
+        let got = io_utils::mp_save_to_file(&mut RealHost::new(), &path("r"), &data);
         assert_eq!(want, got, "{sub:?} {data:?}");
         if got {
             let c_read = std::fs::read(OsStr::from_bytes(&path("c"))).unwrap();
@@ -627,6 +633,23 @@ fn mp_save_to_file() {
             assert_eq!(left[0], left[1], "{sub:?}");
         }
     });
+}
+
+/// When the write fails (`fwrite` or `fclose`, on a full disk), the C
+/// removes its temporary file (`unlink (tmp)` in `mp_save_to_file`) and
+/// returns false. The test cannot fill a disk under the C, so it fails the
+/// port's write through its host and checks the same outcome.
+#[test]
+fn mp_save_to_file_write_fails() {
+    let dir = scratch("save-fails");
+    let mut path = dir.as_os_str().as_bytes().to_vec();
+    path.extend_from_slice(b"/r-out");
+    let mut host = TestHost {
+        fail_writes: true,
+        ..TestHost::default()
+    };
+    assert!(!io_utils::mp_save_to_file(&mut host, &path, b"data"));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
 }
 
 /// The lengths of the names, sorted, of the files in `dir` that start with
