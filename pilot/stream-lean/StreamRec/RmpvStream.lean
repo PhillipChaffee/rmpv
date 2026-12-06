@@ -1978,7 +1978,7 @@ def rmpv_misc.common.mp_round_next_power_of_2
       else 1#u32 <<< l
 
 /-- [rmpv_misc::cprintf::CArg]
-    Source: 'crates/misc/src/cprintf.rs', lines 34:0-34:17
+    Source: 'crates/misc/src/cprintf.rs', lines 42:0-42:17
     Name pattern: [rmpv_misc::cprintf::CArg]
     Visibility: public -/
 @[discriminant isize, rust_type "rmpv_misc::cprintf::CArg"]
@@ -2044,7 +2044,7 @@ def rmpv_misc.ctype.mp_isalnum (c : Std.U8) : Result Bool := do
   else rmpv_misc.ctype.mp_isdigit c
 
 /-- [rmpv_misc::path_utils::mp_is_url]: loop 0:
-    Source: 'crates/misc/src/path_utils.rs', lines 221:4-231:1
+    Source: 'crates/misc/src/path_utils.rs', lines 249:4-259:1
     Name pattern: [rmpv_misc::path_utils::mp_is_url]
     Visibility: public -/
 @[rust_loop, rust_fun "rmpv_misc::path_utils::mp_is_url"]
@@ -2090,7 +2090,7 @@ def rmpv_misc.path_utils.mp_is_url_loop
 partial_fixpoint
 
 /-- [rmpv_misc::path_utils::mp_is_url]:
-    Source: 'crates/misc/src/path_utils.rs', lines 214:0-214:37
+    Source: 'crates/misc/src/path_utils.rs', lines 242:0-242:37
     Name pattern: [rmpv_misc::path_utils::mp_is_url]
     Visibility: public -/
 @[rust_fun "rmpv_misc::path_utils::mp_is_url"]
@@ -2102,7 +2102,7 @@ def rmpv_misc.path_utils.mp_is_url (path : Slice Std.U8) : Result Bool := do
   else rmpv_misc.path_utils.mp_is_url_loop path proto 0#i32
 
 /-- [rmpv_misc::path_utils::mp_split_proto]:
-    Source: 'crates/misc/src/path_utils.rs', lines 237:0-237:84
+    Source: 'crates/misc/src/path_utils.rs', lines 265:0-265:84
     Name pattern: [rmpv_misc::path_utils::mp_split_proto]
     Visibility: public -/
 @[rust_fun "rmpv_misc::path_utils::mp_split_proto"]

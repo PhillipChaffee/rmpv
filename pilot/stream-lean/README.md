@@ -110,11 +110,10 @@ them and without a destructor; the C's pointer is that number. The
 stand for libavformat: it holds closures, `dyn` objects, locks and floating
 point. No translated function names it.
 
-From `rmpv-misc`, `cprintf`, `cfloat` and `os` stay opaque and the threaded
-modules are excluded, as in `pilot/misc-lean`. No translated function
-reaches the opaque modules any more; `cprintf::CArg` is kept as a type so
-that a log call, which passes its `printf` arguments as a slice of `CArg`,
-translates.
+From `rmpv-misc`, the threaded modules and `rmpv_misc::real` (the host
+that calls the system) are excluded, as in `pilot/misc-lean`. Nothing of
+it is opaque. `cprintf::CArg` is kept as a type so that a log call, which
+passes its `printf` arguments as a slice of `CArg`, translates.
 
 Before the trait the file had 111 axioms: 105 for the modules `msg`,
 `cancel`, `global`, `client`, `os`, `avio` and `cdouble` (the opaque

@@ -18,26 +18,7 @@ set_option maxHeartbeats 1000000
 /- You can set the `maxRecDepth` value with the `-max-recdepth` CLI option -/
 set_option maxRecDepth 100000
 
-/- You can remove the following line by using the CLI option `-all-computable`: -/
-noncomputable section
-
 namespace rmpv_misc
-
-/-- [std::fs::File]
-    Source: '/rustc/library/std/src/fs.rs', lines 135:0-135:15
-    Name pattern: [std::fs::File]
-    Visibility: public -/
-@[rust_type "std::fs::File"]
-axiom std.fs.File : Type
-
-/-- [alloc::vec::{alloc::vec::Vec<T>}::truncate]:
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 1816:4-1816:42
-    Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::truncate]
-    Visibility: public -/
-@[rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::truncate"]
-axiom alloc.vec.Vec.truncate
-  {T : Type _} (A : Type _) :
-  alloc.vec.Vec T → Std.Usize → Result (alloc.vec.Vec T)
 
 /-- [rmpv_misc::bstr::BSTR_DECODE_OUT_OF_RANGE]
     Source: 'crates/misc/src/bstr.rs', lines 17:0-17:45
@@ -1580,28 +1561,3006 @@ def bstr.bstr_xappend0
   bstr.bstr_xappend s s1
 
 /-- [rmpv_misc::cprintf::PrintfError]
-    Source: 'crates/misc/src/cprintf.rs', lines 69:0-79:1
+    Source: 'crates/misc/src/cprintf.rs', lines 74:0-84:1
     Visibility: public -/
-axiom cprintf.PrintfError : Type
+@[discriminant isize]
+inductive cprintf.PrintfError where
+| Failed : Std.I32 → cprintf.PrintfError
+| Unsupported : Std.Usize → cprintf.PrintfError
+| BadArgument : Std.Usize → cprintf.PrintfError
 
 /-- [rmpv_misc::cprintf::CArg]
-    Source: 'crates/misc/src/cprintf.rs', lines 34:0-52:1
+    Source: 'crates/misc/src/cprintf.rs', lines 42:0-60:1
     Visibility: public -/
-axiom cprintf.CArg : Type
+@[discriminant isize]
+inductive cprintf.PrintfArg where
+| Int : Std.I32 → cprintf.PrintfArg
+| UInt : Std.U32 → cprintf.PrintfArg
+| Long : Std.I64 → cprintf.PrintfArg
+| ULong : Std.U64 → cprintf.PrintfArg
+| Double : Std.U64 → cprintf.PrintfArg
+| Str : Option (Slice Std.U8) → cprintf.PrintfArg
+| Ptr : Std.Usize → cprintf.PrintfArg
+
+/-- [rmpv_misc::cprintf::HexDigits]
+    Source: 'crates/misc/src/cprintf.rs', lines 1089:0-1094:1 -/
+structure cprintf.HexDigits where
+  leading : Std.U8
+  numstr : alloc.vec.Vec Std.U8
+  numend : Std.Usize
+  precision : Std.I64
+
+/-- [rmpv_misc::cprintf::Run]
+    Source: 'crates/misc/src/cprintf.rs', lines 103:0-106:1 -/
+@[discriminant isize]
+inductive cprintf.Run where
+| Bytes : alloc.vec.Vec Std.U8 → cprintf.Run
+| Fill : Std.U8 → Std.U64 → cprintf.Run
+
+/-- [rmpv_misc::cprintf::Out]
+    Source: 'crates/misc/src/cprintf.rs', lines 95:0-101:1 -/
+structure cprintf.Out where
+  runs : alloc.vec.Vec cprintf.Run
+  bytes : alloc.vec.Vec Std.U8
+  count : Std.U64
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Out}::pad]:
+    Source: 'crates/misc/src/cprintf.rs', lines 121:4-128:5 -/
+def cprintf.Out.pad
+  (self : cprintf.Out) (b : Std.U8) (n : Std.I64) : Result cprintf.Out := do
+  if n > 0#i64
+  then
+    let (bytes, v) := core.mem.replace self.bytes (alloc.vec.Vec.new Std.U8)
+    let v1 ← alloc.vec.Vec.push self.runs (cprintf.Run.Bytes bytes)
+    let i ← lift (IScalar.hcast .U64 n)
+    let v2 ← alloc.vec.Vec.push v1 (cprintf.Run.Fill b i)
+    let i1 ← lift (IScalar.hcast .U64 n)
+    let i2 ← self.count + i1
+    ok { runs := v2, bytes := v, count := i2 }
+  else ok self
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Out}::write]:
+    Source: 'crates/misc/src/cprintf.rs', lines 114:4-117:5 -/
+def cprintf.Out.write
+  (self : cprintf.Out) (s : Slice Std.U8) : Result cprintf.Out := do
+  let v ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 self.bytes s
+  let i := Slice.len s
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 ← self.count + i1
+  ok { self with bytes := v, count := i2 }
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Out}::put]:
+    Source: 'crates/misc/src/cprintf.rs', lines 109:4-112:5 -/
+def cprintf.Out.put
+  (self : cprintf.Out) (b : Std.U8) : Result cprintf.Out := do
+  let v ← alloc.vec.Vec.push self.bytes b
+  let i ← self.count + 1#u64
+  ok { self with bytes := v, count := i }
+
+/-- [rmpv_misc::cprintf::hex_number]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1184:0-1194:1 -/
+def cprintf.hex_number
+  (out : cprintf.Out) (d : cprintf.HexDigits) (point : Bool) :
+  Result cprintf.Out
+  := do
+  let out1 ← cprintf.Out.put out d.leading
+  let out2 ← if point
+               then cprintf.Out.put out1 46#u8
+               else ok out1
+  if d.precision > 0#i64
+  then
+    let i ← lift (IScalar.hcast .Usize d.precision)
+    let shown ← lift (core.cmp.impls.OrdUsize.min d.numend i)
+    let s ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)
+        d.numstr { «end» := shown }
+    let out3 ← cprintf.Out.write out2 s
+    let i1 ← lift (UScalar.hcast .I64 d.numend)
+    let i2 ← d.precision - i1
+    cprintf.Out.pad out3 48#u8 i2
+  else ok out2
+
+/-- [rmpv_misc::cprintf::Spec]
+    Source: 'crates/misc/src/cprintf.rs', lines 156:0-166:1 -/
+structure cprintf.Spec where
+  alt : Bool
+  space : Bool
+  left : Bool
+  showsign : Bool
+  pad : Std.U8
+  width : Std.I32
+  prec : Std.I64
+  conv : Std.U8
+
+/-- [rmpv_misc::cprintf::sign_char]:
+    Source: 'crates/misc/src/cprintf.rs', lines 680:0-690:1 -/
+def cprintf.sign_char
+  (s : cprintf.Spec) (is_negative : Bool) : Result (Option Std.U8) := do
+  if is_negative
+  then ok (some 45#u8)
+  else
+    if s.showsign
+    then ok (some 43#u8)
+    else if s.space
+         then ok (some 32#u8)
+         else ok none
+
+/-- [rmpv_misc::cprintf::itoa]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 667:4-673:5 -/
+@[rust_loop]
+def cprintf.itoa_loop
+  (v : Std.U64) (base : Std.U64) (digits : Array Std.U8 16#usize)
+  (rev : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← v % base
+  let i1 ← lift (UScalar.cast .Usize i)
+  let i2 ← Array.index_usize digits i1
+  let rev1 ← alloc.vec.Vec.push rev i2
+  let v1 ← v / base
+  if v1 = 0#u64
+  then ok rev1
+  else cprintf.itoa_loop v1 base digits rev1
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::itoa]:
+    Source: 'crates/misc/src/cprintf.rs', lines 660:0-676:1 -/
+def cprintf.itoa
+  (v : Std.U64) (base : Std.U64) (upper : Bool) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let digits ←
+    if upper
+    then
+      ok
+        (Array.make 16#usize [
+           48#u8, 49#u8, 50#u8, 51#u8, 52#u8, 53#u8, 54#u8, 55#u8, 56#u8,
+           57#u8, 65#u8, 66#u8, 67#u8, 68#u8, 69#u8, 70#u8
+           ] : Array Std.U8 16#usize)
+    else
+      ok
+        (Array.make 16#usize [
+           48#u8, 49#u8, 50#u8, 51#u8, 52#u8, 53#u8, 54#u8, 55#u8, 56#u8,
+           57#u8, 97#u8, 98#u8, 99#u8, 100#u8, 101#u8, 102#u8
+           ] : Array Std.U8 16#usize)
+  let rev ← cprintf.itoa_loop v base digits (alloc.vec.Vec.new Std.U8)
+  let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut rev)
+  let s1 ← lift (core.slice.Slice.reverse s)
+  ok (deref_mut_back s1)
+
+/-- [rmpv_misc::cprintf::sub]:
+    Source: 'crates/misc/src/cprintf.rs', lines 183:0-185:1 -/
+def cprintf.sub (width : Std.I32) (n : Std.I64) : Result Std.I32 := do
+  let i ← lift (IScalar.cast .I64 width)
+  let i1 ← lift (core.num.I64.wrapping_sub i n)
+  ok (IScalar.cast .I32 i1)
+
+/-- [rmpv_misc::cprintf::hex_write]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1197:0-1235:1 -/
+def cprintf.hex_write
+  (out : cprintf.Out) (s : cprintf.Spec) (negative : Bool)
+  (d : cprintf.HexDigits) (exponent : Std.I64) (expnegative : Bool) :
+  Result cprintf.Out
+  := do
+  let sign ← cprintf.sign_char s negative
+  let point ← if d.precision > 0#i64
+                then ok true
+                else ok s.alt
+  let i ← lift (IScalar.hcast .U64 exponent)
+  let expstr ← cprintf.itoa i 10#u64 false
+  let b := core.option.Option.is_some sign
+  let i1 ← lift (core.convert.num.FromI64Bool.from b)
+  let i2 ← i1 + 2#i64
+  let i3 ← i2 + 1#i64
+  let i4 ← i3 + d.precision
+  let i5 ← i4 + 1#i64
+  let i6 ← i5 + 1#i64
+  let width ← cprintf.sub s.width i6
+  let i7 := alloc.vec.Vec.len expstr
+  let i8 ← lift (UScalar.hcast .I64 i7)
+  let width1 ← cprintf.sub width i8
+  let width2 ← if point
+                 then cprintf.sub width1 1#i64
+                 else ok width1
+  let out1 ←
+    if s.left
+    then ok out
+    else
+      if s.pad != 48#u8
+      then
+        do
+        let i9 ← core.convert.IntoFrom.into core.convert.FromI64I32 width2
+        cprintf.Out.pad out 32#u8 i9
+      else ok out
+  let out2 ←
+    match sign with
+    | none => ok out1
+    | some b1 => cprintf.Out.put out1 b1
+  let out3 ← cprintf.Out.put out2 48#u8
+  if s.conv = 65#u8
+  then
+    let out4 ← cprintf.Out.put out3 88#u8
+    let out5 ←
+      if s.left
+      then ok out4
+      else
+        if s.pad = 48#u8
+        then
+          do
+          let i9 ← core.convert.IntoFrom.into core.convert.FromI64I32 width2
+          cprintf.Out.pad out4 48#u8 i9
+        else ok out4
+    let out6 ← cprintf.hex_number out5 d point
+    if s.conv = 65#u8
+    then
+      let out7 ← cprintf.Out.put out6 80#u8
+      if expnegative
+      then
+        let out8 ← cprintf.Out.put out7 45#u8
+        let s1 := alloc.vec.Vec.deref expstr
+        let out9 ← cprintf.Out.write out8 s1
+        if s.left
+        then
+          if s.pad != 48#u8
+          then
+            let i9 ←
+              core.convert.IntoFrom.into core.convert.FromI64I32 width2
+            cprintf.Out.pad out9 s.pad i9
+          else ok out9
+        else ok out9
+      else
+        let out8 ← cprintf.Out.put out7 43#u8
+        let s1 := alloc.vec.Vec.deref expstr
+        let out9 ← cprintf.Out.write out8 s1
+        if s.left
+        then
+          if s.pad != 48#u8
+          then
+            let i9 ←
+              core.convert.IntoFrom.into core.convert.FromI64I32 width2
+            cprintf.Out.pad out9 s.pad i9
+          else ok out9
+        else ok out9
+    else
+      let out7 ← cprintf.Out.put out6 112#u8
+      if expnegative
+      then
+        let out8 ← cprintf.Out.put out7 45#u8
+        let s1 := alloc.vec.Vec.deref expstr
+        let out9 ← cprintf.Out.write out8 s1
+        if s.left
+        then
+          if s.pad != 48#u8
+          then
+            let i9 ←
+              core.convert.IntoFrom.into core.convert.FromI64I32 width2
+            cprintf.Out.pad out9 s.pad i9
+          else ok out9
+        else ok out9
+      else
+        let out8 ← cprintf.Out.put out7 43#u8
+        let s1 := alloc.vec.Vec.deref expstr
+        let out9 ← cprintf.Out.write out8 s1
+        if s.left
+        then
+          if s.pad != 48#u8
+          then
+            let i9 ←
+              core.convert.IntoFrom.into core.convert.FromI64I32 width2
+            cprintf.Out.pad out9 s.pad i9
+          else ok out9
+        else ok out9
+  else
+    let out4 ← cprintf.Out.put out3 120#u8
+    let out5 ←
+      if s.left
+      then ok out4
+      else
+        if s.pad = 48#u8
+        then
+          do
+          let i9 ← core.convert.IntoFrom.into core.convert.FromI64I32 width2
+          cprintf.Out.pad out4 48#u8 i9
+        else ok out4
+    let out6 ← cprintf.hex_number out5 d point
+    if s.conv = 65#u8
+    then
+      let out7 ← cprintf.Out.put out6 80#u8
+      if expnegative
+      then
+        let out8 ← cprintf.Out.put out7 45#u8
+        let s1 := alloc.vec.Vec.deref expstr
+        let out9 ← cprintf.Out.write out8 s1
+        if s.left
+        then
+          if s.pad != 48#u8
+          then
+            let i9 ←
+              core.convert.IntoFrom.into core.convert.FromI64I32 width2
+            cprintf.Out.pad out9 s.pad i9
+          else ok out9
+        else ok out9
+      else
+        let out8 ← cprintf.Out.put out7 43#u8
+        let s1 := alloc.vec.Vec.deref expstr
+        let out9 ← cprintf.Out.write out8 s1
+        if s.left
+        then
+          if s.pad != 48#u8
+          then
+            let i9 ←
+              core.convert.IntoFrom.into core.convert.FromI64I32 width2
+            cprintf.Out.pad out9 s.pad i9
+          else ok out9
+        else ok out9
+    else
+      let out7 ← cprintf.Out.put out6 112#u8
+      if expnegative
+      then
+        let out8 ← cprintf.Out.put out7 45#u8
+        let s1 := alloc.vec.Vec.deref expstr
+        let out9 ← cprintf.Out.write out8 s1
+        if s.left
+        then
+          if s.pad != 48#u8
+          then
+            let i9 ←
+              core.convert.IntoFrom.into core.convert.FromI64I32 width2
+            cprintf.Out.pad out9 s.pad i9
+          else ok out9
+        else ok out9
+      else
+        let out8 ← cprintf.Out.put out7 43#u8
+        let s1 := alloc.vec.Vec.deref expstr
+        let out9 ← cprintf.Out.write out8 s1
+        if s.left
+        then
+          if s.pad != 48#u8
+          then
+            let i9 ←
+              core.convert.IntoFrom.into core.convert.FromI64I32 width2
+            cprintf.Out.pad out9 s.pad i9
+          else ok out9
+        else ok out9
+
+/-- [rmpv_misc::cprintf::hex_rounds_away]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1163:0-1180:1 -/
+def cprintf.hex_rounds_away (d : cprintf.HexDigits) : Result Bool := do
+  if d.precision < 0#i64
+  then ok false
+  else
+    let i ← lift (IScalar.hcast .Usize d.precision)
+    if i >= d.numend
+    then ok false
+    else
+      let p ← lift (IScalar.hcast .Usize d.precision)
+      let last ←
+        if p > 0#usize
+        then
+          do
+          let i1 ← p - 1#usize
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+            d.numstr i1
+        else ok d.leading
+      let last_value ← clib.digit_value last
+      let i1 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+          d.numstr p
+      let next_value ← clib.digit_value i1
+      if next_value < 8#u32
+      then ok false
+      else
+        let i2 ← lift (last_value &&& 1#u32)
+        if i2 = 1#u32
+        then ok true
+        else
+          let i3 ← lift (next_value &&& 7#u32)
+          if i3 != 0#u32
+          then ok true
+          else let i4 ← p + 1#usize
+               ok (i4 < d.numend)
+
+/-- [rmpv_misc::cprintf::hex_increment]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 1070:4-1084:1 -/
+@[rust_loop]
+def cprintf.hex_increment_loop
+  (digits : Slice Std.U8) (conv : Std.U8) (cnt : Std.Usize) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  if cnt > 0#usize
+  then
+    let cnt1 ← cnt - 1#usize
+    let ch ← Slice.index_usize digits cnt1
+    if ch = 57#u8
+    then let digits1 ← Slice.update digits cnt1 conv
+         ok (false, digits1)
+    else
+      let i ← clib.tolower ch
+      if i < 102#u8
+      then
+        let i1 ← ch + 1#u8
+        let digits1 ← Slice.update digits cnt1 i1
+        ok (false, digits1)
+      else
+        let s ← Slice.update digits cnt1 48#u8
+        cprintf.hex_increment_loop s conv cnt1
+  else ok (true, digits)
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::hex_increment]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1068:0-1084:1 -/
+def cprintf.hex_increment
+  (digits : Slice Std.U8) (conv : Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  let cnt := Slice.len digits
+  cprintf.hex_increment_loop digits conv cnt
+
+/-- [rmpv_misc::cprintf::hex_digits]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 1130:4-1132:5 -/
+@[rust_loop]
+def cprintf.hex_digits_loop0
+  (numstr : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let i := alloc.vec.Vec.len numstr
+  if i < 13#usize
+  then
+    let numstr1 ← alloc.vec.Vec.insert numstr 0#usize 48#u8
+    cprintf.hex_digits_loop0 numstr1
+  else ok numstr
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::hex_digits]: loop 1:
+    Source: 'crates/misc/src/cprintf.rs', lines 1146:4-1148:5 -/
+@[rust_loop]
+def cprintf.hex_digits_loop1
+  (numstr : alloc.vec.Vec Std.U8) («end» : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i ← «end» - 1#usize
+  let i1 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) numstr i
+  if i1 = 48#u8
+  then cprintf.hex_digits_loop1 numstr i
+  else ok «end»
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::hex_digits]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1128:0-1159:1 -/
+def cprintf.hex_digits
+  (s : cprintf.Spec) (mant : Std.U64) (biased : Std.I64) :
+  Result cprintf.HexDigits
+  := do
+  let numstr ← cprintf.itoa mant 16#u64 (s.conv = 65#u8)
+  let numstr1 ← cprintf.hex_digits_loop0 numstr
+  let i ← if biased = 0#i64
+            then ok 48#u8
+            else ok 49#u8
+  if mant = 0#u64
+  then
+    if s.prec = (-1)#i64
+    then
+      ok
+        {
+          leading := i,
+          numstr := numstr1,
+          numend := 0#usize,
+          precision := 0#i64
+        }
+    else
+      ok
+        {
+          leading := i,
+          numstr := numstr1,
+          numend := 0#usize,
+          precision := s.prec
+        }
+  else
+    let «end» := alloc.vec.Vec.len numstr1
+    let end1 ← cprintf.hex_digits_loop1 numstr1 «end»
+    if s.prec = (-1)#i64
+    then
+      let i1 ← lift (UScalar.hcast .I64 end1)
+      ok { leading := i, numstr := numstr1, numend := end1, precision := i1 }
+    else
+      let b ←
+        cprintf.hex_rounds_away
+          {
+            leading := i,
+            numstr := numstr1,
+            numend := end1,
+            precision := s.prec
+          }
+      if b
+      then
+        let i1 ← lift (IScalar.hcast .Usize s.prec)
+        let (s1, index_mut_back) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexRangeToUsizeSlice
+            Std.U8) numstr1 { «end» := i1 }
+        let (b1, s2) ← cprintf.hex_increment s1 s.conv
+        if b1
+        then
+          let i2 ← i + 1#u8
+          let v := index_mut_back s2
+          ok
+            { leading := i2, numstr := v, numend := end1, precision := s.prec }
+        else
+          let v := index_mut_back s2
+          ok { leading := i, numstr := v, numend := end1, precision := s.prec }
+      else
+        ok
+          {
+            leading := i,
+            numstr := numstr1,
+            numend := end1,
+            precision := s.prec
+          }
+
+/-- [rmpv_misc::cprintf::hex_exponent]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1112:0-1124:1 -/
+def cprintf.hex_exponent
+  (biased : Std.I64) (zero_mantissa : Bool) : Result (Std.I64 × Bool) := do
+  if biased = 0#i64
+  then if zero_mantissa
+       then ok (0#i64, false)
+       else ok (1022#i64, true)
+  else
+    if biased >= 1023#i64
+    then let i ← biased - 1023#i64
+         ok (i, false)
+    else let i ← 1023#i64 - biased
+         ok (i, true)
+
+/-- [rmpv_misc::cprintf::EXP_MASK]
+    Source: 'crates/misc/src/cprintf.rs', lines 826:0-826:44 -/
+@[global_simps, irreducible]
+def cprintf.EXP_MASK : Std.U64 := 9218868437227405312#u64
+
+/-- [rmpv_misc::cprintf::SIGN_BIT]
+    Source: 'crates/misc/src/cprintf.rs', lines 825:0-825:30 -/
+@[global_simps, irreducible]
+def cprintf.SIGN_BIT : Result Std.U64 := 1#u64 <<< 63#i32
+
+/-- [rmpv_misc::cprintf::special_word]:
+    Source: 'crates/misc/src/cprintf.rs', lines 856:0-866:1 -/
+def cprintf.special_word
+  (s : cprintf.Spec) (bits : Std.U64) :
+  Result (Option (Array Std.U8 3#usize))
+  := do
+  let upper ← if s.conv >= 65#u8
+                then ok (s.conv <= 90#u8)
+                else ok false
+  let i ← cprintf.SIGN_BIT
+  let i1 ← lift (~~~ i)
+  let magnitude ← lift (bits &&& i1)
+  if magnitude > cprintf.EXP_MASK
+  then
+    if upper
+    then ok (some (Array.make 3#usize [ 78#u8, 65#u8, 78#u8 ]))
+    else ok (some (Array.make 3#usize [ 110#u8, 97#u8, 110#u8 ]))
+  else
+    if magnitude = cprintf.EXP_MASK
+    then
+      if upper
+      then ok (some (Array.make 3#usize [ 73#u8, 78#u8, 70#u8 ]))
+      else ok (some (Array.make 3#usize [ 105#u8, 110#u8, 102#u8 ]))
+    else ok none
+
+/-- [rmpv_misc::cprintf::special]:
+    Source: 'crates/misc/src/cprintf.rs', lines 837:0-854:1 -/
+def cprintf.special
+  (out : cprintf.Out) (s : cprintf.Spec) (negative : Bool)
+  (word : Array Std.U8 3#usize) :
+  Result cprintf.Out
+  := do
+  let sign ← cprintf.sign_char s negative
+  let b := core.option.Option.is_some sign
+  let width ← if b
+                then cprintf.sub s.width 1#i64
+                else ok s.width
+  let width1 ← cprintf.sub width 3#i64
+  let out1 ←
+    if s.left
+    then ok out
+    else
+      do
+      let i ← core.convert.IntoFrom.into core.convert.FromI64I32 width1
+      cprintf.Out.pad out 32#u8 i
+  let out2 ←
+    match sign with
+    | none => ok out1
+    | some b1 => cprintf.Out.put out1 b1
+  let s1 ← lift (Array.to_slice word)
+  let out3 ← cprintf.Out.write out2 s1
+  if s.left
+  then
+    let i ← core.convert.IntoFrom.into core.convert.FromI64I32 width1
+    cprintf.Out.pad out3 32#u8 i
+  else ok out3
+
+/-- [rmpv_misc::cprintf::MANT_MASK]
+    Source: 'crates/misc/src/cprintf.rs', lines 827:0-827:37 -/
+@[global_simps, irreducible]
+def cprintf.MANT_MASK : Result Std.U64 := do
+  let i ← 1#u64 <<< 52#i32
+  i - 1#u64
+
+/-- [rmpv_misc::cprintf::float_hex]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1097:0-1108:1 -/
+def cprintf.float_hex
+  (out : cprintf.Out) (s : cprintf.Spec) (bits : Std.U64) :
+  Result cprintf.Out
+  := do
+  let i ← cprintf.SIGN_BIT
+  let i1 ← lift (bits &&& i)
+  let o ← cprintf.special_word s bits
+  match o with
+  | none =>
+    let i2 ← lift (bits &&& cprintf.EXP_MASK)
+    let i3 ← i2 >>> 52#i32
+    let biased ← lift (UScalar.hcast .I64 i3)
+    let i4 ← cprintf.MANT_MASK
+    let mant ← lift (bits &&& i4)
+    let (exponent, expnegative) ← cprintf.hex_exponent biased (mant = 0#u64)
+    let d ← cprintf.hex_digits s mant biased
+    cprintf.hex_write out s (i1 != 0#u64) d exponent expnegative
+  | some word => cprintf.special out s (i1 != 0#u64) word
+
+/-- [rmpv_misc::cprintf::FloatText]
+    Source: 'crates/misc/src/cprintf.rs', lines 901:0-905:1 -/
+structure cprintf.FloatText where
+  body : alloc.vec.Vec Std.U8
+  zeros : Std.I64
+  tail : alloc.vec.Vec Std.U8
+
+/-- [rmpv_misc::cprintf::float_write]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1039:0-1064:1 -/
+def cprintf.float_write
+  (out : cprintf.Out) (s : cprintf.Spec) (negative : Bool)
+  (text : cprintf.FloatText) :
+  Result cprintf.Out
+  := do
+  let sign ← cprintf.sign_char s negative
+  let b := core.option.Option.is_some sign
+  let width ← if b
+                then cprintf.sub s.width 1#i64
+                else ok s.width
+  let i := alloc.vec.Vec.len text.body
+  let i1 ← lift (UScalar.hcast .I64 i)
+  let i2 ← i1 + text.zeros
+  let i3 := alloc.vec.Vec.len text.tail
+  let i4 ← lift (UScalar.hcast .I64 i3)
+  let i5 ← i2 + i4
+  let width1 ← cprintf.sub width i5
+  let out1 ←
+    if s.left
+    then ok out
+    else
+      if s.pad != 48#u8
+      then
+        do
+        let i6 ← core.convert.IntoFrom.into core.convert.FromI64I32 width1
+        cprintf.Out.pad out s.pad i6
+      else ok out
+  let out2 ←
+    match sign with
+    | none => ok out1
+    | some b1 => cprintf.Out.put out1 b1
+  let out3 ←
+    if s.left
+    then ok out2
+    else
+      if s.pad = 48#u8
+      then
+        do
+        let i6 ← core.convert.IntoFrom.into core.convert.FromI64I32 width1
+        cprintf.Out.pad out2 48#u8 i6
+      else ok out2
+  let s1 := alloc.vec.Vec.deref text.body
+  let out4 ← cprintf.Out.write out3 s1
+  let out5 ← cprintf.Out.pad out4 48#u8 text.zeros
+  let s2 := alloc.vec.Vec.deref text.tail
+  let out6 ← cprintf.Out.write out5 s2
+  if s.left
+  then
+    let i6 ← core.convert.IntoFrom.into core.convert.FromI64I32 width1
+    cprintf.Out.pad out6 s.pad i6
+  else ok out6
+
+/-- [rmpv_misc::cprintf::has_point]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 1031:4-1034:5 -/
+@[rust_loop]
+def cprintf.has_point_loop
+  (body : Slice Std.U8) (found : Bool) (i : Std.Usize) : Result Bool := do
+  if found
+  then ok found
+  else
+    let i1 := Slice.len body
+    if i < i1
+    then
+      let i2 ← Slice.index_usize body i
+      let i3 ← i + 1#usize
+      cprintf.has_point_loop body (i2 = 46#u8) i3
+    else ok found
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::has_point]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1028:0-1036:1 -/
+@[reducible]
+def cprintf.has_point (body : Slice Std.U8) : Result Bool := do
+  cprintf.has_point_loop body false 0#usize
+
+/-- [rmpv_misc::cprintf::trim_fraction]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 1018:4-1020:5 -/
+@[rust_loop]
+def cprintf.trim_fraction_loop
+  (body : alloc.vec.Vec Std.U8) (n : Std.Usize) : Result Std.Usize := do
+  if n > 0#usize
+  then
+    let i ← n - 1#usize
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) body i
+    if i1 = 48#u8
+    then cprintf.trim_fraction_loop body i
+    else ok n
+  else ok n
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::trim_fraction]:
+    Source: 'crates/misc/src/cprintf.rs', lines 1013:0-1025:1 -/
+def cprintf.trim_fraction
+  (body : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let s := alloc.vec.Vec.deref body
+  let b ← cprintf.has_point s
+  if b
+  then
+    let n := alloc.vec.Vec.len body
+    let n1 ← cprintf.trim_fraction_loop body n
+    let n2 ←
+      if n1 > 0#usize
+      then
+        do
+        let i ← n1 - 1#usize
+        let i1 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+            body i
+        if i1 = 46#u8
+        then ok i
+        else ok n1
+      else ok n1
+    alloc.vec.Vec.resize core.clone.CloneU8 body n2 0#u8
+  else ok body
+
+/-- [rmpv_misc::cprintf::MAX_SIG_DIGITS]
+    Source: 'crates/misc/src/cprintf.rs', lines 833:0-833:32 -/
+@[global_simps, irreducible] def cprintf.MAX_SIG_DIGITS : Std.I64 := 800#i64
+
+/-- [rmpv_misc::cfloat::increment_digits]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 702:4-710:5 -/
+@[rust_loop]
+def cfloat.increment_digits_loop
+  (out : alloc.vec.Vec Std.U8) (i : Std.Usize) (carry : Bool) :
+  Result ((alloc.vec.Vec Std.U8) × Bool)
+  := do
+  if carry
+  then
+    if i > 0#usize
+    then
+      let i1 ← i - 1#usize
+      let i2 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) out
+          i1
+      if i2 = 57#u8
+      then
+        let (_, index_mut_back) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+            Std.U8) out i1
+        let out1 := index_mut_back 48#u8
+        cfloat.increment_digits_loop out1 i1 carry
+      else
+        let (i3, index_mut_back) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+            Std.U8) out i1
+        let i4 ← i3 + 1#u8
+        let out1 := index_mut_back i4
+        cfloat.increment_digits_loop out1 i1 false
+    else ok (out, carry)
+  else ok (out, carry)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::increment_digits]:
+    Source: 'crates/misc/src/cfloat.rs', lines 699:0-717:1 -/
+def cfloat.increment_digits
+  (out : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let i := alloc.vec.Vec.len out
+  let (out1, carry) ← cfloat.increment_digits_loop out i true
+  if carry
+  then
+    let i1 := alloc.vec.Vec.len out1
+    let i2 ← i1 + 1#usize
+    let grown := alloc.vec.Vec.with_capacity Std.U8 i2
+    let grown1 ← alloc.vec.Vec.push grown 49#u8
+    let s := alloc.vec.Vec.deref out1
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 grown1 s
+  else ok out1
+
+/-- [rmpv_misc::cfloat::round_digits]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 686:4-689:5 -/
+@[rust_loop]
+def cfloat.round_digits_loop
+  (digits : Slice Std.U8) (rest : Bool) (i : Std.Usize) : Result Bool := do
+  let i1 := Slice.len digits
+  if i < i1
+  then
+    let rest1 ←
+      if rest
+      then ok true
+      else do
+           let i2 ← Slice.index_usize digits i
+           ok (i2 != 48#u8)
+    let i2 ← i + 1#usize
+    cfloat.round_digits_loop digits rest1 i2
+  else ok rest
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::round_digits]:
+    Source: 'crates/misc/src/cfloat.rs', lines 670:0-695:1 -/
+def cfloat.round_digits
+  (digits : Slice Std.U8) (keep : Std.I64) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i := Slice.len digits
+  let len ← lift (UScalar.hcast .I64 i)
+  if keep >= len
+  then
+    let out ←
+      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+        Std.U8) digits
+    let i1 ← lift (IScalar.hcast .Usize keep)
+    alloc.vec.Vec.resize core.clone.CloneU8 out i1 48#u8
+  else
+    if keep < 0#i64
+    then ok (alloc.vec.Vec.new Std.U8)
+    else
+      let k ← lift (IScalar.hcast .Usize keep)
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8) digits
+          { «end» := k }
+      let out ←
+        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+          Std.U8) s
+      let next ← Slice.index_usize digits k
+      let i1 ← k + 1#usize
+      let rest ← cfloat.round_digits_loop digits false i1
+      let odd ←
+        if k > 0#usize
+        then
+          do
+          let i2 ← k - 1#usize
+          let i3 ← Slice.index_usize digits i2
+          let i4 ← i3 - 48#u8
+          let i5 ← i4 % 2#u8
+          ok (i5 = 1#u8)
+        else ok false
+      if next > 53#u8
+      then cfloat.increment_digits out
+      else
+        if next = 53#u8
+        then
+          if rest
+          then cfloat.increment_digits out
+          else if odd
+               then cfloat.increment_digits out
+               else ok out
+        else ok out
+
+/-- [rmpv_misc::cfloat::big_is_zero]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 94:4-97:5 -/
+@[rust_loop]
+def cfloat.big_is_zero_loop
+  (v : Slice Std.U32) (zero : Bool) (i : Std.Usize) : Result Bool := do
+  if zero
+  then
+    let i1 := Slice.len v
+    if i < i1
+    then
+      let i2 ← Slice.index_usize v i
+      let i3 ← i + 1#usize
+      cfloat.big_is_zero_loop v (i2 = 0#u32) i3
+    else ok zero
+  else ok zero
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_is_zero]:
+    Source: 'crates/misc/src/cfloat.rs', lines 91:0-99:1 -/
+@[reducible]
+def cfloat.big_is_zero (v : Slice Std.U32) : Result Bool := do
+  cfloat.big_is_zero_loop v true 0#usize
+
+/-- [rmpv_misc::cfloat::big_div]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 81:4-86:5 -/
+@[rust_loop]
+def cfloat.big_div_loop
+  (v : Slice Std.U32) (div : Std.U32) (rem : Std.U64) (i : Std.Usize) :
+  Result ((Slice Std.U32) × Std.U64)
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← rem <<< 32#i32
+    let i3 ← Slice.index_usize v i1
+    let i4 ← lift (UScalar.cast .U64 i3)
+    let x ← lift (i2 ||| i4)
+    let i5 ← lift (UScalar.cast .U64 div)
+    let i6 ← x / i5
+    let i7 ← lift (UScalar.cast .U32 i6)
+    let s ← Slice.update v i1 i7
+    let i8 ← lift (UScalar.cast .U64 div)
+    let rem1 ← x % i8
+    cfloat.big_div_loop s div rem1 i1
+  else ok (v, rem)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_div]:
+    Source: 'crates/misc/src/cfloat.rs', lines 78:0-88:1 -/
+def cfloat.big_div
+  (v : Slice Std.U32) (div : Std.U32) :
+  Result (Std.U32 × (Slice Std.U32))
+  := do
+  let i := Slice.len v
+  let (v1, rem) ← cfloat.big_div_loop v div 0#u64 i
+  let i1 ← lift (UScalar.cast .U32 rem)
+  ok (i1, v1)
+
+/-- [rmpv_misc::cfloat::big_to_decimal]: loop 1:
+    Source: 'crates/misc/src/cfloat.rs', lines 142:8-146:9 -/
+@[rust_loop]
+def cfloat.big_to_decimal_loop0_loop0
+  (rev : alloc.vec.Vec Std.U8) (chunk : Std.U32) (k : Std.I32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if k < 9#i32
+  then
+    let i ← chunk % 10#u32
+    let i1 ← lift (UScalar.cast .U8 i)
+    let i2 ← 48#u8 + i1
+    let rev1 ← alloc.vec.Vec.push rev i2
+    let chunk1 ← chunk / 10#u32
+    let k1 ← k + 1#i32
+    cfloat.big_to_decimal_loop0_loop0 rev1 chunk1 k1
+  else ok rev
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_to_decimal]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 139:4-147:5 -/
+@[rust_loop]
+def cfloat.big_to_decimal_loop0
+  (v : alloc.vec.Vec Std.U32) (rev : alloc.vec.Vec Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s := alloc.vec.Vec.deref v
+  let b ← cfloat.big_is_zero s
+  if b
+  then ok rev
+  else
+    let (s1, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut v)
+    let (chunk, s2) ← cfloat.big_div s1 1000000000#u32
+    let v1 := deref_mut_back s2
+    let rev1 ← cfloat.big_to_decimal_loop0_loop0 rev chunk 0#i32
+    cfloat.big_to_decimal_loop0 v1 rev1
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_to_decimal]: loop 2:
+    Source: 'crates/misc/src/cfloat.rs', lines 148:4-150:5 -/
+@[rust_loop]
+def cfloat.big_to_decimal_loop1
+  (rev : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let i := alloc.vec.Vec.len rev
+  if i > 1#usize
+  then
+    let i1 := alloc.vec.Vec.len rev
+    let i2 ← i1 - 1#usize
+    let i3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) rev i2
+    if i3 = 48#u8
+    then
+      let i4 := alloc.vec.Vec.len rev
+      let i5 ← i4 - 1#usize
+      let rev1 ← alloc.vec.Vec.resize core.clone.CloneU8 rev i5 0#u8
+      cfloat.big_to_decimal_loop1 rev1
+    else ok rev
+  else ok rev
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_to_decimal]: loop 3:
+    Source: 'crates/misc/src/cfloat.rs', lines 156:4-159:5 -/
+@[rust_loop]
+def cfloat.big_to_decimal_loop2
+  (rev : alloc.vec.Vec Std.U8) (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) rev i1
+    let out1 ← alloc.vec.Vec.push out i2
+    cfloat.big_to_decimal_loop2 rev out1 i1
+  else ok out
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_to_decimal]:
+    Source: 'crates/misc/src/cfloat.rs', lines 137:0-161:1 -/
+def cfloat.big_to_decimal
+  (v : alloc.vec.Vec Std.U32) : Result (alloc.vec.Vec Std.U8) := do
+  let rev ← cfloat.big_to_decimal_loop0 v (alloc.vec.Vec.new Std.U8)
+  let rev1 ← cfloat.big_to_decimal_loop1 rev
+  let b ← alloc.vec.Vec.is_empty rev1
+  let rev2 ← if b
+               then alloc.vec.Vec.push rev1 48#u8
+               else ok rev1
+  let i := alloc.vec.Vec.len rev2
+  let out := alloc.vec.Vec.with_capacity Std.U8 i
+  let i1 := alloc.vec.Vec.len rev2
+  cfloat.big_to_decimal_loop2 rev2 out i1
+
+/-- [rmpv_misc::cfloat::big_mul_add]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 45:4-50:5 -/
+@[rust_loop]
+def cfloat.big_mul_add_loop
+  (v : alloc.vec.Vec Std.U32) (mul : Std.U32) (carry : Std.U64) (i : Std.Usize)
+  :
+  Result ((alloc.vec.Vec Std.U32) × Std.U64)
+  := do
+  let i1 := alloc.vec.Vec.len v
+  if i < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) v i
+    let i3 ← lift (UScalar.cast .U64 i2)
+    let i4 ← lift (UScalar.cast .U64 mul)
+    let i5 ← i3 * i4
+    let x ← i5 + carry
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U32) v
+        i
+    let i6 ← lift (UScalar.cast .U32 x)
+    let carry1 ← x >>> 32#i32
+    let i7 ← i + 1#usize
+    let v1 := index_mut_back i6
+    cfloat.big_mul_add_loop v1 mul carry1 i7
+  else ok (v, carry)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_mul_add]:
+    Source: 'crates/misc/src/cfloat.rs', lines 42:0-54:1 -/
+def cfloat.big_mul_add
+  (v : alloc.vec.Vec Std.U32) (mul : Std.U32) (add : Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let carry ← lift (UScalar.cast .U64 add)
+  let (v1, carry1) ← cfloat.big_mul_add_loop v mul carry 0#usize
+  if carry1 != 0#u64
+  then let i ← lift (UScalar.cast .U32 carry1)
+       alloc.vec.Vec.push v1 i
+  else ok v1
+
+/-- [rmpv_misc::cfloat::big_mul_pow]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 67:4-70:5 -/
+@[rust_loop]
+def cfloat.big_mul_pow_loop0
+  (v : alloc.vec.Vec Std.U32) (chunk : Std.U32) (chunk_exp : Std.U64)
+  (exp : Std.U64) :
+  Result ((alloc.vec.Vec Std.U32) × Std.U64)
+  := do
+  if exp >= chunk_exp
+  then
+    let v1 ← cfloat.big_mul_add v chunk 0#u32
+    let exp1 ← exp - chunk_exp
+    cfloat.big_mul_pow_loop0 v1 chunk chunk_exp exp1
+  else ok (v, exp)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_mul_pow]: loop 1:
+    Source: 'crates/misc/src/cfloat.rs', lines 71:4-74:5 -/
+@[rust_loop]
+def cfloat.big_mul_pow_loop1
+  (v : alloc.vec.Vec Std.U32) (base : Std.U32) (exp : Std.U64) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  if exp > 0#u64
+  then
+    let v1 ← cfloat.big_mul_add v base 0#u32
+    let exp1 ← exp - 1#u64
+    cfloat.big_mul_pow_loop1 v1 base exp1
+  else ok v
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_mul_pow]:
+    Source: 'crates/misc/src/cfloat.rs', lines 57:0-75:1 -/
+def cfloat.big_mul_pow
+  (v : alloc.vec.Vec Std.U32) (base : Std.U32) (exp : Std.U64) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let (chunk, chunk_exp) ←
+    if base = 2#u32
+    then do
+         let i ← 1#u32 <<< 31#i32
+         ok (i, 31#u64)
+    else
+      if base = 5#u32
+      then ok (1220703125#u32, 13#u64)
+      else ok (1000000000#u32, 9#u64)
+  let (v1, exp1) ← cfloat.big_mul_pow_loop0 v chunk chunk_exp exp
+  cfloat.big_mul_pow_loop1 v1 base exp1
+
+/-- [rmpv_misc::cfloat::decimal_expansion]:
+    Source: 'crates/misc/src/cfloat.rs', lines 638:0-663:1
+    Visibility: public -/
+def cfloat.decimal_expansion
+  (magnitude : Std.U64) : Result ((alloc.vec.Vec Std.U8) × Std.I64) := do
+  let i ← magnitude >>> 52#i32
+  let biased ← lift (UScalar.hcast .I64 i)
+  let i1 ← 1#u64 <<< 52#i32
+  let i2 ← i1 - 1#u64
+  let frac ← lift (magnitude &&& i2)
+  let (m, e2) ←
+    if biased = 0#i64
+    then ok (frac, (-1074)#i64)
+    else
+      do
+      let i3 ← lift (frac ||| i1)
+      let i4 ← biased - 1075#i64
+      ok (i3, i4)
+  let i3 ← lift (UScalar.cast .U32 m)
+  let v ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) i3
+  let i4 ← m >>> 32#i32
+  let i5 ← lift (UScalar.cast .U32 i4)
+  let v1 ← alloc.vec.Vec.push v i5
+  let (v2, places) ←
+    if e2 >= 0#i64
+    then
+      do
+      let i6 ← lift (IScalar.hcast .U64 e2)
+      let v3 ← cfloat.big_mul_pow v1 2#u32 i6
+      ok (v3, 0#i64)
+    else
+      do
+      let i6 ← -. e2
+      let i7 ← lift (IScalar.hcast .U64 i6)
+      let v3 ← cfloat.big_mul_pow v1 5#u32 i7
+      ok (v3, i6)
+  let digits ← cfloat.big_to_decimal v2
+  let i6 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) digits
+      0#usize
+  if i6 = 48#u8
+  then ok (digits, 0#i64)
+  else
+    let i7 := alloc.vec.Vec.len digits
+    let i8 ← lift (UScalar.hcast .I64 i7)
+    let i9 ← i8 - 1#i64
+    let exp ← i9 - places
+    ok (digits, exp)
+
+/-- [rmpv_misc::cfloat::sig_digits]:
+    Source: 'crates/misc/src/cfloat.rs', lines 755:0-770:1
+    Visibility: public -/
+def cfloat.sig_digits
+  (magnitude : Std.U64) (count : Std.I64) :
+  Result ((alloc.vec.Vec Std.U8) × Std.I64)
+  := do
+  let (digits, exp) ← cfloat.decimal_expansion magnitude
+  let i ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) digits
+      0#usize
+  if i = 48#u8
+  then
+    let i1 ← lift (IScalar.hcast .Usize count)
+    let zeros ←
+      alloc.vec.Vec.resize core.clone.CloneU8 (alloc.vec.Vec.new Std.U8) i1
+        48#u8
+    ok (zeros, 0#i64)
+  else
+    let s := alloc.vec.Vec.deref digits
+    let r ← cfloat.round_digits s count
+    let i1 := alloc.vec.Vec.len r
+    let i2 ← lift (UScalar.hcast .I64 i1)
+    if i2 > count
+    then
+      let i3 ← lift (IScalar.hcast .Usize count)
+      let r1 ← alloc.vec.Vec.resize core.clone.CloneU8 r i3 48#u8
+      let exp1 ← exp + 1#i64
+      ok (r1, exp1)
+    else ok (r, exp)
+
+/-- [rmpv_misc::cprintf::exp_digits]:
+    Source: 'crates/misc/src/cprintf.rs', lines 880:0-884:1 -/
+def cprintf.exp_digits
+  (magnitude : Std.U64) (prec : Std.I64) :
+  Result ((alloc.vec.Vec Std.U8) × Std.I64 × Std.I64)
+  := do
+  let exact ← lift (core.cmp.impls.OrdI64.min prec cprintf.MAX_SIG_DIGITS)
+  let i ← exact + 1#i64
+  let (digits, exp) ← cfloat.sig_digits magnitude i
+  let i1 ← prec - exact
+  ok (digits, exp, i1)
+
+/-- [rmpv_misc::cprintf::general_alt]:
+    Source: 'crates/misc/src/cprintf.rs', lines 995:0-1009:1 -/
+def cprintf.general_alt
+  (text : cprintf.FloatText) (magnitude : Std.U64) (p : Std.I64)
+  (exp : Std.I64) :
+  Result cprintf.FloatText
+  := do
+  if exp = p
+  then
+    let (_, i, _) ← cprintf.exp_digits magnitude cprintf.MAX_SIG_DIGITS
+    let i1 ← p - 1#i64
+    if i = i1
+    then
+      let s ← lift (Array.to_slice (Array.make 2#usize [ 49#u8, 46#u8 ]))
+      let body ←
+        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+          Std.U8) s
+      ok { text with body, zeros := 0#i64 }
+    else
+      let s := alloc.vec.Vec.deref text.body
+      let b ← cprintf.has_point s
+      if b
+      then ok text
+      else
+        let v ← alloc.vec.Vec.push text.body 46#u8
+        ok { text with body := v }
+  else
+    let s := alloc.vec.Vec.deref text.body
+    let b ← cprintf.has_point s
+    if b
+    then ok text
+    else
+      let v ← alloc.vec.Vec.push text.body 46#u8
+      ok { text with body := v }
+
+/-- [rmpv_misc::cfloat::abs_u64]:
+    Source: 'crates/misc/src/cfloat.rs', lines 793:0-799:1
+    Visibility: public -/
+def cfloat.abs_u64 (v : Std.I64) : Result Std.U64 := do
+  if v < 0#i64
+  then
+    let i ← lift (IScalar.hcast .U64 v)
+    ok (core.num.U64.wrapping_sub 0#u64 i)
+  else ok (IScalar.hcast .U64 v)
+
+/-- [rmpv_misc::cprintf::exponent_text]:
+    Source: 'crates/misc/src/cprintf.rs', lines 887:0-897:1 -/
+def cprintf.exponent_text
+  (letter : Std.U8) (exp : Std.I64) : Result (alloc.vec.Vec Std.U8) := do
+  let v ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) letter
+  if exp < 0#i64
+  then
+    let v1 ← alloc.vec.Vec.push v 45#u8
+    let i ← cfloat.abs_u64 exp
+    let digits ← cprintf.itoa i 10#u64 false
+    let i1 := alloc.vec.Vec.len digits
+    let v2 ← if i1 < 2#usize
+               then alloc.vec.Vec.push v1 48#u8
+               else ok v1
+    let s := alloc.vec.Vec.deref digits
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 v2 s
+  else
+    let v1 ← alloc.vec.Vec.push v 43#u8
+    let i ← cfloat.abs_u64 exp
+    let digits ← cprintf.itoa i 10#u64 false
+    let i1 := alloc.vec.Vec.len digits
+    let v2 ← if i1 < 2#usize
+               then alloc.vec.Vec.push v1 48#u8
+               else ok v1
+    let s := alloc.vec.Vec.deref digits
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 v2 s
+
+/-- [rmpv_misc::cprintf::MAX_FRAC_DIGITS]
+    Source: 'crates/misc/src/cprintf.rs', lines 831:0-831:34 -/
+@[global_simps, irreducible] def cprintf.MAX_FRAC_DIGITS : Std.I64 := 1074#i64
+
+/-- [rmpv_misc::cfloat::fixed_text]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 733:4-736:5
+    Visibility: public -/
+@[rust_loop]
+def cfloat.fixed_text_loop
+  (width : Std.Usize) (text : alloc.vec.Vec Std.U8) (pad : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if pad < width
+  then
+    let text1 ← alloc.vec.Vec.push text 48#u8
+    let pad1 ← pad + 1#usize
+    cfloat.fixed_text_loop width text1 pad1
+  else ok text
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::fixed_text]:
+    Source: 'crates/misc/src/cfloat.rs', lines 723:0-747:1
+    Visibility: public -/
+def cfloat.fixed_text
+  (magnitude : Std.U64) (places : Std.I64) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let (digits, exp) ← cfloat.decimal_expansion magnitude
+  let s := alloc.vec.Vec.deref digits
+  let i ← exp + places
+  let i1 ← i + 1#i64
+  let r ← cfloat.round_digits s i1
+  let i2 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) digits
+      0#usize
+  let r1 ← if i2 = 48#u8
+             then ok (alloc.vec.Vec.new Std.U8)
+             else ok r
+  let i3 ← lift (IScalar.hcast .Usize places)
+  let width ← i3 + 1#usize
+  let i4 ← width + 1#usize
+  let text := alloc.vec.Vec.with_capacity Std.U8 i4
+  let pad := alloc.vec.Vec.len r1
+  let text1 ← cfloat.fixed_text_loop width text pad
+  let s1 := alloc.vec.Vec.deref r1
+  let text2 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 text1 s1
+  if places > 0#i64
+  then
+    let i5 := alloc.vec.Vec.len text2
+    let i6 ← lift (IScalar.hcast .Usize places)
+    let point ← i5 - i6
+    let i7 := alloc.vec.Vec.len text2
+    let i8 ← i7 + 1#usize
+    let out := alloc.vec.Vec.with_capacity Std.U8 i8
+    let s2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)
+        text2 { «end» := point }
+    let out1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s2
+    let out2 ← alloc.vec.Vec.push out1 46#u8
+    let s3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFromUsizeSlice
+        Std.U8) text2 { start := point }
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out2 s3
+  else ok text2
+
+/-- [rmpv_misc::cprintf::fixed_digits]:
+    Source: 'crates/misc/src/cprintf.rs', lines 872:0-875:1 -/
+def cprintf.fixed_digits
+  (magnitude : Std.U64) (prec : Std.I64) :
+  Result ((alloc.vec.Vec Std.U8) × Std.I64)
+  := do
+  let exact ← lift (core.cmp.impls.OrdI64.min prec cprintf.MAX_FRAC_DIGITS)
+  let v ← cfloat.fixed_text magnitude exact
+  let i ← prec - exact
+  ok (v, i)
+
+/-- [rmpv_misc::cprintf::float_general]:
+    Source: 'crates/misc/src/cprintf.rs', lines 957:0-992:1 -/
+def cprintf.float_general
+  (s : cprintf.Spec) (magnitude : Std.U64) : Result cprintf.FloatText := do
+  let p ←
+    if s.prec < 0#i64
+    then ok 6#i64
+    else if s.prec = 0#i64
+         then ok 1#i64
+         else ok s.prec
+  let i ← p - 1#i64
+  let (digits, exp, extra) ← cprintf.exp_digits magnitude i
+  let (v, i1, v1) ←
+    if p > exp
+    then
+      if exp >= (-4)#i64
+      then
+        do
+        let i2 ← i - exp
+        let (body, zeros) ← cprintf.fixed_digits magnitude i2
+        ok (body, zeros, alloc.vec.Vec.new Std.U8)
+      else
+        do
+        let i2 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+            digits 0#usize
+        let body ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) i2
+        let body1 ← alloc.vec.Vec.push body 46#u8
+        let s1 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFromUsizeSlice
+            Std.U8) digits { start := 1#usize }
+        let body2 ←
+          alloc.vec.Vec.extend_from_slice core.clone.CloneU8 body1 s1
+        let i3 ← if s.conv = 71#u8
+                   then ok 69#u8
+                   else ok 101#u8
+        let v2 ← cprintf.exponent_text i3 exp
+        ok (body2, extra, v2)
+    else
+      do
+      let i2 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+          digits 0#usize
+      let body ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) i2
+      let body1 ← alloc.vec.Vec.push body 46#u8
+      let s1 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFromUsizeSlice
+          Std.U8) digits { start := 1#usize }
+      let body2 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 body1 s1
+      let i3 ← if s.conv = 71#u8
+                 then ok 69#u8
+                 else ok 101#u8
+      let v2 ← cprintf.exponent_text i3 exp
+      ok (body2, extra, v2)
+  if s.alt
+  then
+    cprintf.general_alt { body := v, zeros := i1, tail := v1 } magnitude p exp
+  else
+    let v2 ← cprintf.trim_fraction v
+    ok { body := v2, zeros := 0#i64, tail := v1 }
+
+/-- [rmpv_misc::cprintf::float_exp]:
+    Source: 'crates/misc/src/cprintf.rs', lines 939:0-953:1 -/
+def cprintf.float_exp
+  (s : cprintf.Spec) (magnitude : Std.U64) : Result cprintf.FloatText := do
+  let prec ← if s.prec < 0#i64
+               then ok 6#i64
+               else ok s.prec
+  let (digits, exp, extra) ← cprintf.exp_digits magnitude prec
+  let i ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) digits
+      0#usize
+  let body ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) i
+  let body1 ←
+    if prec > 0#i64
+    then alloc.vec.Vec.push body 46#u8
+    else if s.alt
+         then alloc.vec.Vec.push body 46#u8
+         else ok body
+  let s1 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)
+      digits { start := 1#usize }
+  let body2 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 body1 s1
+  let i1 ← if s.conv = 69#u8
+             then ok 69#u8
+             else ok 101#u8
+  let v ← cprintf.exponent_text i1 exp
+  ok { body := body2, zeros := extra, tail := v }
+
+/-- [rmpv_misc::cprintf::float_fixed]:
+    Source: 'crates/misc/src/cprintf.rs', lines 925:0-936:1 -/
+def cprintf.float_fixed
+  (s : cprintf.Spec) (magnitude : Std.U64) : Result cprintf.FloatText := do
+  let prec ← if s.prec < 0#i64
+               then ok 6#i64
+               else ok s.prec
+  let (body, zeros) ← cprintf.fixed_digits magnitude prec
+  let body1 ←
+    if prec = 0#i64
+    then if s.alt
+         then alloc.vec.Vec.push body 46#u8
+         else ok body
+    else ok body
+  ok { body := body1, zeros, tail := (alloc.vec.Vec.new Std.U8) }
+
+/-- [rmpv_misc::cprintf::float]:
+    Source: 'crates/misc/src/cprintf.rs', lines 908:0-922:1 -/
+def cprintf.float
+  (out : cprintf.Out) (s : cprintf.Spec) (bits : Std.U64) :
+  Result cprintf.Out
+  := do
+  let i ← cprintf.SIGN_BIT
+  let i1 ← lift (bits &&& i)
+  let o ← cprintf.special_word s bits
+  match o with
+  | none =>
+    let i2 ← lift (~~~ i)
+    let magnitude ← lift (bits &&& i2)
+    let text ←
+      match s.conv with
+      | 102#uscalar => cprintf.float_fixed s magnitude
+      | 70#uscalar => cprintf.float_fixed s magnitude
+      | 101#uscalar => cprintf.float_exp s magnitude
+      | 69#uscalar => cprintf.float_exp s magnitude
+      | _ => cprintf.float_general s magnitude
+    cprintf.float_write out s (i1 != 0#u64) text
+  | some word => cprintf.special out s (i1 != 0#u64) word
+
+/-- [rmpv_misc::cprintf::string]:
+    Source: 'crates/misc/src/cprintf.rs', lines 794:0-823:1 -/
+def cprintf.string
+  (out : cprintf.Out) (s : cprintf.Spec) (v : Option (Slice Std.U8)) :
+  Result cprintf.Out
+  := do
+  let text ←
+    match v with
+    | none =>
+      if s.prec = (-1)#i64
+      then
+        do
+        let s1 ←
+          lift (Array.to_slice
+            (Array.make 6#usize [
+              40#u8, 110#u8, 117#u8, 108#u8, 108#u8, 41#u8
+              ]))
+        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+          Std.U8) s1
+      else
+        if s.prec >= 6#i64
+        then
+          do
+          let s1 ←
+            lift (Array.to_slice
+              (Array.make 6#usize [
+                40#u8, 110#u8, 117#u8, 108#u8, 108#u8, 41#u8
+                ]))
+          alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+            Std.U8) s1
+        else ok (alloc.vec.Vec.new Std.U8)
+    | some v1 =>
+      do
+      let n ← clib.strlen v1
+      let n1 ←
+        if s.prec >= 0#i64
+        then
+          do
+          let i ← lift (IScalar.hcast .Usize s.prec)
+          if i < n
+          then ok (IScalar.hcast .Usize s.prec)
+          else ok n
+        else ok n
+      let s1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8) v1
+          { «end» := n1 }
+      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+        Std.U8) s1
+  let i := alloc.vec.Vec.len text
+  let i1 ← lift (UScalar.hcast .I64 i)
+  let width ← cprintf.sub s.width i1
+  if width < 0#i32
+  then let s1 := alloc.vec.Vec.deref text
+       cprintf.Out.write out s1
+  else
+    let out1 ←
+      if s.left
+      then ok out
+      else
+        do
+        let i2 ← core.convert.IntoFrom.into core.convert.FromI64I32 width
+        cprintf.Out.pad out 32#u8 i2
+    let s1 := alloc.vec.Vec.deref text
+    let out2 ← cprintf.Out.write out1 s1
+    if s.left
+    then
+      let i2 ← core.convert.IntoFrom.into core.convert.FromI64I32 width
+      cprintf.Out.pad out2 32#u8 i2
+    else ok out2
+
+/-- [rmpv_misc::cprintf::Number]
+    Source: 'crates/misc/src/cprintf.rs', lines 693:0-702:1 -/
+structure cprintf.Number where
+  sign : Option Std.U8
+  «prefix» : Bool
+  octal_marker : Bool
+  prec_inc : Std.I64
+  digits : alloc.vec.Vec Std.U8
+
+/-- [rmpv_misc::cprintf::integer_right]:
+    Source: 'crates/misc/src/cprintf.rs', lines 763:0-791:1 -/
+def cprintf.integer_right
+  (out : cprintf.Out) (s : cprintf.Spec) (n : cprintf.Number) :
+  Result cprintf.Out
+  := do
+  let i := alloc.vec.Vec.len n.digits
+  let i1 ← lift (UScalar.hcast .I64 i)
+  let i2 ← i1 + n.prec_inc
+  let width ← cprintf.sub s.width i2
+  let width1 ← if n.prefix
+                 then cprintf.sub width 2#i64
+                 else ok width
+  let width2 ← if n.octal_marker
+                 then cprintf.sub width1 1#i64
+                 else ok width1
+  let b := core.option.Option.is_some n.sign
+  let width3 ← if b
+                 then cprintf.sub width2 1#i64
+                 else ok width2
+  let (out1, width4) ←
+    if s.pad = 32#u8
+    then
+      do
+      let i3 ← core.convert.IntoFrom.into core.convert.FromI64I32 width3
+      let out2 ← cprintf.Out.pad out 32#u8 i3
+      ok (out2, 0#i32)
+    else ok (out, width3)
+  let out2 ←
+    match n.sign with
+    | none => ok out1
+    | some b1 => cprintf.Out.put out1 b1
+  let out3 ←
+    if n.prefix
+    then do
+         let out4 ← cprintf.Out.put out2 48#u8
+         cprintf.Out.put out4 s.conv
+    else ok out2
+  let i3 ← -. n.prec_inc
+  let width5 ← cprintf.sub width4 i3
+  let i4 ← core.convert.IntoFrom.into core.convert.FromI64I32 width5
+  let out4 ← cprintf.Out.pad out3 48#u8 i4
+  let out5 ← if n.octal_marker
+               then cprintf.Out.put out4 48#u8
+               else ok out4
+  let s1 := alloc.vec.Vec.deref n.digits
+  cprintf.Out.write out5 s1
+
+/-- [rmpv_misc::cprintf::integer_left]:
+    Source: 'crates/misc/src/cprintf.rs', lines 739:0-760:1 -/
+def cprintf.integer_left
+  (out : cprintf.Out) (s : cprintf.Spec) (n : cprintf.Number) :
+  Result cprintf.Out
+  := do
+  let (out1, width) ←
+    match n.sign with
+    | none => ok (out, s.width)
+    | some b =>
+      do
+      let out2 ← cprintf.Out.put out b
+      let width1 ← cprintf.sub s.width 1#i64
+      ok (out2, width1)
+  let (out2, width1) ←
+    if n.prefix
+    then
+      do
+      let out3 ← cprintf.Out.put out1 48#u8
+      let out4 ← cprintf.Out.put out3 s.conv
+      let width2 ← cprintf.sub width 2#i64
+      ok (out4, width2)
+    else ok (out1, width)
+  let width2 ← if n.octal_marker
+                 then cprintf.sub width1 1#i64
+                 else ok width1
+  let i := alloc.vec.Vec.len n.digits
+  let i1 ← lift (UScalar.hcast .I64 i)
+  let i2 ← i1 + n.prec_inc
+  let width3 ← cprintf.sub width2 i2
+  let out3 ← cprintf.Out.pad out2 48#u8 n.prec_inc
+  let out4 ← if n.octal_marker
+               then cprintf.Out.put out3 48#u8
+               else ok out3
+  let s1 := alloc.vec.Vec.deref n.digits
+  let out5 ← cprintf.Out.write out4 s1
+  let i3 ← core.convert.IntoFrom.into core.convert.FromI64I32 width3
+  cprintf.Out.pad out5 32#u8 i3
+
+/-- [rmpv_misc::cprintf::integer]:
+    Source: 'crates/misc/src/cprintf.rs', lines 706:0-736:1 -/
+def cprintf.integer
+  (out : cprintf.Out) (s : cprintf.Spec) (base : Std.U64) (is_negative : Bool)
+  (word : Std.U64) :
+  Result cprintf.Out
+  := do
+  let (i, prec) ←
+    if s.prec < 0#i64
+    then ok (s.pad, 1#i64)
+    else ok (32#u8, s.prec)
+  let digits ←
+    if prec = 0#i64
+    then
+      if word = 0#u64
+      then
+        if base = 8#u64
+        then
+          if s.alt
+          then alloc.vec.from_elem core.clone.CloneU8 48#u8 1#usize
+          else ok (alloc.vec.Vec.new Std.U8)
+        else ok (alloc.vec.Vec.new Std.U8)
+      else cprintf.itoa word base (s.conv = 88#u8)
+    else cprintf.itoa word base (s.conv = 88#u8)
+  let i1 := alloc.vec.Vec.len digits
+  let number_length ← lift (UScalar.hcast .I64 i1)
+  let o ← cprintf.sign_char { s with pad := i } is_negative
+  let b ←
+    if word != 0#u64
+    then
+      if s.alt
+      then if base = 16#u64
+           then ok true
+           else ok (base = 2#u64)
+      else ok false
+    else ok false
+  let b1 ←
+    if prec <= number_length
+    then
+      if word != 0#u64
+      then if s.alt
+           then ok (base = 8#u64)
+           else ok false
+      else ok false
+    else ok false
+  let i2 ← prec - number_length
+  let i3 ← lift (core.cmp.impls.OrdI64.max i2 0#i64)
+  if s.left
+  then
+    cprintf.integer_left out { s with pad := i }
+      { sign := o, «prefix» := b, octal_marker := b1, prec_inc := i3, digits
+      }
+  else
+    cprintf.integer_right out { s with pad := i }
+      { sign := o, «prefix» := b, octal_marker := b1, prec_inc := i3, digits
+      }
+
+/-- [rmpv_misc::cprintf::character]:
+    Source: 'crates/misc/src/cprintf.rs', lines 648:0-657:1 -/
+def cprintf.character
+  (out : cprintf.Out) (s : cprintf.Spec) (ch : Std.U8) :
+  Result cprintf.Out
+  := do
+  let width ← cprintf.sub s.width 1#i64
+  let out1 ←
+    if s.left
+    then ok out
+    else
+      do
+      let i ← core.convert.IntoFrom.into core.convert.FromI64I32 width
+      cprintf.Out.pad out 32#u8 i
+  let out2 ← cprintf.Out.put out1 ch
+  if s.left
+  then
+    let i ← core.convert.IntoFrom.into core.convert.FromI64I32 width
+    cprintf.Out.pad out2 32#u8 i
+  else ok out2
+
+/-- [rmpv_misc::cprintf::pointer]:
+    Source: 'crates/misc/src/cprintf.rs', lines 632:0-645:1 -/
+def cprintf.pointer
+  (out : cprintf.Out) (s : cprintf.Spec) (p : Std.Usize) :
+  Result cprintf.Out
+  := do
+  if p = 0#usize
+  then
+    let i ← if s.prec < 5#i64
+              then ok 5#i64
+              else ok s.prec
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 40#u8, 110#u8, 105#u8, 108#u8, 41#u8 ]))
+    cprintf.string out { s with prec := i } (some s1)
+  else
+    let i ← lift (UScalar.cast .U64 p)
+    cprintf.integer out { s with alt := true, conv := 120#u8 } 16#u64 false i
+
+/-- [rmpv_misc::cprintf::EINVAL]
+    Source: 'crates/misc/src/cprintf.rs', lines 27:0-27:27
+    Visibility: public -/
+@[global_simps, irreducible] def cprintf.EINVAL : Std.I32 := 22#i32
+
+/-- [rmpv_misc::cprintf::admit]:
+    Source: 'crates/misc/src/cprintf.rs', lines 614:0-629:1 -/
+def cprintf.admit
+  (c : Std.U8) (step : Std.U8) (start : Std.Usize) :
+  Result (core.result.Result Unit cprintf.PrintfError)
+  := do
+  let admitted ←
+    match c with
+    | 37#uscalar => ok true
+    | 100#uscalar => ok true
+    | 105#uscalar => ok true
+    | 117#uscalar => ok true
+    | 111#uscalar => ok true
+    | 120#uscalar => ok true
+    | 88#uscalar => ok true
+    | 98#uscalar => ok true
+    | 66#uscalar => ok true
+    | 110#uscalar => ok true
+    | 101#uscalar => ok (step != 3#u8)
+    | 69#uscalar => ok (step != 3#u8)
+    | 102#uscalar => ok (step != 3#u8)
+    | 70#uscalar => ok (step != 3#u8)
+    | 103#uscalar => ok (step != 3#u8)
+    | 71#uscalar => ok (step != 3#u8)
+    | 97#uscalar => ok (step != 3#u8)
+    | 65#uscalar => ok (step != 3#u8)
+    | 99#uscalar => ok (step != 3#u8)
+    | 115#uscalar => ok (step != 3#u8)
+    | 83#uscalar => ok (step != 3#u8)
+    | 112#uscalar => ok (step != 3#u8)
+    | 109#uscalar => ok (step != 3#u8)
+    | 67#uscalar => ok (step != 3#u8)
+    | _ => ok false
+  if admitted
+  then ok (core.result.Result.Ok ())
+  else
+    if c = 0#u8
+    then
+      ok (core.result.Result.Err (cprintf.PrintfError.Failed cprintf.EINVAL))
+    else ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start))
+
+/-- [rmpv_misc::cprintf::base_of]:
+    Source: 'crates/misc/src/cprintf.rs', lines 603:0-610:1 -/
+def cprintf.base_of (c : Std.U8) : Result Std.U64 := do
+  match c with
+  | 117#uscalar => ok 10#u64
+  | 111#uscalar => ok 8#u64
+  | 120#uscalar => ok 16#u64
+  | 88#uscalar => ok 16#u64
+  | _ => ok 2#u64
+
+/-- [rmpv_misc::cprintf::Length]
+    Source: 'crates/misc/src/cprintf.rs', lines 174:0-179:1 -/
+structure cprintf.Length where
+  is_char : Bool
+  is_short : Bool
+  is_long : Bool
+  is_long_double : Bool
+
+/-- [rmpv_misc::cprintf::length_step]:
+    Source: 'crates/misc/src/cprintf.rs', lines 480:0-507:1 -/
+def cprintf.length_step
+  (len : cprintf.Length) (step : Std.U8) (c : Std.U8) :
+  Result (Std.U8 × cprintf.Length)
+  := do
+  match step with
+  | 2#uscalar =>
+    match c with
+    | 104#uscalar => ok (3#u8, { len with is_short := true })
+    | 108#uscalar => ok (4#u8, { len with is_long := true })
+    | 76#uscalar =>
+      ok (5#u8, { len with is_long := true, is_long_double := true })
+    | 113#uscalar =>
+      ok (5#u8, { len with is_long := true, is_long_double := true })
+    | 122#uscalar => ok (5#u8, { len with is_long := true })
+    | 90#uscalar => ok (5#u8, { len with is_long := true })
+    | 116#uscalar => ok (5#u8, { len with is_long := true })
+    | 106#uscalar => ok (5#u8, { len with is_long := true })
+    | _ => ok (0#u8, len)
+  | 3#uscalar =>
+    match c with
+    | 104#uscalar => ok (5#u8, { len with is_char := true, is_short := false })
+    | _ => ok (0#u8, len)
+  | 4#uscalar =>
+    match c with
+    | 108#uscalar =>
+      ok (5#u8, { len with is_long := true, is_long_double := true })
+    | _ => ok (0#u8, len)
+  | _ => ok (0#u8, len)
+
+/-- [rmpv_misc::cprintf::parse_length]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 521:4-535:1 -/
+@[rust_loop]
+def cprintf.parse_length_loop
+  (fmt : Slice Std.U8) (start : Std.Usize) (i : Std.Usize)
+  (len : cprintf.Length) (step : Std.U8) (more : Bool) :
+  Result ((core.result.Result (cprintf.Length × Std.U8) cprintf.PrintfError)
+    × Std.Usize)
+  := do
+  if more
+  then
+    let c ← clib.cstr_at fmt i
+    if step = 2#u8
+    then
+      if c = 119#u8
+      then
+        ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start), i)
+      else
+        let (next, len1) ← cprintf.length_step len step c
+        if next = 0#u8
+        then cprintf.parse_length_loop fmt start i len1 step false
+        else
+          let i1 ← i + 1#usize
+          cprintf.parse_length_loop fmt start i1 len1 next more
+    else
+      let (next, len1) ← cprintf.length_step len step c
+      if next = 0#u8
+      then cprintf.parse_length_loop fmt start i len1 step false
+      else
+        let i1 ← i + 1#usize
+        cprintf.parse_length_loop fmt start i1 len1 next more
+  else ok (core.result.Result.Ok (len, step), i)
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::parse_length]:
+    Source: 'crates/misc/src/cprintf.rs', lines 512:0-535:1 -/
+@[reducible]
+def cprintf.parse_length
+  (fmt : Slice Std.U8) (start : Std.Usize) (i : Std.Usize) :
+  Result ((core.result.Result (cprintf.Length × Std.U8) cprintf.PrintfError)
+    × Std.Usize)
+  := do
+  cprintf.parse_length_loop fmt start i
+    {
+      is_char := false,
+      is_short := false,
+      is_long := false,
+      is_long_double := false
+    } 2#u8 true
+
+/-- [rmpv_misc::ctype::mp_isdigit]:
+    Source: 'crates/misc/src/ctype.rs', lines 33:0-35:1
+    Visibility: public -/
+def ctype.mp_isdigit (c : Std.U8) : Result Bool := do
+  if c >= 48#u8
+  then ok (c <= 57#u8)
+  else ok false
+
+/-- [rmpv_misc::cprintf::INT_MAX]
+    Source: 'crates/misc/src/cprintf.rs', lines 32:0-32:37 -/
+@[global_simps, irreducible]
+def cprintf.INT_MAX : Result Std.U64 :=
+  ok (IScalar.hcast .U64 core.num.I32.MAX)
+
+/-- [rmpv_misc::cprintf::read_int]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 205:4-212:5 -/
+@[rust_loop]
+def cprintf.read_int_loop
+  (f : Slice Std.U8) (i : Std.Usize) (v : Option Std.I64) :
+  Result ((Option Std.I64) × Std.Usize)
+  := do
+  let i1 ← clib.cstr_at f i
+  let b ← ctype.mp_isdigit i1
+  if b
+  then
+    let i2 ← i1 - 48#u8
+    let d ← lift (UScalar.hcast .I64 i2)
+    let v1 ←
+      match v with
+      | none => ok none
+      | some n =>
+        do
+        let i3 ← n * 10#i64
+        let i4 ← i3 + d
+        let i5 ← cprintf.INT_MAX
+        let i6 ← lift (UScalar.hcast .I64 i5)
+        if i4 <= i6
+        then let i7 ← i3 + d
+             ok (some i7)
+        else ok none
+    let i3 ← i + 1#usize
+    cprintf.read_int_loop f i3 v1
+  else ok (v, i)
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::read_int]:
+    Source: 'crates/misc/src/cprintf.rs', lines 203:0-214:1 -/
+@[reducible]
+def cprintf.read_int
+  (f : Slice Std.U8) (i : Std.Usize) :
+  Result ((Option Std.I64) × Std.Usize)
+  := do
+  cprintf.read_int_loop f i (some 0#i64)
+
+/-- [rmpv_misc::cprintf::EOVERFLOW]
+    Source: 'crates/misc/src/cprintf.rs', lines 30:0-30:30
+    Visibility: public -/
+@[global_simps, irreducible] def cprintf.EOVERFLOW : Std.I32 := 75#i32
+
+/-- [rmpv_misc::cprintf::star_digits]:
+    Source: 'crates/misc/src/cprintf.rs', lines 407:0-413:1 -/
+def cprintf.star_digits
+  (fmt : Slice Std.U8) (start : Std.Usize) (i : Std.Usize) :
+  Result cprintf.PrintfError
+  := do
+  let (o, _) ← cprintf.read_int fmt i
+  let b := core.option.Option.is_none o
+  if b
+  then ok (cprintf.PrintfError.Failed cprintf.EOVERFLOW)
+  else ok (cprintf.PrintfError.Unsupported start)
+
+/-- [rmpv_misc::cprintf::Args]
+    Source: 'crates/misc/src/cprintf.rs', lines 217:0-219:1 -/
+structure cprintf.Args where
+  next : Std.Usize
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Args}::take]:
+    Source: 'crates/misc/src/cprintf.rs', lines 222:4-230:5 -/
+def cprintf.Args.take
+  (self : cprintf.Args) (list : Slice cprintf.PrintfArg) :
+  Result ((core.result.Result (Std.Usize × cprintf.PrintfArg)
+    cprintf.PrintfError) × cprintf.Args)
+  := do
+  let i ← self.next + 1#usize
+  let i1 := Slice.len list
+  if self.next < i1
+  then
+    let c ← Slice.index_usize list self.next
+    ok (core.result.Result.Ok (self.next, c), { next := i })
+  else
+    ok (core.result.Result.Err (cprintf.PrintfError.BadArgument self.next),
+      { next := i })
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Args}::int]:
+    Source: 'crates/misc/src/cprintf.rs', lines 232:4-238:5 -/
+def cprintf.Args.int
+  (self : cprintf.Args) (list : Slice cprintf.PrintfArg) :
+  Result ((core.result.Result Std.U32 cprintf.PrintfError) × cprintf.Args)
+  := do
+  let (r, self1) ← cprintf.Args.take self list
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue p =>
+    let (i, c) := p
+    match c with
+    | cprintf.PrintfArg.Int v =>
+      let i1 ← lift (IScalar.hcast .U32 v)
+      ok (core.result.Result.Ok i1, self1)
+    | cprintf.PrintfArg.UInt v => ok (core.result.Result.Ok v, self1)
+    | cprintf.PrintfArg.Long _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.ULong _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Double _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Str _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Ptr _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Std.U32 (core.convert.FromSame cprintf.PrintfError) residual
+    ok (r1, self1)
+
+/-- [rmpv_misc::cprintf::parse_precision]:
+    Source: 'crates/misc/src/cprintf.rs', lines 450:0-475:1 -/
+def cprintf.parse_precision
+  (fmt : Slice Std.U8) (start : Std.Usize) (i : Std.Usize)
+  (list : Slice cprintf.PrintfArg) (args : cprintf.Args) (s : cprintf.Spec) :
+  Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
+    cprintf.Args × cprintf.Spec)
+  := do
+  let i1 ← clib.cstr_at fmt i
+  if i1 != 46#u8
+  then ok (core.result.Result.Ok (), i, args, s)
+  else
+    let i2 ← i + 1#usize
+    let i3 ← clib.cstr_at fmt i2
+    if i3 = 42#u8
+    then
+      let i4 ← i2 + 1#usize
+      let i5 ← clib.cstr_at fmt i4
+      let b ← ctype.mp_isdigit i5
+      if b
+      then
+        let pe ← cprintf.star_digits fmt start i4
+        ok (core.result.Result.Err pe, i4, args, s)
+      else
+        let (r, args1) ← cprintf.Args.int args list
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let p ← lift (UScalar.hcast .I32 val)
+          if p < 0#i32
+          then
+            ok (core.result.Result.Ok (), i4, args1,
+              { s with prec := (-1)#i64 })
+          else
+            let i6 ← lift (IScalar.cast .I64 p)
+            ok (core.result.Result.Ok (), i4, args1, { s with prec := i6 })
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r1 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Unit (core.convert.FromSame cprintf.PrintfError) residual
+          ok (r1, i4, args1, s)
+    else
+      let b ← ctype.mp_isdigit i3
+      if b
+      then
+        let (o, i4) ← cprintf.read_int fmt i2
+        let r ←
+          core.option.Option.ok_or o (cprintf.PrintfError.Failed
+            cprintf.EOVERFLOW)
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          ok (core.result.Result.Ok (), i4, args, { s with prec := val })
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r1 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Unit (core.convert.FromSame cprintf.PrintfError) residual
+          ok (r1, i4, args, s)
+      else ok (core.result.Result.Ok (), i2, args, { s with prec := 0#i64 })
+
+/-- [rmpv_misc::cprintf::parse_width]:
+    Source: 'crates/misc/src/cprintf.rs', lines 416:0-446:1 -/
+def cprintf.parse_width
+  (fmt : Slice Std.U8) (start : Std.Usize) (i : Std.Usize)
+  (list : Slice cprintf.PrintfArg) (args : cprintf.Args) (s : cprintf.Spec) :
+  Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
+    cprintf.Args × cprintf.Spec)
+  := do
+  let i1 ← clib.cstr_at fmt i
+  if i1 = 42#u8
+  then
+    let i2 ← i + 1#usize
+    let i3 ← clib.cstr_at fmt i2
+    let b ← ctype.mp_isdigit i3
+    if b
+    then
+      let pe ← cprintf.star_digits fmt start i2
+      ok (core.result.Result.Err pe, i2, args, s)
+    else
+      let (r, args1) ← cprintf.Args.int args list
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let w ← lift (UScalar.hcast .I32 val)
+        if w < 0#i32
+        then
+          let i4 ← lift (core.num.I32.wrapping_sub 0#i32 w)
+          ok (core.result.Result.Ok (), i2, args1,
+            { s with left := true, pad := 32#u8, width := i4 })
+        else ok (core.result.Result.Ok (), i2, args1, { s with width := w })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Unit (core.convert.FromSame cprintf.PrintfError) residual
+        ok (r1, i2, args1, s)
+  else
+    let b ← ctype.mp_isdigit i1
+    if b
+    then
+      let (o, i2) ← cprintf.read_int fmt i
+      let r ←
+        core.option.Option.ok_or o (cprintf.PrintfError.Failed
+          cprintf.EOVERFLOW)
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let i3 ← lift (IScalar.cast .I32 val)
+        let i4 ← clib.cstr_at fmt i2
+        if i4 = 36#u8
+        then
+          ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+            i2, args, { s with width := i3 })
+        else ok (core.result.Result.Ok (), i2, args, { s with width := i3 })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Unit (core.convert.FromSame cprintf.PrintfError) residual
+        ok (r1, i2, args, s)
+    else ok (core.result.Result.Ok (), i, args, s)
+
+/-- [rmpv_misc::cprintf::parse_flags]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 386:4-403:1 -/
+@[rust_loop]
+def cprintf.parse_flags_loop
+  (i : Std.Usize) (fmt : Slice Std.U8) (start : Std.Usize) (s : cprintf.Spec) :
+  Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
+    cprintf.Spec)
+  := do
+  let i1 ← clib.cstr_at fmt i
+  match i1 with
+  | 32#uscalar =>
+    let i2 ← i + 1#usize
+    cprintf.parse_flags_loop i2 fmt start { s with space := true }
+  | 43#uscalar =>
+    let i2 ← i + 1#usize
+    cprintf.parse_flags_loop i2 fmt start { s with showsign := true }
+  | 45#uscalar =>
+    let i2 ← i + 1#usize
+    cprintf.parse_flags_loop i2 fmt start { s with left := true, pad := 32#u8 }
+  | 35#uscalar =>
+    let i2 ← i + 1#usize
+    cprintf.parse_flags_loop i2 fmt start { s with alt := true }
+  | 48#uscalar =>
+    let i2 ← if s.left
+               then ok s.pad
+               else ok 48#u8
+    let i3 ← i + 1#usize
+    cprintf.parse_flags_loop i3 fmt start { s with pad := i2 }
+  | 39#uscalar =>
+    let i2 ← i + 1#usize
+    cprintf.parse_flags_loop i2 fmt start s
+  | 73#uscalar =>
+    ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start), i, s)
+  | _ => ok (core.result.Result.Ok (), i, s)
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::parse_flags]:
+    Source: 'crates/misc/src/cprintf.rs', lines 385:0-403:1 -/
+@[reducible]
+def cprintf.parse_flags
+  (fmt : Slice Std.U8) (start : Std.Usize) (i : Std.Usize) (s : cprintf.Spec) :
+  Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
+    cprintf.Spec)
+  := do
+  cprintf.parse_flags_loop i fmt start s
+
+/-- [rmpv_misc::cprintf::parse_spec]:
+    Source: 'crates/misc/src/cprintf.rs', lines 361:0-382:1 -/
+def cprintf.parse_spec
+  (fmt : Slice Std.U8) (start : Std.Usize) (i : Std.Usize)
+  (list : Slice cprintf.PrintfArg) (args : cprintf.Args) :
+  Result ((core.result.Result cprintf.Spec cprintf.PrintfError) × Std.Usize ×
+    cprintf.Args)
+  := do
+  let (r, i1, s) ←
+    cprintf.parse_flags fmt start i
+      {
+        alt := false,
+        space := false,
+        left := false,
+        showsign := false,
+        pad := 32#u8,
+        width := 0#i32,
+        prec := (-1)#i64,
+        conv := 0#u8
+      }
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    let (r1, i2, args1, s1) ← cprintf.parse_width fmt start i1 list args s
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let (r2, i3, args2, s2) ←
+        cprintf.parse_precision fmt start i2 list args1 s1
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        ok (core.result.Result.Ok s2, i3, args2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            cprintf.Spec (core.convert.FromSame cprintf.PrintfError) residual
+        ok (r3, i3, args2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cprintf.Spec (core.convert.FromSame cprintf.PrintfError) residual
+      ok (r2, i2, args1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        cprintf.Spec (core.convert.FromSame cprintf.PrintfError) residual
+    ok (r1, i1, args)
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Args}::pointer]:
+    Source: 'crates/misc/src/cprintf.rs', lines 289:4-294:5 -/
+def cprintf.Args.pointer
+  (self : cprintf.Args) (list : Slice cprintf.PrintfArg) :
+  Result ((core.result.Result Std.Usize cprintf.PrintfError) × cprintf.Args)
+  := do
+  let (r, self1) ← cprintf.Args.take self list
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue p =>
+    let (i, c) := p
+    match c with
+    | cprintf.PrintfArg.Int _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.UInt _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Long _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.ULong _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Double _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Str _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Ptr v => ok (core.result.Result.Ok v, self1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Std.Usize (core.convert.FromSame cprintf.PrintfError) residual
+    ok (r1, self1)
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Args}::string]:
+    Source: 'crates/misc/src/cprintf.rs', lines 282:4-287:5 -/
+def cprintf.Args.string
+  (self : cprintf.Args) (list : Slice cprintf.PrintfArg) :
+  Result ((core.result.Result (Option (Slice Std.U8)) cprintf.PrintfError) ×
+    cprintf.Args)
+  := do
+  let (r, self1) ← cprintf.Args.take self list
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue p =>
+    let (i, c) := p
+    match c with
+    | cprintf.PrintfArg.Int _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.UInt _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Long _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.ULong _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Double _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Str v => ok (core.result.Result.Ok v, self1)
+    | cprintf.PrintfArg.Ptr _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (Slice Std.U8)) (core.convert.FromSame cprintf.PrintfError)
+        residual
+    ok (r1, self1)
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Args}::double]:
+    Source: 'crates/misc/src/cprintf.rs', lines 275:4-280:5 -/
+def cprintf.Args.double
+  (self : cprintf.Args) (list : Slice cprintf.PrintfArg) :
+  Result ((core.result.Result Std.U64 cprintf.PrintfError) × cprintf.Args)
+  := do
+  let (r, self1) ← cprintf.Args.take self list
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue p =>
+    let (i, c) := p
+    match c with
+    | cprintf.PrintfArg.Int _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.UInt _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Long _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.ULong _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Double v => ok (core.result.Result.Ok v, self1)
+    | cprintf.PrintfArg.Str _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Ptr _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Std.U64 (core.convert.FromSame cprintf.PrintfError) residual
+    ok (r1, self1)
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Args}::long]:
+    Source: 'crates/misc/src/cprintf.rs', lines 241:4-247:5 -/
+def cprintf.Args.long
+  (self : cprintf.Args) (list : Slice cprintf.PrintfArg) :
+  Result ((core.result.Result Std.U64 cprintf.PrintfError) × cprintf.Args)
+  := do
+  let (r, self1) ← cprintf.Args.take self list
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue p =>
+    let (i, c) := p
+    match c with
+    | cprintf.PrintfArg.Int _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.UInt _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Long v =>
+      let i1 ← lift (IScalar.hcast .U64 v)
+      ok (core.result.Result.Ok i1, self1)
+    | cprintf.PrintfArg.ULong v => ok (core.result.Result.Ok v, self1)
+    | cprintf.PrintfArg.Double _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Str _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+    | cprintf.PrintfArg.Ptr _ =>
+      ok (core.result.Result.Err (cprintf.PrintfError.BadArgument i), self1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Std.U64 (core.convert.FromSame cprintf.PrintfError) residual
+    ok (r1, self1)
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Args}::unsigned]:
+    Source: 'crates/misc/src/cprintf.rs', lines 263:4-273:5 -/
+def cprintf.Args.unsigned
+  (self : cprintf.Args) (list : Slice cprintf.PrintfArg) (len : cprintf.Length)
+  :
+  Result ((core.result.Result Std.U64 cprintf.PrintfError) × cprintf.Args)
+  := do
+  if len.is_long_double
+  then
+    let (r, self1) ← cprintf.Args.long self list
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      ok (core.result.Result.Ok val, self1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Std.U64 (core.convert.FromSame cprintf.PrintfError) residual
+      ok (r1, self1)
+  else
+    if len.is_long
+    then
+      let (r, self1) ← cprintf.Args.long self list
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        ok (core.result.Result.Ok val, self1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Std.U64 (core.convert.FromSame cprintf.PrintfError) residual
+        ok (r1, self1)
+    else
+      if len.is_char
+      then
+        let (r, self1) ← cprintf.Args.int self list
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let i ← lift (UScalar.cast .U8 val)
+          let val1 ← lift (UScalar.cast .U64 i)
+          ok (core.result.Result.Ok val1, self1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r1 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Std.U64 (core.convert.FromSame cprintf.PrintfError) residual
+          ok (r1, self1)
+      else
+        if len.is_short
+        then
+          let (r, self1) ← cprintf.Args.int self list
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let i ← lift (UScalar.cast .U16 val)
+            let val1 ← lift (UScalar.cast .U64 i)
+            ok (core.result.Result.Ok val1, self1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r1 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Std.U64 (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r1, self1)
+        else
+          let (r, self1) ← cprintf.Args.int self list
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let val1 ← lift (UScalar.cast .U64 val)
+            ok (core.result.Result.Ok val1, self1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r1 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Std.U64 (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r1, self1)
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Args}::signed]:
+    Source: 'crates/misc/src/cprintf.rs', lines 250:4-260:5 -/
+def cprintf.Args.signed
+  (self : cprintf.Args) (list : Slice cprintf.PrintfArg) (len : cprintf.Length)
+  :
+  Result ((core.result.Result Std.I64 cprintf.PrintfError) × cprintf.Args)
+  := do
+  if len.is_long_double
+  then
+    let (r, self1) ← cprintf.Args.long self list
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let i ← lift (UScalar.hcast .I64 val)
+      ok (core.result.Result.Ok i, self1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Std.I64 (core.convert.FromSame cprintf.PrintfError) residual
+      ok (r1, self1)
+  else
+    if len.is_long
+    then
+      let (r, self1) ← cprintf.Args.long self list
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let i ← lift (UScalar.hcast .I64 val)
+        ok (core.result.Result.Ok i, self1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Std.I64 (core.convert.FromSame cprintf.PrintfError) residual
+        ok (r1, self1)
+    else
+      if len.is_char
+      then
+        let (r, self1) ← cprintf.Args.int self list
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let i ← lift (UScalar.cast .U8 val)
+          let i1 ← lift (UScalar.hcast .I8 i)
+          let i2 ← lift (IScalar.cast .I64 i1)
+          ok (core.result.Result.Ok i2, self1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r1 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Std.I64 (core.convert.FromSame cprintf.PrintfError) residual
+          ok (r1, self1)
+      else
+        if len.is_short
+        then
+          let (r, self1) ← cprintf.Args.int self list
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let i ← lift (UScalar.cast .U16 val)
+            let i1 ← lift (UScalar.hcast .I16 i)
+            let i2 ← lift (IScalar.cast .I64 i1)
+            ok (core.result.Result.Ok i2, self1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r1 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Std.I64 (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r1, self1)
+        else
+          let (r, self1) ← cprintf.Args.int self list
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let i ← lift (UScalar.hcast .I32 val)
+            let i1 ← lift (IScalar.cast .I64 i)
+            ok (core.result.Result.Ok i1, self1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r1 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Std.I64 (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r1, self1)
+
+/-- [rmpv_misc::cprintf::conversion]:
+    Source: 'crates/misc/src/cprintf.rs', lines 539:0-600:1 -/
+def cprintf.conversion
+  (fmt : Slice Std.U8) (start : Std.Usize) (i : Std.Usize)
+  (list : Slice cprintf.PrintfArg) (args : cprintf.Args) (out : cprintf.Out) :
+  Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
+    cprintf.Args × cprintf.Out)
+  := do
+  let (r, i1, args1) ← cprintf.parse_spec fmt start i list args
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, i2) ← cprintf.parse_length fmt start i1
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let (len, step) := val1
+      let c ← clib.cstr_at fmt i2
+      let r2 ← cprintf.admit c step start
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let i3 ← i2 + 1#usize
+        match c with
+        | 37#uscalar =>
+          let out1 ← cprintf.Out.put out 37#u8
+          ok (core.result.Result.Ok (), i3, args1, out1)
+        | 100#uscalar =>
+          let (r3, args2) ← cprintf.Args.signed args1 list len
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let i4 ← cfloat.abs_u64 val2
+            let out1 ←
+              cprintf.integer out { val with conv := c } 10#u64 (val2 < 0#i64)
+                i4
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 105#uscalar =>
+          let (r3, args2) ← cprintf.Args.signed args1 list len
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let i4 ← cfloat.abs_u64 val2
+            let out1 ←
+              cprintf.integer out { val with conv := c } 10#u64 (val2 < 0#i64)
+                i4
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 117#uscalar =>
+          let (r3, args2) ← cprintf.Args.unsigned args1 list len
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let base ← cprintf.base_of c
+            let out1 ←
+              cprintf.integer out
+                { val with space := false, showsign := false, conv := c } base
+                false val2
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 111#uscalar =>
+          let (r3, args2) ← cprintf.Args.unsigned args1 list len
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let base ← cprintf.base_of c
+            let out1 ←
+              cprintf.integer out
+                { val with space := false, showsign := false, conv := c } base
+                false val2
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 120#uscalar =>
+          let (r3, args2) ← cprintf.Args.unsigned args1 list len
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let base ← cprintf.base_of c
+            let out1 ←
+              cprintf.integer out
+                { val with space := false, showsign := false, conv := c } base
+                false val2
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 88#uscalar =>
+          let (r3, args2) ← cprintf.Args.unsigned args1 list len
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let base ← cprintf.base_of c
+            let out1 ←
+              cprintf.integer out
+                { val with space := false, showsign := false, conv := c } base
+                false val2
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 98#uscalar =>
+          let (r3, args2) ← cprintf.Args.unsigned args1 list len
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let base ← cprintf.base_of c
+            let out1 ←
+              cprintf.integer out
+                { val with space := false, showsign := false, conv := c } base
+                false val2
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 66#uscalar =>
+          let (r3, args2) ← cprintf.Args.unsigned args1 list len
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let base ← cprintf.base_of c
+            let out1 ←
+              cprintf.integer out
+                { val with space := false, showsign := false, conv := c } base
+                false val2
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 112#uscalar =>
+          let (r3, args2) ← cprintf.Args.pointer args1 list
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let out1 ← cprintf.pointer out { val with conv := c } val2
+            ok (core.result.Result.Ok (), i3, args2, out1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame cprintf.PrintfError) residual
+            ok (r4, i3, args2, out)
+        | 99#uscalar =>
+          if len.is_long
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.int args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let i4 ← lift (UScalar.cast .U8 val2)
+              let out1 ← cprintf.character out { val with conv := c } i4
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 115#uscalar =>
+          if len.is_long
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.string args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.string out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 101#uscalar =>
+          if len.is_long_double
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.double args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.float out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 69#uscalar =>
+          if len.is_long_double
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.double args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.float out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 102#uscalar =>
+          if len.is_long_double
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.double args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.float out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 70#uscalar =>
+          if len.is_long_double
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.double args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.float out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 103#uscalar =>
+          if len.is_long_double
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.double args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.float out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 71#uscalar =>
+          if len.is_long_double
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.double args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.float out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 97#uscalar =>
+          if len.is_long_double
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.double args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.float_hex out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | 65#uscalar =>
+          if len.is_long_double
+          then
+            ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+              i3, args1, out)
+          else
+            let (r3, args2) ← cprintf.Args.double args1 list
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let out1 ← cprintf.float_hex out { val with conv := c } val2
+              ok (core.result.Result.Ok (), i3, args2, out1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame cprintf.PrintfError) residual
+              ok (r4, i3, args2, out)
+        | _ =>
+          ok (core.result.Result.Err (cprintf.PrintfError.Unsupported start),
+            i3, args1, out)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Unit (core.convert.FromSame cprintf.PrintfError) residual
+        ok (r3, i2, args1, out)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Unit (core.convert.FromSame cprintf.PrintfError) residual
+      ok (r2, i2, args1, out)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Unit (core.convert.FromSame cprintf.PrintfError) residual
+    ok (r1, i1, args1, out)
+
+/-- [rmpv_misc::cprintf::format_step]:
+    Source: 'crates/misc/src/cprintf.rs', lines 338:0-356:1 -/
+def cprintf.format_step
+  (fmt : Slice Std.U8) (i : Std.Usize) (list : Slice cprintf.PrintfArg)
+  (args : cprintf.Args) (out : cprintf.Out) :
+  Result ((Option cprintf.PrintfError) × Std.Usize × cprintf.Args ×
+    cprintf.Out)
+  := do
+  let c ← clib.cstr_at fmt i
+  let i1 ← i + 1#usize
+  if c != 37#u8
+  then let out1 ← cprintf.Out.put out c
+       ok (none, i1, args, out1)
+  else
+    let (r, i2, args1, out1) ← cprintf.conversion fmt i i1 list args out
+    match r with
+    | core.result.Result.Ok _ => ok (none, i2, args1, out1)
+    | core.result.Result.Err e => ok (some e, i2, args1, out1)
+
+/-- [rmpv_misc::cprintf::format_from]:
+    Source: 'crates/misc/src/cprintf.rs', lines 317:0-332:1 -/
+def cprintf.format_from
+  (fmt : Slice Std.U8) (i : Std.Usize) (list : Slice cprintf.PrintfArg)
+  (args : cprintf.Args) (out : cprintf.Out) :
+  Result ((core.result.Result Unit cprintf.PrintfError) × cprintf.Args ×
+    cprintf.Out)
+  := do
+  let i1 ← clib.cstr_at fmt i
+  if i1 = 0#u8
+  then ok (core.result.Result.Ok (), args, out)
+  else
+    let (o, i2, args1, out1) ← cprintf.format_step fmt i list args out
+    match o with
+    | none => cprintf.format_from fmt i2 list args1 out1
+    | some e => ok (core.result.Result.Err e, args1, out1)
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Out}::done]: loop 0:
+    Source: 'crates/misc/src/cprintf.rs', lines 138:8-144:9 -/
+@[rust_loop]
+def cprintf.Out.done_loop
+  (v : alloc.vec.Vec cprintf.Run) (text : alloc.vec.Vec Std.U8) (i : Std.Usize)
+  :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i1 := alloc.vec.Vec.len v
+  if i < i1
+  then
+    let r ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice cprintf.Run) v
+        i
+    let text1 ←
+      match r with
+      | cprintf.Run.Bytes v1 =>
+        let s := alloc.vec.Vec.deref v1
+        alloc.vec.Vec.extend_from_slice core.clone.CloneU8 text s
+      | cprintf.Run.Fill b n =>
+        do
+        let i2 := alloc.vec.Vec.len text
+        let i3 ← lift (UScalar.cast .Usize n)
+        let i4 ← i2 + i3
+        alloc.vec.Vec.resize core.clone.CloneU8 text i4 b
+    let i2 ← i + 1#usize
+    cprintf.Out.done_loop v text1 i2
+  else ok text
+partial_fixpoint
+
+/-- [rmpv_misc::cprintf::{rmpv_misc::cprintf::Out}::done]:
+    Source: 'crates/misc/src/cprintf.rs', lines 132:4-147:5 -/
+def cprintf.Out.done
+  (self : cprintf.Out) :
+  Result (core.result.Result (alloc.vec.Vec Std.U8) cprintf.PrintfError)
+  := do
+  let i ← cprintf.INT_MAX
+  if self.count > i
+  then
+    ok (core.result.Result.Err (cprintf.PrintfError.Failed cprintf.EOVERFLOW))
+  else
+    let i1 ← lift (UScalar.cast .Usize self.count)
+    let text := alloc.vec.Vec.with_capacity Std.U8 i1
+    let text1 ← cprintf.Out.done_loop self.runs text 0#usize
+    let s := alloc.vec.Vec.deref self.bytes
+    let text2 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 text1 s
+    ok (core.result.Result.Ok text2)
 
 /-- [rmpv_misc::cprintf::vsnprintf]:
-    Source: 'crates/misc/src/cprintf.rs', lines 312:0-337:1
+    Source: 'crates/misc/src/cprintf.rs', lines 304:0-314:1
     Visibility: public -/
-axiom cprintf.vsnprintf
-  :
-  Slice Std.U8 → Slice cprintf.CArg → Result (core.result.Result
-    (alloc.vec.Vec Std.U8) cprintf.PrintfError)
+def cprintf.vsnprintf
+  (fmt : Slice Std.U8) (args : Slice cprintf.PrintfArg) :
+  Result (core.result.Result (alloc.vec.Vec Std.U8) cprintf.PrintfError)
+  := do
+  let (r, _, out) ←
+    cprintf.format_from fmt 0#usize args { next := 0#usize }
+      {
+        runs := (alloc.vec.Vec.new cprintf.Run),
+        bytes := (alloc.vec.Vec.new Std.U8),
+        count := 0#u64
+      }
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ => cprintf.Out.done out
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (alloc.vec.Vec Std.U8) (core.convert.FromSame cprintf.PrintfError)
+      residual
 
 /-- [rmpv_misc::bstr::bstr_xappend_vasprintf]:
     Source: 'crates/misc/src/bstr.rs', lines 548:0-565:1
     Visibility: public -/
 def bstr.bstr_xappend_vasprintf
-  (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8) (args : Slice cprintf.CArg) :
+  (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8)
+  (args : Slice cprintf.PrintfArg) :
   Result ((core.result.Result Std.I32 cprintf.PrintfError) × (alloc.vec.Vec
     Std.U8))
   := do
@@ -1626,7 +4585,8 @@ def bstr.bstr_xappend_vasprintf
     Source: 'crates/misc/src/bstr.rs', lines 532:0-538:1
     Visibility: public -/
 def bstr.bstr_xappend_asprintf
-  (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8) (args : Slice cprintf.CArg) :
+  (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8)
+  (args : Slice cprintf.PrintfArg) :
   Result ((core.result.Result Std.I32 cprintf.PrintfError) × (alloc.vec.Vec
     Std.U8))
   := do
@@ -1900,94 +4860,658 @@ def bstr.bstr_eatend0
   bstr.bstr_eatend s s1
 
 /-- [rmpv_misc::cfloat::SIGN_BIT]
-    Source: 'crates/misc/src/cfloat.rs', lines 13:0-13:30 -/
-axiom cfloat.SIGN_BIT : Result Std.U64
+    Source: 'crates/misc/src/cfloat.rs', lines 11:0-11:30 -/
+@[global_simps, irreducible]
+def cfloat.SIGN_BIT : Result Std.U64 := 1#u64 <<< 63#i32
 
 /-- [rmpv_misc::cfloat::INF_BITS]
-    Source: 'crates/misc/src/cfloat.rs', lines 14:0-14:44 -/
-axiom cfloat.INF_BITS : Result Std.U64
+    Source: 'crates/misc/src/cfloat.rs', lines 12:0-12:44 -/
+@[global_simps, irreducible]
+def cfloat.INF_BITS : Std.U64 := 9218868437227405312#u64
 
 /-- [rmpv_misc::cfloat::QNAN_BITS]
-    Source: 'crates/misc/src/cfloat.rs', lines 16:0-16:45 -/
-axiom cfloat.QNAN_BITS : Result Std.U64
+    Source: 'crates/misc/src/cfloat.rs', lines 14:0-14:45 -/
+@[global_simps, irreducible]
+def cfloat.QNAN_BITS : Std.U64 := 9221120237041090560#u64
 
-/-- [rmpv_misc::cfloat::MIN_NORMAL_BITS]
-    Source: 'crates/misc/src/cfloat.rs', lines 17:0-17:37 -/
-axiom cfloat.MIN_NORMAL_BITS : Result Std.U64
+/-- [rmpv_misc::cfloat::MAX_DIGITS]
+    Source: 'crates/misc/src/cfloat.rs', lines 20:0-20:30 -/
+@[global_simps, irreducible] def cfloat.MAX_DIGITS : Std.Usize := 800#usize
 
 /-- [rmpv_misc::cfloat::is_xdigit]:
-    Source: 'crates/misc/src/cfloat.rs', lines 19:0-21:1 -/
-axiom cfloat.is_xdigit : Std.U8 → Result Bool
+    Source: 'crates/misc/src/cfloat.rs', lines 22:0-24:1 -/
+def cfloat.is_xdigit (c : Std.U8) : Result Bool := do
+  let i ← clib.digit_value c
+  ok (i < 16#u32)
 
 /-- [rmpv_misc::cfloat::is_digit]:
-    Source: 'crates/misc/src/cfloat.rs', lines 23:0-25:1 -/
-axiom cfloat.is_digit : Std.U8 → Result Bool
+    Source: 'crates/misc/src/cfloat.rs', lines 26:0-28:1 -/
+def cfloat.is_digit (c : Std.U8) : Result Bool := do
+  if c >= 48#u8
+  then ok (c <= 57#u8)
+  else ok false
+
+/-- [rmpv_misc::cfloat::starts_with_ci]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 33:4-36:5 -/
+@[rust_loop]
+def cfloat.starts_with_ci_loop
+  (s : Slice Std.U8) («at» : Std.Usize) (word : Slice Std.U8) (same : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  if same
+  then
+    let i1 := Slice.len word
+    if i < i1
+    then
+      let i2 ← «at» + i
+      let i3 ← clib.cstr_at s i2
+      let i4 ← clib.tolower i3
+      let i5 ← Slice.index_usize word i
+      let i6 ← i + 1#usize
+      cfloat.starts_with_ci_loop s «at» word (i4 = i5) i6
+    else ok same
+  else ok same
+partial_fixpoint
 
 /-- [rmpv_misc::cfloat::starts_with_ci]:
-    Source: 'crates/misc/src/cfloat.rs', lines 27:0-36:1 -/
-axiom cfloat.starts_with_ci
-  : Slice Std.U8 → Std.Usize → Slice Std.U8 → Result Bool
+    Source: 'crates/misc/src/cfloat.rs', lines 30:0-38:1 -/
+@[reducible]
+def cfloat.starts_with_ci
+  (s : Slice Std.U8) («at» : Std.Usize) (word : Slice Std.U8) :
+  Result Bool
+  := do
+  cfloat.starts_with_ci_loop s «at» word true 0#usize
 
-/-- [rmpv_misc::cfloat::Big]
-    Source: 'crates/misc/src/cfloat.rs', lines 39:0-39:21 -/
-axiom cfloat.Big : Type
+/-- [rmpv_misc::cfloat::big_bit]:
+    Source: 'crates/misc/src/cfloat.rs', lines 102:0-105:1 -/
+def cfloat.big_bit (v : Slice Std.U32) (i : Std.U64) : Result Bool := do
+  let i1 ← i / 32#u64
+  let limb ← lift (UScalar.cast .Usize i1)
+  let i2 := Slice.len v
+  if limb < i2
+  then
+    let i3 ← Slice.index_usize v limb
+    let i4 ← i % 32#u64
+    let i5 ← i3 >>> i4
+    let i6 ← lift (i5 &&& 1#u32)
+    ok (i6 = 1#u32)
+  else ok false
 
-/-- [rmpv_misc::cfloat::cmp_decimal_binary]:
-    Source: 'crates/misc/src/cfloat.rs', lines 89:0-106:1 -/
-axiom cfloat.cmp_decimal_binary
-  : Slice Std.U8 → Std.I64 → Std.U64 → Std.I64 → Result Ordering
+/-- [rmpv_misc::cfloat::big_bits]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 110:4-112:5 -/
+@[rust_loop]
+def cfloat.big_bits_loop
+  (v : Slice Std.U32) (n : Std.U64) : Result Std.U64 := do
+  if n > 0#u64
+  then
+    let i ← n - 1#u64
+    let b ← cfloat.big_bit v i
+    if b
+    then ok n
+    else cfloat.big_bits_loop v i
+  else ok n
+partial_fixpoint
 
-/-- [rmpv_misc::cfloat::round_binary]:
-    Source: 'crates/misc/src/cfloat.rs', lines 112:0-137:1 -/
-axiom cfloat.round_binary
-  : Std.U64 → Std.I64 → Bool → Result (Std.U64 × Bool)
+/-- [rmpv_misc::cfloat::big_bits]:
+    Source: 'crates/misc/src/cfloat.rs', lines 108:0-114:1 -/
+def cfloat.big_bits (v : Slice Std.U32) : Result Std.U64 := do
+  let i := Slice.len v
+  let i1 ← lift (UScalar.cast .U64 i)
+  let n ← i1 * 32#u64
+  cfloat.big_bits_loop v n
 
-/-- [rmpv_misc::cfloat::round_to_53_bits]:
-    Source: 'crates/misc/src/cfloat.rs', lines 141:0-149:1 -/
-axiom cfloat.round_to_53_bits : Std.U64 → Bool → Result Std.U64
+/-- [rmpv_misc::cfloat::big_top64]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 123:4-126:5 -/
+@[rust_loop]
+def cfloat.big_top64_loop0
+  (v : Slice Std.U32) (drop : Std.U64) (m : Std.U64) (i : Std.U64) :
+  Result (Std.U64 × Std.U64)
+  := do
+  if i > drop
+  then
+    let i1 ← i - 1#u64
+    let i2 ← m <<< 1#i32
+    let b ← cfloat.big_bit v i1
+    let i3 ← lift (UScalar.cast_fromBool .U64 b)
+    let m1 ← lift (i2 ||| i3)
+    cfloat.big_top64_loop0 v drop m1 i1
+  else ok (m, i)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_top64]: loop 1:
+    Source: 'crates/misc/src/cfloat.rs', lines 128:4-131:5 -/
+@[rust_loop]
+def cfloat.big_top64_loop1
+  (v : Slice Std.U32) (i : Std.U64) (sticky : Bool) : Result Bool := do
+  if i > 0#u64
+  then
+    let i1 ← i - 1#u64
+    if sticky
+    then cfloat.big_top64_loop1 v i1 true
+    else
+      let sticky1 ← cfloat.big_bit v i1
+      cfloat.big_top64_loop1 v i1 sticky1
+  else ok sticky
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::big_top64]:
+    Source: 'crates/misc/src/cfloat.rs', lines 118:0-133:1 -/
+def cfloat.big_top64
+  (v : Slice Std.U32) : Result (Std.U64 × Std.I64 × Bool) := do
+  let bits ← cfloat.big_bits v
+  let drop ← lift (core.num.U64.saturating_sub bits 64#u64)
+  let (m, i) ← cfloat.big_top64_loop0 v drop 0#u64 bits
+  let sticky ← cfloat.big_top64_loop1 v i false
+  let i1 ← lift (UScalar.hcast .I64 drop)
+  ok (m, i1, sticky)
+
+/-- [rmpv_misc::cfloat::decimal_mantissa]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 174:8-177:9 -/
+@[rust_loop]
+def cfloat.decimal_mantissa_loop0
+  (digits : Slice Std.U8) (tail : Bool) (i : Std.Usize) : Result Bool := do
+  let i1 := Slice.len digits
+  if i < i1
+  then
+    let tail1 ←
+      if tail
+      then ok true
+      else do
+           let i2 ← Slice.index_usize digits i
+           ok (i2 != 48#u8)
+    let i2 ← i + 1#usize
+    cfloat.decimal_mantissa_loop0 digits tail1 i2
+  else ok tail
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::decimal_mantissa]: loop 1:
+    Source: 'crates/misc/src/cfloat.rs', lines 182:4-185:5 -/
+@[rust_loop]
+def cfloat.decimal_mantissa_loop1
+  (digits : Slice Std.U8) (n : Std.Usize) (v : alloc.vec.Vec Std.U32)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  if i < n
+  then
+    let i1 ← Slice.index_usize digits i
+    let i2 ← i1 - 48#u8
+    let i3 ← lift (UScalar.cast .U32 i2)
+    let v1 ← cfloat.big_mul_add v 10#u32 i3
+    let i4 ← i + 1#usize
+    cfloat.decimal_mantissa_loop1 digits n v1 i4
+  else ok v
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::decimal_mantissa]: loop 2:
+    Source: 'crates/misc/src/cfloat.rs', lines 182:4-185:5 -/
+@[rust_loop]
+def cfloat.decimal_mantissa_loop2
+  (digits : Slice Std.U8) (n : Std.Usize) (v : alloc.vec.Vec Std.U32)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  if i < n
+  then
+    let i1 ← Slice.index_usize digits i
+    let i2 ← i1 - 48#u8
+    let i3 ← lift (UScalar.cast .U32 i2)
+    let v1 ← cfloat.big_mul_add v 10#u32 i3
+    let i4 ← i + 1#usize
+    cfloat.decimal_mantissa_loop2 digits n v1 i4
+  else ok v
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::decimal_mantissa]:
+    Source: 'crates/misc/src/cfloat.rs', lines 168:0-194:1 -/
+def cfloat.decimal_mantissa
+  (digits : Slice Std.U8) :
+  Result ((alloc.vec.Vec Std.U32) × Std.I64 × Std.I64)
+  := do
+  let n := Slice.len digits
+  if n > cfloat.MAX_DIGITS
+  then
+    let tail ← cfloat.decimal_mantissa_loop0 digits false cfloat.MAX_DIGITS
+    let v ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) 0#u32
+    let v1 ← cfloat.decimal_mantissa_loop1 digits cfloat.MAX_DIGITS v 0#usize
+    let i := Slice.len digits
+    let i1 ← i - cfloat.MAX_DIGITS
+    let dropped ← lift (UScalar.hcast .I64 i1)
+    let count ← lift (UScalar.hcast .I64 cfloat.MAX_DIGITS)
+    if tail
+    then
+      let v2 ← cfloat.big_mul_add v1 10#u32 1#u32
+      let dropped1 ← dropped - 1#i64
+      let count1 ← count + 1#i64
+      ok (v2, count1, dropped1)
+    else ok (v1, count, dropped)
+  else
+    let v ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) 0#u32
+    let v1 ← cfloat.decimal_mantissa_loop2 digits n v 0#usize
+    let i := Slice.len digits
+    let i1 ← i - n
+    let dropped ← lift (UScalar.hcast .I64 i1)
+    let count ← lift (UScalar.hcast .I64 n)
+    ok (v1, count, dropped)
+
+/-- [rmpv_misc::cfloat::decimal_to_binary]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 221:4-229:5 -/
+@[rust_loop]
+def cfloat.decimal_to_binary_loop
+  (v : alloc.vec.Vec Std.U32) (inexact : Bool) (left : Std.U64) :
+  Result ((alloc.vec.Vec Std.U32) × Bool)
+  := do
+  if left > 0#u64
+  then
+    let (div, step) ←
+      if left >= 9#u64
+      then ok (1000000000#u32, 9#u64)
+      else ok (10#u32, 1#u64)
+    let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut v)
+    let (i, s1) ← cfloat.big_div s div
+    let (v1, inexact1) ←
+      if i != 0#u32
+      then let v2 := deref_mut_back s1
+           ok (v2, true)
+      else let v2 := deref_mut_back s1
+           ok (v2, inexact)
+    let left1 ← left - step
+    cfloat.decimal_to_binary_loop v1 inexact1 left1
+  else ok (v, inexact)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::decimal_to_binary]:
+    Source: 'crates/misc/src/cfloat.rs', lines 200:0-232:1 -/
+def cfloat.decimal_to_binary
+  (digits : Slice Std.U8) (e10 : Std.I64) :
+  Result (Std.U64 × Std.I64 × Bool)
+  := do
+  let (v, n, dropped) ← cfloat.decimal_mantissa digits
+  let e101 ← lift (core.num.I64.saturating_add e10 dropped)
+  let i ← n + e101
+  if i > 311#i64
+  then let i1 ← 1#u64 <<< 63#i32
+       ok (i1, 2000#i64, false)
+  else
+    if i < (-330)#i64
+    then let i1 ← 1#u64 <<< 63#i32
+         ok (i1, (-3000)#i64, false)
+    else
+      if e101 >= 0#i64
+      then
+        let i1 ← lift (IScalar.hcast .U64 e101)
+        let v1 ← cfloat.big_mul_pow v 10#u32 i1
+        let s := alloc.vec.Vec.deref v1
+        cfloat.big_top64 s
+      else
+        let i1 ← -. e101
+        let k ← lift (IScalar.hcast .U64 i1)
+        let i2 ← 4#u64 * k
+        let s ← i2 + 68#u64
+        let v1 ← cfloat.big_mul_pow v 2#u32 s
+        let (v2, inexact) ← cfloat.decimal_to_binary_loop v1 false k
+        let s1 := alloc.vec.Vec.deref v2
+        let (m, e2, sticky) ← cfloat.big_top64 s1
+        let i3 ← lift (UScalar.hcast .I64 s)
+        let i4 ← e2 - i3
+        if sticky
+        then ok (m, i4, true)
+        else ok (m, i4, inexact)
 
 /-- [rmpv_misc::cfloat::round_subnormal]:
-    Source: 'crates/misc/src/cfloat.rs', lines 154:0-168:1 -/
-axiom cfloat.round_subnormal
-  : Std.U64 → Std.I64 → Bool → Bool → Result (Std.U64 × Bool)
+    Source: 'crates/misc/src/cfloat.rs', lines 280:0-294:1 -/
+def cfloat.round_subnormal
+  (m : Std.U64) (e2 : Std.I64) (sticky : Bool) (tiny : Bool) :
+  Result (Std.U64 × Bool)
+  := do
+  let shift ← lift (core.num.I64.saturating_sub (-1074)#i64 e2)
+  let (sub, rem, half) ←
+    if shift >= 65#i64
+    then ok (0#u64, 1#u64, 2#u64)
+    else
+      if shift = 64#i64
+      then do
+           let i ← 1#u64 <<< 63#i32
+           ok (0#u64, m, i)
+      else
+        do
+        let i ← m >>> shift
+        let i1 ← 1#u64 <<< shift
+        let i2 ← i1 - 1#u64
+        let i3 ← lift (m &&& i2)
+        let i4 ← shift - 1#i64
+        let i5 ← 1#u64 <<< i4
+        ok (i, i3, i5)
+  let inexact ← if rem != 0#u64
+                  then ok true
+                  else ok sticky
+  let sub1 ←
+    if rem > half
+    then sub + 1#u64
+    else
+      if rem = half
+      then
+        if sticky
+        then sub + 1#u64
+        else
+          do
+          let i ← lift (sub &&& 1#u64)
+          if i = 1#u64
+          then sub + 1#u64
+          else ok sub
+      else ok sub
+  if tiny
+  then ok (sub1, inexact)
+  else ok (sub1, false)
 
-/-- [rmpv_misc::cfloat::scan_hex_mantissa]:
-    Source: 'crates/misc/src/cfloat.rs', lines 173:0-202:1 -/
-axiom cfloat.scan_hex_mantissa
-  :
-  Slice Std.U8 → Std.Usize → Result (Std.U64 × Std.I64 × Bool ×
-    Std.Usize × Std.Usize)
+/-- [rmpv_misc::cfloat::round_to_53_bits]:
+    Source: 'crates/misc/src/cfloat.rs', lines 267:0-275:1 -/
+def cfloat.round_to_53_bits
+  (m : Std.U64) (sticky : Bool) : Result Std.U64 := do
+  let rem ← lift (m &&& 2047#u64)
+  let mant ← m >>> 11#i32
+  if rem > 1024#u64
+  then mant + 1#u64
+  else
+    if rem = 1024#u64
+    then
+      if sticky
+      then mant + 1#u64
+      else
+        let i ← lift (mant &&& 1#u64)
+        if i = 1#u64
+        then mant + 1#u64
+        else ok mant
+    else ok mant
+
+/-- [rmpv_misc::cfloat::round_binary]:
+    Source: 'crates/misc/src/cfloat.rs', lines 238:0-263:1 -/
+def cfloat.round_binary
+  (m : Std.U64) (e2 : Std.I64) (sticky : Bool) : Result (Std.U64 × Bool) := do
+  if m = 0#u64
+  then ok (0#u64, false)
+  else
+    let lz ← lift (core.num.U64.leading_zeros m)
+    let m1 ← m <<< lz
+    let i ← lift (UScalar.hcast .I64 lz)
+    let e21 ← lift (core.num.I64.saturating_sub e2 i)
+    let top ← lift (core.num.I64.saturating_add e21 63#i64)
+    if top > 1023#i64
+    then ok (cfloat.INF_BITS, true)
+    else
+      let mant ← cfloat.round_to_53_bits m1 sticky
+      let i1 ← 1#u64 <<< 53#i32
+      if top >= (-1022)#i64
+      then
+        let top1 ← if mant = i1
+                     then top + 1#i64
+                     else ok top
+        if top1 > 1023#i64
+        then ok (cfloat.INF_BITS, true)
+        else
+          let frac ←
+            if mant = i1
+            then ok 0#u64
+            else
+              do
+              let i2 ← 1#u64 <<< 52#i32
+              let i3 ← i2 - 1#u64
+              ok (mant &&& i3)
+          let i2 ← top1 + 1023#i64
+          let i3 ← lift (IScalar.hcast .U64 i2)
+          let i4 ← i3 <<< 52#i32
+          let i5 ← lift (i4 ||| frac)
+          ok (i5, false)
+      else
+        let b ← if mant = i1
+                  then ok (top = (-1023)#i64)
+                  else ok false
+        cfloat.round_subnormal m1 e21 sticky (¬ b)
 
 /-- [rmpv_misc::cfloat::push_hex_digit]:
-    Source: 'crates/misc/src/cfloat.rs', lines 206:0-220:1 -/
-axiom cfloat.push_hex_digit
-  :
-  Std.U64 → Std.I64 → Bool → Std.U64 → Bool → Result (Std.U64 ×
-    Std.I64 × Bool)
+    Source: 'crates/misc/src/cfloat.rs', lines 332:0-346:1 -/
+def cfloat.push_hex_digit
+  (m : Std.U64) (e2 : Std.I64) (sticky : Bool) (d : Std.U64)
+  (in_fraction : Bool) :
+  Result (Std.U64 × Std.I64 × Bool)
+  := do
+  let i ← m >>> 60#i32
+  if i = 0#u64
+  then
+    let i1 ← m <<< 4#i32
+    let m1 ← lift (i1 ||| d)
+    if in_fraction
+    then let e21 ← e2 - 4#i64
+         ok (m1, e21, sticky)
+    else ok (m1, e2, sticky)
+  else
+    let sticky1 ← if d != 0#u64
+                    then ok true
+                    else ok sticky
+    if in_fraction
+    then ok (m, e2, sticky1)
+    else
+      let e21 ← lift (core.num.I64.saturating_add e2 4#i64)
+      ok (m, e21, sticky1)
+
+/-- [rmpv_misc::cfloat::scan_hex_mantissa]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 306:4-325:5 -/
+@[rust_loop]
+def cfloat.scan_hex_mantissa_loop
+  (s : Slice Std.U8) (i : Std.Usize) (m : Std.U64) (e2 : Std.I64)
+  (sticky : Bool) (digits : Std.Usize) (in_fraction : Bool) :
+  Result (Std.U64 × Std.I64 × Bool × Std.Usize × Std.Usize)
+  := do
+  let c ← clib.cstr_at s i
+  if c = 46#u8
+  then
+    if in_fraction
+    then
+      let b ← cfloat.is_xdigit c
+      if b
+      then
+        let digits1 ← digits + 1#usize
+        let i1 ← clib.digit_value c
+        let i2 ← lift (UScalar.cast .U64 i1)
+        let (m1, e21, sticky1) ←
+          cfloat.push_hex_digit m e2 sticky i2 in_fraction
+        let i3 ← i + 1#usize
+        cfloat.scan_hex_mantissa_loop s i3 m1 e21 sticky1 digits1 in_fraction
+      else ok (m, e2, sticky, i, digits)
+    else
+      let i1 ← i + 1#usize
+      cfloat.scan_hex_mantissa_loop s i1 m e2 sticky digits true
+  else
+    let b ← cfloat.is_xdigit c
+    if b
+    then
+      let digits1 ← digits + 1#usize
+      let i1 ← clib.digit_value c
+      let i2 ← lift (UScalar.cast .U64 i1)
+      let (m1, e21, sticky1) ←
+        cfloat.push_hex_digit m e2 sticky i2 in_fraction
+      let i3 ← i + 1#usize
+      cfloat.scan_hex_mantissa_loop s i3 m1 e21 sticky1 digits1 in_fraction
+    else ok (m, e2, sticky, i, digits)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::scan_hex_mantissa]:
+    Source: 'crates/misc/src/cfloat.rs', lines 299:0-328:1 -/
+@[reducible]
+def cfloat.scan_hex_mantissa
+  (s : Slice Std.U8) (start : Std.Usize) :
+  Result (Std.U64 × Std.I64 × Bool × Std.Usize × Std.Usize)
+  := do
+  cfloat.scan_hex_mantissa_loop s start 0#u64 0#i64 false 0#usize false
+
+/-- [rmpv_misc::cfloat::scan_exponent]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 369:4-374:5 -/
+@[rust_loop]
+def cfloat.scan_exponent_loop
+  (s : Slice Std.U8) (i : Std.Usize) (limit : Std.I64) (value : Std.I64) :
+  Result (Std.Usize × Std.I64)
+  := do
+  let i1 ← clib.cstr_at s i
+  let b ← cfloat.is_digit i1
+  if b
+  then
+    let value1 ←
+      if value <= limit
+      then
+        do
+        let i2 ← value * 10#i64
+        let i3 ← i1 - 48#u8
+        let i4 ← lift (UScalar.hcast .I64 i3)
+        i2 + i4
+      else ok value
+    let i2 ← i + 1#usize
+    cfloat.scan_exponent_loop s i2 limit value1
+  else ok (i, value)
+partial_fixpoint
 
 /-- [rmpv_misc::cfloat::scan_exponent]:
-    Source: 'crates/misc/src/cfloat.rs', lines 225:0-250:1 -/
-axiom cfloat.scan_exponent
-  : Slice Std.U8 → Std.Usize → Std.U8 → Result (Std.I64 × Std.Usize)
+    Source: 'crates/misc/src/cfloat.rs', lines 351:0-377:1 -/
+def cfloat.scan_exponent
+  (s : Slice Std.U8) («at» : Std.Usize) (marker : Std.U8) :
+  Result (Std.I64 × Std.Usize)
+  := do
+  let i ← clib.cstr_at s «at»
+  let i1 ← clib.tolower i
+  if i1 != marker
+  then ok (0#i64, «at»)
+  else
+    let i2 ← «at» + 1#usize
+    let i3 ← clib.cstr_at s i2
+    let (i4, negative) ←
+      if i3 = 45#u8
+      then do
+           let i5 ← i2 + 1#usize
+           ok (i5, true)
+      else
+        do
+        let i5 ← if i3 = 43#u8
+                   then i2 + 1#usize
+                   else ok i2
+        ok (i5, false)
+    let i5 ← clib.cstr_at s i4
+    let b ← cfloat.is_digit i5
+    if b
+    then
+      let limit ← 1#i64 <<< 40#i32
+      let (i6, value) ← cfloat.scan_exponent_loop s i4 limit 0#i64
+      let value1 ← lift (core.cmp.impls.OrdI64.min value limit)
+      if negative
+      then let value2 ← -. value1
+           ok (value2, i6)
+      else ok (value1, i6)
+    else ok (0#i64, «at»)
+
+/-- [rmpv_misc::cfloat::scan_decimal_mantissa]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 383:4-385:5 -/
+@[rust_loop]
+def cfloat.scan_decimal_mantissa_loop0
+  (s : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  let i1 ← clib.cstr_at s i
+  if i1 = 48#u8
+  then let i2 ← i + 1#usize
+       cfloat.scan_decimal_mantissa_loop0 s i2
+  else ok i
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::scan_decimal_mantissa]: loop 1:
+    Source: 'crates/misc/src/cfloat.rs', lines 387:4-390:5 -/
+@[rust_loop]
+def cfloat.scan_decimal_mantissa_loop1
+  (s : Slice Std.U8) (i : Std.Usize) (digits : alloc.vec.Vec Std.U8) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U8))
+  := do
+  let i1 ← clib.cstr_at s i
+  let b ← cfloat.is_digit i1
+  if b
+  then
+    let digits1 ← alloc.vec.Vec.push digits i1
+    let i2 ← i + 1#usize
+    cfloat.scan_decimal_mantissa_loop1 s i2 digits1
+  else ok (i, digits)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::scan_decimal_mantissa]: loop 2:
+    Source: 'crates/misc/src/cfloat.rs', lines 394:8-401:9 -/
+@[rust_loop]
+def cfloat.scan_decimal_mantissa_loop2
+  (s : Slice Std.U8) (i : Std.Usize) (digits : alloc.vec.Vec Std.U8)
+  (e10 : Std.I64) :
+  Result ((alloc.vec.Vec Std.U8) × Std.I64 × Std.Usize)
+  := do
+  let i1 ← clib.cstr_at s i
+  let b ← cfloat.is_digit i1
+  if b
+  then
+    let digits1 ←
+      if i1 != 48#u8
+      then alloc.vec.Vec.push digits i1
+      else
+        do
+        let b1 ← alloc.vec.Vec.is_empty digits
+        if b1
+        then ok digits
+        else alloc.vec.Vec.push digits i1
+    let e101 ← e10 - 1#i64
+    let i2 ← i + 1#usize
+    cfloat.scan_decimal_mantissa_loop2 s i2 digits1 e101
+  else ok (digits, e10, i)
+partial_fixpoint
 
 /-- [rmpv_misc::cfloat::scan_decimal_mantissa]:
-    Source: 'crates/misc/src/cfloat.rs', lines 254:0-278:1 -/
-axiom cfloat.scan_decimal_mantissa
-  :
-  Slice Std.U8 → Std.Usize → Result ((alloc.vec.Vec Std.U8) × Std.I64 ×
-    Std.Usize)
+    Source: 'crates/misc/src/cfloat.rs', lines 381:0-404:1 -/
+def cfloat.scan_decimal_mantissa
+  (s : Slice Std.U8) (start : Std.Usize) :
+  Result ((alloc.vec.Vec Std.U8) × Std.I64 × Std.Usize)
+  := do
+  let i ← cfloat.scan_decimal_mantissa_loop0 s start
+  let (i1, digits) ←
+    cfloat.scan_decimal_mantissa_loop1 s i (alloc.vec.Vec.new Std.U8)
+  let i2 ← clib.cstr_at s i1
+  if i2 = 46#u8
+  then
+    let i3 ← i1 + 1#usize
+    cfloat.scan_decimal_mantissa_loop2 s i3 digits 0#i64
+  else ok (digits, 0#i64, i1)
 
 /-- [rmpv_misc::cfloat::round_decimal]:
-    Source: 'crates/misc/src/cfloat.rs', lines 281:0-310:1 -/
-axiom cfloat.round_decimal
-  : Slice Std.U8 → Std.I64 → Result (Std.U64 × Bool)
+    Source: 'crates/misc/src/cfloat.rs', lines 407:0-413:1 -/
+def cfloat.round_decimal
+  (digits : Slice Std.U8) (e10 : Std.I64) : Result (Std.U64 × Bool) := do
+  let b ← core.slice.Slice.is_empty digits
+  if b
+  then ok (0#u64, false)
+  else
+    let (m, e2, sticky) ← cfloat.decimal_to_binary digits e10
+    cfloat.round_binary m e2 sticky
 
 /-- [rmpv_misc::cfloat::nan_payload]:
-    Source: 'crates/misc/src/cfloat.rs', lines 315:0-329:1 -/
-axiom cfloat.nan_payload
-  :
-  Slice Std.U8 → Std.Usize → Std.Usize → Result ((Option Std.U64) ×
-    Bool)
+    Source: 'crates/misc/src/cfloat.rs', lines 418:0-432:1 -/
+def cfloat.nan_payload
+  (s : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result ((Option Std.U64) × Bool)
+  := do
+  let seq ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) s { start, «end» }
+  let (negative, acc, consumed, overflow) ← clib.scan_integer seq 0#i32 false
+  let i := Slice.len seq
+  if consumed != i
+  then ok (none, overflow)
+  else
+    if overflow
+    then ok (some core.num.U64.MAX, overflow)
+    else
+      if negative
+      then
+        let value ← lift (core.num.U64.wrapping_sub 0#u64 acc)
+        ok (some value, overflow)
+      else ok (some acc, overflow)
 
 /-- [rmpv_misc::clib::Strtod]
     Source: 'crates/misc/src/clib.rs', lines 306:0-313:1
@@ -1997,44 +5521,435 @@ structure clib.Strtod where
   consumed : Std.Usize
   erange : Bool
 
-/-- [rmpv_misc::cfloat::strtod]:
-    Source: 'crates/misc/src/cfloat.rs', lines 334:0-362:1
-    Visibility: public -/
-axiom cfloat.strtod : Slice Std.U8 → Result clib.Strtod
+/-- [rmpv_misc::cfloat::strtod_hex]:
+    Source: 'crates/misc/src/cfloat.rs', lines 519:0-537:1 -/
+def cfloat.strtod_hex
+  (s : Slice Std.U8) (i : Std.Usize) (sign : Std.U64) :
+  Result clib.Strtod
+  := do
+  let i1 ← i + 2#usize
+  let (m, e2, sticky, «end», digits) ← cfloat.scan_hex_mantissa s i1
+  if digits = 0#usize
+  then
+    let i2 ← i + 1#usize
+    ok { bits := sign, consumed := i2, erange := false }
+  else
+    let (exp, end1) ← cfloat.scan_exponent s «end» 112#u8
+    let i2 ← lift (core.num.I64.saturating_add e2 exp)
+    let (bits, erange) ← cfloat.round_binary m i2 sticky
+    let i3 ← lift (sign ||| bits)
+    ok { bits := i3, consumed := end1, erange }
 
-/-- [rmpv_misc::cfloat::strtod_word]:
-    Source: 'crates/misc/src/cfloat.rs', lines 366:0-387:1 -/
-axiom cfloat.strtod_word
-  : Slice Std.U8 → Std.Usize → Std.U64 → Result clib.Strtod
+/-- [rmpv_misc::cfloat::strtod_nan]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 499:8-501:9 -/
+@[rust_loop]
+def cfloat.strtod_nan_loop
+  (s : Slice Std.U8) (j : Std.Usize) : Result Std.Usize := do
+  let i ← clib.cstr_at s j
+  let i1 ← clib.digit_value i
+  if i1 < 36#u32
+  then let j1 ← j + 1#usize
+       cfloat.strtod_nan_loop s j1
+  else
+    if i = 95#u8
+    then let j1 ← j + 1#usize
+         cfloat.strtod_nan_loop s j1
+    else ok j
+partial_fixpoint
 
 /-- [rmpv_misc::cfloat::strtod_nan]:
-    Source: 'crates/misc/src/cfloat.rs', lines 391:0-413:1 -/
-axiom cfloat.strtod_nan
-  : Slice Std.U8 → Std.Usize → Std.U64 → Result clib.Strtod
+    Source: 'crates/misc/src/cfloat.rs', lines 494:0-516:1 -/
+def cfloat.strtod_nan
+  (s : Slice Std.U8) («end» : Std.Usize) (sign : Std.U64) :
+  Result clib.Strtod
+  := do
+  let i ← clib.cstr_at s «end»
+  if i = 40#u8
+  then
+    let j ← «end» + 1#usize
+    let j1 ← cfloat.strtod_nan_loop s j
+    let i1 ← clib.cstr_at s j1
+    let (end1, bits, erange) ←
+      if i1 = 41#u8
+      then
+        do
+        let i2 ← «end» + 1#usize
+        let (payload, overflow) ← cfloat.nan_payload s i2 j1
+        let bits1 ←
+          match payload with
+          | none => ok cfloat.QNAN_BITS
+          | some payload1 =>
+            do
+            let i3 ← 1#u64 <<< 51#i32
+            let i4 ← i3 - 1#u64
+            let i5 ← lift (payload1 &&& i4)
+            ok (cfloat.QNAN_BITS ||| i5)
+        let end2 ← j1 + 1#usize
+        ok (end2, bits1, overflow)
+      else ok («end», cfloat.QNAN_BITS, false)
+    let i2 ← lift (sign ||| bits)
+    ok { bits := i2, consumed := end1, erange }
+  else
+    let i1 ← lift (sign ||| cfloat.QNAN_BITS)
+    ok { bits := i1, consumed := «end», erange := false }
 
-/-- [rmpv_misc::cfloat::strtod_hex]:
-    Source: 'crates/misc/src/cfloat.rs', lines 416:0-434:1 -/
-axiom cfloat.strtod_hex
-  : Slice Std.U8 → Std.Usize → Std.U64 → Result clib.Strtod
+/-- [rmpv_misc::cfloat::strtod_word]:
+    Source: 'crates/misc/src/cfloat.rs', lines 469:0-490:1 -/
+def cfloat.strtod_word
+  (s : Slice Std.U8) (i : Std.Usize) (sign : Std.U64) :
+  Result clib.Strtod
+  := do
+  let s1 ←
+    lift (Array.to_slice (Array.make 3#usize [ 105#u8, 110#u8, 102#u8 ]))
+  let b ← cfloat.starts_with_ci s i s1
+  if b
+  then
+    let i1 ← i + 3#usize
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 105#u8, 110#u8, 105#u8, 116#u8, 121#u8 ]))
+    let b1 ← cfloat.starts_with_ci s i1 s2
+    let «end» ← if b1
+                    then i + 8#usize
+                    else ok i1
+    let i2 ← lift (sign ||| cfloat.INF_BITS)
+    ok { bits := i2, consumed := «end», erange := false }
+  else
+    let s2 ←
+      lift (Array.to_slice (Array.make 3#usize [ 110#u8, 97#u8, 110#u8 ]))
+    let b1 ← cfloat.starts_with_ci s i s2
+    if b1
+    then let i1 ← i + 3#usize
+         cfloat.strtod_nan s i1 sign
+    else ok { bits := 0#u64, consumed := 0#usize, erange := false }
+
+/-- [rmpv_misc::cfloat::strtod]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 439:4-441:5
+    Visibility: public -/
+@[rust_loop]
+def cfloat.strtod_loop
+  (s : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  let i1 ← clib.cstr_at s i
+  let b ← clib.isspace i1
+  if b
+  then let i2 ← i + 1#usize
+       cfloat.strtod_loop s i2
+  else ok i
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::strtod]:
+    Source: 'crates/misc/src/cfloat.rs', lines 437:0-465:1
+    Visibility: public -/
+def cfloat.strtod (s : Slice Std.U8) : Result clib.Strtod := do
+  let i ← cfloat.strtod_loop s 0#usize
+  let i1 ← clib.cstr_at s i
+  let (i2, sign) ←
+    if i1 = 45#u8
+    then do
+         let sign1 ← cfloat.SIGN_BIT
+         let i3 ← i + 1#usize
+         ok (i3, sign1)
+    else do
+         let i3 ← if i1 = 43#u8
+                    then i + 1#usize
+                    else ok i
+         ok (i3, 0#u64)
+  let c ← clib.cstr_at s i2
+  let b ← cfloat.is_digit c
+  let starts_number ←
+    if b
+    then ok true
+    else
+      if c = 46#u8
+      then
+        do
+        let i3 ← i2 + 1#usize
+        let i4 ← clib.cstr_at s i3
+        cfloat.is_digit i4
+      else ok false
+  if starts_number
+  then
+    if c = 48#u8
+    then
+      let i3 ← i2 + 1#usize
+      let i4 ← clib.cstr_at s i3
+      let i5 ← clib.tolower i4
+      if i5 = 120#u8
+      then cfloat.strtod_hex s i2 sign
+      else
+        let (digits, e10, «end») ← cfloat.scan_decimal_mantissa s i2
+        let (exp, end1) ← cfloat.scan_exponent s «end» 101#u8
+        let s1 := alloc.vec.Vec.deref digits
+        let i6 ← lift (core.num.I64.saturating_add e10 exp)
+        let (bits, erange) ← cfloat.round_decimal s1 i6
+        let i7 ← lift (sign ||| bits)
+        ok { bits := i7, consumed := end1, erange }
+    else
+      let (digits, e10, «end») ← cfloat.scan_decimal_mantissa s i2
+      let (exp, end1) ← cfloat.scan_exponent s «end» 101#u8
+      let s1 := alloc.vec.Vec.deref digits
+      let i3 ← lift (core.num.I64.saturating_add e10 exp)
+      let (bits, erange) ← cfloat.round_decimal s1 i3
+      let i4 ← lift (sign ||| bits)
+      ok { bits := i4, consumed := end1, erange }
+  else cfloat.strtod_word s i2 sign
 
 /-- [rmpv_misc::cfloat::round_binary_f32]:
-    Source: 'crates/misc/src/cfloat.rs', lines 438:0-478:1 -/
-axiom cfloat.round_binary_f32 : Std.U64 → Std.I64 → Bool → Result Std.U32
+    Source: 'crates/misc/src/cfloat.rs', lines 541:0-581:1 -/
+def cfloat.round_binary_f32
+  (m : Std.U64) (e2 : Std.I64) (sticky : Bool) : Result Std.U32 := do
+  if m = 0#u64
+  then ok 0#u32
+  else
+    let lz ← lift (core.num.U64.leading_zeros m)
+    let m1 ← m <<< lz
+    let i ← lift (UScalar.hcast .I64 lz)
+    let i1 ← lift (core.num.I64.saturating_sub e2 i)
+    let top ← lift (core.num.I64.saturating_add i1 63#i64)
+    if top > 127#i64
+    then ok 2139095040#u32
+    else
+      let keep ←
+        if top >= (-126)#i64
+        then ok 24#i64
+        else do
+             let i2 ← (-126)#i64 - top
+             24#i64 - i2
+      if keep < 0#i64
+      then ok 0#u32
+      else
+        let shift ← 64#i64 - keep
+        let (mant, rem, half) ←
+          if shift = 64#i64
+          then do
+               let i2 ← 1#u64 <<< 63#i32
+               ok (0#u64, m1, i2)
+          else
+            do
+            let i2 ← m1 >>> shift
+            let i3 ← 1#u64 <<< shift
+            let i4 ← i3 - 1#u64
+            let i5 ← lift (m1 &&& i4)
+            let i6 ← shift - 1#i64
+            let i7 ← 1#u64 <<< i6
+            ok (i2, i5, i7)
+        let mant1 ←
+          if rem > half
+          then mant + 1#u64
+          else
+            if rem = half
+            then
+              if sticky
+              then mant + 1#u64
+              else
+                do
+                let i2 ← lift (mant &&& 1#u64)
+                if i2 = 1#u64
+                then mant + 1#u64
+                else ok mant
+            else ok mant
+        if top < (-126)#i64
+        then ok (UScalar.cast .U32 mant1)
+        else
+          let i2 ← 1#u64 <<< 24#i32
+          if mant1 = i2
+          then
+            let mant2 ← mant1 >>> 1#i32
+            let top1 ← top + 1#i64
+            if top1 > 127#i64
+            then ok 2139095040#u32
+            else
+              let i3 ← top1 + 127#i64
+              let i4 ← lift (IScalar.hcast .U32 i3)
+              let i5 ← i4 <<< 23#i32
+              let i6 ← lift (UScalar.cast .U32 mant2)
+              let i7 ← lift (i6 &&& 8388607#u32)
+              ok (i5 ||| i7)
+          else
+            let i3 ← top + 127#i64
+            let i4 ← lift (IScalar.hcast .U32 i3)
+            let i5 ← i4 <<< 23#i32
+            let i6 ← lift (UScalar.cast .U32 mant1)
+            let i7 ← lift (i6 &&& 8388607#u32)
+            ok (i5 ||| i7)
+
+/-- [rmpv_misc::cfloat::strtof]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 606:4-608:5
+    Visibility: public -/
+@[rust_loop]
+def cfloat.strtof_loop
+  (s : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  let i1 ← clib.cstr_at s i
+  let b ← clib.isspace i1
+  if b
+  then let i2 ← i + 1#usize
+       cfloat.strtof_loop s i2
+  else ok i
+partial_fixpoint
 
 /-- [rmpv_misc::cfloat::strtof]:
-    Source: 'crates/misc/src/cfloat.rs', lines 486:0-534:1
+    Source: 'crates/misc/src/cfloat.rs', lines 589:0-630:1
     Visibility: public -/
-axiom cfloat.strtof : Slice Std.U8 → Result (Std.U32 × Std.Usize)
+def cfloat.strtof (s : Slice Std.U8) : Result (Std.U32 × Std.Usize) := do
+  let d ← cfloat.strtod s
+  let i ← d.bits >>> 32#i32
+  let i1 ← lift (UScalar.cast .U32 i)
+  let sign ← lift (i1 &&& 2147483648#u32)
+  let i2 ← cfloat.SIGN_BIT
+  let i3 ← lift (~~~ i2)
+  let magnitude ← lift (d.bits &&& i3)
+  if d.consumed = 0#usize
+  then ok (0#u32, 0#usize)
+  else
+    if magnitude >= cfloat.INF_BITS
+    then
+      let nan ←
+        if magnitude > cfloat.INF_BITS
+        then
+          do
+          let i4 ← 1#u64 <<< 51#i32
+          let i5 ← i4 - 1#u64
+          let i6 ← lift (magnitude &&& i5)
+          let i7 ← lift (UScalar.cast .U32 i6)
+          let i8 ← lift (i7 &&& 4194303#u32)
+          ok (2143289344#u32 ||| i8)
+        else ok 2139095040#u32
+      let i4 ← lift (sign ||| nan)
+      ok (i4, d.consumed)
+    else
+      let i4 ← cfloat.strtof_loop s 0#usize
+      let i5 ← clib.cstr_at s i4
+      let i6 ←
+        if i5 = 45#u8
+        then i4 + 1#usize
+        else if i5 = 43#u8
+             then i4 + 1#usize
+             else ok i4
+      let i7 ← clib.cstr_at s i6
+      if i7 = 48#u8
+      then
+        let i8 ← i6 + 1#usize
+        let i9 ← clib.cstr_at s i8
+        let i10 ← clib.tolower i9
+        if i10 = 120#u8
+        then
+          let i11 ← i6 + 2#usize
+          let (m, e2, sticky, «end», digits) ←
+            cfloat.scan_hex_mantissa s i11
+          if digits = 0#usize
+          then ok (sign, d.consumed)
+          else
+            let (exp, _) ← cfloat.scan_exponent s «end» 112#u8
+            let i12 ← lift (core.num.I64.saturating_add e2 exp)
+            let i13 ← cfloat.round_binary_f32 m i12 sticky
+            let i14 ← lift (sign ||| i13)
+            ok (i14, d.consumed)
+        else
+          let (digits, e10, «end») ← cfloat.scan_decimal_mantissa s i6
+          let (exp, _) ← cfloat.scan_exponent s «end» 101#u8
+          let b ← alloc.vec.Vec.is_empty digits
+          if b
+          then ok (sign, d.consumed)
+          else
+            let s1 := alloc.vec.Vec.deref digits
+            let i11 ← lift (core.num.I64.saturating_add e10 exp)
+            let (m, e2, sticky) ← cfloat.decimal_to_binary s1 i11
+            let i12 ← cfloat.round_binary_f32 m e2 sticky
+            let i13 ← lift (sign ||| i12)
+            ok (i13, d.consumed)
+      else
+        let (digits, e10, «end») ← cfloat.scan_decimal_mantissa s i6
+        let (exp, _) ← cfloat.scan_exponent s «end» 101#u8
+        let b ← alloc.vec.Vec.is_empty digits
+        if b
+        then ok (sign, d.consumed)
+        else
+          let s1 := alloc.vec.Vec.deref digits
+          let i8 ← lift (core.num.I64.saturating_add e10 exp)
+          let (m, e2, sticky) ← cfloat.decimal_to_binary s1 i8
+          let i9 ← cfloat.round_binary_f32 m e2 sticky
+          let i10 ← lift (sign ||| i9)
+          ok (i10, d.consumed)
 
 /-- [rmpv_misc::cfloat::format_f]:
-    Source: 'crates/misc/src/cfloat.rs', lines 538:0-554:1
+    Source: 'crates/misc/src/cfloat.rs', lines 774:0-789:1
     Visibility: public -/
-axiom cfloat.format_f : Std.U64 → Result (alloc.vec.Vec Std.U8)
+def cfloat.format_f (bits : Std.U64) : Result (alloc.vec.Vec Std.U8) := do
+  let i ← cfloat.SIGN_BIT
+  let i1 ← lift (bits &&& i)
+  let i2 ← lift (~~~ i)
+  let magnitude ← lift (bits &&& i2)
+  let out ←
+    if i1 != 0#u64
+    then alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) 45#u8
+    else ok (alloc.vec.Vec.new Std.U8)
+  if magnitude = cfloat.INF_BITS
+  then
+    let s ←
+      lift (Array.to_slice (Array.make 3#usize [ 105#u8, 110#u8, 102#u8 ]))
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
+  else
+    if magnitude > cfloat.INF_BITS
+    then
+      let s ←
+        lift (Array.to_slice (Array.make 3#usize [ 110#u8, 97#u8, 110#u8 ]))
+      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
+    else
+      let v ← cfloat.fixed_text magnitude 6#i64
+      let s := alloc.vec.Vec.deref v
+      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
+
+/-- [rmpv_misc::cfloat::format_d]: loop 0:
+    Source: 'crates/misc/src/cfloat.rs', lines 807:4-811:5
+    Visibility: public -/
+@[rust_loop]
+def cfloat.format_d_loop0
+  (rest : Std.U64) (rev : alloc.vec.Vec Std.U8) (done1 : Bool) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if done1
+  then ok rev
+  else
+    let i ← rest % 10#u64
+    let i1 ← lift (UScalar.cast .U8 i)
+    let i2 ← 48#u8 + i1
+    let rev1 ← alloc.vec.Vec.push rev i2
+    let rest1 ← rest / 10#u64
+    cfloat.format_d_loop0 rest1 rev1 (rest1 = 0#u64)
+partial_fixpoint
+
+/-- [rmpv_misc::cfloat::format_d]: loop 1:
+    Source: 'crates/misc/src/cfloat.rs', lines 817:4-820:5
+    Visibility: public -/
+@[rust_loop]
+def cfloat.format_d_loop1
+  (rev : alloc.vec.Vec Std.U8) (out : alloc.vec.Vec Std.U8) (n : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if n > 0#usize
+  then
+    let n1 ← n - 1#usize
+    let i ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) rev n1
+    let out1 ← alloc.vec.Vec.push out i
+    cfloat.format_d_loop1 rev out1 n1
+  else ok out
+partial_fixpoint
 
 /-- [rmpv_misc::cfloat::format_d]:
-    Source: 'crates/misc/src/cfloat.rs', lines 558:0-579:1
+    Source: 'crates/misc/src/cfloat.rs', lines 803:0-822:1
     Visibility: public -/
-axiom cfloat.format_d : Std.I64 → Result (alloc.vec.Vec Std.U8)
+def cfloat.format_d (v : Std.I64) : Result (alloc.vec.Vec Std.U8) := do
+  let rest ← cfloat.abs_u64 v
+  let rev ← cfloat.format_d_loop0 rest (alloc.vec.Vec.new Std.U8) false
+  let i := alloc.vec.Vec.len rev
+  let i1 ← i + 1#usize
+  let out := alloc.vec.Vec.with_capacity Std.U8 i1
+  let out1 ← if v < 0#i64
+               then alloc.vec.Vec.push out 45#u8
+               else ok out
+  let n := alloc.vec.Vec.len rev
+  cfloat.format_d_loop1 rev out1 n
 
 /-- [rmpv_misc::charset_conv::MP_ICONV_VERBOSE]
     Source: 'crates/misc/src/charset_conv.rs', lines 12:0-12:36
@@ -3494,48 +7409,36 @@ def common.mp_append_escaped_string
     ok (some rest, dst2)
   else ok (none, dst1)
 
-/-- [rmpv_misc::cprintf::EINVAL]
-    Source: 'crates/misc/src/cprintf.rs', lines 23:0-23:27
-    Visibility: public -/
-axiom cprintf.EINVAL : Result Std.I32
-
-/-- [rmpv_misc::cprintf::EOVERFLOW]
-    Source: 'crates/misc/src/cprintf.rs', lines 26:0-26:30
-    Visibility: public -/
-axiom cprintf.EOVERFLOW : Result Std.I32
-
-/-- [rmpv_misc::cprintf::INT_MAX]
-    Source: 'crates/misc/src/cprintf.rs', lines 28:0-28:37 -/
-axiom cprintf.INT_MAX : Result Std.U64
-
 /-- [rmpv_misc::cprintf::{impl core::clone::Clone for rmpv_misc::cprintf::CArg<'_0>}::clone]:
-    Source: 'crates/misc/src/cprintf.rs', lines 61:4-63:5
+    Source: 'crates/misc/src/cprintf.rs', lines 66:4-68:5
     Visibility: public -/
-axiom cprintf.CArg.Insts.CoreCloneClone.clone
-  : cprintf.CArg → Result cprintf.CArg
+def cprintf.CArg.Insts.CoreCloneClone.clone
+  (self : cprintf.PrintfArg) : Result cprintf.PrintfArg := do
+  ok self
 
 /-- Trait implementation: [rmpv_misc::cprintf::{impl core::clone::Clone for rmpv_misc::cprintf::CArg<'_0>}]
-    Source: 'crates/misc/src/cprintf.rs', lines 60:0-64:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 65:0-69:1 -/
 @[reducible]
-def cprintf.CArg.Insts.CoreCloneClone : core.clone.Clone cprintf.CArg := {
+def cprintf.CArg.Insts.CoreCloneClone : core.clone.Clone cprintf.PrintfArg := {
   clone := cprintf.CArg.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [rmpv_misc::cprintf::{impl core::marker::Copy for rmpv_misc::cprintf::CArg<'a>}]
-    Source: 'crates/misc/src/cprintf.rs', lines 32:9-32:13 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 36:9-36:13 -/
 @[reducible]
-def cprintf.CArg.Insts.CoreMarkerCopy : core.marker.Copy cprintf.CArg := {
+def cprintf.CArg.Insts.CoreMarkerCopy : core.marker.Copy cprintf.PrintfArg := {
   cloneInst := cprintf.CArg.Insts.CoreCloneClone
 }
 
 /-- [rmpv_misc::cprintf::{impl core::clone::Clone for rmpv_misc::cprintf::PrintfError}::clone]:
-    Source: 'crates/misc/src/cprintf.rs', lines 86:4-88:5
+    Source: 'crates/misc/src/cprintf.rs', lines 88:4-90:5
     Visibility: public -/
-axiom cprintf.PrintfError.Insts.CoreCloneClone.clone
-  : cprintf.PrintfError → Result cprintf.PrintfError
+def cprintf.PrintfError.Insts.CoreCloneClone.clone
+  (self : cprintf.PrintfError) : Result cprintf.PrintfError := do
+  ok self
 
 /-- Trait implementation: [rmpv_misc::cprintf::{impl core::clone::Clone for rmpv_misc::cprintf::PrintfError}]
-    Source: 'crates/misc/src/cprintf.rs', lines 85:0-89:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 87:0-91:1 -/
 @[reducible]
 def cprintf.PrintfError.Insts.CoreCloneClone : core.clone.Clone
   cprintf.PrintfError := {
@@ -3543,54 +7446,40 @@ def cprintf.PrintfError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [rmpv_misc::cprintf::{impl core::marker::Copy for rmpv_misc::cprintf::PrintfError}]
-    Source: 'crates/misc/src/cprintf.rs', lines 67:9-67:13 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 72:9-72:13 -/
 @[reducible]
 def cprintf.PrintfError.Insts.CoreMarkerCopy : core.marker.Copy
   cprintf.PrintfError := {
   cloneInst := cprintf.PrintfError.Insts.CoreCloneClone
 }
 
-/-- [rmpv_misc::cprintf::Out]
-    Source: 'crates/misc/src/cprintf.rs', lines 93:0-96:1 -/
-axiom cprintf.Out : Type
-
-/-- [rmpv_misc::cprintf::Run]
-    Source: 'crates/misc/src/cprintf.rs', lines 98:0-101:1 -/
-axiom cprintf.Run : Type
-
-/-- [rmpv_misc::cprintf::Spec]
-    Source: 'crates/misc/src/cprintf.rs', lines 150:0-160:1 -/
-axiom cprintf.Spec : Type
-
 /-- [rmpv_misc::cprintf::{impl core::clone::Clone for rmpv_misc::cprintf::Spec}::clone]:
-    Source: 'crates/misc/src/cprintf.rs', lines 186:4-188:5
+    Source: 'crates/misc/src/cprintf.rs', lines 189:4-191:5
     Visibility: public -/
-axiom cprintf.Spec.Insts.CoreCloneClone.clone
-  : cprintf.Spec → Result cprintf.Spec
+def cprintf.Spec.Insts.CoreCloneClone.clone
+  (self : cprintf.Spec) : Result cprintf.Spec := do
+  ok self
 
 /-- Trait implementation: [rmpv_misc::cprintf::{impl core::clone::Clone for rmpv_misc::cprintf::Spec}]
-    Source: 'crates/misc/src/cprintf.rs', lines 185:0-189:1 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 188:0-192:1 -/
 @[reducible]
 def cprintf.Spec.Insts.CoreCloneClone : core.clone.Clone cprintf.Spec := {
   clone := cprintf.Spec.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [rmpv_misc::cprintf::{impl core::marker::Copy for rmpv_misc::cprintf::Spec}]
-    Source: 'crates/misc/src/cprintf.rs', lines 149:9-149:13 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 155:9-155:13 -/
 @[reducible]
 def cprintf.Spec.Insts.CoreMarkerCopy : core.marker.Copy cprintf.Spec := {
   cloneInst := cprintf.Spec.Insts.CoreCloneClone
 }
 
-/-- [rmpv_misc::cprintf::Length]
-    Source: 'crates/misc/src/cprintf.rs', lines 168:0-173:1 -/
-axiom cprintf.Length : Type
-
 /-- [rmpv_misc::cprintf::{impl core::clone::Clone for rmpv_misc::cprintf::Length}::clone]:
     Source: 'crates/misc/src/cprintf.rs', lines 196:4-198:5
     Visibility: public -/
-axiom cprintf.Length.Insts.CoreCloneClone.clone
-  : cprintf.Length → Result cprintf.Length
+def cprintf.Length.Insts.CoreCloneClone.clone
+  (self : cprintf.Length) : Result cprintf.Length := do
+  ok self
 
 /-- Trait implementation: [rmpv_misc::cprintf::{impl core::clone::Clone for rmpv_misc::cprintf::Length}]
     Source: 'crates/misc/src/cprintf.rs', lines 195:0-199:1 -/
@@ -3600,266 +7489,11 @@ def cprintf.Length.Insts.CoreCloneClone : core.clone.Clone cprintf.Length := {
 }
 
 /-- Trait implementation: [rmpv_misc::cprintf::{impl core::marker::Copy for rmpv_misc::cprintf::Length}]
-    Source: 'crates/misc/src/cprintf.rs', lines 167:9-167:13 -/
+    Source: 'crates/misc/src/cprintf.rs', lines 173:9-173:13 -/
 @[reducible]
 def cprintf.Length.Insts.CoreMarkerCopy : core.marker.Copy cprintf.Length := {
   cloneInst := cprintf.Length.Insts.CoreCloneClone
 }
-
-/-- [rmpv_misc::cprintf::sub]:
-    Source: 'crates/misc/src/cprintf.rs', lines 177:0-179:1 -/
-axiom cprintf.sub : Std.I32 → Std.I64 → Result Std.I32
-
-/-- [rmpv_misc::cprintf::read_int]:
-    Source: 'crates/misc/src/cprintf.rs', lines 203:0-214:1 -/
-axiom cprintf.read_int
-  : Slice Std.U8 → Std.Usize → Result ((Option Std.I64) × Std.Usize)
-
-/-- [rmpv_misc::cprintf::at]:
-    Source: 'crates/misc/src/cprintf.rs', lines 216:0-218:1 -/
-axiom cprintf.at : Slice Std.U8 → Std.Usize → Result Std.U8
-
-/-- [rmpv_misc::cprintf::is_digit]:
-    Source: 'crates/misc/src/cprintf.rs', lines 220:0-222:1 -/
-axiom cprintf.is_digit : Std.U8 → Result Bool
-
-/-- [rmpv_misc::cprintf::Args]
-    Source: 'crates/misc/src/cprintf.rs', lines 224:0-227:1 -/
-axiom cprintf.Args : Type
-
-/-- [rmpv_misc::cprintf::parse_spec]:
-    Source: 'crates/misc/src/cprintf.rs', lines 342:0-362:1 -/
-axiom cprintf.parse_spec
-  :
-  Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Args → Result
-    ((core.result.Result cprintf.Spec cprintf.PrintfError) × Std.Usize ×
-    cprintf.Args)
-
-/-- [rmpv_misc::cprintf::parse_flags]:
-    Source: 'crates/misc/src/cprintf.rs', lines 365:0-383:1 -/
-axiom cprintf.parse_flags
-  :
-  Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Spec → Result
-    ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
-    cprintf.Spec)
-
-/-- [rmpv_misc::cprintf::star_digits]:
-    Source: 'crates/misc/src/cprintf.rs', lines 387:0-393:1 -/
-axiom cprintf.star_digits
-  : Slice Std.U8 → Std.Usize → Std.Usize → Result cprintf.PrintfError
-
-/-- [rmpv_misc::cprintf::parse_width]:
-    Source: 'crates/misc/src/cprintf.rs', lines 396:0-425:1 -/
-axiom cprintf.parse_width
-  :
-  Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Args → cprintf.Spec
-    → Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
-    cprintf.Args × cprintf.Spec)
-
-/-- [rmpv_misc::cprintf::parse_precision]:
-    Source: 'crates/misc/src/cprintf.rs', lines 429:0-453:1 -/
-axiom cprintf.parse_precision
-  :
-  Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Args → cprintf.Spec
-    → Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
-    cprintf.Args × cprintf.Spec)
-
-/-- [rmpv_misc::cprintf::parse_length]:
-    Source: 'crates/misc/src/cprintf.rs', lines 458:0-498:1 -/
-axiom cprintf.parse_length
-  :
-  Slice Std.U8 → Std.Usize → Std.Usize → Result ((core.result.Result
-    (cprintf.Length × Std.U8) cprintf.PrintfError) × Std.Usize)
-
-/-- [rmpv_misc::cprintf::conversion]:
-    Source: 'crates/misc/src/cprintf.rs', lines 502:0-567:1 -/
-axiom cprintf.conversion
-  :
-  Slice Std.U8 → Std.Usize → Std.Usize → cprintf.Args → cprintf.Out →
-    Result ((core.result.Result Unit cprintf.PrintfError) × Std.Usize ×
-    cprintf.Args × cprintf.Out)
-
-/-- [rmpv_misc::cprintf::admit]:
-    Source: 'crates/misc/src/cprintf.rs', lines 571:0-586:1 -/
-axiom cprintf.admit
-  :
-  Std.U8 → Std.U8 → Std.Usize → Result (core.result.Result Unit
-    cprintf.PrintfError)
-
-/-- [rmpv_misc::cprintf::pointer]:
-    Source: 'crates/misc/src/cprintf.rs', lines 589:0-602:1 -/
-axiom cprintf.pointer
-  : cprintf.Out → cprintf.Spec → Std.Usize → Result cprintf.Out
-
-/-- [rmpv_misc::cprintf::character]:
-    Source: 'crates/misc/src/cprintf.rs', lines 605:0-614:1 -/
-axiom cprintf.character
-  : cprintf.Out → cprintf.Spec → Std.U8 → Result cprintf.Out
-
-/-- [rmpv_misc::cprintf::itoa]:
-    Source: 'crates/misc/src/cprintf.rs', lines 617:0-633:1 -/
-axiom cprintf.itoa
-  : Std.U64 → Std.U64 → Bool → Result (alloc.vec.Vec Std.U8)
-
-/-- [rmpv_misc::cprintf::sign_char]:
-    Source: 'crates/misc/src/cprintf.rs', lines 637:0-647:1 -/
-axiom cprintf.sign_char : cprintf.Spec → Bool → Result (Option Std.U8)
-
-/-- [rmpv_misc::cprintf::Number]
-    Source: 'crates/misc/src/cprintf.rs', lines 650:0-659:1 -/
-axiom cprintf.Number : Type
-
-/-- [rmpv_misc::cprintf::integer]:
-    Source: 'crates/misc/src/cprintf.rs', lines 663:0-693:1 -/
-axiom cprintf.integer
-  :
-  cprintf.Out → cprintf.Spec → Std.U64 → Bool → Std.U64 → Result
-    cprintf.Out
-
-/-- [rmpv_misc::cprintf::integer_left]:
-    Source: 'crates/misc/src/cprintf.rs', lines 696:0-717:1 -/
-axiom cprintf.integer_left
-  : cprintf.Out → cprintf.Spec → cprintf.Number → Result cprintf.Out
-
-/-- [rmpv_misc::cprintf::integer_right]:
-    Source: 'crates/misc/src/cprintf.rs', lines 720:0-748:1 -/
-axiom cprintf.integer_right
-  : cprintf.Out → cprintf.Spec → cprintf.Number → Result cprintf.Out
-
-/-- [rmpv_misc::cprintf::string]:
-    Source: 'crates/misc/src/cprintf.rs', lines 751:0-776:1 -/
-axiom cprintf.string
-  :
-  cprintf.Out → cprintf.Spec → Option (Slice Std.U8) → Result cprintf.Out
-
-/-- [rmpv_misc::cprintf::SIGN_BIT]
-    Source: 'crates/misc/src/cprintf.rs', lines 778:0-778:30 -/
-axiom cprintf.SIGN_BIT : Result Std.U64
-
-/-- [rmpv_misc::cprintf::EXP_MASK]
-    Source: 'crates/misc/src/cprintf.rs', lines 779:0-779:44 -/
-axiom cprintf.EXP_MASK : Result Std.U64
-
-/-- [rmpv_misc::cprintf::MANT_MASK]
-    Source: 'crates/misc/src/cprintf.rs', lines 780:0-780:37 -/
-axiom cprintf.MANT_MASK : Result Std.U64
-
-/-- [rmpv_misc::cprintf::MAX_FRAC_DIGITS]
-    Source: 'crates/misc/src/cprintf.rs', lines 784:0-784:34 -/
-axiom cprintf.MAX_FRAC_DIGITS : Result Std.I64
-
-/-- [rmpv_misc::cprintf::MAX_SIG_DIGITS]
-    Source: 'crates/misc/src/cprintf.rs', lines 786:0-786:32 -/
-axiom cprintf.MAX_SIG_DIGITS : Result Std.I64
-
-/-- [rmpv_misc::cprintf::special]:
-    Source: 'crates/misc/src/cprintf.rs', lines 790:0-807:1 -/
-axiom cprintf.special
-  :
-  cprintf.Out → cprintf.Spec → Bool → Array Std.U8 3#usize → Result
-    cprintf.Out
-
-/-- [rmpv_misc::cprintf::special_word]:
-    Source: 'crates/misc/src/cprintf.rs', lines 809:0-819:1 -/
-axiom cprintf.special_word
-  : cprintf.Spec → Std.U64 → Result (Option (Array Std.U8 3#usize))
-
-/-- [rmpv_misc::cprintf::fixed_digits]:
-    Source: 'crates/misc/src/cprintf.rs', lines 825:0-830:1 -/
-axiom cprintf.fixed_digits
-  : Std.U64 → Std.I64 → Result ((alloc.vec.Vec Std.U8) × Std.I64)
-
-/-- [rmpv_misc::cprintf::exp_digits]:
-    Source: 'crates/misc/src/cprintf.rs', lines 835:0-843:1 -/
-axiom cprintf.exp_digits
-  :
-  Std.U64 → Std.I64 → Result ((alloc.vec.Vec Std.U8) × Std.I64 × Std.I64)
-
-/-- [rmpv_misc::cprintf::exponent_text]:
-    Source: 'crates/misc/src/cprintf.rs', lines 846:0-854:1 -/
-axiom cprintf.exponent_text
-  : Std.U8 → Std.I64 → Result (alloc.vec.Vec Std.U8)
-
-/-- [rmpv_misc::cprintf::FloatText]
-    Source: 'crates/misc/src/cprintf.rs', lines 858:0-862:1 -/
-axiom cprintf.FloatText : Type
-
-/-- [rmpv_misc::cprintf::float]:
-    Source: 'crates/misc/src/cprintf.rs', lines 865:0-879:1 -/
-axiom cprintf.float
-  : cprintf.Out → cprintf.Spec → Std.U64 → Result cprintf.Out
-
-/-- [rmpv_misc::cprintf::float_fixed]:
-    Source: 'crates/misc/src/cprintf.rs', lines 882:0-893:1 -/
-axiom cprintf.float_fixed
-  : cprintf.Spec → Std.U64 → Result cprintf.FloatText
-
-/-- [rmpv_misc::cprintf::float_exp]:
-    Source: 'crates/misc/src/cprintf.rs', lines 896:0-909:1 -/
-axiom cprintf.float_exp : cprintf.Spec → Std.U64 → Result cprintf.FloatText
-
-/-- [rmpv_misc::cprintf::float_general]:
-    Source: 'crates/misc/src/cprintf.rs', lines 913:0-946:1 -/
-axiom cprintf.float_general
-  : cprintf.Spec → Std.U64 → Result cprintf.FloatText
-
-/-- [rmpv_misc::cprintf::general_alt]:
-    Source: 'crates/misc/src/cprintf.rs', lines 949:0-961:1 -/
-axiom cprintf.general_alt
-  :
-  cprintf.FloatText → Std.U64 → Std.I64 → Std.I64 → Result
-    cprintf.FloatText
-
-/-- [rmpv_misc::cprintf::trim_fraction]:
-    Source: 'crates/misc/src/cprintf.rs', lines 965:0-975:1 -/
-axiom cprintf.trim_fraction
-  : alloc.vec.Vec Std.U8 → Result (alloc.vec.Vec Std.U8)
-
-/-- [rmpv_misc::cprintf::float_write]:
-    Source: 'crates/misc/src/cprintf.rs', lines 978:0-1003:1 -/
-axiom cprintf.float_write
-  :
-  cprintf.Out → cprintf.Spec → Bool → cprintf.FloatText → Result
-    cprintf.Out
-
-/-- [rmpv_misc::cprintf::hex_increment]:
-    Source: 'crates/misc/src/cprintf.rs', lines 1007:0-1023:1 -/
-axiom cprintf.hex_increment
-  : Slice Std.U8 → Std.U8 → Result (Bool × (Slice Std.U8))
-
-/-- [rmpv_misc::cprintf::HexDigits]
-    Source: 'crates/misc/src/cprintf.rs', lines 1028:0-1033:1 -/
-axiom cprintf.HexDigits : Type
-
-/-- [rmpv_misc::cprintf::float_hex]:
-    Source: 'crates/misc/src/cprintf.rs', lines 1036:0-1047:1 -/
-axiom cprintf.float_hex
-  : cprintf.Out → cprintf.Spec → Std.U64 → Result cprintf.Out
-
-/-- [rmpv_misc::cprintf::hex_exponent]:
-    Source: 'crates/misc/src/cprintf.rs', lines 1051:0-1063:1 -/
-axiom cprintf.hex_exponent : Std.I64 → Bool → Result (Std.I64 × Bool)
-
-/-- [rmpv_misc::cprintf::hex_digits]:
-    Source: 'crates/misc/src/cprintf.rs', lines 1067:0-1098:1 -/
-axiom cprintf.hex_digits
-  : cprintf.Spec → Std.U64 → Std.I64 → Result cprintf.HexDigits
-
-/-- [rmpv_misc::cprintf::hex_rounds_away]:
-    Source: 'crates/misc/src/cprintf.rs', lines 1102:0-1112:1 -/
-axiom cprintf.hex_rounds_away : cprintf.HexDigits → Result Bool
-
-/-- [rmpv_misc::cprintf::hex_number]:
-    Source: 'crates/misc/src/cprintf.rs', lines 1116:0-1126:1 -/
-axiom cprintf.hex_number
-  : cprintf.Out → cprintf.HexDigits → Bool → Result cprintf.Out
-
-/-- [rmpv_misc::cprintf::hex_write]:
-    Source: 'crates/misc/src/cprintf.rs', lines 1129:0-1167:1 -/
-axiom cprintf.hex_write
-  :
-  cprintf.Out → cprintf.Spec → Bool → cprintf.HexDigits → Std.I64 →
-    Bool → Result cprintf.Out
 
 /-- [rmpv_misc::ctype::mp_isprint]:
     Source: 'crates/misc/src/ctype.rs', lines 9:0-11:1
@@ -3873,14 +7507,6 @@ def ctype.mp_isprint (c : Std.U8) : Result Bool := do
 def ctype.mp_islower (c : Std.U8) : Result Bool := do
   if c >= 97#u8
   then ok (c <= 122#u8)
-  else ok false
-
-/-- [rmpv_misc::ctype::mp_isdigit]:
-    Source: 'crates/misc/src/ctype.rs', lines 33:0-35:1
-    Visibility: public -/
-def ctype.mp_isdigit (c : Std.U8) : Result Bool := do
-  if c >= 48#u8
-  then ok (c <= 57#u8)
   else ok false
 
 /-- [rmpv_misc::ctype::mp_isalpha]:
@@ -4481,22 +8107,57 @@ def hash.mp_hash_to_bstr
       ok (Array.to_slice sha256_hash)
   hash.mp_hash_to_bstr_loop digest (alloc.vec.Vec.new Std.U8) 0#usize
 
+/-- Trait declaration: [rmpv_misc::host::Host]
+    Source: 'crates/misc/src/host.rs', lines 17:0-52:1
+    Visibility: public -/
+structure host.Host (Self : Type _) where
+  errno : Self → Result (Std.I32 × Self)
+  set_errno : Self → Std.I32 → Result Self
+  getenv : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8)) ×
+    Self)
+  stat : Self → Slice Std.U8 → Result ((Bool × Std.U32 × Std.U64 ×
+    Std.U64) × Self)
+  getcwd : Self → Std.Usize → Result ((Option (alloc.vec.Vec Std.U8)) ×
+    Self)
+  realpath : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8))
+    × Self)
+  mkdir : Self → Slice Std.U8 → Std.U32 → Result (Std.I32 × Self)
+  «open» : Self → Slice Std.U8 → Std.I32 → Std.U32 → Result (Std.I32
+    × Self)
+  write_and_close : Self → Std.I32 → Slice Std.U8 → Result (Bool × Self)
+  rename : Self → Slice Std.U8 → Slice Std.U8 → Result (Std.I32 × Self)
+  unlink : Self → Slice Std.U8 → Result (Std.I32 × Self)
+  av_random_bytes : Self → Result ((Option (Array Std.U64 4#usize)) × Self)
+  mp_raw_time_ns : Self → Result (Std.U64 × Self)
+
 /-- [rmpv_misc::io_utils::EINVAL]
-    Source: 'crates/misc/src/io_utils.rs', lines 11:0-11:27
+    Source: 'crates/misc/src/io_utils.rs', lines 9:0-9:27
     Visibility: public -/
 @[global_simps, irreducible] def io_utils.EINVAL : Std.I32 := 22#i32
 
 /-- [rmpv_misc::io_utils::EEXIST]
-    Source: 'crates/misc/src/io_utils.rs', lines 13:0-13:27
+    Source: 'crates/misc/src/io_utils.rs', lines 11:0-11:27
     Visibility: public -/
 @[global_simps, irreducible] def io_utils.EEXIST : Std.I32 := 17#i32
 
+/-- [rmpv_misc::io_utils::O_RDWR]
+    Source: 'crates/misc/src/io_utils.rs', lines 13:0-13:24 -/
+@[global_simps, irreducible] def io_utils.O_RDWR : Std.I32 := 2#i32
+
+/-- [rmpv_misc::io_utils::O_CREAT]
+    Source: 'crates/misc/src/io_utils.rs', lines 14:0-14:27 -/
+@[global_simps, irreducible] def io_utils.O_CREAT : Std.I32 := 64#i32
+
+/-- [rmpv_misc::io_utils::O_EXCL]
+    Source: 'crates/misc/src/io_utils.rs', lines 15:0-15:26 -/
+@[global_simps, irreducible] def io_utils.O_EXCL : Std.I32 := 128#i32
+
 /-- [rmpv_misc::io_utils::O_CLOEXEC]
-    Source: 'crates/misc/src/io_utils.rs', lines 15:0-15:35 -/
+    Source: 'crates/misc/src/io_utils.rs', lines 16:0-16:35 -/
 @[global_simps, irreducible] def io_utils.O_CLOEXEC : Std.I32 := 524288#i32
 
 /-- [rmpv_misc::io_utils::mkostemps_name]: loop 0:
-    Source: 'crates/misc/src/io_utils.rs', lines 27:4-32:5
+    Source: 'crates/misc/src/io_utils.rs', lines 28:4-33:5
     Visibility: public -/
 @[rust_loop]
 def io_utils.mkostemps_name_loop0
@@ -4521,7 +8182,7 @@ def io_utils.mkostemps_name_loop0
 partial_fixpoint
 
 /-- [rmpv_misc::io_utils::mkostemps_name]: loop 1:
-    Source: 'crates/misc/src/io_utils.rs', lines 36:4-39:5
+    Source: 'crates/misc/src/io_utils.rs', lines 37:4-40:5
     Visibility: public -/
 @[rust_loop]
 def io_utils.mkostemps_name_loop1
@@ -4541,7 +8202,7 @@ def io_utils.mkostemps_name_loop1
 partial_fixpoint
 
 /-- [rmpv_misc::io_utils::mkostemps_name]:
-    Source: 'crates/misc/src/io_utils.rs', lines 23:0-41:1
+    Source: 'crates/misc/src/io_utils.rs', lines 24:0-42:1
     Visibility: public -/
 def io_utils.mkostemps_name (v : Std.U64) : Result (Array Std.U8 6#usize) := do
   let digits := Array.repeat 16#usize 48#u8
@@ -4568,7 +8229,7 @@ structure random.MpRandState where
   v : Array Std.U64 4#usize
 
 /-- [rmpv_misc::random::mp_rand_next]:
-    Source: 'crates/misc/src/random.rs', lines 59:0-71:1
+    Source: 'crates/misc/src/random.rs', lines 63:0-75:1
     Visibility: public -/
 def random.mp_rand_next
   (s : random.MpRandState) : Result (Std.U64 × random.MpRandState) := do
@@ -4600,87 +8261,6 @@ def random.mp_rand_next
   let i18 ← random.rotl_u64 i17 45#i32
   let a5 ← Array.update a4 3#usize i18
   ok (result, { v := a5 })
-
-/-- [rmpv_misc::os::open_exclusive]:
-    Source: 'crates/misc/src/os.rs', lines 77:0-89:1
-    Visibility: public -/
-axiom os.open_exclusive
-  :
-  Slice Std.U8 → Std.I32 → Result (core.result.Result std.fs.File Std.I32)
-
-/-- [rmpv_misc::io_utils::mp_mkostemps_with]: loop 0:
-    Source: 'crates/misc/src/io_utils.rs', lines 69:4-86:5
-    Visibility: public -/
-@[rust_loop]
-def io_utils.mp_mkostemps_with_loop
-  (template : Slice Std.U8) (flags : Std.I32) (s : random.MpRandState)
-  (t : Std.Usize) (result : core.result.Result std.fs.File Std.I32)
-  (done1 : Bool) (attempt : Std.U64) :
-  Result ((core.result.Result std.fs.File Std.I32) × (Slice Std.U8) ×
-    random.MpRandState)
-  := do
-  if done1
-  then ok (result, template, s)
-  else
-    let i ← lift (UScalar.cast .U64 core.num.U32.MAX)
-    if attempt < i
-    then
-      let (i1, s1) ← random.mp_rand_next s
-      let «name» ← io_utils.mkostemps_name i1
-      let i2 ← t + 6#usize
-      let (s2, index_mut_back) ←
-        core.slice.index.Slice.index_mut
-          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) template
-          { start := t, «end» := i2 }
-      let s3 ← lift (Array.to_slice «name»)
-      let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 s3
-      let template1 := index_mut_back s4
-      let s5 ← bstr.bstr0 template1
-      let r ← os.open_exclusive s5 flags
-      let (s6, result1, done2) ←
-        match r with
-        | core.result.Result.Ok _ => ok (s1, r, true)
-        | core.result.Result.Err errno =>
-          do
-          let (r1, b) ←
-            if errno != io_utils.EEXIST
-            then ok (r, true)
-            else ok (result, done1)
-          ok (s1, r1, b)
-      let attempt1 ← attempt + 1#u64
-      io_utils.mp_mkostemps_with_loop template1 flags s6 t result1 done2
-        attempt1
-    else ok (result, template, s)
-partial_fixpoint
-
-/-- [rmpv_misc::io_utils::mp_mkostemps_with]:
-    Source: 'crates/misc/src/io_utils.rs', lines 49:0-89:1
-    Visibility: public -/
-def io_utils.mp_mkostemps_with
-  (template : Slice Std.U8) (suffixlen : Std.I32) (flags : Std.I32)
-  (s : random.MpRandState) :
-  Result ((core.result.Result std.fs.File Std.I32) × (Slice Std.U8) ×
-    random.MpRandState)
-  := do
-  let len ← clib.strlen template
-  let i ← lift (core.num.I32.wrapping_add 6#i32 suffixlen)
-  let need ← lift (IScalar.hcast .Usize i)
-  let xs := Array.repeat 6#usize 88#u8
-  if len < need
-  then ok (core.result.Result.Err io_utils.EINVAL, template, s)
-  else
-    let i1 ← len - need
-    let s1 ←
-      core.slice.index.Slice.index
-        (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) template
-        { start := i1 }
-    let s2 ← lift (Array.to_slice xs)
-    let i2 ← clib.strncmp s1 s2 6#usize
-    if i2 != 0#i32
-    then ok (core.result.Result.Err io_utils.EINVAL, template, s)
-    else
-      io_utils.mp_mkostemps_with_loop template flags s i1
-        (core.result.Result.Err io_utils.EEXIST) false 0#u64
 
 /-- [rmpv_misc::random::splitmix64]:
     Source: 'crates/misc/src/random.rs', lines 24:0-30:1
@@ -4723,82 +8303,143 @@ def random.mp_rand_seed_from (seed : Std.U64) : Result random.MpRandState := do
   let a2 ← random.mp_rand_seed_from_loop seed a1 1#usize
   ok { v := a2 }
 
-/-- [rmpv_misc::os::clock_seed]:
-    Source: 'crates/misc/src/os.rs', lines 129:0-136:1
-    Visibility: public -/
-axiom os.clock_seed : Result Std.U64
-
-/-- [rmpv_misc::os::random_state]:
-    Source: 'crates/misc/src/os.rs', lines 114:0-124:1
-    Visibility: public -/
-axiom os.random_state : Result (Option (Array Std.U64 4#usize))
-
 /-- [rmpv_misc::random::mp_rand_seed]:
-    Source: 'crates/misc/src/random.rs', lines 48:0-56:1
+    Source: 'crates/misc/src/random.rs', lines 52:0-60:1
     Visibility: public -/
-def random.mp_rand_seed (seed : Std.U64) : Result random.MpRandState := do
+def random.mp_rand_seed
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (seed : Std.U64) :
+  Result (random.MpRandState × H)
+  := do
   if seed = 0#u64
   then
-    let o ← os.random_state
+    let (o, h1) ← hostHostInst.av_random_bytes h
     match o with
-    | none => let i ← os.clock_seed
-              random.mp_rand_seed_from i
-    | some v => ok { v }
-  else random.mp_rand_seed_from seed
+    | none =>
+      let (i, h2) ← hostHostInst.mp_raw_time_ns h1
+      let mrs ← random.mp_rand_seed_from i
+      ok (mrs, h2)
+    | some v => ok ({ v }, h1)
+  else let mrs ← random.mp_rand_seed_from seed
+       ok (mrs, h)
+
+/-- [rmpv_misc::io_utils::mp_mkostemps]: loop 0:
+    Source: 'crates/misc/src/io_utils.rs', lines 66:4-76:5
+    Visibility: public -/
+@[rust_loop]
+def io_utils.mp_mkostemps_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (template : Slice Std.U8)
+  (flags : Std.I32) (t : Std.Usize) (s : random.MpRandState) (result : Std.I32)
+  (done1 : Bool) (attempt : Std.U64) :
+  Result (H × (Slice Std.U8) × Std.I32 × Bool)
+  := do
+  if done1
+  then ok (h, template, result, done1)
+  else
+    let i ← lift (UScalar.cast .U64 core.num.U32.MAX)
+    if attempt < i
+    then
+      let (i1, s1) ← random.mp_rand_next s
+      let «name» ← io_utils.mkostemps_name i1
+      let i2 ← t + 6#usize
+      let (s2, index_mut_back) ←
+        core.slice.index.Slice.index_mut
+          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) template
+          { start := t, «end» := i2 }
+      let s3 ← lift (Array.to_slice «name»)
+      let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 s3
+      let template1 := index_mut_back s4
+      let s5 ← bstr.bstr0 template1
+      let i3 ← lift (io_utils.O_RDWR ||| io_utils.O_CREAT)
+      let i4 ← lift (i3 ||| io_utils.O_EXCL)
+      let i5 ← lift (i4 ||| flags)
+      let (res, h1) ← hostHostInst.«open» h s5 i5 384#u32
+      let (h2, s6, result1, done2) ←
+        if res >= 0#i32
+        then ok (h1, s1, res, true)
+        else
+          do
+          let (i6, h3) ← hostHostInst.errno h1
+          let (i7, b) ←
+            if i6 != io_utils.EEXIST
+            then ok (res, true)
+            else ok (result, done1)
+          ok (h3, s1, i7, b)
+      let attempt1 ← attempt + 1#u64
+      io_utils.mp_mkostemps_loop hostHostInst h2 template1 flags t s6 result1
+        done2 attempt1
+    else ok (h, template, result, done1)
+partial_fixpoint
 
 /-- [rmpv_misc::io_utils::mp_mkostemps]:
-    Source: 'crates/misc/src/io_utils.rs', lines 98:0-101:1
+    Source: 'crates/misc/src/io_utils.rs', lines 49:0-82:1
     Visibility: public -/
 def io_utils.mp_mkostemps
-  (template : Slice Std.U8) (suffixlen : Std.I32) (flags : Std.I32) :
-  Result ((core.result.Result std.fs.File Std.I32) × (Slice Std.U8))
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (template : Slice Std.U8)
+  (suffixlen : Std.I32) (flags : Std.I32) :
+  Result (Std.I32 × H × (Slice Std.U8))
   := do
-  let s ← random.mp_rand_seed 0#u64
-  let (r, template1, _) ←
-    io_utils.mp_mkostemps_with template suffixlen flags s
-  ok (r, template1)
-
-/-- [rmpv_misc::os::unlink]:
-    Source: 'crates/misc/src/os.rs', lines 106:0-108:1
-    Visibility: public -/
-axiom os.unlink : Slice Std.U8 → Result Unit
-
-/-- [rmpv_misc::os::rename]:
-    Source: 'crates/misc/src/os.rs', lines 101:0-103:1
-    Visibility: public -/
-axiom os.rename : Slice Std.U8 → Slice Std.U8 → Result Bool
-
-/-- [rmpv_misc::os::write_and_close]:
-    Source: 'crates/misc/src/os.rs', lines 95:0-97:1
-    Visibility: public -/
-axiom os.write_and_close : std.fs.File → Slice Std.U8 → Result Bool
+  let len ← clib.strlen template
+  let i ← lift (core.num.I32.wrapping_add 6#i32 suffixlen)
+  let need ← lift (IScalar.hcast .Usize i)
+  let xs := Array.repeat 6#usize 88#u8
+  if len < need
+  then
+    let h1 ← hostHostInst.set_errno h io_utils.EINVAL
+    ok ((-1)#i32, h1, template)
+  else
+    let i1 ← len - need
+    let s ←
+      core.slice.index.Slice.index
+        (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) template
+        { start := i1 }
+    let s1 ← lift (Array.to_slice xs)
+    let i2 ← clib.strncmp s s1 6#usize
+    if i2 != 0#i32
+    then
+      let h1 ← hostHostInst.set_errno h io_utils.EINVAL
+      ok ((-1)#i32, h1, template)
+    else
+      let (s2, h1) ← random.mp_rand_seed hostHostInst h 0#u64
+      let (h2, template1, result, done1) ←
+        io_utils.mp_mkostemps_loop hostHostInst h1 template flags i1 s2
+          (-1)#i32 false 0#u64
+      if done1
+      then ok (result, h2, template1)
+      else
+        let h3 ← hostHostInst.set_errno h2 io_utils.EEXIST
+        ok (result, h3, template1)
 
 /-- [rmpv_misc::io_utils::mp_save_to_file]:
-    Source: 'crates/misc/src/io_utils.rs', lines 106:0-120:1
+    Source: 'crates/misc/src/io_utils.rs', lines 86:0-100:1
     Visibility: public -/
 def io_utils.mp_save_to_file
-  (filepath : Slice Std.U8) (data : Slice Std.U8) : Result Bool := do
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (filepath : Slice Std.U8)
+  (data : Slice Std.U8) :
+  Result (Bool × H)
+  := do
   let filepath1 ← bstr.bstr0 filepath
   let tmp ← alloc.slice.Slice.to_vec core.clone.CloneU8 filepath1
   let a := Array.repeat 6#usize 88#u8
   let s ← lift (Array.to_slice a)
   let tmp1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 tmp s
   let (s1, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut tmp1)
-  let (r, s2) ← io_utils.mp_mkostemps s1 0#i32 io_utils.O_CLOEXEC
-  match r with
-  | core.result.Result.Ok file =>
-    let b ← os.write_and_close file data
+  let (fd, h1, s2) ←
+    io_utils.mp_mkostemps hostHostInst h s1 0#i32 io_utils.O_CLOEXEC
+  if fd < 0#i32
+  then ok (false, h1)
+  else
+    let (b, h2) ← hostHostInst.write_and_close h1 fd data
     if b
     then
       let tmp2 := deref_mut_back s2
       let s3 := alloc.vec.Vec.deref tmp2
-      os.rename s3 filepath1
+      let (i, h3) ← hostHostInst.rename h2 s3 filepath1
+      ok (i = 0#i32, h3)
     else
       let tmp2 := deref_mut_back s2
       let s3 := alloc.vec.Vec.deref tmp2
-      os.unlink s3
-      ok false
-  | core.result.Result.Err _ => ok false
+      let (_, h3) ← hostHostInst.unlink h2 s3
+      ok (false, h3)
 
 /-- [rmpv_misc::json::eat_c]:
     Source: 'crates/misc/src/json.rs', lines 17:0-23:1
@@ -5789,7 +9430,7 @@ def json.json_append_str
   := do
   let s := alloc.vec.Vec.deref dst
   let len ← clib.strlen s
-  let dst1 ← alloc.vec.Vec.truncate alloc.alloc.Global dst len
+  let dst1 ← alloc.vec.Vec.resize core.clone.CloneU8 dst len 0#u8
   json.json_append dst1 src indent
 
 /-- [rmpv_misc::json::json_write]:
@@ -8344,73 +11985,6 @@ partial_fixpoint
 
 end
 
-/-- [rmpv_misc::os::EINVAL]
-    Source: 'crates/misc/src/os.rs', lines 16:0-16:23 -/
-axiom os.EINVAL : Result Std.I32
-
-/-- [rmpv_misc::os::getenv]:
-    Source: 'crates/misc/src/os.rs', lines 20:0-22:1
-    Visibility: public -/
-axiom os.getenv : Str → Result (Option (alloc.vec.Vec Std.U8))
-
-/-- [rmpv_misc::os::stat_ok]:
-    Source: 'crates/misc/src/os.rs', lines 26:0-28:1
-    Visibility: public -/
-axiom os.stat_ok : Slice Std.U8 → Result Bool
-
-/-- [rmpv_misc::os::stat_is_dir]:
-    Source: 'crates/misc/src/os.rs', lines 32:0-34:1
-    Visibility: public -/
-axiom os.stat_is_dir : Slice Std.U8 → Result Bool
-
-/-- [rmpv_misc::os::stat_same_file]:
-    Source: 'crates/misc/src/os.rs', lines 39:0-47:1
-    Visibility: public -/
-axiom os.stat_same_file : Slice Std.U8 → Slice Std.U8 → Result Bool
-
-/-- [rmpv_misc::os::getcwd]:
-    Source: 'crates/misc/src/os.rs', lines 51:0-55:1
-    Visibility: public -/
-axiom os.getcwd : Result (Option (alloc.vec.Vec Std.U8))
-
-/-- [rmpv_misc::os::realpath]:
-    Source: 'crates/misc/src/os.rs', lines 59:0-63:1
-    Visibility: public -/
-axiom os.realpath : Slice Std.U8 → Result (Option (alloc.vec.Vec Std.U8))
-
-/-- [rmpv_misc::os::mkdir]:
-    Source: 'crates/misc/src/os.rs', lines 66:0-70:1
-    Visibility: public -/
-axiom os.mkdir : Slice Std.U8 → Result Unit
-
-/-- [rmpv_misc::os::O_NONBLOCK]
-    Source: 'crates/misc/src/os.rs', lines 139:0-139:31 -/
-axiom os.O_NONBLOCK : Result Std.I32
-
-/-- [rmpv_misc::os::WakeupPipe]
-    Source: 'crates/misc/src/os.rs', lines 150:0-153:1
-    Visibility: public -/
-axiom os.WakeupPipe : Type
-
-/-- [rmpv_misc::os::{impl core::fmt::Debug for rmpv_misc::os::WakeupPipe}::fmt]:
-    Source: 'crates/misc/src/os.rs', lines 149:9-149:14
-    Visibility: public -/
-axiom os.WakeupPipe.Insts.CoreFmtDebug.fmt
-  :
-  os.WakeupPipe → core.fmt.Formatter → Result ((core.result.Result Unit
-    core.fmt.Error) × core.fmt.Formatter)
-
-/-- Trait implementation: [rmpv_misc::os::{impl core::fmt::Debug for rmpv_misc::os::WakeupPipe}]
-    Source: 'crates/misc/src/os.rs', lines 149:9-149:14 -/
-@[reducible]
-def os.WakeupPipe.Insts.CoreFmtDebug : core.fmt.Debug os.WakeupPipe := {
-  fmt := os.WakeupPipe.Insts.CoreFmtDebug.fmt
-}
-
-/-- [rmpv_misc::os::reopen_nonblocking]:
-    Source: 'crates/misc/src/os.rs', lines 156:0-163:1 -/
-axiom os.reopen_nonblocking : Std.I32 → Bool → Result (Option std.fs.File)
-
 /-- [rmpv_misc::path_utils::DOT]
     Source: 'crates/misc/src/path_utils.rs', lines 12:0-12:29 -/
 @[global_simps, irreducible]
@@ -8526,30 +12100,144 @@ def path_utils.mp_path_join
   let s1 ← bstr.bstr0 p2
   path_utils.mp_path_join_bstr s s1
 
-/-- [rmpv_misc::path_utils::mp_getcwd]:
-    Source: 'crates/misc/src/path_utils.rs', lines 126:0-136:1
+/-- [rmpv_misc::path_utils::ERANGE]
+    Source: 'crates/misc/src/path_utils.rs', lines 124:0-124:23 -/
+@[global_simps, irreducible] def path_utils.ERANGE : Std.I32 := 34#i32
+
+/-- [rmpv_misc::path_utils::S_IFMT]
+    Source: 'crates/misc/src/path_utils.rs', lines 126:0-126:30 -/
+@[global_simps, irreducible] def path_utils.S_IFMT : Std.U32 := 61440#u32
+
+/-- [rmpv_misc::path_utils::S_IFDIR]
+    Source: 'crates/misc/src/path_utils.rs', lines 127:0-127:31 -/
+@[global_simps, irreducible] def path_utils.S_IFDIR : Std.U32 := 16384#u32
+
+/-- [rmpv_misc::path_utils::same_file_as_dot]:
+    Source: 'crates/misc/src/path_utils.rs', lines 157:0-164:1 -/
+def path_utils.same_file_as_dot
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (path : Slice Std.U8) :
+  Result (Bool × H)
+  := do
+  let ((ok1, _, dev, ino), h1) ← hostHostInst.stat h path
+  if ok1
+  then
+    let s ← lift (Array.to_slice path_utils.DOT)
+    let ((dot_ok, _, dot_dev, dot_ino), h2) ← hostHostInst.stat h1 s
+    if dot_ok
+    then if dev = dot_dev
+         then ok (ino = dot_ino, h2)
+         else ok (false, h2)
+    else ok (false, h2)
+  else ok (false, h1)
+
+/-- [rmpv_misc::path_utils::mp_getcwd]: loop 0:
+    Source: 'crates/misc/src/path_utils.rs', lines 144:4-151:5
     Visibility: public -/
-def path_utils.mp_getcwd : Result (Option (alloc.vec.Vec Std.U8)) := do
-  let o ← os.getenv (toStr "PWD")
+@[rust_loop]
+def path_utils.mp_getcwd_loop0
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (size : Std.Usize)
+  (wd : Option (alloc.vec.Vec Std.U8)) (failed : Bool) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let b := core.option.Option.is_none wd
+  if b
+  then
+    if failed
+    then ok (wd, h)
+    else
+      let (i, h1) ← hostHostInst.errno h
+      if i = path_utils.ERANGE
+      then
+        let size1 ← size * 2#usize
+        let (wd1, h2) ← hostHostInst.getcwd h1 size1
+        path_utils.mp_getcwd_loop0 hostHostInst h2 size1 wd1 failed
+      else path_utils.mp_getcwd_loop0 hostHostInst h1 size wd true
+  else ok (wd, h)
+partial_fixpoint
+
+/-- [rmpv_misc::path_utils::mp_getcwd]: loop 1:
+    Source: 'crates/misc/src/path_utils.rs', lines 144:4-151:5
+    Visibility: public -/
+@[rust_loop]
+def path_utils.mp_getcwd_loop1
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (size : Std.Usize)
+  (wd : Option (alloc.vec.Vec Std.U8)) (failed : Bool) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let b := core.option.Option.is_none wd
+  if b
+  then
+    if failed
+    then ok (wd, h)
+    else
+      let (i, h1) ← hostHostInst.errno h
+      if i = path_utils.ERANGE
+      then
+        let size1 ← size * 2#usize
+        let (wd1, h2) ← hostHostInst.getcwd h1 size1
+        path_utils.mp_getcwd_loop1 hostHostInst h2 size1 wd1 failed
+      else path_utils.mp_getcwd_loop1 hostHostInst h1 size wd true
+  else ok (wd, h)
+partial_fixpoint
+
+/-- [rmpv_misc::path_utils::mp_getcwd]: loop 2:
+    Source: 'crates/misc/src/path_utils.rs', lines 144:4-151:5
+    Visibility: public -/
+@[rust_loop]
+def path_utils.mp_getcwd_loop2
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (size : Std.Usize)
+  (wd : Option (alloc.vec.Vec Std.U8)) (failed : Bool) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let b := core.option.Option.is_none wd
+  if b
+  then
+    if failed
+    then ok (wd, h)
+    else
+      let (i, h1) ← hostHostInst.errno h
+      if i = path_utils.ERANGE
+      then
+        let size1 ← size * 2#usize
+        let (wd1, h2) ← hostHostInst.getcwd h1 size1
+        path_utils.mp_getcwd_loop2 hostHostInst h2 size1 wd1 failed
+      else path_utils.mp_getcwd_loop2 hostHostInst h1 size wd true
+  else ok (wd, h)
+partial_fixpoint
+
+/-- [rmpv_misc::path_utils::mp_getcwd]:
+    Source: 'crates/misc/src/path_utils.rs', lines 132:0-153:1
+    Visibility: public -/
+def path_utils.mp_getcwd
+  {H : Type _} (hostHostInst : host.Host H) (h : H) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let s ← lift (Array.to_slice (Array.make 3#usize [ 80#u8, 87#u8, 68#u8 ]))
+  let (o, h1) ← hostHostInst.getenv h s
   match o with
-  | none => os.getcwd
+  | none =>
+    let (wd, h2) ← hostHostInst.getcwd h1 20#usize
+    path_utils.mp_getcwd_loop0 hostHostInst h2 20#usize wd false
   | some e_wd =>
-    let s := alloc.vec.Vec.deref e_wd
-    let e_wd1 ← bstr.bstrdup0 s
-    let s1 := alloc.vec.Vec.deref e_wd1
-    let b ← path_utils.mp_path_is_absolute s1
+    let s1 := alloc.vec.Vec.deref e_wd
+    let e_wd1 ← bstr.bstrdup0 s1
+    let s2 := alloc.vec.Vec.deref e_wd1
+    let b ← path_utils.mp_path_is_absolute s2
     if b
     then
-      let s2 := alloc.vec.Vec.deref e_wd1
-      let s3 ← lift (Array.to_slice path_utils.DOT)
-      let b1 ← os.stat_same_file s2 s3
+      let s3 := alloc.vec.Vec.deref e_wd1
+      let (b1, h2) ← path_utils.same_file_as_dot hostHostInst h1 s3
       if b1
-      then ok (some e_wd1)
-      else os.getcwd
-    else os.getcwd
+      then ok (some e_wd1, h2)
+      else
+        let (wd, h3) ← hostHostInst.getcwd h2 20#usize
+        path_utils.mp_getcwd_loop1 hostHostInst h3 20#usize wd false
+    else
+      let (wd, h2) ← hostHostInst.getcwd h1 20#usize
+      path_utils.mp_getcwd_loop2 hostHostInst h2 20#usize wd false
 
 /-- [rmpv_misc::path_utils::normalize_components]: loop 0:
-    Source: 'crates/misc/src/path_utils.rs', lines 144:4-167:1 -/
+    Source: 'crates/misc/src/path_utils.rs', lines 172:4-195:1 -/
 @[rust_loop]
 def path_utils.normalize_components_loop
   (path : Slice Std.U8) (result : alloc.vec.Vec Std.U8) («end» : Std.Usize)
@@ -8625,7 +12313,7 @@ def path_utils.normalize_components_loop
 partial_fixpoint
 
 /-- [rmpv_misc::path_utils::normalize_components]:
-    Source: 'crates/misc/src/path_utils.rs', lines 140:0-167:1 -/
+    Source: 'crates/misc/src/path_utils.rs', lines 168:0-195:1 -/
 def path_utils.normalize_components
   (path : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
   let «end» := Slice.len path
@@ -8633,7 +12321,7 @@ def path_utils.normalize_components
     0#usize
 
 /-- [rmpv_misc::path_utils::mp_is_url]: loop 0:
-    Source: 'crates/misc/src/path_utils.rs', lines 221:4-231:1
+    Source: 'crates/misc/src/path_utils.rs', lines 249:4-259:1
     Visibility: public -/
 @[rust_loop]
 def path_utils.mp_is_url_loop
@@ -8678,7 +12366,7 @@ def path_utils.mp_is_url_loop
 partial_fixpoint
 
 /-- [rmpv_misc::path_utils::mp_is_url]:
-    Source: 'crates/misc/src/path_utils.rs', lines 214:0-231:1
+    Source: 'crates/misc/src/path_utils.rs', lines 242:0-259:1
     Visibility: public -/
 def path_utils.mp_is_url (path : Slice Std.U8) : Result Bool := do
   let s ← lift (Array.to_slice (Array.make 3#usize [ 58#u8, 47#u8, 47#u8 ]))
@@ -8688,23 +12376,31 @@ def path_utils.mp_is_url (path : Slice Std.U8) : Result Bool := do
   else path_utils.mp_is_url_loop path proto 0#i32
 
 /-- [rmpv_misc::path_utils::mp_normalize_path]:
-    Source: 'crates/misc/src/path_utils.rs', lines 175:0-198:1
+    Source: 'crates/misc/src/path_utils.rs', lines 202:0-225:1
     Visibility: public -/
 def path_utils.mp_normalize_path
-  (path : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (path : Slice Std.U8) :
+  Result ((alloc.vec.Vec Std.U8) × H)
+  := do
   let path1 ← bstr.bstr0 path
   let i ← clib.cstr_at path1 0#usize
   if i = 0#u8
-  then alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+  then
+    let resolved ← alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+    ok (resolved, h)
   else
     let b ← path_utils.mp_is_url path1
     if b
-    then alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+    then
+      let resolved ← alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+      ok (resolved, h)
     else
       let s ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
       let i1 ← clib.strcmp path1 s
       if i1 = 0#i32
-      then alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+      then
+        let resolved ← alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+        ok (resolved, h)
       else
         let b1 ← path_utils.mp_path_is_absolute path1
         if b1
@@ -8712,15 +12408,20 @@ def path_utils.mp_normalize_path
           let o ← path_utils.normalize_components path1
           match o with
           | none =>
-            let o1 ← os.realpath path1
+            let (o1, h1) ← hostHostInst.realpath h path1
             match o1 with
-            | none => alloc.slice.Slice.to_vec core.clone.CloneU8 path1
-            | some resolved => ok resolved
-          | some result => ok result
+            | none =>
+              let resolved ←
+                alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+              ok (resolved, h1)
+            | some resolved => ok (resolved, h1)
+          | some result => ok (result, h)
         else
-          let o ← path_utils.mp_getcwd
+          let (o, h1) ← path_utils.mp_getcwd hostHostInst h
           match o with
-          | none => alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+          | none =>
+            let resolved ← alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+            ok (resolved, h1)
           | some cwd =>
             let s1 := alloc.vec.Vec.deref cwd
             let joined ← path_utils.mp_path_join s1 path1
@@ -8728,28 +12429,43 @@ def path_utils.mp_normalize_path
             let o1 ← path_utils.normalize_components full
             match o1 with
             | none =>
-              let o2 ← os.realpath full
+              let (o2, h2) ← hostHostInst.realpath h1 full
               match o2 with
-              | none => alloc.slice.Slice.to_vec core.clone.CloneU8 full
-              | some resolved => ok resolved
-            | some result => ok result
+              | none =>
+                let resolved ←
+                  alloc.slice.Slice.to_vec core.clone.CloneU8 full
+                ok (resolved, h2)
+              | some resolved => ok (resolved, h2)
+            | some result => ok (result, h1)
 
 /-- [rmpv_misc::path_utils::mp_path_exists]:
-    Source: 'crates/misc/src/path_utils.rs', lines 202:0-204:1
+    Source: 'crates/misc/src/path_utils.rs', lines 228:0-231:1
     Visibility: public -/
-def path_utils.mp_path_exists (path : Slice Std.U8) : Result Bool := do
+def path_utils.mp_path_exists
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (path : Slice Std.U8) :
+  Result (Bool × H)
+  := do
   let s ← bstr.bstr0 path
-  os.stat_ok s
+  let ((ok1, _, _, _), h1) ← hostHostInst.stat h s
+  ok (ok1, h1)
 
 /-- [rmpv_misc::path_utils::mp_path_isdir]:
-    Source: 'crates/misc/src/path_utils.rs', lines 208:0-210:1
+    Source: 'crates/misc/src/path_utils.rs', lines 235:0-238:1
     Visibility: public -/
-def path_utils.mp_path_isdir (path : Slice Std.U8) : Result Bool := do
+def path_utils.mp_path_isdir
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (path : Slice Std.U8) :
+  Result (Bool × H)
+  := do
   let s ← bstr.bstr0 path
-  os.stat_is_dir s
+  let ((ok1, mode, _, _), h1) ← hostHostInst.stat h s
+  if ok1
+  then
+    let i ← lift (mode &&& path_utils.S_IFMT)
+    ok (i = path_utils.S_IFDIR, h1)
+  else ok (false, h1)
 
 /-- [rmpv_misc::path_utils::mp_split_proto]:
-    Source: 'crates/misc/src/path_utils.rs', lines 237:0-243:1
+    Source: 'crates/misc/src/path_utils.rs', lines 265:0-271:1
     Visibility: public -/
 def path_utils.mp_split_proto
   (path : Slice Std.U8) (out_url : Slice Std.U8) :
@@ -8770,11 +12486,14 @@ def path_utils.mp_split_proto
     ok (s, out_url)
 
 /-- [rmpv_misc::path_utils::mp_mkdirp]: loop 0:
-    Source: 'crates/misc/src/path_utils.rs', lines 258:4-266:5
+    Source: 'crates/misc/src/path_utils.rs', lines 286:4-294:5
     Visibility: public -/
 @[rust_loop]
 def path_utils.mp_mkdirp_loop
-  (dir : Slice Std.U8) (cdir : Std.Usize) (more : Bool) : Result Unit := do
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (dir : Slice Std.U8)
+  (cdir : Std.Usize) (more : Bool) :
+  Result H
+  := do
   if more
   then
     let s ←
@@ -8783,37 +12502,41 @@ def path_utils.mp_mkdirp_loop
         { start := cdir }
     let o ← clib.strchr s 47#u8
     match o with
-    | none => os.mkdir dir
-              path_utils.mp_mkdirp_loop dir cdir false
+    | none =>
+      let (_, h1) ← hostHostInst.mkdir h dir 511#u32
+      path_utils.mp_mkdirp_loop hostHostInst h1 dir cdir false
     | some offset =>
       let i ← cdir + offset
       let s1 ←
         core.slice.index.Slice.index
           (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8) dir
           { «end» := i }
-      os.mkdir s1
+      let (_, h1) ← hostHostInst.mkdir h s1 511#u32
       let i1 ← offset + 1#usize
       let cdir1 ← cdir + i1
-      path_utils.mp_mkdirp_loop dir cdir1 more
-  else ok ()
+      path_utils.mp_mkdirp_loop hostHostInst h1 dir cdir1 more
+  else ok h
 partial_fixpoint
 
 /-- [rmpv_misc::path_utils::mp_mkdirp]:
-    Source: 'crates/misc/src/path_utils.rs', lines 250:0-267:1
+    Source: 'crates/misc/src/path_utils.rs', lines 278:0-295:1
     Visibility: public -/
-def path_utils.mp_mkdirp (dir : Slice Std.U8) : Result Unit := do
+def path_utils.mp_mkdirp
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (dir : Slice Std.U8) :
+  Result H
+  := do
   let dir1 ← bstr.bstr0 dir
-  let b ← path_utils.mp_path_exists dir1
+  let (b, h1) ← path_utils.mp_path_exists hostHostInst h dir1
   if b
-  then ok ()
+  then ok h1
   else
     let b1 ← core.slice.Slice.is_empty dir1
     if b1
-    then ok ()
-    else path_utils.mp_mkdirp_loop dir1 1#usize true
+    then ok h1
+    else path_utils.mp_mkdirp_loop hostHostInst h1 dir1 1#usize true
 
 /-- [rmpv_misc::random::mp_rand_in_range32]: loop 0:
-    Source: 'crates/misc/src/random.rs', lines 90:4-92:5
+    Source: 'crates/misc/src/random.rs', lines 94:4-96:5
     Visibility: public -/
 @[rust_loop]
 def random.mp_rand_in_range32_loop
@@ -8830,7 +12553,7 @@ def random.mp_rand_in_range32_loop
 partial_fixpoint
 
 /-- [rmpv_misc::random::mp_rand_in_range32]:
-    Source: 'crates/misc/src/random.rs', lines 85:0-94:1
+    Source: 'crates/misc/src/random.rs', lines 89:0-98:1
     Visibility: public -/
 def random.mp_rand_in_range32
   (s : random.MpRandState) (min : Std.U32) (max : Std.U32) :

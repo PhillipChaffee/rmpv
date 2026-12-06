@@ -23,8 +23,8 @@ crate="$here/../../crates/stream"
 # another crate no body. The modules of rmpv-misc that the stream code calls
 # are named in `include`, so that the functions it reaches are translated
 # again into this file, with their bodies. What rmpv-misc keeps out of its
-# own translation is kept out here: the printf engine and the float
-# stand-ins are opaque, and the threaded modules are excluded.
+# own translation is kept out here: the threaded modules and the host of
+# rmpv-misc are excluded.
 #
 # What the port calls outside stream/ (the logger, mp_cancel, the global,
 # a client's callbacks, the system calls, libavformat, the operations on a
@@ -43,13 +43,9 @@ exclude=(
 	rmpv_misc::bstr::bstrtod
 	rmpv_misc::bstr::bstr_sscanf
 	# The host the program runs, with the tables behind the handle types
-	# and the traits that stand for libavformat.
+	# and the traits that stand for libavformat, and misc's.
 	rmpv_stream::real::_
-)
-opaque=(
-	rmpv_misc::cfloat::_
-	rmpv_misc::cprintf::_
-	rmpv_misc::os::_
+	rmpv_misc::real::_
 )
 include=(
 	rmpv_misc::bstr::_
@@ -59,13 +55,13 @@ include=(
 	rmpv_misc::path_utils::_
 	rmpv_misc::charset_conv::_
 	# A log call passes its printf arguments as a slice of CArg. The type is
-	# kept so that the calls translate; the engine that reads it stays opaque.
+	# kept so that the calls translate; the engine that reads it is not
+	# reached.
 	rmpv_misc::cprintf::CArg
 )
 args=()
 for name in "${include[@]}"; do args+=(--include "$name"); done
 for name in "${exclude[@]}"; do args+=(--exclude "$name"); done
-for name in "${opaque[@]}"; do args+=(--opaque "$name"); done
 
 # stream_read_partial reaches itself through a backend (a slice or a
 # concatenation reads its inner stream), so the buffered reader and the

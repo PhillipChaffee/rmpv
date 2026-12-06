@@ -1,5 +1,5 @@
 name = "misc"
-defaultTargets = ["MiscLoops", "MiscRec"]
+defaultTargets = ["MiscLoops", "MiscRec", "MiscChecks"]
 
 # The Aeneas release that produced the files: its Lean library must match.
 # This is the copy the pilot used; change the path for another machine.
@@ -15,4 +15,9 @@ leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }
 
 [[lean_lib]]
 name = "MiscRec"
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }
+
+# Checks on the translation: `MiscRec` depends on no axiom.
+[[lean_lib]]
+name = "MiscChecks"
 leanOptions = { autoImplicit = false, relaxedAutoImplicit = false }
