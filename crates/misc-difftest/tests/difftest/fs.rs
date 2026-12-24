@@ -268,7 +268,24 @@ fn cwd_and_normalize() {
             "PWD={pwd:?}"
         );
     }
-    println!("difftest mp_getcwd: {} inputs agree", pwds.len());
+    // A directory whose path is longer than PATH_MAX (4096 bytes), which no
+    // `$PWD` names, made a level at a time.
+    let level = "d".repeat(250);
+    std::env::set_current_dir(&dir).unwrap();
+    for _ in 0..20 {
+        std::fs::create_dir(&level).unwrap();
+        std::env::set_current_dir(&level).unwrap();
+    }
+    set_pwd(None);
+    let deep = c_getcwd();
+    assert!(deep.len() > 5000);
+    assert_eq!(
+        Some(deep),
+        path_utils::mp_getcwd(&mut RealHost::new()),
+        "a path longer than PATH_MAX"
+    );
+    std::env::set_current_dir(OsStr::from_bytes(&cwd)).unwrap();
+    println!("difftest mp_getcwd: {} inputs agree", pwds.len() + 1);
 
     // 20,000 inputs: a relative path costs two stat() calls for the working
     // directory, and a path with ".." a realpath().

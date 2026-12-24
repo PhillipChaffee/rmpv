@@ -42,13 +42,14 @@ pub fn stat(path: &[u8]) -> Result<(u32, u64, u64), i32> {
 }
 
 /// `getcwd(buf, size)`: the path, where it fits in `size` bytes with its
-/// NUL.
+/// NUL. The path may be longer than `PATH_MAX`, for which `nix`'s `getcwd`
+/// says `ERANGE` whatever the size.
 ///
 /// # Errors
 ///
 /// The `errno` of the failed call; `ERANGE` for a path that does not fit.
 pub fn getcwd(size: usize) -> Result<Vec<u8>, i32> {
-    let wd = nix::unistd::getcwd().map_err(|e| e as i32)?;
+    let wd = std::env::current_dir().map_err(|e| errno_of(&e))?;
     let wd = wd.into_os_string().into_vec();
     if wd.len() >= size {
         return Err(ERANGE);
