@@ -92,13 +92,21 @@ pub fn open(path: &[u8], flags: i32, mode: u32) -> Result<i32, i32> {
     .map_err(|e| e as i32)
 }
 
-/// A `FILE` open for writing, buffered as glibc does it: whole blocks of
-/// one write go to the descriptor at once, and the rest waits for the next
-/// write or the end.
+/// The most bytes glibc gives a stream's buffer.
+const BUFSIZ: usize = 8192;
+
+/// A `FILE` open for writing, buffered as glibc does it.
+///
+/// A write fills what is free of the buffer, and where that is not enough the buffer goes to
+/// the descriptor, then the whole blocks of what is left, and the rest waits.
+/// The first write finds no buffer. Bytes that could not be written are
+/// dropped, so the end of the stream does not fail for them again.
 #[derive(Debug)]
 pub struct CFile {
     fd: i32,
     block: usize,
+    /// How many bytes the buffer holds: none before the first write.
+    size: usize,
     waiting: Vec<u8>,
 }
 
@@ -118,7 +126,8 @@ impl CFile {
         let st = nix::sys::stat::fstat(fd).map_err(|e| e as i32)?;
         Ok(Self {
             fd,
-            block: usize::try_from(st.st_blksize).map_or(4096, |n| n.max(1)),
+            block: usize::try_from(st.st_blksize).map_or(BUFSIZ, |n| n.clamp(1, BUFSIZ)),
+            size: 0,
             waiting: Vec::new(),
         })
     }
@@ -129,11 +138,26 @@ impl CFile {
     ///
     /// The `errno` of the failed write.
     pub fn write(&mut self, data: &[u8]) -> Result<(), i32> {
-        self.waiting.extend_from_slice(data);
-        let whole = self.waiting.len() - self.waiting.len() % self.block;
-        write_all(self.fd, &self.waiting[..whole])?;
-        self.waiting.drain(..whole);
+        let room = self.size - self.waiting.len();
+        self.size = self.block;
+        let (now, rest) = data.split_at(room.min(data.len()));
+        self.waiting.extend_from_slice(now);
+        if rest.is_empty() {
+            return Ok(());
+        }
+        self.flush()?;
+        let (whole, rest) = rest.split_at(rest.len() - rest.len() % self.block);
+        write_all(self.fd, whole)?;
+        self.waiting.extend_from_slice(rest);
         Ok(())
+    }
+
+    /// Writes the bytes that wait, which wait no longer even where that
+    /// fails.
+    fn flush(&mut self) -> Result<(), i32> {
+        let written = write_all(self.fd, &self.waiting);
+        self.waiting.clear();
+        written
     }
 
     /// `fclose(fs)`: the descriptor is closed whether or not the bytes that
@@ -142,8 +166,8 @@ impl CFile {
     /// # Errors
     ///
     /// The `errno` of the first call that failed.
-    pub fn close(self) -> Result<(), i32> {
-        let written = write_all(self.fd, &self.waiting);
+    pub fn close(mut self) -> Result<(), i32> {
+        let written = self.flush();
         let closed = close(self.fd);
         written.and(closed)
     }
