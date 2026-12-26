@@ -3,9 +3,10 @@
 //!
 //! Of its `struct stream *s` the C reads two things: the log, for the
 //! character set functions of `misc/`, and through `s->global` the
-//! `--metadata-codepage` option (`demux_opts.meta_cp`). The port of
-//! `mp_charset_guess` in `rmpv_misc` does not log, so `charset_guess`
-//! logs what the C function does.
+//! `--metadata-codepage` option (`demux_opts.meta_cp`). `mp_charset_guess`
+//! of `rmpv_misc` logs through that crate's own outside world, so
+//! `charset_guess` here calls the part of it that does not log, and logs
+//! what the C function does.
 
 use rmpv_misc::bstr::{
     bstr_case_startswith, bstr_cut, bstr_eatstart0, bstr_find, bstr_getline, bstr_lstrip,
@@ -13,7 +14,7 @@ use rmpv_misc::bstr::{
     bstrcasecmp0, bstrchr, bstrrchr, bstrto0, bstrtoll,
 };
 use rmpv_misc::charset_conv::{
-    MP_ICONV_ALLOW_CUTOFF, mp_charset_guess, mp_charset_is_utf8, mp_iconv_to_utf8, ms_bom_guess,
+    MP_ICONV_ALLOW_CUTOFF, guess_charset, mp_charset_is_utf8, mp_iconv_to_utf8, ms_bom_guess,
 };
 use rmpv_misc::clib::{cstr_at, strcasecmp, strcmp};
 use rmpv_misc::cprintf::CArg;
@@ -363,7 +364,7 @@ fn charset_guess<'a, H: Host>(
     user_cp: &'a [u8],
     flags: i32,
 ) -> &'a [u8] {
-    let res = mp_charset_guess(buf, user_cp, flags);
+    let res = guess_charset(buf, user_cp, flags);
     if cstr_at(user_cp, 0) == b'+' {
         verbose(h, log, b"Forcing charset '%s'.\n", res);
         return res;

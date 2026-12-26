@@ -46,6 +46,9 @@ exclude=(
 	# and the traits that stand for libavformat, and misc's.
 	rmpv_stream::real::_
 	rmpv_misc::real::_
+	# It logs through misc's host; stream/ logs through its own
+	# (network::charset_guess) and calls guess_charset.
+	rmpv_misc::charset_conv::mp_charset_guess
 )
 include=(
 	rmpv_misc::bstr::_

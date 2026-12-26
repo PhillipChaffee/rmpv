@@ -4,6 +4,7 @@
 use std::ffi::c_char;
 use std::ptr::null_mut;
 
+use rmpv_misc::msg::MpLog;
 use rmpv_misc::real::RealHost;
 use rmpv_misc::{charset_conv, codepoint_width, hash, language, natural_sort, random};
 use rmpv_misc_difftest::ffi::{self, Bstr};
@@ -537,15 +538,32 @@ fn charset_conv() {
         let cp0 = cstring(&cp);
         let flags = rng.below(16) as i32;
         let mut out = [0_u8; 64];
+        let mut messages = [0_u8; 1024];
         let where_c = c!(dt_charset_guess(
             Bstr::of(&s),
             cp0.as_ptr().cast(),
             flags,
             out.as_mut_ptr().cast(),
-            out.len()
+            out.len(),
+            messages.as_mut_ptr().cast(),
+            messages.len()
         ));
-        let got = charset_conv::mp_charset_guess(&s, &cp, flags);
+        let log = MpLog { prefix: Vec::new() };
+        let mut host = RealHost::new();
+        host.capture();
+        let got = charset_conv::mp_charset_guess(&mut host, &log, &s, &cp, flags);
         assert_eq!(copy_cstr(out.as_ptr().cast()), got, "{s:?} {cp:?} {flags}");
+        let mut logged = Vec::new();
+        for m in host.take_captured() {
+            logged.extend_from_slice(format!("{} ", m.level).as_bytes());
+            logged.extend_from_slice(&m.text);
+        }
+        assert_eq!(
+            copy_cstr(messages.as_ptr().cast()),
+            logged,
+            "{s:?} {cp:?} {flags}"
+        );
+        assert_eq!(got, charset_conv::guess_charset(&s, &cp, flags));
         // Whether the result is (part of) user_cp or a string of mpv's own.
         let where_r =
             if cp.as_ptr_range().contains(&got.as_ptr()) || got.as_ptr() == cp.as_ptr_range().end {

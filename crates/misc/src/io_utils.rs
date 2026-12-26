@@ -91,7 +91,18 @@ pub fn mp_save_to_file<H: Host>(h: &mut H, filepath: &[u8], data: &[u8]) -> bool
     if fd < 0 {
         return false;
     }
-    if h.write_and_close(fd, data) {
+    let Some(fs) = h.fdopen(fd, b"wb") else {
+        h.close(fd);
+        h.unlink(&tmp);
+        return false;
+    };
+    let written = if data.is_empty() {
+        1
+    } else {
+        h.fwrite(data, fs)
+    };
+    let ret = h.fclose(fs);
+    if written > 0 && ret == 0 {
         h.rename(&tmp, filepath) == 0
     } else {
         h.unlink(&tmp);

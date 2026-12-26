@@ -1667,7 +1667,7 @@ def rmpv_misc.bstr.bstr_eatstart0
   rmpv_misc.bstr.bstr_eatstart s s1
 
 /-- [rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF]
-    Source: 'crates/misc/src/charset_conv.rs', lines 14:0-14:36
+    Source: 'crates/misc/src/charset_conv.rs', lines 17:0-17:36
     Name pattern: [rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF]
     Visibility: public -/
 @[global_simps, irreducible, rust_const
@@ -1675,7 +1675,7 @@ def rmpv_misc.bstr.bstr_eatstart0
 def rmpv_misc.charset_conv.MP_ICONV_ALLOW_CUTOFF : Std.I32 := 2#i32
 
 /-- [rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK]
-    Source: 'crates/misc/src/charset_conv.rs', lines 16:0-16:36
+    Source: 'crates/misc/src/charset_conv.rs', lines 19:0-19:36
     Name pattern: [rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK]
     Visibility: public -/
 @[global_simps, irreducible, rust_const
@@ -1692,7 +1692,7 @@ def rmpv_misc.clib.strcasecmp
   rmpv_misc.clib.strncasecmp a b core.num.Usize.MAX
 
 /-- [rmpv_misc::charset_conv::mp_charset_is_utf8]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 21:0-21:49
+    Source: 'crates/misc/src/charset_conv.rs', lines 24:0-24:49
     Name pattern: [rmpv_misc::charset_conv::mp_charset_is_utf8]
     Visibility: public -/
 @[rust_fun "rmpv_misc::charset_conv::mp_charset_is_utf8"]
@@ -1712,35 +1712,35 @@ def rmpv_misc.charset_conv.mp_charset_is_utf8
     ok (i1 = 0#i32)
 
 /-- [rmpv_misc::charset_conv::BOM_UTF8]
-    Source: 'crates/misc/src/charset_conv.rs', lines 35:0-35:24
+    Source: 'crates/misc/src/charset_conv.rs', lines 38:0-38:24
     Name pattern: [rmpv_misc::charset_conv::BOM_UTF8] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF8"]
 def rmpv_misc.charset_conv.BOM_UTF8 : Array Std.U8 3#usize :=
   Array.make 3#usize [ 239#u8, 187#u8, 191#u8 ]
 
 /-- [rmpv_misc::charset_conv::BOM_UTF16LE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 36:0-36:27
+    Source: 'crates/misc/src/charset_conv.rs', lines 39:0-39:27
     Name pattern: [rmpv_misc::charset_conv::BOM_UTF16LE] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF16LE"]
 def rmpv_misc.charset_conv.BOM_UTF16LE : Array Std.U8 2#usize :=
   Array.make 2#usize [ 255#u8, 254#u8 ]
 
 /-- [rmpv_misc::charset_conv::BOM_UTF16BE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 37:0-37:27
+    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-40:27
     Name pattern: [rmpv_misc::charset_conv::BOM_UTF16BE] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF16BE"]
 def rmpv_misc.charset_conv.BOM_UTF16BE : Array Std.U8 2#usize :=
   Array.make 2#usize [ 254#u8, 255#u8 ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF8]
-    Source: 'crates/misc/src/charset_conv.rs', lines 38:0-38:24
+    Source: 'crates/misc/src/charset_conv.rs', lines 41:0-41:24
     Name pattern: [rmpv_misc::charset_conv::ENC_UTF8] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF8"]
 def rmpv_misc.charset_conv.ENC_UTF8 : Array Std.U8 5#usize :=
   Array.make 5#usize [ 117#u8, 116#u8, 102#u8, 45#u8, 56#u8 ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF16LE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 39:0-39:27
+    Source: 'crates/misc/src/charset_conv.rs', lines 42:0-42:27
     Name pattern: [rmpv_misc::charset_conv::ENC_UTF16LE] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF16LE"]
 def rmpv_misc.charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
@@ -1749,7 +1749,7 @@ def rmpv_misc.charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF16BE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-40:27
+    Source: 'crates/misc/src/charset_conv.rs', lines 43:0-43:27
     Name pattern: [rmpv_misc::charset_conv::ENC_UTF16BE] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF16BE"]
 def rmpv_misc.charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
@@ -1758,7 +1758,7 @@ def rmpv_misc.charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF8_BROKEN]
-    Source: 'crates/misc/src/charset_conv.rs', lines 41:0-41:32
+    Source: 'crates/misc/src/charset_conv.rs', lines 44:0-44:32
     Name pattern: [rmpv_misc::charset_conv::ENC_UTF8_BROKEN] -/
 @[global_simps, irreducible, rust_const
   "rmpv_misc::charset_conv::ENC_UTF8_BROKEN"]
@@ -1769,7 +1769,7 @@ def rmpv_misc.charset_conv.ENC_UTF8_BROKEN : Array Std.U8 12#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::utf_bom]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 44:0-44:37
+    Source: 'crates/misc/src/charset_conv.rs', lines 47:0-47:37
     Name pattern: [rmpv_misc::charset_conv::utf_bom] -/
 @[rust_fun "rmpv_misc::charset_conv::utf_bom"]
 def rmpv_misc.charset_conv.utf_bom
@@ -1782,7 +1782,7 @@ def rmpv_misc.charset_conv.utf_bom
     else ok (Array.to_slice rmpv_misc.charset_conv.BOM_UTF16BE)
 
 /-- [rmpv_misc::charset_conv::utf_enc]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 55:0-55:37
+    Source: 'crates/misc/src/charset_conv.rs', lines 58:0-58:37
     Name pattern: [rmpv_misc::charset_conv::utf_enc] -/
 @[rust_fun "rmpv_misc::charset_conv::utf_enc"]
 def rmpv_misc.charset_conv.utf_enc
@@ -1795,7 +1795,7 @@ def rmpv_misc.charset_conv.utf_enc
     else ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF16BE)
 
 /-- [rmpv_misc::charset_conv::ms_bom_guess]: loop 0:
-    Source: 'crates/misc/src/charset_conv.rs', lines 70:4-77:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 73:4-80:1
     Name pattern: [rmpv_misc::charset_conv::ms_bom_guess]
     Visibility: public -/
 @[rust_loop, rust_fun "rmpv_misc::charset_conv::ms_bom_guess"]
@@ -1814,7 +1814,7 @@ def rmpv_misc.charset_conv.ms_bom_guess_loop
 partial_fixpoint
 
 /-- [rmpv_misc::charset_conv::ms_bom_guess]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 68:0-68:56
+    Source: 'crates/misc/src/charset_conv.rs', lines 71:0-71:56
     Name pattern: [rmpv_misc::charset_conv::ms_bom_guess]
     Visibility: public -/
 @[reducible, rust_fun "rmpv_misc::charset_conv::ms_bom_guess"]
@@ -1822,12 +1822,12 @@ def rmpv_misc.charset_conv.ms_bom_guess
   (buf : Slice Std.U8) : Result (Option (Slice Std.U8)) := do
   rmpv_misc.charset_conv.ms_bom_guess_loop buf 0#usize
 
-/-- [rmpv_misc::charset_conv::mp_charset_guess]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 83:0-83:82
-    Name pattern: [rmpv_misc::charset_conv::mp_charset_guess]
+/-- [rmpv_misc::charset_conv::guess_charset]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 135:0-135:79
+    Name pattern: [rmpv_misc::charset_conv::guess_charset]
     Visibility: public -/
-@[rust_fun "rmpv_misc::charset_conv::mp_charset_guess"]
-def rmpv_misc.charset_conv.mp_charset_guess
+@[rust_fun "rmpv_misc::charset_conv::guess_charset"]
+def rmpv_misc.charset_conv.guess_charset
   (buf : Slice Std.U8) (user_cp : Slice Std.U8) (flags : Std.I32) :
   Result (Slice Std.U8)
   := do
@@ -1871,7 +1871,7 @@ def rmpv_misc.charset_conv.mp_charset_guess
     | some bom_cp => ok bom_cp
 
 /-- [rmpv_misc::charset_conv::mp_iconv_to_utf8]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 108:0-108:77
+    Source: 'crates/misc/src/charset_conv.rs', lines 160:0-160:77
     Name pattern: [rmpv_misc::charset_conv::mp_iconv_to_utf8]
     Visibility: public -/
 @[rust_fun "rmpv_misc::charset_conv::mp_iconv_to_utf8"]
@@ -15958,7 +15958,7 @@ def network.charset_guess
   (buf : Slice Std.U8) (user_cp : Slice Std.U8) (flags : Std.I32) :
   Result ((Slice Std.U8) × H)
   := do
-  let res ← rmpv_misc.charset_conv.mp_charset_guess buf user_cp flags
+  let res ← rmpv_misc.charset_conv.guess_charset buf user_cp flags
   let i ← rmpv_misc.clib.cstr_at user_cp 0#usize
   if i = 43#u8
   then
