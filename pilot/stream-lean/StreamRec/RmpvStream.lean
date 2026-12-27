@@ -6233,7 +6233,7 @@ def backend.stream_list : Result (alloc.vec.Vec backend.StreamInfoRef) := do
   alloc.vec.Vec.push list12 backend.StreamInfoRef.Env
 
 /-- [rmpv_stream::stream_slice::stream_info_slice]:
-    Source: 'crates/stream/src/stream_slice.rs', lines 303:0-316:1
+    Source: 'crates/stream/src/stream_slice.rs', lines 299:0-312:1
     Visibility: public -/
 def stream_slice.stream_info_slice : Result backend.StreamInfo := do
   let s ←
@@ -6544,7 +6544,7 @@ def stream_edl.stream_info_edl : Result backend.StreamInfo := do
     }
 
 /-- [rmpv_stream::stream_concat::stream_info_concat]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 266:0-279:1
+    Source: 'crates/stream/src/stream_concat.rs', lines 263:0-276:1
     Visibility: public -/
 def stream_concat.stream_info_concat : Result backend.StreamInfo := do
   let s ←
@@ -6628,7 +6628,7 @@ def stream_avdevice.stream_info_avdevice : Result backend.StreamInfo := do
     }
 
 /-- [rmpv_stream::stream_aes_ctr::stream_info_aes_ctr]:
-    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 330:0-343:1
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 326:0-339:1
     Visibility: public -/
 def stream_aes_ctr.stream_info_aes_ctr : Result backend.StreamInfo := do
   let s ←
@@ -6717,7 +6717,7 @@ def backend.stream_info_ref_copy
 @[global_simps, irreducible] def msg.MSGL_FATAL : Std.I32 := 0#i32
 
 /-- [rmpv_stream::stream_slice::check_inner]:
-    Source: 'crates/stream/src/stream_slice.rs', lines 241:0-260:1 -/
+    Source: 'crates/stream/src/stream_slice.rs', lines 237:0-256:1 -/
 def stream_slice.check_inner
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
   (inner : stream_h.Stream) :
@@ -6767,7 +6767,7 @@ def stream_slice.check_inner
 @[global_simps, irreducible] def msg.MSGL_ERR : Std.I32 := 1#i32
 
 /-- [rmpv_stream::stream_slice::range_error]:
-    Source: 'crates/stream/src/stream_slice.rs', lines 130:0-133:1 -/
+    Source: 'crates/stream/src/stream_slice.rs', lines 126:0-129:1 -/
 def stream_slice.range_error
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
   (format : Slice Std.U8) :
@@ -6781,7 +6781,7 @@ def stream_slice.range_error
   ok (stream_h.STREAM_ERROR, h1)
 
 /-- [rmpv_stream::stream_slice::split_slice_range]:
-    Source: 'crates/stream/src/stream_slice.rs', lines 138:0-184:1 -/
+    Source: 'crates/stream/src/stream_slice.rs', lines 134:0-180:1 -/
 def stream_slice.split_slice_range
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream) :
   Result ((core.result.Result ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8)
@@ -7171,7 +7171,7 @@ def m_option.parse_byte_size
                ok ((1#i32, i1), h)
 
 /-- [rmpv_stream::stream_slice::parse_slice_range]:
-    Source: 'crates/stream/src/stream_slice.rs', lines 189:0-237:1
+    Source: 'crates/stream/src/stream_slice.rs', lines 185:0-233:1
     Visibility: public -/
 def stream_slice.parse_slice_range
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream) :
@@ -8492,7 +8492,7 @@ def stream_aes_ctr.rb64
 def stream_aes_ctr.KEYSTREAM_SIZE : Std.Usize := 4096#usize
 
 /-- [rmpv_stream::stream::min_int]:
-    Source: 'crates/stream/src/stream.rs', lines 1088:0-1090:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1086:0-1088:1 -/
 def stream.min_int (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if a > b
   then ok b
@@ -12205,7 +12205,7 @@ def stream_edl.s_open
     st.buf_end st.buffer_mask st.buffer)
 
 /-- [rmpv_stream::stream_concat::no_sub_streams]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 214:0-217:1 -/
+    Source: 'crates/stream/src/stream_concat.rs', lines 211:0-214:1 -/
 def stream_concat.no_sub_streams
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream) :
   Result (Std.I32 × H)
@@ -12221,7 +12221,7 @@ def stream_concat.no_sub_streams
   ok (stream_h.STREAM_ERROR, h1)
 
 /-- [rmpv_stream::stream_concat::combine_origin]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 141:0-152:1
+    Source: 'crates/stream/src/stream_concat.rs', lines 138:0-149:1
     Visibility: public -/
 def stream_concat.combine_origin
   (cur : Std.I32) (new : Std.I32) : Result Std.I32 := do
@@ -12247,7 +12247,7 @@ def stream_concat.combine_origin
                else ok new
 
 /-- [rmpv_stream::stream_concat::open2_sub]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 182:0-211:1 -/
+    Source: 'crates/stream/src/stream_concat.rs', lines 179:0-208:1 -/
 def stream_concat.open2_sub
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
   (sub : stream_h.Stream) (n : Std.I32) (not_last : Bool) (p_size : Std.I64) :
@@ -12332,7 +12332,7 @@ def stream_concat.open2_sub
     st2.buf_end st2.buffer_mask st2.buffer, sub2)
 
 /-- [rmpv_stream::stream_concat::open2_scan]: loop 0:
-    Source: 'crates/stream/src/stream_concat.rs', lines 162:4-176:5 -/
+    Source: 'crates/stream/src/stream_concat.rs', lines 159:4-173:5 -/
 @[rust_loop]
 def stream_concat.open2_scan_loop
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
@@ -12376,7 +12376,7 @@ def stream_concat.open2_scan_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream_concat::open2_scan]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 157:0-178:1 -/
+    Source: 'crates/stream/src/stream_concat.rs', lines 154:0-175:1 -/
 def stream_concat.open2_scan
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
   (list : Slice stream_h.Stream) :
@@ -12390,7 +12390,7 @@ def stream_concat.open2_scan
   ok ((ok1, size_sum), h1, st1, list1)
 
 /-- [rmpv_stream::stream_concat::open2]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 226:0-262:1
+    Source: 'crates/stream/src/stream_concat.rs', lines 223:0-259:1
     Visibility: public -/
 def stream_concat.open2
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
@@ -12694,7 +12694,7 @@ def stream_avdevice.open_f
     st.buf_end st.buffer_mask st.buffer)
 
 /-- [rmpv_stream::stream_aes_ctr::url_error]:
-    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 202:0-205:1 -/
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 198:0-201:1 -/
 def stream_aes_ctr.url_error
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
   (format : Slice Std.U8) :
@@ -12708,7 +12708,7 @@ def stream_aes_ctr.url_error
   ok (stream_h.STREAM_ERROR, h1)
 
 /-- [rmpv_stream::stream_aes_ctr::parse_params]:
-    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 209:0-235:1 -/
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 205:0-231:1 -/
 def stream_aes_ctr.parse_params
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
   (params : Slice Std.U8) :
@@ -12765,7 +12765,7 @@ def stream_aes_ctr.parse_params
     | some iv2 => ok ((stream_h.STREAM_OK, key2, iv2), h)
 
 /-- [rmpv_stream::stream_aes_ctr::parse_url]: loop 0:
-    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 262:12-265:13
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 258:12-261:13
     Visibility: public -/
 @[rust_loop]
 def stream_aes_ctr.parse_url_loop
@@ -12783,7 +12783,7 @@ def stream_aes_ctr.parse_url_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream_aes_ctr::parse_url]:
-    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 242:0-273:1
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 238:0-269:1
     Visibility: public -/
 def stream_aes_ctr.parse_url
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream) :
@@ -12876,7 +12876,7 @@ def stream_aes_ctr.parse_url
 def stream_h.STREAM_MAX_READ_SIZE : Result Std.I32 := core.num.I32.MAX - 1#i32
 
 /-- [rmpv_stream::stream::read_complete_bufsize]:
-    Source: 'crates/stream/src/stream.rs', lines 1095:0-1106:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1093:0-1104:1 -/
 def stream.read_complete_bufsize
   (s : stream_h.Stream) (size : Std.I64) (max_size : Std.I32) :
   Result Std.I32
@@ -12895,7 +12895,7 @@ def stream.read_complete_bufsize
   else ok bufsize
 
 /-- [rmpv_stream::stream::read_complete_state]:
-    Source: 'crates/stream/src/stream.rs', lines 1069:0-1085:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1067:0-1083:1 -/
 def stream.read_complete_state
   (allow_partial_read : Bool) (total_read : Std.I32) (bufsize : Std.I32)
   (max_size : Std.I32) :
@@ -12965,7 +12965,7 @@ def stream.stream_read
   ok (i, h1, s1, mem1)
 
 /-- [rmpv_stream::stream::stream_read_complete]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1046:4-1054:5
+    Source: 'crates/stream/src/stream.rs', lines 1044:4-1052:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_read_complete_loop0
@@ -13048,7 +13048,7 @@ def stream.stream_read_complete_loop0
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_complete]: loop 1:
-    Source: 'crates/stream/src/stream.rs', lines 1046:4-1054:5
+    Source: 'crates/stream/src/stream.rs', lines 1044:4-1052:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_read_complete_loop1
@@ -13088,7 +13088,7 @@ def stream.stream_read_complete_loop1
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_complete]:
-    Source: 'crates/stream/src/stream.rs', lines 1032:0-1063:1
+    Source: 'crates/stream/src/stream.rs', lines 1030:0-1061:1
     Visibility: public -/
 def stream.stream_read_complete
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream)
@@ -13388,9 +13388,23 @@ def backend.call_close
       s.buf_end s.buffer_mask s.buffer)
 partial_fixpoint
 
-/-- [rmpv_stream::stream::stream_close]:
-    Source: 'crates/stream/src/stream.rs', lines 995:0-1000:1
+/-- [rmpv_stream::stream::free_stream]:
+    Source: 'crates/stream/src/stream.rs', lines 982:0-990:1
     Visibility: public -/
+def stream.free_stream
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (s : Option stream_h.Stream) :
+  Result H
+  := do
+  match s with
+  | none => ok h
+  | some s1 =>
+    let (h1, s2) ← stream.stream_close hostHostInst h s1
+    hostHostInst.talloc_free h1 s2
+partial_fixpoint
+
+/-- [rmpv_stream::stream::stream_close]:
+    Source: 'crates/stream/src/stream.rs', lines 993:0-998:1 -/
 def stream.stream_close
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream) :
   Result (H × stream_h.Stream)
@@ -13469,7 +13483,7 @@ def stream.stream_close
 partial_fixpoint
 
 /-- [rmpv_stream::stream_aes_ctr::s_close]:
-    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 188:0-199:1
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 187:0-195:1
     Visibility: public -/
 def stream_aes_ctr.s_close
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream) :
@@ -13483,11 +13497,12 @@ def stream_aes_ctr.s_close
   | backend.Priv.Slicing _ => fail panic
   | backend.Priv.File _ => fail panic
   | backend.Priv.AesCtr p =>
-    match p.inner with
+    let (o, o1) := core.option.Option.take p.inner
+    match o with
     | none =>
       ok (h, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
         s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
-        (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk none p.aes p.iv)) 
+        (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk o1 p.aes p.iv)) 
         s.url s.path s.effective_url s.mime_type s.server_filename s.demuxer
         s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
         s.is_local_fs s.is_directory s.is_regular s.access_references
@@ -13495,11 +13510,11 @@ def stream_aes_ctr.s_close
         s.total_unbuffered_read_bytes s.total_stream_seeks
         s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
         s.buffer)
-    | some inner =>
-      let (h1, _) ← stream.stream_close hostHostInst h inner
+    | some _ =>
+      let h1 ← stream.free_stream hostHostInst h o
       ok (h1, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
-        (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk none p.aes p.iv)) 
+        (backend.Priv.AesCtr (stream_aes_ctr.Priv.mk o1 p.aes p.iv)) 
         s.url s.path s.effective_url s.mime_type s.server_filename s.demuxer
         s.lavf_type s.streaming s.seekable s.fast_skip s.is_network
         s.is_local_fs s.is_directory s.is_regular s.access_references
@@ -13511,30 +13526,24 @@ def stream_aes_ctr.s_close
 partial_fixpoint
 
 /-- [rmpv_stream::stream_concat::s_close]: loop 0:
-    Source: 'crates/stream/src/stream_concat.rs', lines 129:12-132:13
+    Source: 'crates/stream/src/stream_concat.rs', lines 128:12-130:13
     Visibility: public -/
 @[rust_loop]
 def stream_concat.s_close_loop
-  {H : Type _} (hostHostInst : host.Host H) (h : H) (p : stream_concat.Priv)
-  (n : Std.Usize) :
-  Result (H × Std.I64 × Std.I32)
+  {H : Type _} (hostHostInst : host.Host H)
+  (iter : alloc.vec.into_iter.IntoIter stream_h.Stream) (h : H) :
+  Result H
   := do
-  let i := alloc.vec.Vec.len p.streams
-  if n < i
-  then
-    let (s, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        stream_h.Stream) p.streams n
-    let (h1, s1) ← stream.stream_close hostHostInst h s
-    let n1 ← n + 1#usize
-    let v := index_mut_back s1
-    stream_concat.s_close_loop hostHostInst h1 (stream_concat.Priv.mk v 
-      p.size p.cur) n1
-  else ok (h, p.size, p.cur)
+  let (o, iter1) ← alloc.vec.into_iter.IteratorIntoIter.next iter
+  match o with
+  | none => ok h
+  | some _ =>
+    let h1 ← stream.free_stream hostHostInst h o
+    stream_concat.s_close_loop hostHostInst iter1 h1
 partial_fixpoint
 
 /-- [rmpv_stream::stream_concat::s_close]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 125:0-137:1
+    Source: 'crates/stream/src/stream_concat.rs', lines 124:0-134:1
     Visibility: public -/
 def stream_concat.s_close
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream) :
@@ -13545,17 +13554,19 @@ def stream_concat.s_close
   | backend.Priv.Bstr _ => fail panic
   | backend.Priv.Cb _ => fail panic
   | backend.Priv.Concat p =>
-    let (h1, i, i1) ← stream_concat.s_close_loop hostHostInst h p 0#usize
+    let (streams, v) :=
+      core.mem.replace p.streams (alloc.vec.Vec.new stream_h.Stream)
+    let iter ← alloc.vec.IntoIteratorVec.into_iter streams
+    let h1 ← stream_concat.s_close_loop hostHostInst iter h
     ok (h1, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
       s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
-      (backend.Priv.Concat (stream_concat.Priv.mk (alloc.vec.Vec.new
-      stream_h.Stream) i i1)) s.url s.path s.effective_url s.mime_type
-      s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
-      s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
-      s.access_references s.allow_partial_read s.autoprobed s.log s.global
-      s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
-      s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
-      s.buffer)
+      (backend.Priv.Concat (stream_concat.Priv.mk v p.size p.cur)) s.url 
+      s.path s.effective_url s.mime_type s.server_filename s.demuxer
+      s.lavf_type s.streaming s.seekable s.fast_skip s.is_network s.is_local_fs
+      s.is_directory s.is_regular s.access_references s.allow_partial_read
+      s.autoprobed s.log s.global s.cancel s.total_unbuffered_read_bytes
+      s.total_stream_seeks s.requested_buffer_size s.buf_start s.buf_cur
+      s.buf_end s.buffer_mask s.buffer)
   | backend.Priv.Slicing _ => fail panic
   | backend.Priv.File _ => fail panic
   | backend.Priv.AesCtr _ => fail panic
@@ -13563,7 +13574,7 @@ def stream_concat.s_close
 partial_fixpoint
 
 /-- [rmpv_stream::stream_slice::s_close]:
-    Source: 'crates/stream/src/stream_slice.rs', lines 116:0-127:1
+    Source: 'crates/stream/src/stream_slice.rs', lines 115:0-123:1
     Visibility: public -/
 def stream_slice.s_close
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream) :
@@ -13575,24 +13586,25 @@ def stream_slice.s_close
   | backend.Priv.Cb _ => fail panic
   | backend.Priv.Concat _ => fail panic
   | backend.Priv.Slicing p =>
-    match p.inner with
+    let (o, o1) := core.option.Option.take p.inner
+    match o with
     | none =>
       ok (h, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer s.seek
         s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         (backend.Priv.Slicing (stream_slice.Priv.mk p.slice_start
-        p.slice_max_end none)) s.url s.path s.effective_url s.mime_type
+        p.slice_max_end o1)) s.url s.path s.effective_url s.mime_type
         s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
         s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
         s.access_references s.allow_partial_read s.autoprobed s.log s.global
         s.cancel s.total_unbuffered_read_bytes s.total_stream_seeks
         s.requested_buffer_size s.buf_start s.buf_cur s.buf_end s.buffer_mask
         s.buffer)
-    | some inner =>
-      let (h1, _) ← stream.stream_close hostHostInst h inner
+    | some _ =>
+      let h1 ← stream.free_stream hostHostInst h o
       ok (h1, stream_h.Stream.mk s.info s.fill_buffer s.write_buffer 
         s.seek s.get_size s.control s.close s.pos s.eof s.mode s.stream_origin
         (backend.Priv.Slicing (stream_slice.Priv.mk p.slice_start
-        p.slice_max_end none)) s.url s.path s.effective_url s.mime_type
+        p.slice_max_end o1)) s.url s.path s.effective_url s.mime_type
         s.server_filename s.demuxer s.lavf_type s.streaming s.seekable
         s.fast_skip s.is_network s.is_local_fs s.is_directory s.is_regular
         s.access_references s.allow_partial_read s.autoprobed s.log s.global
@@ -13605,20 +13617,6 @@ def stream_slice.s_close
 partial_fixpoint
 
 end
-
-/-- [rmpv_stream::stream::free_stream]:
-    Source: 'crates/stream/src/stream.rs', lines 982:0-990:1
-    Visibility: public -/
-def stream.free_stream
-  {H : Type _} (hostHostInst : host.Host H) (h : H)
-  (s : Option stream_h.Stream) :
-  Result H
-  := do
-  match s with
-  | none => ok h
-  | some s1 =>
-    let (h1, s2) ← stream.stream_close hostHostInst h s1
-    hostHostInst.talloc_free h1 s2
 
 /-- [rmpv_stream::stream_h::STREAM_ORIGIN_MASK]
     Source: 'crates/stream/src/stream_h.rs', lines 32:0-32:43
@@ -15236,7 +15234,7 @@ def stream.stream_create
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_read_file2]:
-    Source: 'crates/stream/src/stream.rs', lines 1121:0-1147:1
+    Source: 'crates/stream/src/stream.rs', lines 1119:0-1145:1
     Visibility: public -/
 def stream.stream_read_file2
   {H : Type _} (hostHostInst : host.Host H) (h : H) (filename : Slice Std.U8)
@@ -15275,7 +15273,7 @@ def stream.stream_read_file2
 partial_fixpoint
 
 /-- [rmpv_stream::stream_aes_ctr::open2]:
-    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 277:0-326:1
+    Source: 'crates/stream/src/stream_aes_ctr.rs', lines 273:0-322:1
     Visibility: public -/
 def stream_aes_ctr.open2
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
@@ -15720,7 +15718,7 @@ def stream_lavf.open_f
 partial_fixpoint
 
 /-- [rmpv_stream::stream_slice::open2]:
-    Source: 'crates/stream/src/stream_slice.rs', lines 264:0-299:1
+    Source: 'crates/stream/src/stream_slice.rs', lines 260:0-295:1
     Visibility: public -/
 def stream_slice.open2
   {H : Type _} (hostHostInst : host.Host H) (h : H) (st : stream_h.Stream)
@@ -17458,7 +17456,7 @@ def stream.stream_control
   else ok (stream_h.STREAM_UNSUPPORTED, h, s, arg)
 
 /-- [rmpv_stream::stream::BOM]
-    Source: 'crates/stream/src/stream.rs', lines 1003:0-1003:82 -/
+    Source: 'crates/stream/src/stream.rs', lines 1001:0-1001:82 -/
 @[global_simps, irreducible]
 def stream.BOM : Array (Array Std.U8 3#usize) 3#usize :=
   Array.make 3#usize [
@@ -17468,7 +17466,7 @@ def stream.BOM : Array (Array Std.U8 3#usize) 3#usize :=
     ]
 
 /-- [rmpv_stream::stream::stream_skip_bom]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1012:4-1018:5
+    Source: 'crates/stream/src/stream.rs', lines 1010:4-1016:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_skip_bom_loop
@@ -17490,7 +17488,7 @@ def stream.stream_skip_bom_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_skip_bom]:
-    Source: 'crates/stream/src/stream.rs', lines 1006:0-1024:1
+    Source: 'crates/stream/src/stream.rs', lines 1004:0-1022:1
     Visibility: public -/
 def stream.stream_skip_bom
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream) :
@@ -17520,7 +17518,7 @@ def stream.stream_skip_bom
   else ok (found, h1, s2)
 
 /-- [rmpv_stream::stream::stream_read_file]:
-    Source: 'crates/stream/src/stream.rs', lines 1110:0-1117:1
+    Source: 'crates/stream/src/stream.rs', lines 1108:0-1115:1
     Visibility: public -/
 def stream.stream_read_file
   {H : Type _} (hostHostInst : host.Host H) (h : H) (filename : Slice Std.U8)
@@ -17531,7 +17529,7 @@ def stream.stream_read_file
   stream.stream_read_file2 hostHostInst h filename i g max_size
 
 /-- [rmpv_stream::stream::proto_list_append]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1170:12-1175:13 -/
+    Source: 'crates/stream/src/stream.rs', lines 1168:12-1173:13 -/
 @[rust_loop]
 def stream.proto_list_append_loop
   (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
@@ -17559,7 +17557,7 @@ def stream.proto_list_append_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::proto_list_append]:
-    Source: 'crates/stream/src/stream.rs', lines 1166:0-1179:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1164:0-1177:1 -/
 def stream.proto_list_append
   {H : Type _} (hostHostInst : host.Host H) (h : H)
   (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
@@ -17574,7 +17572,7 @@ def stream.proto_list_append
     ok (h1, list1)
 
 /-- [rmpv_stream::stream::stream_get_proto_list]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1155:4-1161:5
+    Source: 'crates/stream/src/stream.rs', lines 1153:4-1159:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_get_proto_list_loop
@@ -17606,7 +17604,7 @@ def stream.stream_get_proto_list_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_get_proto_list]:
-    Source: 'crates/stream/src/stream.rs', lines 1151:0-1163:1
+    Source: 'crates/stream/src/stream.rs', lines 1149:0-1161:1
     Visibility: public -/
 def stream.stream_get_proto_list
   {H : Type _} (hostHostInst : host.Host H) (h : H) (safe_only : Bool) :
@@ -17617,7 +17615,7 @@ def stream.stream_get_proto_list
     (alloc.vec.Vec Std.U8)) infos 0#usize
 
 /-- [rmpv_stream::stream::print_protos]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1186:4-1190:5 -/
+    Source: 'crates/stream/src/stream.rs', lines 1184:4-1188:5 -/
 @[rust_loop]
 def stream.print_protos_loop
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
@@ -17645,7 +17643,7 @@ def stream.print_protos_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::print_protos]:
-    Source: 'crates/stream/src/stream.rs', lines 1183:0-1192:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1181:0-1190:1 -/
 @[reducible]
 def stream.print_protos
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
@@ -17655,7 +17653,7 @@ def stream.print_protos
   stream.print_protos_loop hostHostInst h log list 0#i32 0#usize
 
 /-- [rmpv_stream::stream::stream_print_proto_list]:
-    Source: 'crates/stream/src/stream.rs', lines 1195:0-1205:1
+    Source: 'crates/stream/src/stream.rs', lines 1193:0-1203:1
     Visibility: public -/
 def stream.stream_print_proto_list
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog) :
@@ -17685,7 +17683,7 @@ def stream.stream_print_proto_list
   hostHostInst.mp_msg h3 log msg.MSGL_INFO s3 s4
 
 /-- [rmpv_stream::stream::has_proto_in]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1226:12-1231:13 -/
+    Source: 'crates/stream/src/stream.rs', lines 1224:12-1229:13 -/
 @[rust_loop]
 def stream.has_proto_in_loop
   (proto : Slice Std.U8) (matched : Bool)
@@ -17712,7 +17710,7 @@ def stream.has_proto_in_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::has_proto_in]:
-    Source: 'crates/stream/src/stream.rs', lines 1221:0-1236:1 -/
+    Source: 'crates/stream/src/stream.rs', lines 1219:0-1234:1 -/
 def stream.has_proto_in
   {H : Type _} (hostHostInst : host.Host H) (h : H)
   (stream_info : backend.StreamInfo) (proto : Slice Std.U8) :
@@ -17726,7 +17724,7 @@ def stream.has_proto_in
     ok (matched, h1)
 
 /-- [rmpv_stream::stream::stream_has_proto]: loop 0:
-    Source: 'crates/stream/src/stream.rs', lines 1212:4-1216:5
+    Source: 'crates/stream/src/stream.rs', lines 1210:4-1214:5
     Visibility: public -/
 @[rust_loop]
 def stream.stream_has_proto_loop
@@ -17753,7 +17751,7 @@ def stream.stream_has_proto_loop
 partial_fixpoint
 
 /-- [rmpv_stream::stream::stream_has_proto]:
-    Source: 'crates/stream/src/stream.rs', lines 1208:0-1218:1
+    Source: 'crates/stream/src/stream.rs', lines 1206:0-1216:1
     Visibility: public -/
 def stream.stream_has_proto
   {H : Type _} (hostHostInst : host.Host H) (h : H) (proto : Slice Std.U8) :
@@ -17769,7 +17767,7 @@ def stream.stream_has_proto
 def stream_aes_ctr.MAX_BLOCKS : Std.Usize := 256#usize
 
 /-- [rmpv_stream::stream_concat::stream_concat_open]:
-    Source: 'crates/stream/src/stream_concat.rs', lines 285:0-306:1
+    Source: 'crates/stream/src/stream_concat.rs', lines 282:0-303:1
     Visibility: public -/
 def stream_concat.stream_concat_open
   {H : Type _} (hostHostInst : host.Host H) (h : H) (g : global.MpvGlobal)
