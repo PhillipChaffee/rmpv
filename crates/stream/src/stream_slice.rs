@@ -11,8 +11,8 @@ use crate::host::Host;
 use crate::m_option::parse_byte_size;
 use crate::msg::{MSGL_ERR, MSGL_FATAL};
 use crate::stream::{
-    STREAM_ERROR, STREAM_OK, Stream, StreamOpenArgs, free_stream, stream_close,
-    stream_create_with_args, stream_get_size, stream_read_partial, stream_seek,
+    STREAM_ERROR, STREAM_OK, Stream, StreamOpenArgs, free_stream, stream_create_with_args,
+    stream_get_size, stream_read_partial, stream_seek,
 };
 
 /// `struct priv`.
@@ -107,21 +107,17 @@ pub fn get_size<H: Host>(h: &mut H, s: &mut Stream) -> i64 {
     }
 }
 
-/// `s_close`. The inner stream is closed here, where the C calls
-/// `free_stream`, and freed with its owner.
+/// `s_close`.
 ///
 /// # Panics
 ///
 /// If the stream's `priv` is not this backend's.
 pub fn s_close<H: Host>(h: &mut H, s: &mut Stream) {
     match &mut s.priv_ {
-        backend::Priv::Slicing(p) => {
-            match &mut p.inner {
-                Some(inner) => stream_close(h, inner),
-                None => {}
-            }
-            p.inner = None;
-        }
+        backend::Priv::Slicing(p) => match p.inner.take() {
+            Some(inner) => free_stream(h, Some(*inner)),
+            None => {}
+        },
         _ => unreachable!("not a stream_slice stream"),
     }
 }

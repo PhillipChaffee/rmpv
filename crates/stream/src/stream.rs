@@ -989,10 +989,8 @@ pub fn free_stream<H: Host>(h: &mut H, s: Option<Stream>) {
     }
 }
 
-/// The call of `close` in `free_stream`, for a stream that another stream
-/// owns: the owner calls this where the C calls `free_stream`, and the
-/// `talloc_free` of the owner frees the stream afterwards.
-pub fn stream_close<H: Host>(h: &mut H, s: &mut Stream) {
+/// The call of `close` in `free_stream`.
+fn stream_close<H: Host>(h: &mut H, s: &mut Stream) {
     match s.close {
         CloseFn::Null => {}
         _ => call_close(h, s),

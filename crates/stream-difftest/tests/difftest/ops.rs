@@ -711,3 +711,51 @@ fn stream_ops_nested_c() {
         sequence(rng, &mut w, 2, 60);
     });
 }
+
+/// `free_stream` of a stream that wraps others: slice, AES and concatenation
+/// free the streams they hold, and with each `dtcb://` stream the
+/// `mp_cancel` that its open made under the caller's. So a cancel after the
+/// close reaches no client.
+#[test]
+fn free_stream_of_wrapped_streams() {
+    let mut w = World::new();
+    run("free_stream (wrapped streams)", 0x5609, 2_000, |rng| {
+        w.cbs.clear();
+        let cancel = Some(&w.cancel);
+        let inner = |rng: &mut Rng, cbs: &mut Vec<Cb>| {
+            let mut s = script(rng);
+            // Every callback, and a seek at the open that succeeds.
+            s.fns = 0x1f;
+            s.seeks = vec![0];
+            let cb = Cb::new(&s);
+            w.env.next_cb(&cb);
+            cbs.push(cb);
+        };
+        let open_url = |rng: &mut Rng, cbs: &mut Vec<Cb>, url: &[u8]| {
+            inner(rng, cbs);
+            let (ret, pair, _) = open(&w.env, cancel, url, STREAM_ORIGIN_DIRECT, -1, Special::None);
+            pair.unwrap_or_else(|| panic!("{:?} opens: {ret}", String::from_utf8_lossy(url)))
+        };
+        let zeros = "0".repeat(32);
+        let aes = format!("aes-ctr://{zeros}:{zeros}@dtcb://");
+        let pair = match rng.below(3) {
+            0 => open_url(rng, &mut w.cbs, b"slice://1@dtcb://"),
+            1 => open_url(rng, &mut w.cbs, aes.as_bytes()),
+            _ => {
+                let subs = (0..=rng.below(3))
+                    .map(|_| open_url(rng, &mut w.cbs, b"dtcb://"))
+                    .collect();
+                concat_open(&w.env, cancel, subs).expect("a concatenation opens")
+            }
+        };
+        if rng.chance(2) {
+            w.cancel.trigger();
+            w.assert_same("a cancel of the open stream");
+            w.cancel.reset();
+        }
+        close(pair);
+        w.cancel.trigger();
+        w.assert_same("a cancel after the close");
+        w.cancel.reset();
+    });
+}

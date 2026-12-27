@@ -12,7 +12,7 @@ use crate::host::Host;
 use crate::msg::{MSGL_FATAL, MSGL_WARN};
 use crate::stream::{
     STREAM_ERROR, STREAM_OK, STREAM_ORIGIN_DIRECT, STREAM_ORIGIN_FS, STREAM_ORIGIN_NET,
-    STREAM_ORIGIN_UNSAFE, STREAM_READ, STREAM_SILENT, Stream, StreamOpenArgs, stream_close,
+    STREAM_ORIGIN_UNSAFE, STREAM_READ, STREAM_SILENT, Stream, StreamOpenArgs, free_stream,
     stream_create_with_args, stream_get_size, stream_read_partial, stream_seek, stream_tell,
 };
 
@@ -116,8 +116,7 @@ pub fn get_size(s: &mut Stream) -> i64 {
     }
 }
 
-/// `s_close`. Each sub-stream is closed here, where the C calls
-/// `free_stream`, and freed with the list.
+/// `s_close`.
 ///
 /// # Panics
 ///
@@ -125,12 +124,10 @@ pub fn get_size(s: &mut Stream) -> i64 {
 pub fn s_close<H: Host>(h: &mut H, s: &mut Stream) {
     match &mut s.priv_ {
         backend::Priv::Concat(p) => {
-            let mut n = 0;
-            while n < p.streams.len() {
-                stream_close(h, &mut p.streams[n]);
-                n += 1;
+            let streams = core::mem::replace(&mut p.streams, Vec::new());
+            for inner in streams {
+                free_stream(h, Some(inner));
             }
-            p.streams = Vec::new();
         }
         _ => unreachable!("not a stream_concat stream"),
     }
