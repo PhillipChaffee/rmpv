@@ -92,30 +92,107 @@ pub fn open(path: &[u8], flags: i32, mode: u32) -> Result<i32, i32> {
     .map_err(|e| e as i32)
 }
 
-/// `fdopen(fd, "wb")`, `fwrite` of `data` unless it is empty, and
-/// `fclose`, or `close(fd)` where `fdopen` fails: whether all worked. A
-/// stream on a descriptor that is not open for writing cannot be made.
-#[must_use]
-pub fn write_and_close(fd: i32, data: &[u8]) -> bool {
-    let writable = nix::fcntl::fcntl(fd, FcntlArg::F_GETFL).is_ok_and(|fl| {
-        let mode = OFlag::from_bits_truncate(fl) & OFlag::O_ACCMODE;
-        mode == OFlag::O_WRONLY || mode == OFlag::O_RDWR
-    });
-    if !writable {
-        let _ = nix::unistd::close(fd);
-        return false;
+/// The most bytes glibc gives a stream's buffer.
+const BUFSIZ: usize = 8192;
+
+/// A `FILE` open for writing, buffered as glibc does it.
+///
+/// A write fills what is free of the buffer, and where that is not enough the buffer goes to
+/// the descriptor, then the whole blocks of what is left, and the rest waits.
+/// The first write finds no buffer. Bytes that could not be written are
+/// dropped, so the end of the stream does not fail for them again.
+#[derive(Debug)]
+pub struct CFile {
+    fd: i32,
+    block: usize,
+    /// How many bytes the buffer holds: none before the first write.
+    size: usize,
+    waiting: Vec<u8>,
+}
+
+impl CFile {
+    /// `fdopen(fd, "wb")`. A stream cannot be made on a descriptor that is
+    /// not open for writing.
+    ///
+    /// # Errors
+    ///
+    /// The `errno` of the failed call.
+    pub fn for_writing(fd: i32) -> Result<Self, i32> {
+        let flags = nix::fcntl::fcntl(fd, FcntlArg::F_GETFL).map_err(|e| e as i32)?;
+        let mode = OFlag::from_bits_truncate(flags) & OFlag::O_ACCMODE;
+        if mode != OFlag::O_WRONLY && mode != OFlag::O_RDWR {
+            return Err(nix::errno::Errno::EINVAL as i32);
+        }
+        let st = nix::sys::stat::fstat(fd).map_err(|e| e as i32)?;
+        Ok(Self {
+            fd,
+            block: usize::try_from(st.st_blksize).map_or(BUFSIZ, |n| n.clamp(1, BUFSIZ)),
+            size: 0,
+            waiting: Vec::new(),
+        })
     }
+
+    /// `fwrite(data, data.len(), 1, fs) == 1`.
+    ///
+    /// # Errors
+    ///
+    /// The `errno` of the failed write.
+    pub fn write(&mut self, data: &[u8]) -> Result<(), i32> {
+        let room = self.size - self.waiting.len();
+        self.size = self.block;
+        let (now, rest) = data.split_at(room.min(data.len()));
+        self.waiting.extend_from_slice(now);
+        if rest.is_empty() {
+            return Ok(());
+        }
+        self.flush()?;
+        let (whole, rest) = rest.split_at(rest.len() - rest.len() % self.block);
+        write_all(self.fd, whole)?;
+        self.waiting.extend_from_slice(rest);
+        Ok(())
+    }
+
+    /// Writes the bytes that wait, which wait no longer even where that
+    /// fails.
+    fn flush(&mut self) -> Result<(), i32> {
+        let written = write_all(self.fd, &self.waiting);
+        self.waiting.clear();
+        written
+    }
+
+    /// `fclose(fs)`: the descriptor is closed whether or not the bytes that
+    /// wait can be written.
+    ///
+    /// # Errors
+    ///
+    /// The `errno` of the first call that failed.
+    pub fn close(mut self) -> Result<(), i32> {
+        let written = self.flush();
+        let closed = close(self.fd);
+        written.and(closed)
+    }
+}
+
+/// `write` until all of `data` is written.
+fn write_all(fd: i32, data: &[u8]) -> Result<(), i32> {
     let mut done = 0;
-    let mut written = true;
-    while written && done < data.len() {
+    while done < data.len() {
         match nix::unistd::write(fd, &data[done..]) {
             Ok(n) => done += n,
             Err(nix::errno::Errno::EINTR) => {}
-            Err(_) => written = false,
+            Err(e) => return Err(e as i32),
         }
     }
-    let closed = nix::unistd::close(fd).is_ok();
-    written && closed
+    Ok(())
+}
+
+/// `close(fd)`.
+///
+/// # Errors
+///
+/// The `errno` of the failed call.
+pub fn close(fd: i32) -> Result<(), i32> {
+    nix::unistd::close(fd).map_err(|e| e as i32)
 }
 
 /// `rename(from, to)`.

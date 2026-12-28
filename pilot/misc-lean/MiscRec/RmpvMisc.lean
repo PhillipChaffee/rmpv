@@ -5952,19 +5952,19 @@ def cfloat.format_d (v : Std.I64) : Result (alloc.vec.Vec Std.U8) := do
   cfloat.format_d_loop1 rev out1 n
 
 /-- [rmpv_misc::charset_conv::MP_ICONV_VERBOSE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 12:0-12:36
+    Source: 'crates/misc/src/charset_conv.rs', lines 15:0-15:36
     Visibility: public -/
 @[global_simps, irreducible]
 def charset_conv.MP_ICONV_VERBOSE : Std.I32 := 1#i32
 
 /-- [rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF]
-    Source: 'crates/misc/src/charset_conv.rs', lines 14:0-14:41
+    Source: 'crates/misc/src/charset_conv.rs', lines 17:0-17:41
     Visibility: public -/
 @[global_simps, irreducible]
 def charset_conv.MP_ICONV_ALLOW_CUTOFF : Std.I32 := 2#i32
 
 /-- [rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK]
-    Source: 'crates/misc/src/charset_conv.rs', lines 16:0-16:41
+    Source: 'crates/misc/src/charset_conv.rs', lines 19:0-19:41
     Visibility: public -/
 @[global_simps, irreducible]
 def charset_conv.MP_NO_LATIN1_FALLBACK : Std.I32 := 8#i32
@@ -5977,7 +5977,7 @@ def clib.strcasecmp
   clib.strncasecmp a b core.num.Usize.MAX
 
 /-- [rmpv_misc::charset_conv::mp_charset_is_utf8]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 21:0-23:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 24:0-26:1
     Visibility: public -/
 def charset_conv.mp_charset_is_utf8
   (user_cp : Slice Std.U8) : Result Bool := do
@@ -5995,7 +5995,7 @@ def charset_conv.mp_charset_is_utf8
     ok (i1 = 0#i32)
 
 /-- [rmpv_misc::charset_conv::mp_charset_is_utf16]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 27:0-30:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 30:0-33:1
     Visibility: public -/
 def charset_conv.mp_charset_is_utf16
   (user_cp : Slice Std.U8) : Result Bool := do
@@ -6013,31 +6013,31 @@ def charset_conv.mp_charset_is_utf16
     bstr.bstr_case_startswith s s2
 
 /-- [rmpv_misc::charset_conv::BOM_UTF8]
-    Source: 'crates/misc/src/charset_conv.rs', lines 35:0-35:46 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 38:0-38:46 -/
 @[global_simps, irreducible]
 def charset_conv.BOM_UTF8 : Array Std.U8 3#usize :=
   Array.make 3#usize [ 239#u8, 187#u8, 191#u8 ]
 
 /-- [rmpv_misc::charset_conv::BOM_UTF16LE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 36:0-36:43 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 39:0-39:43 -/
 @[global_simps, irreducible]
 def charset_conv.BOM_UTF16LE : Array Std.U8 2#usize :=
   Array.make 2#usize [ 255#u8, 254#u8 ]
 
 /-- [rmpv_misc::charset_conv::BOM_UTF16BE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 37:0-37:43 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-40:43 -/
 @[global_simps, irreducible]
 def charset_conv.BOM_UTF16BE : Array Std.U8 2#usize :=
   Array.make 2#usize [ 254#u8, 255#u8 ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF8]
-    Source: 'crates/misc/src/charset_conv.rs', lines 38:0-38:37 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 41:0-41:37 -/
 @[global_simps, irreducible]
 def charset_conv.ENC_UTF8 : Array Std.U8 5#usize :=
   Array.make 5#usize [ 117#u8, 116#u8, 102#u8, 45#u8, 56#u8 ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF16LE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 39:0-39:43 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 42:0-42:43 -/
 @[global_simps, irreducible]
 def charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
   Array.make 8#usize [
@@ -6045,7 +6045,7 @@ def charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF16BE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-40:43 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 43:0-43:43 -/
 @[global_simps, irreducible]
 def charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
   Array.make 8#usize [
@@ -6053,7 +6053,7 @@ def charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF8_BROKEN]
-    Source: 'crates/misc/src/charset_conv.rs', lines 41:0-41:52 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 44:0-44:52 -/
 @[global_simps, irreducible]
 def charset_conv.ENC_UTF8_BROKEN : Array Std.U8 12#usize :=
   Array.make 12#usize [
@@ -6062,7 +6062,7 @@ def charset_conv.ENC_UTF8_BROKEN : Array Std.U8 12#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::utf_bom]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 44:0-52:1 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 47:0-55:1 -/
 def charset_conv.utf_bom (n : Std.Usize) : Result (Slice Std.U8) := do
   if n = 0#usize
   then ok (Array.to_slice charset_conv.BOM_UTF8)
@@ -6072,7 +6072,7 @@ def charset_conv.utf_bom (n : Std.Usize) : Result (Slice Std.U8) := do
     else ok (Array.to_slice charset_conv.BOM_UTF16BE)
 
 /-- [rmpv_misc::charset_conv::utf_enc]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 55:0-63:1 -/
+    Source: 'crates/misc/src/charset_conv.rs', lines 58:0-66:1 -/
 def charset_conv.utf_enc (n : Std.Usize) : Result (Slice Std.U8) := do
   if n = 0#usize
   then ok (Array.to_slice charset_conv.ENC_UTF8)
@@ -6082,7 +6082,7 @@ def charset_conv.utf_enc (n : Std.Usize) : Result (Slice Std.U8) := do
     else ok (Array.to_slice charset_conv.ENC_UTF16BE)
 
 /-- [rmpv_misc::charset_conv::ms_bom_guess]: loop 0:
-    Source: 'crates/misc/src/charset_conv.rs', lines 70:4-77:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 73:4-80:1
     Visibility: public -/
 @[rust_loop]
 def charset_conv.ms_bom_guess_loop
@@ -6100,17 +6100,118 @@ def charset_conv.ms_bom_guess_loop
 partial_fixpoint
 
 /-- [rmpv_misc::charset_conv::ms_bom_guess]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 68:0-77:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 71:0-80:1
     Visibility: public -/
 @[reducible]
 def charset_conv.ms_bom_guess
   (buf : Slice Std.U8) : Result (Option (Slice Std.U8)) := do
   charset_conv.ms_bom_guess_loop buf 0#usize
 
-/-- [rmpv_misc::charset_conv::mp_charset_guess]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 83:0-102:1
+/-- [rmpv_misc::msg::MpLog]
+    Source: 'crates/misc/src/msg.rs', lines 10:0-13:1
     Visibility: public -/
-def charset_conv.mp_charset_guess
+structure msg.MpLog where
+  «prefix» : alloc.vec.Vec Std.U8
+
+/-- [rmpv_misc::msg::MSGL_V]
+    Source: 'crates/misc/src/msg.rs', lines 6:0-6:26
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_V : Std.I32 := 5#i32
+
+/-- Trait declaration: [rmpv_misc::host::Host]
+    Source: 'crates/misc/src/host.rs', lines 20:0-62:1
+    Visibility: public -/
+structure host.Host (Self : Type _) where
+  errno : Self → Result (Std.I32 × Self)
+  set_errno : Self → Std.I32 → Result Self
+  getenv : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8)) ×
+    Self)
+  stat : Self → Slice Std.U8 → Result ((Bool × Std.U32 × Std.U64 ×
+    Std.U64) × Self)
+  getcwd : Self → Std.Usize → Result ((Option (alloc.vec.Vec Std.U8)) ×
+    Self)
+  realpath : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8))
+    × Self)
+  mkdir : Self → Slice Std.U8 → Std.U32 → Result (Std.I32 × Self)
+  «open» : Self → Slice Std.U8 → Std.I32 → Std.U32 → Result (Std.I32
+    × Self)
+  fdopen : Self → Std.I32 → Slice Std.U8 → Result ((Option Std.U64) ×
+    Self)
+  fwrite : Self → Slice Std.U8 → Std.U64 → Result (Std.Usize × Self)
+  fclose : Self → Std.U64 → Result (Std.I32 × Self)
+  close : Self → Std.I32 → Result (Std.I32 × Self)
+  rename : Self → Slice Std.U8 → Slice Std.U8 → Result (Std.I32 × Self)
+  unlink : Self → Slice Std.U8 → Result (Std.I32 × Self)
+  av_random_bytes : Self → Result ((Option (Array Std.U64 4#usize)) × Self)
+  mp_raw_time_ns : Self → Result (Std.U64 × Self)
+  mp_msg : Self → msg.MpLog → Std.I32 → Slice Std.U8 → Slice
+    cprintf.PrintfArg → Result Self
+
+/-- [rmpv_misc::charset_conv::verbose]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 83:0-85:1 -/
+def charset_conv.verbose
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (format : Slice Std.U8) (arg : Slice Std.U8) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ cprintf.PrintfArg.Str (some arg) ]))
+  hostHostInst.mp_msg h log msg.MSGL_V format s
+
+/-- [rmpv_misc::charset_conv::verbose0]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 88:0-90:1 -/
+def charset_conv.verbose0
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (text : Slice Std.U8) :
+  Result H
+  := do
+  let s ← lift (Array.to_slice (Std.Array.empty cprintf.PrintfArg))
+  hostHostInst.mp_msg h log msg.MSGL_V text s
+
+/-- [rmpv_misc::clib::strncmp]: loop 0:
+    Source: 'crates/misc/src/clib.rs', lines 86:4-98:1
+    Visibility: public -/
+@[rust_loop]
+def clib.strncmp_loop
+  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) (i : Std.Usize) :
+  Result Std.I32
+  := do
+  if i < n
+  then
+    let c1 ← clib.cstr_at a i
+    let c2 ← clib.cstr_at b i
+    if c1 != c2
+    then
+      let i1 ← lift (UScalar.hcast .I32 c1)
+      let i2 ← lift (UScalar.hcast .I32 c2)
+      i1 - i2
+    else
+      if c1 = 0#u8
+      then ok 0#i32
+      else let i1 ← i + 1#usize
+           clib.strncmp_loop a b n i1
+  else ok 0#i32
+partial_fixpoint
+
+/-- [rmpv_misc::clib::strncmp]:
+    Source: 'crates/misc/src/clib.rs', lines 84:0-98:1
+    Visibility: public -/
+@[reducible]
+def clib.strncmp
+  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) : Result Std.I32 := do
+  clib.strncmp_loop a b n 0#usize
+
+/-- [rmpv_misc::clib::strcmp]:
+    Source: 'crates/misc/src/clib.rs', lines 102:0-104:1
+    Visibility: public -/
+def clib.strcmp (a : Slice Std.U8) (b : Slice Std.U8) : Result Std.I32 := do
+  clib.strncmp a b core.num.Usize.MAX
+
+/-- [rmpv_misc::charset_conv::guess_charset]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 135:0-154:1
+    Visibility: public -/
+def charset_conv.guess_charset
   (buf : Slice Std.U8) (user_cp : Slice Std.U8) (flags : Std.I32) :
   Result (Slice Std.U8)
   := do
@@ -6152,8 +6253,162 @@ def charset_conv.mp_charset_guess
           else ok user_cp1
     | some bom_cp => ok bom_cp
 
+/-- [rmpv_misc::charset_conv::mp_charset_guess]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 98:0-130:1
+    Visibility: public -/
+def charset_conv.mp_charset_guess
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (buf : Slice Std.U8) (user_cp : Slice Std.U8) (flags : Std.I32) :
+  Result ((Slice Std.U8) × H)
+  := do
+  let res ← charset_conv.guess_charset buf user_cp flags
+  let i ← clib.cstr_at user_cp 0#usize
+  if i = 43#u8
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 22#usize [
+          70#u8, 111#u8, 114#u8, 99#u8, 105#u8, 110#u8, 103#u8, 32#u8, 99#u8,
+          104#u8, 97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 32#u8, 39#u8, 37#u8,
+          115#u8, 39#u8, 46#u8, 10#u8
+          ]))
+    let h1 ← charset_conv.verbose hostHostInst h log s res
+    ok (res, h1)
+  else
+    let o ← charset_conv.ms_bom_guess buf
+    match o with
+    | none =>
+      let r ← bstr.bstr_validate_utf8 buf
+      if r >= 0#i32
+      then
+        let s ←
+          lift (Array.to_slice
+            (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+        let i1 ← clib.strcmp user_cp s
+        if i1 != 0#i32
+        then
+          let b ← charset_conv.mp_charset_is_utf8 user_cp
+          if b
+          then ok (res, h)
+          else
+            let s1 ←
+              lift (Array.to_slice
+                (Array.make 55#usize [
+                  68#u8, 97#u8, 116#u8, 97#u8, 32#u8, 108#u8, 111#u8, 111#u8,
+                  107#u8, 115#u8, 32#u8, 108#u8, 105#u8, 107#u8, 101#u8, 32#u8,
+                  85#u8, 84#u8, 70#u8, 45#u8, 56#u8, 44#u8, 32#u8, 105#u8,
+                  103#u8, 110#u8, 111#u8, 114#u8, 105#u8, 110#u8, 103#u8,
+                  32#u8, 117#u8, 115#u8, 101#u8, 114#u8, 45#u8, 112#u8, 114#u8,
+                  111#u8, 118#u8, 105#u8, 100#u8, 101#u8, 100#u8, 32#u8, 99#u8,
+                  104#u8, 97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 46#u8, 10#u8
+                  ]))
+            let h1 ← charset_conv.verbose0 hostHostInst h log s1
+            ok (res, h1)
+        else ok (res, h)
+      else
+        if r > (-8)#i32
+        then
+          let i1 ← lift (flags &&& charset_conv.MP_ICONV_ALLOW_CUTOFF)
+          if i1 != 0#i32
+          then
+            let s ←
+              lift (Array.to_slice
+                (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+            let i2 ← clib.strcmp user_cp s
+            if i2 != 0#i32
+            then
+              let b ← charset_conv.mp_charset_is_utf8 user_cp
+              if b
+              then ok (res, h)
+              else
+                let s1 ←
+                  lift (Array.to_slice
+                    (Array.make 55#usize [
+                      68#u8, 97#u8, 116#u8, 97#u8, 32#u8, 108#u8, 111#u8,
+                      111#u8, 107#u8, 115#u8, 32#u8, 108#u8, 105#u8, 107#u8,
+                      101#u8, 32#u8, 85#u8, 84#u8, 70#u8, 45#u8, 56#u8, 44#u8,
+                      32#u8, 105#u8, 103#u8, 110#u8, 111#u8, 114#u8, 105#u8,
+                      110#u8, 103#u8, 32#u8, 117#u8, 115#u8, 101#u8, 114#u8,
+                      45#u8, 112#u8, 114#u8, 111#u8, 118#u8, 105#u8, 100#u8,
+                      101#u8, 100#u8, 32#u8, 99#u8, 104#u8, 97#u8, 114#u8,
+                      115#u8, 101#u8, 116#u8, 46#u8, 10#u8
+                      ]))
+                let h1 ← charset_conv.verbose0 hostHostInst h log s1
+                ok (res, h1)
+            else ok (res, h)
+          else
+            let s ←
+              lift (Array.to_slice
+                (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+            let i2 ← clib.strcasecmp user_cp s
+            let h1 ←
+              if i2 = 0#i32
+              then
+                do
+                let s1 ←
+                  lift (Array.to_slice
+                    (Array.make 31#usize [
+                      67#u8, 104#u8, 97#u8, 114#u8, 115#u8, 101#u8, 116#u8,
+                      32#u8, 97#u8, 117#u8, 116#u8, 111#u8, 45#u8, 100#u8,
+                      101#u8, 116#u8, 101#u8, 99#u8, 116#u8, 105#u8, 111#u8,
+                      110#u8, 32#u8, 102#u8, 97#u8, 105#u8, 108#u8, 101#u8,
+                      100#u8, 46#u8, 10#u8
+                      ]))
+                charset_conv.verbose0 hostHostInst h log s1
+              else ok h
+            let s1 ←
+              lift (Array.to_slice
+                (Array.make 20#usize [
+                  85#u8, 115#u8, 105#u8, 110#u8, 103#u8, 32#u8, 99#u8, 104#u8,
+                  97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 32#u8, 39#u8, 37#u8,
+                  115#u8, 39#u8, 46#u8, 10#u8
+                  ]))
+            let h2 ← charset_conv.verbose hostHostInst h1 log s1 res
+            ok (res, h2)
+        else
+          let s ←
+            lift (Array.to_slice
+              (Array.make 4#usize [ 97#u8, 117#u8, 116#u8, 111#u8 ]))
+          let i1 ← clib.strcasecmp user_cp s
+          let h1 ←
+            if i1 = 0#i32
+            then
+              do
+              let s1 ←
+                lift (Array.to_slice
+                  (Array.make 31#usize [
+                    67#u8, 104#u8, 97#u8, 114#u8, 115#u8, 101#u8, 116#u8,
+                    32#u8, 97#u8, 117#u8, 116#u8, 111#u8, 45#u8, 100#u8,
+                    101#u8, 116#u8, 101#u8, 99#u8, 116#u8, 105#u8, 111#u8,
+                    110#u8, 32#u8, 102#u8, 97#u8, 105#u8, 108#u8, 101#u8,
+                    100#u8, 46#u8, 10#u8
+                    ]))
+              charset_conv.verbose0 hostHostInst h log s1
+            else ok h
+          let s1 ←
+            lift (Array.to_slice
+              (Array.make 20#usize [
+                85#u8, 115#u8, 105#u8, 110#u8, 103#u8, 32#u8, 99#u8, 104#u8,
+                97#u8, 114#u8, 115#u8, 101#u8, 116#u8, 32#u8, 39#u8, 37#u8,
+                115#u8, 39#u8, 46#u8, 10#u8
+                ]))
+          let h2 ← charset_conv.verbose hostHostInst h1 log s1 res
+          ok (res, h2)
+    | some bom_cp =>
+      let s ←
+        lift (Array.to_slice
+          (Array.make 40#usize [
+            68#u8, 97#u8, 116#u8, 97#u8, 32#u8, 104#u8, 97#u8, 115#u8, 32#u8,
+            97#u8, 32#u8, 66#u8, 79#u8, 77#u8, 44#u8, 32#u8, 97#u8, 115#u8,
+            115#u8, 117#u8, 109#u8, 105#u8, 110#u8, 103#u8, 32#u8, 37#u8,
+            115#u8, 32#u8, 97#u8, 115#u8, 32#u8, 99#u8, 104#u8, 97#u8, 114#u8,
+            115#u8, 101#u8, 116#u8, 46#u8, 10#u8
+            ]))
+      let h1 ← charset_conv.verbose hostHostInst h log s bom_cp
+      ok (res, h1)
+
 /-- [rmpv_misc::charset_conv::mp_iconv_to_utf8]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 108:0-115:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 160:0-167:1
     Visibility: public -/
 def charset_conv.mp_iconv_to_utf8
   (buf : Slice Std.U8) (cp : Slice Std.U8) (flags : Std.I32) :
@@ -6163,45 +6418,6 @@ def charset_conv.mp_iconv_to_utf8
   if i != 0#i32
   then ok none
   else bstr.bstr_sanitize_utf8_latin1 buf
-
-/-- [rmpv_misc::clib::strncmp]: loop 0:
-    Source: 'crates/misc/src/clib.rs', lines 86:4-98:1
-    Visibility: public -/
-@[rust_loop]
-def clib.strncmp_loop
-  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) (i : Std.Usize) :
-  Result Std.I32
-  := do
-  if i < n
-  then
-    let c1 ← clib.cstr_at a i
-    let c2 ← clib.cstr_at b i
-    if c1 != c2
-    then
-      let i1 ← lift (UScalar.hcast .I32 c1)
-      let i2 ← lift (UScalar.hcast .I32 c2)
-      i1 - i2
-    else
-      if c1 = 0#u8
-      then ok 0#i32
-      else let i1 ← i + 1#usize
-           clib.strncmp_loop a b n i1
-  else ok 0#i32
-partial_fixpoint
-
-/-- [rmpv_misc::clib::strncmp]:
-    Source: 'crates/misc/src/clib.rs', lines 84:0-98:1
-    Visibility: public -/
-@[reducible]
-def clib.strncmp
-  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) : Result Std.I32 := do
-  clib.strncmp_loop a b n 0#usize
-
-/-- [rmpv_misc::clib::strcmp]:
-    Source: 'crates/misc/src/clib.rs', lines 102:0-104:1
-    Visibility: public -/
-def clib.strcmp (a : Slice Std.U8) (b : Slice Std.U8) : Result Std.I32 := do
-  clib.strncmp a b core.num.Usize.MAX
 
 /-- [rmpv_misc::clib::SIGN_BIT]
     Source: 'crates/misc/src/clib.rs', lines 315:0-315:30 -/
@@ -8107,29 +8323,6 @@ def hash.mp_hash_to_bstr
       ok (Array.to_slice sha256_hash)
   hash.mp_hash_to_bstr_loop digest (alloc.vec.Vec.new Std.U8) 0#usize
 
-/-- Trait declaration: [rmpv_misc::host::Host]
-    Source: 'crates/misc/src/host.rs', lines 17:0-52:1
-    Visibility: public -/
-structure host.Host (Self : Type _) where
-  errno : Self → Result (Std.I32 × Self)
-  set_errno : Self → Std.I32 → Result Self
-  getenv : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8)) ×
-    Self)
-  stat : Self → Slice Std.U8 → Result ((Bool × Std.U32 × Std.U64 ×
-    Std.U64) × Self)
-  getcwd : Self → Std.Usize → Result ((Option (alloc.vec.Vec Std.U8)) ×
-    Self)
-  realpath : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8))
-    × Self)
-  mkdir : Self → Slice Std.U8 → Std.U32 → Result (Std.I32 × Self)
-  «open» : Self → Slice Std.U8 → Std.I32 → Std.U32 → Result (Std.I32
-    × Self)
-  write_and_close : Self → Std.I32 → Slice Std.U8 → Result (Bool × Self)
-  rename : Self → Slice Std.U8 → Slice Std.U8 → Result (Std.I32 × Self)
-  unlink : Self → Slice Std.U8 → Result (Std.I32 × Self)
-  av_random_bytes : Self → Result ((Option (Array Std.U64 4#usize)) × Self)
-  mp_raw_time_ns : Self → Result (Std.U64 × Self)
-
 /-- [rmpv_misc::io_utils::EINVAL]
     Source: 'crates/misc/src/io_utils.rs', lines 9:0-9:27
     Visibility: public -/
@@ -8410,7 +8603,7 @@ def io_utils.mp_mkostemps
         ok (result, h3, template1)
 
 /-- [rmpv_misc::io_utils::mp_save_to_file]:
-    Source: 'crates/misc/src/io_utils.rs', lines 86:0-100:1
+    Source: 'crates/misc/src/io_utils.rs', lines 86:0-111:1
     Visibility: public -/
 def io_utils.mp_save_to_file
   {H : Type _} (hostHostInst : host.Host H) (h : H) (filepath : Slice Std.U8)
@@ -8428,18 +8621,42 @@ def io_utils.mp_save_to_file
   if fd < 0#i32
   then ok (false, h1)
   else
-    let (b, h2) ← hostHostInst.write_and_close h1 fd data
-    if b
-    then
+    let s3 ← lift (Array.to_slice (Array.make 2#usize [ 119#u8, 98#u8 ]))
+    let (o, h2) ← hostHostInst.fdopen h1 fd s3
+    match o with
+    | none =>
+      let (_, h3) ← hostHostInst.close h2 fd
       let tmp2 := deref_mut_back s2
-      let s3 := alloc.vec.Vec.deref tmp2
-      let (i, h3) ← hostHostInst.rename h2 s3 filepath1
-      ok (i = 0#i32, h3)
-    else
-      let tmp2 := deref_mut_back s2
-      let s3 := alloc.vec.Vec.deref tmp2
-      let (_, h3) ← hostHostInst.unlink h2 s3
-      ok (false, h3)
+      let s4 := alloc.vec.Vec.deref tmp2
+      let (_, h4) ← hostHostInst.unlink h3 s4
+      ok (false, h4)
+    | some fs =>
+      let b ← core.slice.Slice.is_empty data
+      let (h3, tmp2, written) ←
+        if b
+        then let tmp3 := deref_mut_back s2
+             ok (h2, tmp3, 1#usize)
+        else
+          do
+          let (written1, h4) ← hostHostInst.fwrite h2 data fs
+          let tmp3 := deref_mut_back s2
+          ok (h4, tmp3, written1)
+      let (ret, h4) ← hostHostInst.fclose h3 fs
+      if written > 0#usize
+      then
+        if ret = 0#i32
+        then
+          let s4 := alloc.vec.Vec.deref tmp2
+          let (i, h5) ← hostHostInst.rename h4 s4 filepath1
+          ok (i = 0#i32, h5)
+        else
+          let s4 := alloc.vec.Vec.deref tmp2
+          let (_, h5) ← hostHostInst.unlink h4 s4
+          ok (false, h5)
+      else
+        let s4 := alloc.vec.Vec.deref tmp2
+        let (_, h5) ← hostHostInst.unlink h4 s4
+        ok (false, h5)
 
 /-- [rmpv_misc::json::eat_c]:
     Source: 'crates/misc/src/json.rs', lines 17:0-23:1

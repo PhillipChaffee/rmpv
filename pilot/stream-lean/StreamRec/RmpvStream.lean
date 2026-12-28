@@ -1667,7 +1667,7 @@ def rmpv_misc.bstr.bstr_eatstart0
   rmpv_misc.bstr.bstr_eatstart s s1
 
 /-- [rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF]
-    Source: 'crates/misc/src/charset_conv.rs', lines 14:0-14:36
+    Source: 'crates/misc/src/charset_conv.rs', lines 17:0-17:36
     Name pattern: [rmpv_misc::charset_conv::MP_ICONV_ALLOW_CUTOFF]
     Visibility: public -/
 @[global_simps, irreducible, rust_const
@@ -1675,7 +1675,7 @@ def rmpv_misc.bstr.bstr_eatstart0
 def rmpv_misc.charset_conv.MP_ICONV_ALLOW_CUTOFF : Std.I32 := 2#i32
 
 /-- [rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK]
-    Source: 'crates/misc/src/charset_conv.rs', lines 16:0-16:36
+    Source: 'crates/misc/src/charset_conv.rs', lines 19:0-19:36
     Name pattern: [rmpv_misc::charset_conv::MP_NO_LATIN1_FALLBACK]
     Visibility: public -/
 @[global_simps, irreducible, rust_const
@@ -1692,7 +1692,7 @@ def rmpv_misc.clib.strcasecmp
   rmpv_misc.clib.strncasecmp a b core.num.Usize.MAX
 
 /-- [rmpv_misc::charset_conv::mp_charset_is_utf8]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 21:0-21:49
+    Source: 'crates/misc/src/charset_conv.rs', lines 24:0-24:49
     Name pattern: [rmpv_misc::charset_conv::mp_charset_is_utf8]
     Visibility: public -/
 @[rust_fun "rmpv_misc::charset_conv::mp_charset_is_utf8"]
@@ -1712,35 +1712,35 @@ def rmpv_misc.charset_conv.mp_charset_is_utf8
     ok (i1 = 0#i32)
 
 /-- [rmpv_misc::charset_conv::BOM_UTF8]
-    Source: 'crates/misc/src/charset_conv.rs', lines 35:0-35:24
+    Source: 'crates/misc/src/charset_conv.rs', lines 38:0-38:24
     Name pattern: [rmpv_misc::charset_conv::BOM_UTF8] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF8"]
 def rmpv_misc.charset_conv.BOM_UTF8 : Array Std.U8 3#usize :=
   Array.make 3#usize [ 239#u8, 187#u8, 191#u8 ]
 
 /-- [rmpv_misc::charset_conv::BOM_UTF16LE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 36:0-36:27
+    Source: 'crates/misc/src/charset_conv.rs', lines 39:0-39:27
     Name pattern: [rmpv_misc::charset_conv::BOM_UTF16LE] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF16LE"]
 def rmpv_misc.charset_conv.BOM_UTF16LE : Array Std.U8 2#usize :=
   Array.make 2#usize [ 255#u8, 254#u8 ]
 
 /-- [rmpv_misc::charset_conv::BOM_UTF16BE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 37:0-37:27
+    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-40:27
     Name pattern: [rmpv_misc::charset_conv::BOM_UTF16BE] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::BOM_UTF16BE"]
 def rmpv_misc.charset_conv.BOM_UTF16BE : Array Std.U8 2#usize :=
   Array.make 2#usize [ 254#u8, 255#u8 ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF8]
-    Source: 'crates/misc/src/charset_conv.rs', lines 38:0-38:24
+    Source: 'crates/misc/src/charset_conv.rs', lines 41:0-41:24
     Name pattern: [rmpv_misc::charset_conv::ENC_UTF8] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF8"]
 def rmpv_misc.charset_conv.ENC_UTF8 : Array Std.U8 5#usize :=
   Array.make 5#usize [ 117#u8, 116#u8, 102#u8, 45#u8, 56#u8 ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF16LE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 39:0-39:27
+    Source: 'crates/misc/src/charset_conv.rs', lines 42:0-42:27
     Name pattern: [rmpv_misc::charset_conv::ENC_UTF16LE] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF16LE"]
 def rmpv_misc.charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
@@ -1749,7 +1749,7 @@ def rmpv_misc.charset_conv.ENC_UTF16LE : Array Std.U8 8#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF16BE]
-    Source: 'crates/misc/src/charset_conv.rs', lines 40:0-40:27
+    Source: 'crates/misc/src/charset_conv.rs', lines 43:0-43:27
     Name pattern: [rmpv_misc::charset_conv::ENC_UTF16BE] -/
 @[global_simps, irreducible, rust_const "rmpv_misc::charset_conv::ENC_UTF16BE"]
 def rmpv_misc.charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
@@ -1758,7 +1758,7 @@ def rmpv_misc.charset_conv.ENC_UTF16BE : Array Std.U8 8#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::ENC_UTF8_BROKEN]
-    Source: 'crates/misc/src/charset_conv.rs', lines 41:0-41:32
+    Source: 'crates/misc/src/charset_conv.rs', lines 44:0-44:32
     Name pattern: [rmpv_misc::charset_conv::ENC_UTF8_BROKEN] -/
 @[global_simps, irreducible, rust_const
   "rmpv_misc::charset_conv::ENC_UTF8_BROKEN"]
@@ -1769,7 +1769,7 @@ def rmpv_misc.charset_conv.ENC_UTF8_BROKEN : Array Std.U8 12#usize :=
     ]
 
 /-- [rmpv_misc::charset_conv::utf_bom]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 44:0-44:37
+    Source: 'crates/misc/src/charset_conv.rs', lines 47:0-47:37
     Name pattern: [rmpv_misc::charset_conv::utf_bom] -/
 @[rust_fun "rmpv_misc::charset_conv::utf_bom"]
 def rmpv_misc.charset_conv.utf_bom
@@ -1782,7 +1782,7 @@ def rmpv_misc.charset_conv.utf_bom
     else ok (Array.to_slice rmpv_misc.charset_conv.BOM_UTF16BE)
 
 /-- [rmpv_misc::charset_conv::utf_enc]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 55:0-55:37
+    Source: 'crates/misc/src/charset_conv.rs', lines 58:0-58:37
     Name pattern: [rmpv_misc::charset_conv::utf_enc] -/
 @[rust_fun "rmpv_misc::charset_conv::utf_enc"]
 def rmpv_misc.charset_conv.utf_enc
@@ -1795,7 +1795,7 @@ def rmpv_misc.charset_conv.utf_enc
     else ok (Array.to_slice rmpv_misc.charset_conv.ENC_UTF16BE)
 
 /-- [rmpv_misc::charset_conv::ms_bom_guess]: loop 0:
-    Source: 'crates/misc/src/charset_conv.rs', lines 70:4-77:1
+    Source: 'crates/misc/src/charset_conv.rs', lines 73:4-80:1
     Name pattern: [rmpv_misc::charset_conv::ms_bom_guess]
     Visibility: public -/
 @[rust_loop, rust_fun "rmpv_misc::charset_conv::ms_bom_guess"]
@@ -1814,7 +1814,7 @@ def rmpv_misc.charset_conv.ms_bom_guess_loop
 partial_fixpoint
 
 /-- [rmpv_misc::charset_conv::ms_bom_guess]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 68:0-68:56
+    Source: 'crates/misc/src/charset_conv.rs', lines 71:0-71:56
     Name pattern: [rmpv_misc::charset_conv::ms_bom_guess]
     Visibility: public -/
 @[reducible, rust_fun "rmpv_misc::charset_conv::ms_bom_guess"]
@@ -1822,12 +1822,12 @@ def rmpv_misc.charset_conv.ms_bom_guess
   (buf : Slice Std.U8) : Result (Option (Slice Std.U8)) := do
   rmpv_misc.charset_conv.ms_bom_guess_loop buf 0#usize
 
-/-- [rmpv_misc::charset_conv::mp_charset_guess]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 83:0-83:82
-    Name pattern: [rmpv_misc::charset_conv::mp_charset_guess]
+/-- [rmpv_misc::charset_conv::guess_charset]:
+    Source: 'crates/misc/src/charset_conv.rs', lines 135:0-135:79
+    Name pattern: [rmpv_misc::charset_conv::guess_charset]
     Visibility: public -/
-@[rust_fun "rmpv_misc::charset_conv::mp_charset_guess"]
-def rmpv_misc.charset_conv.mp_charset_guess
+@[rust_fun "rmpv_misc::charset_conv::guess_charset"]
+def rmpv_misc.charset_conv.guess_charset
   (buf : Slice Std.U8) (user_cp : Slice Std.U8) (flags : Std.I32) :
   Result (Slice Std.U8)
   := do
@@ -1871,7 +1871,7 @@ def rmpv_misc.charset_conv.mp_charset_guess
     | some bom_cp => ok bom_cp
 
 /-- [rmpv_misc::charset_conv::mp_iconv_to_utf8]:
-    Source: 'crates/misc/src/charset_conv.rs', lines 108:0-108:77
+    Source: 'crates/misc/src/charset_conv.rs', lines 160:0-160:77
     Name pattern: [rmpv_misc::charset_conv::mp_iconv_to_utf8]
     Visibility: public -/
 @[rust_fun "rmpv_misc::charset_conv::mp_iconv_to_utf8"]
@@ -5942,7 +5942,7 @@ structure stream_h.StreamOpts where
   load_unsafe_playlists : Bool
 
 /-- [rmpv_stream::network::MpNetworkOpts]
-    Source: 'crates/stream/src/network.rs', lines 30:0-53:1
+    Source: 'crates/stream/src/network.rs', lines 31:0-54:1
     Visibility: public -/
 structure network.MpNetworkOpts where
   cookies_enabled : Bool
@@ -15928,7 +15928,7 @@ def tags.mp_tags_new : Result tags.MpTags := do
     }
 
 /-- [rmpv_stream::network::verbose0]:
-    Source: 'crates/stream/src/network.rs', lines 353:0-355:1 -/
+    Source: 'crates/stream/src/network.rs', lines 354:0-356:1 -/
 def network.verbose0
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
   (text : Slice Std.U8) :
@@ -15938,7 +15938,7 @@ def network.verbose0
   hostHostInst.mp_msg h log msg.MSGL_V text s
 
 /-- [rmpv_stream::network::verbose]:
-    Source: 'crates/stream/src/network.rs', lines 348:0-350:1 -/
+    Source: 'crates/stream/src/network.rs', lines 349:0-351:1 -/
 def network.verbose
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
   (format : Slice Std.U8) (text : Slice Std.U8) :
@@ -15950,13 +15950,13 @@ def network.verbose
   hostHostInst.mp_msg h log msg.MSGL_V format s
 
 /-- [rmpv_stream::network::charset_guess]:
-    Source: 'crates/stream/src/network.rs', lines 359:0-394:1 -/
+    Source: 'crates/stream/src/network.rs', lines 360:0-395:1 -/
 def network.charset_guess
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
   (buf : Slice Std.U8) (user_cp : Slice Std.U8) (flags : Std.I32) :
   Result ((Slice Std.U8) × H)
   := do
-  let res ← rmpv_misc.charset_conv.mp_charset_guess buf user_cp flags
+  let res ← rmpv_misc.charset_conv.guess_charset buf user_cp flags
   let i ← rmpv_misc.clib.cstr_at user_cp 0#usize
   if i = 43#u8
   then
@@ -16104,7 +16104,7 @@ def network.charset_guess
       ok (res, h1)
 
 /-- [rmpv_stream::network::mp_parse_icy_metadata]: loop 0:
-    Source: 'crates/stream/src/network.rs', lines 312:4-320:5
+    Source: 'crates/stream/src/network.rs', lines 313:4-321:5
     Visibility: public -/
 @[rust_loop]
 def network.mp_parse_icy_metadata_loop0
@@ -16125,7 +16125,7 @@ def network.mp_parse_icy_metadata_loop0
 partial_fixpoint
 
 /-- [rmpv_stream::network::mp_parse_icy_metadata]: loop 1:
-    Source: 'crates/stream/src/network.rs', lines 312:4-320:5
+    Source: 'crates/stream/src/network.rs', lines 313:4-321:5
     Visibility: public -/
 @[rust_loop]
 def network.mp_parse_icy_metadata_loop1
@@ -16146,7 +16146,7 @@ def network.mp_parse_icy_metadata_loop1
 partial_fixpoint
 
 /-- [rmpv_stream::network::mp_parse_icy_metadata]:
-    Source: 'crates/stream/src/network.rs', lines 299:0-345:1
+    Source: 'crates/stream/src/network.rs', lines 300:0-346:1
     Visibility: public -/
 def network.mp_parse_icy_metadata
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream)
@@ -16642,12 +16642,12 @@ def backend.has_control (s : stream_h.Stream) : Result Bool := do
 @[global_simps, irreducible] def msg.MSGL_MAX : Std.I32 := 8#i32
 
 /-- [rmpv_stream::network::TIMEOUT_60]
-    Source: 'crates/stream/src/network.rs', lines 56:0-56:46 -/
+    Source: 'crates/stream/src/network.rs', lines 57:0-57:46 -/
 @[global_simps, irreducible]
 def network.TIMEOUT_60 : Std.U64 := 4633641066610819072#u64
 
 /-- [rmpv_stream::network::mp_network_conf_defaults]:
-    Source: 'crates/stream/src/network.rs', lines 61:0-75:1
+    Source: 'crates/stream/src/network.rs', lines 62:0-76:1
     Visibility: public -/
 def network.mp_network_conf_defaults : Result network.MpNetworkOpts := do
   let s ←
@@ -16670,7 +16670,7 @@ def network.mp_network_conf_defaults : Result network.MpNetworkOpts := do
     }
 
 /-- [rmpv_stream::network::IcyState]
-    Source: 'crates/stream/src/network.rs', lines 79:0-86:1
+    Source: 'crates/stream/src/network.rs', lines 80:0-87:1
     Visibility: public -/
 @[discriminant isize]
 inductive network.IcyState where
@@ -16679,7 +16679,7 @@ inductive network.IcyState where
 | Meta : network.IcyState
 
 /-- [rmpv_stream::network::META_BUF_SIZE]
-    Source: 'crates/stream/src/network.rs', lines 89:0-89:46
+    Source: 'crates/stream/src/network.rs', lines 90:0-90:46
     Visibility: public -/
 @[global_simps, irreducible]
 def network.META_BUF_SIZE : Result Std.Usize := do
@@ -16687,7 +16687,7 @@ def network.META_BUF_SIZE : Result Std.Usize := do
   i + 1#usize
 
 /-- [rmpv_stream::network::MpIcy]
-    Source: 'crates/stream/src/network.rs', lines 93:0-112:1
+    Source: 'crates/stream/src/network.rs', lines 94:0-113:1
     Visibility: public -/
 structure network.MpIcy where
   metaint : Std.U64
@@ -16701,7 +16701,7 @@ structure network.MpIcy where
   dirty : Bool
 
 /-- [rmpv_stream::network::mp_icy_new]:
-    Source: 'crates/stream/src/network.rs', lines 116:0-128:1
+    Source: 'crates/stream/src/network.rs', lines 117:0-129:1
     Visibility: public -/
 def network.mp_icy_new : Result network.MpIcy := do
   let a := Array.repeat 4081#usize 0#u8
@@ -16719,7 +16719,7 @@ def network.mp_icy_new : Result network.MpIcy := do
     }
 
 /-- [rmpv_stream::network::mp_icy_reset]:
-    Source: 'crates/stream/src/network.rs', lines 133:0-142:1
+    Source: 'crates/stream/src/network.rs', lines 134:0-143:1
     Visibility: public -/
 def network.mp_icy_reset (i : network.MpIcy) : Result network.MpIcy := do
   ok
@@ -16737,7 +16737,7 @@ def network.mp_icy_reset (i : network.MpIcy) : Result network.MpIcy := do
     }
 
 /-- [rmpv_stream::network::mp_icy_add_header]:
-    Source: 'crates/stream/src/network.rs', lines 145:0-174:1
+    Source: 'crates/stream/src/network.rs', lines 146:0-175:1
     Visibility: public -/
 def network.mp_icy_add_header
   (i : network.MpIcy) (line : Slice Std.U8) : Result network.MpIcy := do
@@ -16794,26 +16794,26 @@ def network.mp_icy_add_header
   else ok i
 
 /-- [rmpv_stream::network::mp_icy_active]:
-    Source: 'crates/stream/src/network.rs', lines 178:0-180:1
+    Source: 'crates/stream/src/network.rs', lines 179:0-181:1
     Visibility: public -/
 def network.mp_icy_active (i : network.MpIcy) : Result Bool := do
   ok (i.metaint > 0#u64)
 
 /-- [rmpv_stream::network::mpmin]:
-    Source: 'crates/stream/src/network.rs', lines 183:0-185:1 -/
+    Source: 'crates/stream/src/network.rs', lines 184:0-186:1 -/
 def network.mpmin (a : Std.Usize) (b : Std.Usize) : Result Std.Usize := do
   if a > b
   then ok b
   else ok a
 
 /-- Trait declaration: [rmpv_stream::network::MpIcyWriteFn]
-    Source: 'crates/stream/src/network.rs', lines 192:0-196:1
+    Source: 'crates/stream/src/network.rs', lines 193:0-197:1
     Visibility: public -/
 structure network.MpIcyWriteFn (Self : Type _) (C : Type _) where
   call : Self → C → Slice Std.U8 → Result C
 
 /-- [rmpv_stream::network::icy_data]:
-    Source: 'crates/stream/src/network.rs', lines 199:0-215:1 -/
+    Source: 'crates/stream/src/network.rs', lines 200:0-216:1 -/
 def network.icy_data
   {C : Type _} {F : Type _} (MpIcyWriteFnInst : network.MpIcyWriteFn F C)
   (i : network.MpIcy) (buf : Slice Std.U8) (len : Std.Usize) (pos : Std.Usize)
@@ -16837,7 +16837,7 @@ def network.icy_data
   ok (i3, { i with data_read := i5, state := is }, ctx1)
 
 /-- [rmpv_stream::network::icy_len]:
-    Source: 'crates/stream/src/network.rs', lines 218:0-229:1 -/
+    Source: 'crates/stream/src/network.rs', lines 219:0-230:1 -/
 def network.icy_len
   (i : network.MpIcy) (buf : Slice Std.U8) (pos : Std.Usize) :
   Result (Std.Usize × network.MpIcy)
@@ -16856,7 +16856,7 @@ def network.icy_len
     { i with data_read := i1, state := is, meta_pending := i2, meta_pos := i3 })
 
 /-- [rmpv_stream::network::icy_meta]: loop 0:
-    Source: 'crates/stream/src/network.rs', lines 235:4-238:5 -/
+    Source: 'crates/stream/src/network.rs', lines 236:4-239:5 -/
 @[rust_loop]
 def network.icy_meta_loop
   (i : Std.Usize) (a : Array Std.U8 4081#usize) (buf : Slice Std.U8)
@@ -16875,7 +16875,7 @@ def network.icy_meta_loop
 partial_fixpoint
 
 /-- [rmpv_stream::network::icy_meta]:
-    Source: 'crates/stream/src/network.rs', lines 232:0-257:1 -/
+    Source: 'crates/stream/src/network.rs', lines 233:0-258:1 -/
 def network.icy_meta
   (i : network.MpIcy) (buf : Slice Std.U8) (len : Std.Usize) (pos : Std.Usize)
   :
@@ -16922,7 +16922,7 @@ def network.icy_meta
     })
 
 /-- [rmpv_stream::network::mp_icy_process]: loop 0:
-    Source: 'crates/stream/src/network.rs', lines 277:4-283:5
+    Source: 'crates/stream/src/network.rs', lines 278:4-284:5
     Visibility: public -/
 @[rust_loop]
 def network.mp_icy_process_loop
@@ -16949,7 +16949,7 @@ def network.mp_icy_process_loop
 partial_fixpoint
 
 /-- [rmpv_stream::network::mp_icy_process]:
-    Source: 'crates/stream/src/network.rs', lines 263:0-284:1
+    Source: 'crates/stream/src/network.rs', lines 264:0-285:1
     Visibility: public -/
 def network.mp_icy_process
   {C : Type _} {F : Type _} (MpIcyWriteFnInst : network.MpIcyWriteFn F C)
@@ -16973,7 +16973,7 @@ def network.mp_icy_process
     else ok (i, ctx)
 
 /-- [rmpv_stream::network::mp_icy_get_metadata]:
-    Source: 'crates/stream/src/network.rs', lines 288:0-294:1
+    Source: 'crates/stream/src/network.rs', lines 289:0-295:1
     Visibility: public -/
 def network.mp_icy_get_metadata
   {H : Type _} (hostHostInst : host.Host H) (h : H) (i : network.MpIcy)
@@ -16989,7 +16989,7 @@ def network.mp_icy_get_metadata
   else ok (none, h, i)
 
 /-- [rmpv_stream::network::header_to_utf8]:
-    Source: 'crates/stream/src/network.rs', lines 400:0-403:1
+    Source: 'crates/stream/src/network.rs', lines 401:0-404:1
     Visibility: public -/
 def network.header_to_utf8
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream)
@@ -17002,7 +17002,7 @@ def network.header_to_utf8
   ok (o, h1)
 
 /-- [rmpv_stream::network::disposition_param]:
-    Source: 'crates/stream/src/network.rs', lines 408:0-439:1 -/
+    Source: 'crates/stream/src/network.rs', lines 409:0-440:1 -/
 def network.disposition_param
   (value : Slice Std.U8) (eq : Std.I32) :
   Result ((Slice Std.U8) × (Slice Std.U8) × (Slice Std.U8))
@@ -17054,7 +17054,7 @@ def network.disposition_param
     ok («name», val, rest1)
 
 /-- [rmpv_stream::network::disposition_filenames]: loop 0:
-    Source: 'crates/stream/src/network.rs', lines 452:4-469:5 -/
+    Source: 'crates/stream/src/network.rs', lines 453:4-470:5 -/
 @[rust_loop]
 def network.disposition_filenames_loop
   (value : Slice Std.U8) (plain : alloc.vec.Vec Std.U8)
@@ -17139,7 +17139,7 @@ def network.disposition_filenames_loop
 partial_fixpoint
 
 /-- [rmpv_stream::network::disposition_filenames]:
-    Source: 'crates/stream/src/network.rs', lines 444:0-471:1 -/
+    Source: 'crates/stream/src/network.rs', lines 445:0-472:1 -/
 @[reducible]
 def network.disposition_filenames
   (value : Slice Std.U8) :
@@ -17149,7 +17149,7 @@ def network.disposition_filenames
     (alloc.vec.Vec.new Std.U8) false
 
 /-- [rmpv_stream::network::disposition_ext_name]:
-    Source: 'crates/stream/src/network.rs', lines 475:0-490:1 -/
+    Source: 'crates/stream/src/network.rs', lines 476:0-491:1 -/
 def network.disposition_ext_name
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream)
   (ext : Slice Std.U8) :
@@ -17180,7 +17180,7 @@ def network.disposition_ext_name
   else ok (alloc.vec.Vec.new Std.U8, h)
 
 /-- [rmpv_stream::network::mp_parse_content_disposition]:
-    Source: 'crates/stream/src/network.rs', lines 498:0-522:1
+    Source: 'crates/stream/src/network.rs', lines 499:0-523:1
     Visibility: public -/
 def network.mp_parse_content_disposition
   {H : Type _} (hostHostInst : host.Host H) (h : H) (s : stream_h.Stream)

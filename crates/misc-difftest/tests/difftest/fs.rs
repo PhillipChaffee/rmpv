@@ -14,7 +14,7 @@ use rmpv_misc::host::Host as _;
 use rmpv_misc::real::RealHost;
 use rmpv_misc::{io_utils, path_utils, random};
 use rmpv_misc_difftest::ffi::Bstr;
-use rmpv_misc_difftest::host::TestHost;
+use rmpv_misc_difftest::host::{Failing, TestHost};
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::{c, c_view, copy_cstr, r_view, same_view};
 
@@ -610,6 +610,9 @@ fn mp_save_to_file() {
     run("mp_save_to_file", 350, 2000, |rng| {
         let data = if rng.chance(4) {
             Vec::new()
+        } else if rng.chance(8) {
+            // More than one block of the stream's buffer.
+            vec![b'a'; 4000 + rng.below(9000)]
         } else {
             input::bytes(rng, 40)
         };
@@ -652,21 +655,24 @@ fn mp_save_to_file() {
     });
 }
 
-/// When the write fails (`fwrite` or `fclose`, on a full disk), the C
-/// removes its temporary file (`unlink (tmp)` in `mp_save_to_file`) and
-/// returns false. The test cannot fill a disk under the C, so it fails the
-/// port's write through its host and checks the same outcome.
+/// When the stream cannot be made (`fdopen`) or the write fails (`fwrite`
+/// or `fclose`, on a full disk), the C closes the descriptor, removes its
+/// temporary file (`unlink (tmp)` in `mp_save_to_file`) and returns false.
+/// The test cannot fill a disk under the C, so it fails the port's calls
+/// through its host and checks the same outcome.
 #[test]
 fn mp_save_to_file_write_fails() {
     let dir = scratch("save-fails");
     let mut path = dir.as_os_str().as_bytes().to_vec();
     path.extend_from_slice(b"/r-out");
-    let mut host = TestHost {
-        fail_writes: true,
-        ..TestHost::default()
-    };
-    assert!(!io_utils::mp_save_to_file(&mut host, &path, b"data"));
-    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    for failing in [Failing::Fdopen, Failing::Fwrite, Failing::Fclose] {
+        let mut host = TestHost {
+            failing: Some(failing),
+            ..TestHost::default()
+        };
+        assert!(!io_utils::mp_save_to_file(&mut host, &path, b"data"));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "{failing:?}");
+    }
 }
 
 /// The lengths of the names, sorted, of the files in `dir` that start with

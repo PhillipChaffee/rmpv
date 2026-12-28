@@ -1,14 +1,17 @@
 //! Port of `misc/charset_conv.c` as built without iconv and uchardet.
 //!
-//! The C logs what it decides; the port does not.
+//! `mp_charset_guess` logs what it decides through the world, as the C does.
 
 use crate::bstr::{
     bstr_case_startswith, bstr_sanitize_utf8_latin1, bstr_startswith0, bstr_validate_utf8, bstr0,
 };
-use crate::clib::{cstr_at, strcasecmp};
+use crate::clib::{cstr_at, strcasecmp, strcmp};
+use crate::cprintf::CArg;
+use crate::host::Host;
+use crate::msg::{MSGL_V, MpLog};
 
-/// `MP_ICONV_VERBOSE`: the C prints errors instead of failing silently; the port
-/// does not log.
+/// `MP_ICONV_VERBOSE`: errors are logged instead of failing silently. Without
+/// iconv no code reads it.
 pub const MP_ICONV_VERBOSE: i32 = 1;
 /// `MP_ICONV_ALLOW_CUTOFF`: a sequence cut at the end of the input is not an error.
 pub const MP_ICONV_ALLOW_CUTOFF: i32 = 2;
@@ -76,11 +79,60 @@ pub fn ms_bom_guess(buf: &[u8]) -> Option<&'static [u8]> {
     None
 }
 
-/// `mp_charset_guess`: the character set to read `buf` in, given the user's
-/// choice `user_cp`, a C string that must not be NULL. The result is `user_cp`,
-/// its tail after a leading `+`, or a constant.
+/// `mp_verbose(log, format, arg)` with one string argument.
+fn verbose<H: Host>(h: &mut H, log: &MpLog, format: &[u8], arg: &[u8]) {
+    h.mp_msg(log, MSGL_V, format, &[CArg::Str(Some(arg))]);
+}
+
+/// `mp_verbose(log, text)`.
+fn verbose0<H: Host>(h: &mut H, log: &MpLog, text: &[u8]) {
+    h.mp_msg(log, MSGL_V, text, &[]);
+}
+
+/// `mp_charset_guess`: the character set to read `buf` in.
+///
+/// `user_cp` is the user's choice, a C string that must not be NULL. The
+/// result is [`guess_charset`]'s; this function logs what the C logs on the
+/// way to it.
 #[must_use]
-pub fn mp_charset_guess<'a>(buf: &[u8], user_cp: &'a [u8], flags: i32) -> &'a [u8] {
+pub fn mp_charset_guess<'a, H: Host>(
+    h: &mut H,
+    log: &MpLog,
+    buf: &[u8],
+    user_cp: &'a [u8],
+    flags: i32,
+) -> &'a [u8] {
+    let res = guess_charset(buf, user_cp, flags);
+    if cstr_at(user_cp, 0) == b'+' {
+        verbose(h, log, b"Forcing charset '%s'.\n", res);
+        return res;
+    }
+    if let Some(bom_cp) = ms_bom_guess(buf) {
+        verbose(h, log, b"Data has a BOM, assuming %s as charset.\n", bom_cp);
+        return res;
+    }
+    let r = bstr_validate_utf8(buf);
+    if r >= 0 || (r > -8 && (flags & MP_ICONV_ALLOW_CUTOFF) != 0) {
+        if strcmp(user_cp, b"auto") != 0 && !mp_charset_is_utf8(user_cp) {
+            verbose0(
+                h,
+                log,
+                b"Data looks like UTF-8, ignoring user-provided charset.\n",
+            );
+        }
+        return res;
+    }
+    if strcasecmp(user_cp, b"auto") == 0 {
+        verbose0(h, log, b"Charset auto-detection failed.\n");
+    }
+    verbose(h, log, b"Using charset '%s'.\n", res);
+    res
+}
+
+/// What `mp_charset_guess` returns, without its messages: `user_cp`, its
+/// tail after a leading `+`, or a constant.
+#[must_use]
+pub fn guess_charset<'a>(buf: &[u8], user_cp: &'a [u8], flags: i32) -> &'a [u8] {
     let user_cp = bstr0(user_cp);
     if cstr_at(user_cp, 0) == b'+' {
         return &user_cp[1..];

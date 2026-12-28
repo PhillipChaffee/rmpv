@@ -30,6 +30,7 @@ pub mod host;
 pub mod io_utils;
 pub mod json;
 pub mod language;
+pub mod msg;
 pub mod natural_sort;
 pub mod node;
 pub mod path_utils;

@@ -1,5 +1,5 @@
-//! What `misc/` calls outside itself: the system calls, `errno`,
-//! libavutil's random bytes and mpv's clock.
+//! What `misc/` calls outside itself: the system calls, `errno`, the C
+//! library's files, libavutil's random bytes, mpv's clock and its logger.
 //!
 //! Each is a method of [`Host`], named after the C function it stands for.
 //! A function of the port that reaches one takes the host as its first
@@ -12,6 +12,9 @@
 //! `errno` belongs to the world: a method that fails sets it, as the C
 //! call does, and the port reads it back with [`Host::errno`] where the C
 //! reads `errno`.
+
+use crate::cprintf::CArg;
+use crate::msg::MpLog;
 
 /// The world outside `misc/`. Every method may change it.
 pub trait Host {
@@ -34,12 +37,16 @@ pub trait Host {
     /// `open(path, flags, mode)` on the C string `path`: the descriptor or
     /// -1.
     fn open(&mut self, path: &[u8], flags: i32, mode: u32) -> i32;
-    /// What `mp_save_to_file` does with the descriptor `fd` it opened:
-    /// `fdopen(fd, "wb")`, then `fwrite(data, size, 1, fs)` where `data`
-    /// is not empty, then `fclose(fs)`; `close(fd)` instead where `fdopen`
-    /// fails. Whether `fdopen` worked, the write wrote its item and
-    /// `fclose` returned 0.
-    fn write_and_close(&mut self, fd: i32, data: &[u8]) -> bool;
+    /// `fdopen(fd, mode)` on the C string `mode`: a number for the `FILE`,
+    /// or `None` where the C returns NULL.
+    fn fdopen(&mut self, fd: i32, mode: &[u8]) -> Option<u64>;
+    /// `fwrite(data, data.len(), 1, fs)` on the `FILE` that `fs` stands
+    /// for: 1, or 0 where not all of `data` was written.
+    fn fwrite(&mut self, data: &[u8], fs: u64) -> usize;
+    /// `fclose(fs)` on the `FILE` that `fs` stands for.
+    fn fclose(&mut self, fs: u64) -> i32;
+    /// `close(fd)`.
+    fn close(&mut self, fd: i32) -> i32;
     /// `rename(from, to)` on two C strings.
     fn rename(&mut self, from: &[u8], to: &[u8]) -> i32;
     /// `unlink(path)` on the C string `path`.
@@ -49,4 +56,7 @@ pub trait Host {
     fn av_random_bytes(&mut self) -> Option<[u64; 4]>;
     /// `mp_raw_time_ns()`.
     fn mp_raw_time_ns(&mut self) -> u64;
+    /// `mp_msg(log, lev, format, ...)`, with the variadic arguments in
+    /// `args`.
+    fn mp_msg(&mut self, log: &MpLog, lev: i32, format: &[u8], args: &[CArg<'_>]);
 }

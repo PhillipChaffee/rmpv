@@ -471,6 +471,13 @@ moved behind the trait `host::Host` (implemented by `real::RealHost`), so
 the 8 functions above take a `Host` and have bodies too. The `Vec`
 capacity and `truncate` calls were rewritten with `resize`.
 
+Two functions now follow the C's calls of the outside world one by one.
+`mp_save_to_file` makes the stream (`fdopen`), writes (`fwrite`) and ends
+it (`fclose`) through `Host`, where it asked for all three at once.
+`mp_charset_guess` logs through `Host` what the C logs; the test compares
+the messages. The part of it that does not log is `guess_charset`, which
+the port of `stream/` calls, since its own `Host` logs.
+
 ## Conventions
 
 The crate's `README.md` has the full mapping. The memory rule in short:
