@@ -602,33 +602,42 @@ impl MkostempsCase {
     }
 }
 
+/// What to save: nothing, more than one block of the stream's buffer, or a
+/// few bytes.
+fn data_to_save(rng: &mut Rng) -> Vec<u8> {
+    if rng.chance(4) {
+        Vec::new()
+    } else if rng.chance(8) {
+        vec![b'a'; 4000 + rng.below(9000)]
+    } else {
+        input::bytes(rng, 40)
+    }
+}
+
+/// Puts a directory that is not empty at `target`, so that no file can be
+/// renamed to it.
+fn occupy(target: &[u8]) {
+    let _ = std::fs::create_dir_all(Path::new(OsStr::from_bytes(target)).join("occupied"));
+}
+
 #[test]
 fn mp_save_to_file() {
     let dir = scratch("save");
     std::fs::create_dir(dir.join("ro")).unwrap();
     // 2,000 inputs: each writes and renames a file on both sides.
     run("mp_save_to_file", 350, 2000, |rng| {
-        let data = if rng.chance(4) {
-            Vec::new()
-        } else if rng.chance(8) {
-            // More than one block of the stream's buffer.
-            vec![b'a'; 4000 + rng.below(9000)]
-        } else {
-            input::bytes(rng, 40)
-        };
+        let data = data_to_save(rng);
         let sub = rng.pick(&["", "", "", "missing/", "ro/"]);
         let path = |who: &str| {
             let mut p = dir.as_os_str().as_bytes().to_vec();
             p.extend_from_slice(format!("/{sub}{who}-out").as_bytes());
             p
         };
-        // "ro" is a directory in which a directory already has the target's
-        // name, so the final rename fails.
+        // In "ro" a directory already has the target's name, so the final
+        // rename fails.
         if sub == "ro/" {
-            for who in ["c", "r"] {
-                let target = PathBuf::from(OsStr::from_bytes(&path(who)));
-                let _ = std::fs::create_dir_all(target.join("occupied"));
-            }
+            occupy(&path("c"));
+            occupy(&path("r"));
         }
         let c_path = cstring(&path("c"));
         let want = c!(mp_save_to_file(
