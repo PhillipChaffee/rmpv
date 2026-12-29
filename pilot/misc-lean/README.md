@@ -10,6 +10,7 @@ of the statements "this Rust function equals that C function".
 | `MiscLoops/RmpvMisc.lean` | Aeneas's default translation: a Rust loop is a call of the library's `loop` combinator. `json::read_sub`, `json::json_append` and `node::equal_mpv_value` are declarations without a body here. |
 | `MiscRec/RmpvMisc.lean` | The translation with `-loops-to-rec`: a Rust loop is a recursive Lean function. Every function Aeneas was given has a body. |
 | `status.py` | Lists each mpv function with what it became in the two files. |
+| `MiscChecks.lean` | Fails the build if `MiscRec/RmpvMisc.lean` declares an axiom, or if one of its declarations depends on one beyond `propext`, `Classical.choice` and `Quot.sound`. |
 
 Both files are generated. Do not edit them; change the crate and run
 `translate.sh`.
@@ -29,17 +30,28 @@ cd pilot/misc-lean && lake build       # about 2 minutes once Mathlib is built
 ```
 
 `lake build` must end without an error and without `declaration uses
-'sorry'`. Aeneas reports success on a file that still holds a `sorry` or an
+'sorry'`. It also builds `MiscChecks.lean`, which fails if an axiom comes
+back into `MiscRec`. Aeneas reports success on a file that still holds a `sorry` or an
 axiom for one of the crate's own functions, so also read `aeneas.log` and
 run `status.py`.
 
 ## What is opaque, and why
 
-- `rmpv_misc::cfloat` (`strtod`, `strtof`, `printf` conversions),
-  `rmpv_misc::cprintf` (the `printf` engine of `bstr_xappend_asprintf`) and
-  `rmpv_misc::os` (system calls): library and system calls, declarations on
-  the C side too. A derived `Clone` in `cprintf` stops Aeneas with an
-  internal error even there, so its `Clone` impls are written out.
+- Nothing is opaque in `MiscRec`. `cfloat` (`strtod`, `strtof`, the
+  `printf` conversions) and `cprintf` (the `printf` engine of
+  `bstr_xappend_asprintf`) work on integers only, so Aeneas translates
+  them with their bodies. A derived `Clone` in `cprintf` stops Aeneas with
+  an internal error, so its `Clone` impls are written out. `cprintf::CArg`
+  is `cprintf.PrintfArg` here (`--cfg aeneas_misc`): the stream
+  translation holds a `CArg` of its own, and Aeneas names the instance
+  that reads an enum's discriminant after the type's last name alone, so
+  the two files could not be imported together.
+- The world outside the crate (`stat`, `getcwd`, `realpath`, `mkdir`,
+  `open`, `rename`, `unlink`, `errno`, the clock, random bytes) is the
+  trait `host::Host`. A function that reaches it takes a `Host` and
+  becomes a Lean function with an instance of the structure `host.Host`.
+  The real implementation, `rmpv_misc::real`, calls the system and is left
+  out.
 - `bstr::bstrtod` and `random::mp_rand_next_double` are left out entirely:
   their signatures have an `f64`, and the Aeneas library has no float type.
 - `thread_tools`, `rendezvous`, `threads`, `dispatch` and `thread_pool`

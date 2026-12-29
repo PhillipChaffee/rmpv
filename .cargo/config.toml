@@ -1,0 +1,8 @@
+# Variables for the differential tests of `env://` (crates/stream-difftest):
+# a test process must not change its environment while other threads read
+# it, so the values come from here.
+[env]
+RMPV_DT_ENV_TEXT = "some text, and more"
+RMPV_DT_ENV_EMPTY = ""
+RMPV_DT_ENV_EQUALS = "a=b=c"
+RMPV_DT_ENV_BOM = "\uFEFFafter a byte order mark"

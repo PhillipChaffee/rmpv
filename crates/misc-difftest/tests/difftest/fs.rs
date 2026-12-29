@@ -10,8 +10,11 @@ use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::sync::Mutex;
 
+use rmpv_misc::host::Host as _;
+use rmpv_misc::real::RealHost;
 use rmpv_misc::{io_utils, path_utils, random};
 use rmpv_misc_difftest::ffi::Bstr;
+use rmpv_misc_difftest::host::{Failing, TestHost};
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::{c, c_view, copy_cstr, r_view, same_view};
 
@@ -259,9 +262,30 @@ fn cwd_and_normalize() {
     ];
     for pwd in pwds {
         set_pwd(pwd);
-        assert_eq!(Some(c_getcwd()), path_utils::mp_getcwd(), "PWD={pwd:?}");
+        assert_eq!(
+            Some(c_getcwd()),
+            path_utils::mp_getcwd(&mut RealHost::new()),
+            "PWD={pwd:?}"
+        );
     }
-    println!("difftest mp_getcwd: {} inputs agree", pwds.len());
+    // A directory whose path is longer than PATH_MAX (4096 bytes), which no
+    // `$PWD` names, made a level at a time.
+    let level = "d".repeat(250);
+    std::env::set_current_dir(&dir).unwrap();
+    for _ in 0..20 {
+        std::fs::create_dir(&level).unwrap();
+        std::env::set_current_dir(&level).unwrap();
+    }
+    set_pwd(None);
+    let deep = c_getcwd();
+    assert!(deep.len() > 5000);
+    assert_eq!(
+        Some(deep),
+        path_utils::mp_getcwd(&mut RealHost::new()),
+        "a path longer than PATH_MAX"
+    );
+    std::env::set_current_dir(OsStr::from_bytes(&cwd)).unwrap();
+    println!("difftest mp_getcwd: {} inputs agree", pwds.len() + 1);
 
     // 20,000 inputs: a relative path costs two stat() calls for the working
     // directory, and a path with ".." a realpath().
@@ -306,7 +330,7 @@ fn cwd_and_normalize() {
         }
         assert_eq!(
             c_normalize(&s),
-            path_utils::mp_normalize_path(&s),
+            path_utils::mp_normalize_path(&mut RealHost::new(), &s),
             "{:?}",
             String::from_utf8_lossy(&s)
         );
@@ -341,7 +365,7 @@ fn cwd_and_normalize() {
         let s0 = cstring(&s);
         assert_eq!(
             c!(mp_path_exists(s0.as_ptr().cast())),
-            path_utils::mp_path_exists(&s),
+            path_utils::mp_path_exists(&mut RealHost::new(), &s),
             "{:?}",
             String::from_utf8_lossy(&s)
         );
@@ -351,7 +375,7 @@ fn cwd_and_normalize() {
         let s0 = cstring(&s);
         assert_eq!(
             c!(mp_path_isdir(s0.as_ptr().cast())),
-            path_utils::mp_path_isdir(&s),
+            path_utils::mp_path_isdir(&mut RealHost::new(), &s),
             "{:?}",
             String::from_utf8_lossy(&s)
         );
@@ -403,7 +427,7 @@ fn mp_mkdirp() {
         };
         let c_path = cstring(&full(&c_root));
         c!(mp_mkdirp(c_path.as_ptr().cast()));
-        path_utils::mp_mkdirp(&full(&r_root));
+        path_utils::mp_mkdirp(&mut RealHost::new(), &full(&r_root));
         assert_eq!(
             tree(&c_root),
             tree(&r_root),
@@ -542,9 +566,11 @@ impl MkostempsCase {
         let c_errno = errno();
         c!(dt_fix_random_bytes(self.seed_bytes.as_ptr(), 0));
         let mut r_template = self.template(r_dir);
-        let mut state = random::MpRandState { v: self.v };
-        let got =
-            io_utils::mp_mkostemps_with(&mut r_template, self.suffixlen, self.flags, &mut state);
+        let mut host = TestHost {
+            words: Some(self.v),
+            ..TestHost::default()
+        };
+        let r_fd = io_utils::mp_mkostemps(&mut host, &mut r_template, self.suffixlen, self.flags);
 
         let shown = String::from_utf8_lossy(&self.name).into_owned();
         let suffixlen = self.suffixlen;
@@ -554,29 +580,44 @@ impl MkostempsCase {
             &r_template[prefix..],
             "{shown:?} {suffixlen}"
         );
-        match got {
-            Ok(file) => {
-                assert!(
-                    fd >= 0,
-                    "{shown:?} {suffixlen}: C failed with errno {c_errno}"
-                );
-                let c_meta =
-                    std::fs::metadata(OsStr::from_bytes(&c_template[..c_template.len() - 1]))
-                        .unwrap();
-                let r_meta = file.metadata().unwrap();
-                assert_eq!(
-                    c_meta.permissions().mode(),
-                    r_meta.permissions().mode(),
-                    "{shown:?}"
-                );
-                c!(close(fd));
-            }
-            Err(r_errno) => {
-                assert!(fd < 0, "{shown:?} {suffixlen}: C succeeded");
-                assert_eq!(c_errno, r_errno, "{shown:?} {suffixlen}");
-            }
+        if r_fd >= 0 {
+            assert!(
+                fd >= 0,
+                "{shown:?} {suffixlen}: C failed with errno {c_errno}"
+            );
+            let c_meta =
+                std::fs::metadata(OsStr::from_bytes(&c_template[..c_template.len() - 1])).unwrap();
+            let r_meta = std::fs::metadata(OsStr::from_bytes(&r_template)).unwrap();
+            assert_eq!(
+                c_meta.permissions().mode(),
+                r_meta.permissions().mode(),
+                "{shown:?}"
+            );
+            c!(close(fd));
+            c!(close(r_fd));
+        } else {
+            assert!(fd < 0, "{shown:?} {suffixlen}: C succeeded");
+            assert_eq!(c_errno, host.errno(), "{shown:?} {suffixlen}");
         }
     }
+}
+
+/// What to save: nothing, more than one block of the stream's buffer, or a
+/// few bytes.
+fn data_to_save(rng: &mut Rng) -> Vec<u8> {
+    if rng.chance(4) {
+        Vec::new()
+    } else if rng.chance(8) {
+        vec![b'a'; 4000 + rng.below(9000)]
+    } else {
+        input::bytes(rng, 40)
+    }
+}
+
+/// Puts a directory that is not empty at `target`, so that no file can be
+/// renamed to it.
+fn occupy(target: &[u8]) {
+    let _ = std::fs::create_dir_all(Path::new(OsStr::from_bytes(target)).join("occupied"));
 }
 
 #[test]
@@ -585,24 +626,18 @@ fn mp_save_to_file() {
     std::fs::create_dir(dir.join("ro")).unwrap();
     // 2,000 inputs: each writes and renames a file on both sides.
     run("mp_save_to_file", 350, 2000, |rng| {
-        let data = if rng.chance(4) {
-            Vec::new()
-        } else {
-            input::bytes(rng, 40)
-        };
+        let data = data_to_save(rng);
         let sub = rng.pick(&["", "", "", "missing/", "ro/"]);
         let path = |who: &str| {
             let mut p = dir.as_os_str().as_bytes().to_vec();
             p.extend_from_slice(format!("/{sub}{who}-out").as_bytes());
             p
         };
-        // "ro" is a directory in which a directory already has the target's
-        // name, so the final rename fails.
+        // In "ro" a directory already has the target's name, so the final
+        // rename fails.
         if sub == "ro/" {
-            for who in ["c", "r"] {
-                let target = PathBuf::from(OsStr::from_bytes(&path(who)));
-                let _ = std::fs::create_dir_all(target.join("occupied"));
-            }
+            occupy(&path("c"));
+            occupy(&path("r"));
         }
         let c_path = cstring(&path("c"));
         let want = c!(mp_save_to_file(
@@ -610,7 +645,7 @@ fn mp_save_to_file() {
             data.as_ptr().cast(),
             data.len()
         ));
-        let got = io_utils::mp_save_to_file(&path("r"), &data);
+        let got = io_utils::mp_save_to_file(&mut RealHost::new(), &path("r"), &data);
         assert_eq!(want, got, "{sub:?} {data:?}");
         if got {
             let c_read = std::fs::read(OsStr::from_bytes(&path("c"))).unwrap();
@@ -627,6 +662,26 @@ fn mp_save_to_file() {
             assert_eq!(left[0], left[1], "{sub:?}");
         }
     });
+}
+
+/// When the stream cannot be made (`fdopen`) or the write fails (`fwrite`
+/// or `fclose`, on a full disk), the C closes the descriptor, removes its
+/// temporary file (`unlink (tmp)` in `mp_save_to_file`) and returns false.
+/// The test cannot fill a disk under the C, so it fails the port's calls
+/// through its host and checks the same outcome.
+#[test]
+fn mp_save_to_file_write_fails() {
+    let dir = scratch("save-fails");
+    let mut path = dir.as_os_str().as_bytes().to_vec();
+    path.extend_from_slice(b"/r-out");
+    for failing in [Failing::Fdopen, Failing::Fwrite, Failing::Fclose] {
+        let mut host = TestHost {
+            failing: Some(failing),
+            ..TestHost::default()
+        };
+        assert!(!io_utils::mp_save_to_file(&mut host, &path, b"data"));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "{failing:?}");
+    }
 }
 
 /// The lengths of the names, sorted, of the files in `dir` that start with

@@ -391,6 +391,8 @@ unsafe extern "C" {
         flags: c_int,
         out: *mut c_char,
         size: usize,
+        messages: *mut c_char,
+        messages_size: usize,
     ) -> isize;
     pub fn dt_null_log() -> *mut c_void;
     pub fn mp_iconv_to_utf8(log: *mut c_void, buf: Bstr, cp: *const c_char, flags: c_int) -> Bstr;

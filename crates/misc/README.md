@@ -23,15 +23,17 @@ have no C file in `misc/`:
 | `ctype` | The inline helpers of `misc/ctype.h`. |
 | `common` | The functions of `common/common.c` that `misc/` calls. |
 | `clib` | Stand-ins for the C library that Aeneas translates: `memcmp`, `strchr`, `strtoll` and others, as glibc behaves in the pinned build. |
-| `cfloat` | Stand-ins for the C library that Aeneas is told to keep opaque: `strtod`, `strtof`, `printf("%f")` and `printf("%" PRId64)`. Their signatures carry a `double` as its bit pattern. |
+| `cfloat` | Stand-ins for the C library: `strtod`, `strtof`, `printf("%f")` and `printf("%" PRId64)`, with correct rounding done in integer arithmetic. Their signatures carry a `double` as its bit pattern. |
 | `cprintf` | `vsnprintf` as glibc formats in the "C" locale, for `bstr_xappend_asprintf`: a C argument list is a slice of `CArg`, and the format is interpreted as glibc does. What it does not model (`%n`, wide strings, `long double`, positional arguments) it refuses with an error. |
 | `cscanf` | `vsscanf` as glibc's C23 entry point reads in the "C" locale, for `bstr_sscanf`: each pointer argument is a `ScanArg`. It refuses what it does not model (positional arguments, `%m`, wide strings, `long double`, `%p`). |
 | `threads` | What the threaded files use from `osdep/`: `mp_time_ns`, `mp_time_ns_add` and the timed condition wait, and the mutex, condition variable, atomic and thread types, which are loom's under `--cfg loom` (`make loom`). Charon leaves it out. |
-| `os` | The system calls: `stat`, `getcwd`, `realpath`, `mkdir`, `open`, `rename` and the source of random bytes. Opaque to Aeneas as well. |
+| `host` | The trait `Host`: the world outside the crate. It holds `errno`, `getenv`, `stat`, `getcwd`, `realpath`, `mkdir`, `open`, the write of a whole file, `rename`, `unlink`, random bytes and the clock. A function that reaches the world takes a `Host`. |
+| `real` | `RealHost`, the `Host` that calls the system, and `real::os`, the system calls themselves and the wakeup pipe. Charon leaves it out. |
 
-A function in `cfloat` or `os` is a declaration without a body in the Lean
-translation. That is what a library or system call is on the C side too, so
-a proof treats both sides alike.
+In the Lean translation, `Host` is a structure and a function that takes
+one gets an instance of it. On the C side the same calls are external
+functions. The theorem generator links the two with a contract for each
+call, so no function of the crate is a declaration without a body.
 
 `codepoint_width_tables.rs` and `language_tables.rs` are copied from the C
 source by `tools/gen_tables.py`.
@@ -76,7 +78,7 @@ each.
 - A loop that returns a borrowed value, or returns after a condition built
   with `||`, ends through a flag and returns after the loop
   (`mp_append_escaped_string`, `mp_guess_lang_from_filename`,
-  `mp_mkostemps_with`), or computes the condition into a variable first
+  `mp_mkostemps`), or computes the condition into a variable first
   (`mp_is_url`).
 - No local variable or parameter has the name of a module (`hash`, `node`):
   in Lean the name would hide the module's namespace.

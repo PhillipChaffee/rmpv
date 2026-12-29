@@ -410,7 +410,7 @@ fn append_container(b: &mut Vec<u8>, list: &MpvNodeList, is_obj: bool, indent: i
 /// `json_append_str`: appends to the C string held in `dst`.
 pub fn json_append_str(dst: &mut Vec<u8>, src: &MpvNode, indent: i32) -> i32 {
     let len = strlen(dst);
-    dst.truncate(len);
+    dst.resize(len, 0);
     json_append(dst, src, indent)
 }
 

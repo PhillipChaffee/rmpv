@@ -16,8 +16,12 @@
 //! the wrong kind, or a missing one, is undefined behaviour in C and is
 //! refused with [`PrintfError::BadArgument`].
 //!
-//! Charon is told to leave this module out: its float formatting is outside
-//! what Aeneas models, like `cfloat`.
+//! Floats are formatted from their bits with integer arithmetic only
+//! ([`crate::cfloat`]), so Aeneas translates the whole module.
+
+use crate::cfloat::{abs_u64, fixed_text, sig_digits};
+use crate::clib::cstr_at as at;
+use crate::ctype::mp_isdigit as is_digit;
 
 /// `EINVAL`: glibc's error for a format that ends inside a conversion.
 pub const EINVAL: i32 = 22;
@@ -31,6 +35,10 @@ const INT_MAX: u64 = i32::MAX as u64;
 /// The sizes are those of x86-64 Linux (LP64).
 #[derive(Copy)]
 #[cfg_attr(not(aeneas), derive(Debug, PartialEq, Eq))]
+// The translation of `rmpv-stream` holds this type too, and Aeneas names
+// the instance that reads an enum's discriminant after the type's last
+// name alone, so two `CArg` in one Lean environment would clash.
+#[cfg_attr(aeneas_misc, charon::rename("PrintfArg"))]
 pub enum CArg<'a> {
     /// `int`, and `char`, `short` and `bool` promoted to it.
     Int(i32),
@@ -51,12 +59,9 @@ pub enum CArg<'a> {
     Ptr(usize),
 }
 
-// The `Clone` impls are written out: Charon's translation of a derived
-// `Clone` stops Aeneas with an internal error, even in an opaque module.
-#[expect(
-    clippy::expl_impl_clone_on_copy,
-    reason = "a derived Clone stops Aeneas; see above"
-)]
+// The `Clone` impls of this module are written out: Charon's translation of
+// a derived `Clone` stops Aeneas with an internal error.
+#[expect(clippy::expl_impl_clone_on_copy, reason = "see the note above")]
 impl Clone for CArg<'_> {
     fn clone(&self) -> Self {
         *self
@@ -78,10 +83,7 @@ pub enum PrintfError {
     BadArgument(usize),
 }
 
-#[expect(
-    clippy::expl_impl_clone_on_copy,
-    reason = "a derived Clone stops Aeneas; see above"
-)]
+#[expect(clippy::expl_impl_clone_on_copy, reason = "see the note above")]
 impl Clone for PrintfError {
     fn clone(&self) -> Self {
         *self
@@ -91,7 +93,10 @@ impl Clone for PrintfError {
 /// The output being built. Padding is kept as a run, so that a width or
 /// precision near `INT_MAX` costs nothing until the text is known to fit.
 struct Out {
+    /// The runs before `bytes`.
     runs: Vec<Run>,
+    /// The bytes written since the last run of padding.
+    bytes: Vec<u8>,
     count: u64,
 }
 
@@ -102,23 +107,21 @@ enum Run {
 
 impl Out {
     fn put(&mut self, b: u8) {
-        if let Some(Run::Bytes(v)) = self.runs.last_mut() {
-            v.push(b);
-        } else {
-            self.runs.push(Run::Bytes(vec![b]));
-        }
+        self.bytes.push(b);
         self.count += 1;
     }
 
     fn write(&mut self, s: &[u8]) {
-        for &b in s {
-            self.put(b);
-        }
+        self.bytes.extend_from_slice(s);
+        self.count += s.len() as u64;
     }
 
     /// `__printf_buffer_pad`: nothing for a count of 0 or less.
+    #[expect(clippy::mem_replace_with_default, reason = "no mem::take in Aeneas")]
     fn pad(&mut self, b: u8, n: i64) {
         if n > 0 {
+            let bytes = core::mem::replace(&mut self.bytes, Vec::new());
+            self.runs.push(Run::Bytes(bytes));
             self.runs.push(Run::Fill(b, n as u64));
             self.count += n as u64;
         }
@@ -131,12 +134,15 @@ impl Out {
             return Err(PrintfError::Failed(EOVERFLOW));
         }
         let mut text = Vec::with_capacity(self.count as usize);
-        for run in self.runs {
-            match run {
-                Run::Bytes(v) => text.extend_from_slice(&v),
-                Run::Fill(b, n) => text.resize(text.len() + n as usize, b),
+        let mut i = 0;
+        while i < self.runs.len() {
+            match &self.runs[i] {
+                Run::Bytes(v) => text.extend_from_slice(v),
+                Run::Fill(b, n) => text.resize(text.len() + *n as usize, *b),
             }
+            i += 1;
         }
+        text.extend_from_slice(&self.bytes);
         Ok(text)
     }
 }
@@ -178,20 +184,14 @@ fn sub(width: i32, n: i64) -> i32 {
     (width as i64).wrapping_sub(n) as i32
 }
 
-#[expect(
-    clippy::expl_impl_clone_on_copy,
-    reason = "a derived Clone stops Aeneas; see above"
-)]
+#[expect(clippy::expl_impl_clone_on_copy, reason = "see the note above")]
 impl Clone for Spec {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-#[expect(
-    clippy::expl_impl_clone_on_copy,
-    reason = "a derived Clone stops Aeneas; see above"
-)]
+#[expect(clippy::expl_impl_clone_on_copy, reason = "see the note above")]
 impl Clone for Length {
     fn clone(&self) -> Self {
         *self
@@ -213,32 +213,24 @@ fn read_int(f: &[u8], i: &mut usize) -> Option<i64> {
     v
 }
 
-fn at(f: &[u8], i: usize) -> u8 {
-    crate::clib::cstr_at(f, i)
-}
-
-fn is_digit(c: u8) -> bool {
-    c >= b'0' && c <= b'9'
-}
-
-struct Args<'a, 'b> {
-    list: &'b [CArg<'a>],
+/// How many arguments the conversions so far have taken.
+struct Args {
     next: usize,
 }
 
-impl<'a> Args<'a, '_> {
-    fn take(&mut self) -> Result<(usize, CArg<'a>), PrintfError> {
+impl Args {
+    fn take<'a>(&mut self, list: &[CArg<'a>]) -> Result<(usize, CArg<'a>), PrintfError> {
         let i = self.next;
         self.next += 1;
-        match self.list.get(i) {
-            Some(&a) => Ok((i, a)),
-            None => Err(PrintfError::BadArgument(i)),
+        if i < list.len() {
+            Ok((i, list[i]))
+        } else {
+            Err(PrintfError::BadArgument(i))
         }
     }
 
-    /// `va_arg(ap, int)` or `va_arg(ap, unsigned int)`: the 32 bits.
-    fn int(&mut self) -> Result<u32, PrintfError> {
-        match self.take()? {
+    fn int(&mut self, list: &[CArg<'_>]) -> Result<u32, PrintfError> {
+        match self.take(list)? {
             (_, CArg::Int(v)) => Ok(v as u32),
             (_, CArg::UInt(v)) => Ok(v),
             (i, _) => Err(PrintfError::BadArgument(i)),
@@ -246,8 +238,8 @@ impl<'a> Args<'a, '_> {
     }
 
     /// `va_arg(ap, long)` or `va_arg(ap, unsigned long)`: the 64 bits.
-    fn long(&mut self) -> Result<u64, PrintfError> {
-        match self.take()? {
+    fn long(&mut self, list: &[CArg<'_>]) -> Result<u64, PrintfError> {
+        match self.take(list)? {
             (_, CArg::Long(v)) => Ok(v as u64),
             (_, CArg::ULong(v)) => Ok(v),
             (i, _) => Err(PrintfError::BadArgument(i)),
@@ -255,47 +247,47 @@ impl<'a> Args<'a, '_> {
     }
 
     /// The argument of `%d` and `%i`, converted as glibc converts it.
-    fn signed(&mut self, len: Length) -> Result<i64, PrintfError> {
+    fn signed(&mut self, list: &[CArg<'_>], len: Length) -> Result<i64, PrintfError> {
         Ok(if len.is_long_double || len.is_long {
-            self.long()? as i64
+            self.long(list)? as i64
         } else if len.is_char {
-            self.int()? as u8 as i8 as i64
+            self.int(list)? as u8 as i8 as i64
         } else if len.is_short {
-            self.int()? as u16 as i16 as i64
+            self.int(list)? as u16 as i16 as i64
         } else {
-            self.int()? as i32 as i64
+            self.int(list)? as i32 as i64
         })
     }
 
     /// The argument of `%u`, `%o`, `%x`, `%X`, `%b` and `%B`.
-    fn unsigned(&mut self, len: Length) -> Result<u64, PrintfError> {
+    fn unsigned(&mut self, list: &[CArg<'_>], len: Length) -> Result<u64, PrintfError> {
         Ok(if len.is_long_double || len.is_long {
-            self.long()?
+            self.long(list)?
         } else if len.is_char {
-            self.int()? as u8 as u64
+            self.int(list)? as u8 as u64
         } else if len.is_short {
-            self.int()? as u16 as u64
+            self.int(list)? as u16 as u64
         } else {
-            self.int()? as u64
+            self.int(list)? as u64
         })
     }
 
-    fn double(&mut self) -> Result<u64, PrintfError> {
-        match self.take()? {
+    fn double(&mut self, list: &[CArg<'_>]) -> Result<u64, PrintfError> {
+        match self.take(list)? {
             (_, CArg::Double(v)) => Ok(v),
             (i, _) => Err(PrintfError::BadArgument(i)),
         }
     }
 
-    fn string(&mut self) -> Result<Option<&'a [u8]>, PrintfError> {
-        match self.take()? {
+    fn string<'a>(&mut self, list: &[CArg<'a>]) -> Result<Option<&'a [u8]>, PrintfError> {
+        match self.take(list)? {
             (_, CArg::Str(v)) => Ok(v),
             (i, _) => Err(PrintfError::BadArgument(i)),
         }
     }
 
-    fn pointer(&mut self) -> Result<usize, PrintfError> {
-        match self.take()? {
+    fn pointer(&mut self, list: &[CArg<'_>]) -> Result<usize, PrintfError> {
+        match self.take(list)? {
             (_, CArg::Ptr(v)) => Ok(v),
             (i, _) => Err(PrintfError::BadArgument(i)),
         }
@@ -312,28 +304,55 @@ impl<'a> Args<'a, '_> {
 pub fn vsnprintf(fmt: &[u8], args: &[CArg<'_>]) -> Result<Vec<u8>, PrintfError> {
     let mut out = Out {
         runs: Vec::new(),
+        bytes: Vec::new(),
         count: 0,
     };
-    let mut args = Args {
-        list: args,
-        next: 0,
-    };
-    let mut i = 0;
-    loop {
-        let c = at(fmt, i);
-        if c == 0 {
-            break;
-        }
-        if c != b'%' {
-            out.put(c);
-            i += 1;
-            continue;
-        }
-        let start = i;
-        i += 1;
-        conversion(fmt, start, &mut i, &mut args, &mut out)?;
-    }
+    let list = args;
+    let mut args = Args { next: 0 };
+    format_from(fmt, 0, list, &mut args, &mut out)?;
     out.done()
+}
+
+/// Writes the format from `fmt[i]` on.
+fn format_from(
+    fmt: &[u8],
+    i: usize,
+    list: &[CArg<'_>],
+    args: &mut Args,
+    out: &mut Out,
+) -> Result<(), PrintfError> {
+    if at(fmt, i) == 0 {
+        return Ok(());
+    }
+    let mut next = i;
+    if let Some(e) = format_step(fmt, &mut next, list, args, out) {
+        return Err(e);
+    }
+    format_from(fmt, next, list, args, out)
+}
+
+/// Writes the literal byte or the conversion at `fmt[*i]`, which is not
+/// the end of the format, and moves `*i` past it. Returns why the output
+/// failed, if it did.
+#[expect(clippy::manual_ok_err, reason = "Aeneas has no model of Result::err")]
+fn format_step(
+    fmt: &[u8],
+    i: &mut usize,
+    list: &[CArg<'_>],
+    args: &mut Args,
+    out: &mut Out,
+) -> Option<PrintfError> {
+    let c = at(fmt, *i);
+    let start = *i;
+    *i += 1;
+    if c != b'%' {
+        out.put(c);
+        return None;
+    }
+    match conversion(fmt, start, i, list, args, out) {
+        Ok(()) => None,
+        Err(e) => Some(e),
+    }
 }
 
 /// Parses the flags, width and precision of the conversion that starts at
@@ -343,7 +362,8 @@ fn parse_spec(
     fmt: &[u8],
     start: usize,
     i: &mut usize,
-    args: &mut Args<'_, '_>,
+    list: &[CArg<'_>],
+    args: &mut Args,
 ) -> Result<Spec, PrintfError> {
     let mut s = Spec {
         alt: false,
@@ -356,8 +376,8 @@ fn parse_spec(
         conv: 0,
     };
     parse_flags(fmt, start, i, &mut s)?;
-    parse_width(fmt, start, i, args, &mut s)?;
-    parse_precision(fmt, start, i, args, &mut s)?;
+    parse_width(fmt, start, i, list, args, &mut s)?;
+    parse_precision(fmt, start, i, list, args, &mut s)?;
     Ok(s)
 }
 
@@ -397,7 +417,8 @@ fn parse_width(
     fmt: &[u8],
     start: usize,
     i: &mut usize,
-    args: &mut Args<'_, '_>,
+    list: &[CArg<'_>],
+    args: &mut Args,
     s: &mut Spec,
 ) -> Result<(), PrintfError> {
     if at(fmt, *i) == b'*' {
@@ -405,10 +426,10 @@ fn parse_width(
         if is_digit(at(fmt, *i)) {
             return Err(star_digits(fmt, start, *i));
         }
-        let w = args.int()? as i32;
+        let w = args.int(list)? as i32;
         if w < 0 {
             // glibc negates an int: INT_MIN stays negative.
-            s.width = w.wrapping_neg();
+            s.width = 0_i32.wrapping_sub(w);
             s.pad = b' ';
             s.left = true;
         } else {
@@ -430,7 +451,8 @@ fn parse_precision(
     fmt: &[u8],
     start: usize,
     i: &mut usize,
-    args: &mut Args<'_, '_>,
+    list: &[CArg<'_>],
+    args: &mut Args,
     s: &mut Spec,
 ) -> Result<(), PrintfError> {
     if at(fmt, *i) != b'.' {
@@ -442,7 +464,7 @@ fn parse_precision(
         if is_digit(at(fmt, *i)) {
             return Err(star_digits(fmt, start, *i));
         }
-        let p = args.int()? as i32;
+        let p = args.int(list)? as i32;
         s.prec = if p < 0 { -1 } else { p as i64 };
     } else if is_digit(at(fmt, *i)) {
         s.prec = read_int(fmt, i).ok_or(PrintfError::Failed(EOVERFLOW))?;
@@ -450,6 +472,38 @@ fn parse_precision(
         s.prec = 0;
     }
     Ok(())
+}
+
+/// One length modifier character `c` after the modifiers that led to
+/// `step`: records it in `len` and returns the next step, or 0 if `c` ends
+/// the modifiers.
+fn length_step(len: &mut Length, step: u8, c: u8) -> u8 {
+    match (step, c) {
+        (2, b'h') => {
+            len.is_short = true;
+            3
+        }
+        (3, b'h') => {
+            len.is_short = false;
+            len.is_char = true;
+            5
+        }
+        (2, b'l') => {
+            len.is_long = true;
+            4
+        }
+        (2, b'L' | b'q') | (4, b'l') => {
+            len.is_long_double = true;
+            len.is_long = true;
+            5
+        }
+        // size_t, ptrdiff_t and intmax_t are as wide as long on LP64.
+        (2, b'z' | b'Z' | b't' | b'j') => {
+            len.is_long = true;
+            5
+        }
+        _ => 0,
+    }
 }
 
 /// Parses the length modifiers at `fmt[*i]`. Returns them and glibc's jump
@@ -463,36 +517,19 @@ fn parse_length(fmt: &[u8], start: usize, i: &mut usize) -> Result<(Length, u8),
         is_long_double: false,
     };
     let mut step = 2;
-    loop {
+    let mut more = true;
+    while more {
         let c = at(fmt, *i);
-        match (step, c) {
-            (2, b'h') => {
-                len.is_short = true;
-                step = 3;
-            }
-            (3, b'h') => {
-                len.is_short = false;
-                len.is_char = true;
-                step = 5;
-            }
-            (2, b'l') => {
-                len.is_long = true;
-                step = 4;
-            }
-            (2, b'L' | b'q') | (4, b'l') => {
-                len.is_long_double = true;
-                len.is_long = true;
-                step = 5;
-            }
-            // size_t, ptrdiff_t and intmax_t are as wide as long on LP64.
-            (2, b'z' | b'Z' | b't' | b'j') => {
-                len.is_long = true;
-                step = 5;
-            }
-            (2, b'w') => return Err(PrintfError::Unsupported(start)),
-            _ => break,
+        if step == 2 && c == b'w' {
+            return Err(PrintfError::Unsupported(start));
         }
-        *i += 1;
+        let next = length_step(&mut len, step, c);
+        if next == 0 {
+            more = false;
+        } else {
+            step = next;
+            *i += 1;
+        }
     }
     Ok((len, step))
 }
@@ -503,11 +540,12 @@ fn conversion(
     fmt: &[u8],
     start: usize,
     i: &mut usize,
-    args: &mut Args<'_, '_>,
+    list: &[CArg<'_>],
+    args: &mut Args,
     out: &mut Out,
 ) -> Result<(), PrintfError> {
     let unsupported = Err(PrintfError::Unsupported(start));
-    let mut s = parse_spec(fmt, start, i, args)?;
+    let mut s = parse_spec(fmt, start, i, list, args)?;
     let (len, step) = parse_length(fmt, start, i)?;
     let c = at(fmt, *i);
     s.conv = c;
@@ -516,54 +554,59 @@ fn conversion(
     match c {
         b'%' => out.put(b'%'),
         b'd' | b'i' => {
-            let v = args.signed(len)?;
-            integer(out, s, 10, v < 0, v.unsigned_abs());
+            let v = args.signed(list, len)?;
+            integer(out, s, 10, v < 0, abs_u64(v));
         }
         b'u' | b'o' | b'x' | b'X' | b'b' | b'B' => {
-            let v = args.unsigned(len)?;
-            let base = match c {
-                b'u' => 10,
-                b'o' => 8,
-                b'x' | b'X' => 16,
-                _ => 2,
-            };
+            let v = args.unsigned(list, len)?;
+            let base = base_of(c);
             // ISO C defines `+` and ` ` for signed conversions only.
             s.showsign = false;
             s.space = false;
             integer(out, s, base, false, v);
         }
-        b'p' => pointer(out, s, args.pointer()?),
+        b'p' => pointer(out, s, args.pointer(list)?),
         b'c' => {
             if len.is_long {
                 return unsupported;
             }
-            character(out, s, args.int()? as u8);
+            character(out, s, args.int(list)? as u8);
         }
         b's' => {
             if len.is_long {
                 return unsupported;
             }
-            let v = args.string()?;
+            let v = args.string(list)?;
             string(out, s, v);
         }
         b'e' | b'E' | b'f' | b'F' | b'g' | b'G' => {
             if len.is_long_double {
                 return unsupported;
             }
-            let bits = args.double()?;
+            let bits = args.double(list)?;
             float(out, s, bits);
         }
         b'a' | b'A' => {
             if len.is_long_double {
                 return unsupported;
             }
-            let bits = args.double()?;
+            let bits = args.double(list)?;
             float_hex(out, s, bits);
         }
         // %n, %m, %C, %S
         _ => return unsupported,
     }
     Ok(())
+}
+
+/// The base of the unsigned conversion `c`.
+fn base_of(c: u8) -> u64 {
+    match c {
+        b'u' => 10,
+        b'o' => 8,
+        b'x' | b'X' => 16,
+        _ => 2,
+    }
 }
 
 /// Whether glibc's jump table for `step` admits the conversion character
@@ -670,7 +713,7 @@ fn integer(out: &mut Out, mut s: Spec, base: u64, is_negative: bool, word: u64) 
     }
     let digits = if prec == 0 && word == 0 {
         if base == 8 && s.alt {
-            vec![b'0']
+            vec![b'0'; 1]
         } else {
             Vec::new()
         }
@@ -749,27 +792,31 @@ fn integer_right(out: &mut Out, s: Spec, n: &Number) {
 
 /// glibc's `LABEL (print_string)`.
 fn string(out: &mut Out, s: Spec, v: Option<&[u8]>) {
-    let text: &[u8] = match v {
+    let mut text = Vec::new();
+    match v {
         // "(null)" only if it fits the precision.
-        None if s.prec == -1 || s.prec >= 6 => b"(null)",
-        None => b"",
+        None => {
+            if s.prec == -1 || s.prec >= 6 {
+                text.extend_from_slice(b"(null)");
+            }
+        }
         Some(v) => {
             let mut n = crate::clib::strlen(v);
             if s.prec >= 0 && (s.prec as usize) < n {
                 n = s.prec as usize;
             }
-            &v[..n]
+            text.extend_from_slice(&v[..n]);
         }
-    };
+    }
     let width = sub(s.width, text.len() as i64);
     if width < 0 {
-        out.write(text);
+        out.write(&text);
         return;
     }
     if !s.left {
         out.pad(b' ', width.into());
     }
-    out.write(text);
+    out.write(&text);
     if s.left {
         out.pad(b' ', width.into());
     }
@@ -807,7 +854,7 @@ fn special(out: &mut Out, s: Spec, negative: bool, word: [u8; 3]) {
 }
 
 fn special_word(s: Spec, bits: u64) -> Option<[u8; 3]> {
-    let upper = s.conv.is_ascii_uppercase();
+    let upper = s.conv >= b'A' && s.conv <= b'Z';
     let magnitude = bits & !SIGN_BIT;
     if magnitude > EXP_MASK {
         Some(if upper { *b"NAN" } else { *b"nan" })
@@ -823,29 +870,25 @@ fn special_word(s: Spec, bits: u64) -> Option<[u8; 3]> {
 /// beyond what a double can have are zeros, written as a count to pad
 /// with.
 fn fixed_digits(magnitude: u64, prec: i64) -> (Vec<u8>, i64) {
-    let magnitude = f64::from_bits(magnitude);
     let exact = prec.min(MAX_FRAC_DIGITS);
-    let text = format!("{magnitude:.*}", exact as usize);
-    (text.into_bytes(), prec - exact)
+    (fixed_text(magnitude, exact), prec - exact)
 }
 
 /// The significant digits of `|x|` rounded to `prec + 1` of them, and the
 /// decimal exponent of the first: `|x| ~ d.ddd * 10^exp`. Zero has exponent
 /// 0. Digits beyond what a double can have are zeros, given as a count.
 fn exp_digits(magnitude: u64, prec: i64) -> (Vec<u8>, i64, i64) {
-    let magnitude = f64::from_bits(magnitude);
     let exact = prec.min(MAX_SIG_DIGITS);
-    let text = format!("{magnitude:.*e}", exact as usize);
-    let (mantissa, exp) = text.split_once('e').unwrap_or((&text, "0"));
-    let digits: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).collect();
-    let exp: i64 = exp.parse().unwrap_or(0);
+    let (digits, exp) = sig_digits(magnitude, exact + 1);
     (digits, exp, prec - exact)
 }
 
 /// The exponent part of `%e`: the letter, a sign and at least two digits.
 fn exponent_text(letter: u8, exp: i64) -> Vec<u8> {
-    let mut v = vec![letter, if exp < 0 { b'-' } else { b'+' }];
-    let digits = itoa(exp.unsigned_abs(), 10, false);
+    let mut v = Vec::new();
+    v.push(letter);
+    v.push(if exp < 0 { b'-' } else { b'+' });
+    let digits = itoa(abs_u64(exp), 10, false);
     if digits.len() < 2 {
         v.push(b'0');
     }
@@ -896,7 +939,8 @@ fn float_fixed(s: Spec, magnitude: u64) -> FloatText {
 fn float_exp(s: Spec, magnitude: u64) -> FloatText {
     let prec = if s.prec < 0 { 6 } else { s.prec };
     let (digits, exp, extra) = exp_digits(magnitude, prec);
-    let mut body = vec![digits[0]];
+    let mut body = Vec::new();
+    body.push(digits[0]);
     if prec > 0 || s.alt {
         body.push(b'.');
     }
@@ -927,7 +971,9 @@ fn float_general(s: Spec, magnitude: u64) -> FloatText {
             tail: Vec::new(),
         }
     } else {
-        let mut body = vec![digits[0], b'.'];
+        let mut body = Vec::new();
+        body.push(digits[0]);
+        body.push(b'.');
         body.extend_from_slice(&digits[1..]);
         FloatText {
             body,
@@ -953,9 +999,11 @@ fn general_alt(text: &mut FloatText, magnitude: u64, p: i64, exp: i64) {
         // style but keeps only as many fraction digits as the %f
         // style had, none. So `%#g` of 999999.5 is "1.e+06", where
         // ISO C asks for "1.00000e+06".
-        text.body = vec![b'1', b'.'];
+        let mut body = Vec::new();
+        body.extend_from_slice(b"1.");
+        text.body = body;
         text.zeros = 0;
-    } else if !text.body.contains(&b'.') {
+    } else if !has_point(&text.body) {
         text.body.push(b'.');
     }
 }
@@ -963,15 +1011,28 @@ fn general_alt(text: &mut FloatText, magnitude: u64, p: i64, exp: i64) {
 /// Drops the trailing zeros of a fraction, and then a point with nothing
 /// after it. A body without a point is left as it is.
 fn trim_fraction(body: &mut Vec<u8>) {
-    if !body.contains(&b'.') {
+    if !has_point(body) {
         return;
     }
-    while body.last() == Some(&b'0') {
-        body.pop();
+    let mut n = body.len();
+    while n > 0 && body[n - 1] == b'0' {
+        n -= 1;
     }
-    if body.last() == Some(&b'.') {
-        body.pop();
+    if n > 0 && body[n - 1] == b'.' {
+        n -= 1;
     }
+    body.resize(n, 0);
+}
+
+/// Whether `body` holds a decimal point.
+fn has_point(body: &[u8]) -> bool {
+    let mut found = false;
+    let mut i = 0;
+    while !found && i < body.len() {
+        found = body[i] == b'.';
+        i += 1;
+    }
+    found
 }
 
 /// Writes a float conversion's sign and `text`, padded to the width.
@@ -1013,7 +1074,7 @@ fn hex_increment(digits: &mut [u8], conv: u8) -> bool {
             // '9' + 1 is the letter a, in the case of the conversion.
             digits[cnt] = conv;
             return false;
-        } else if ch.to_ascii_lowercase() < b'f' {
+        } else if crate::clib::tolower(ch) < b'f' {
             digits[cnt] += 1;
             return false;
         }
@@ -1107,8 +1168,15 @@ fn hex_rounds_away(d: &HexDigits) -> bool {
     let last = if p > 0 { d.numstr[p - 1] } else { d.leading };
     let last_value = crate::clib::digit_value(last);
     let next_value = crate::clib::digit_value(d.numstr[p]);
-    let more_bits = next_value & 7 != 0 || p + 1 < d.numend;
-    next_value >= 8 && (last_value & 1 == 1 || more_bits)
+    // Below half, rounds down; above half or odd, up; at exactly half
+    // (no bit after the next digit's top one), to even.
+    if next_value < 8 {
+        false
+    } else if last_value & 1 == 1 || next_value & 7 != 0 {
+        true
+    } else {
+        p + 1 < d.numend
+    }
 }
 
 /// Writes the leading digit of `d`, the point if `point`, and the

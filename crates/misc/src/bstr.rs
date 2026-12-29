@@ -498,21 +498,14 @@ pub fn bstr_sanitize_utf8_latin1(s: &[u8]) -> Option<Vec<u8>> {
     Some(new)
 }
 
-/// `resize_append`: makes room for `append_min` more bytes. The capacity of
-/// the `Vec` stands for `talloc_get_size`. Nothing here is observable except
-/// the abort on an impossible size.
-fn resize_append(s: &mut Vec<u8>, append_min: usize) {
-    let mut append_min = append_min;
-    let size = s.capacity();
-    assert!(s.len() <= size);
-    if append_min > size - s.len() {
-        if append_min < size {
-            append_min = size;
-        }
-        // The C calls abort() here.
-        assert!(size < usize::MAX / 2 && append_min < usize::MAX / 2);
-        s.reserve_exact(size + append_min - s.len());
-    }
+/// `resize_append`: makes room for `append_min` more bytes. A `Vec` grows
+/// by itself, so what is left of it is the abort: when it has to grow the
+/// buffer, the C aborts if the talloc size or `append_min` reaches
+/// `SIZE_MAX / 2`. A buffer of that size takes half the address space, so
+/// only `append_min` can, and a buffer must grow for it.
+fn resize_append(append_min: usize) {
+    // The C calls abort() here.
+    assert!(append_min < usize::MAX / 2);
 }
 
 /// `bstr_xappend`. The C also keeps a NUL after the data, which a `Vec` does
@@ -521,7 +514,7 @@ pub fn bstr_xappend(s: &mut Vec<u8>, append: &[u8]) {
     if append.is_empty() {
         return;
     }
-    resize_append(s, append.len() + 1);
+    resize_append(append.len() + 1);
     s.extend_from_slice(append);
 }
 
@@ -562,10 +555,11 @@ pub fn bstr_xappend_vasprintf(
     let text = cprintf::vsnprintf(fmt, args)?;
     let size = text.len();
     // The C grows the buffer if `avail < 1 || size + 1 > avail`, where
-    // `avail` is the free space. That is the test resize_append makes
-    // itself (the first case implies the second), so it is called without
-    // it: Aeneas cannot join the paths of an `if` around the call here.
-    resize_append(s, size + 1);
+    // `avail` is the free space, and resize_append aborts only when it
+    // grows it. The abort needs `size + 1 >= SIZE_MAX / 2`, which no
+    // free space covers, so the port calls it without the test: Aeneas
+    // cannot join the paths of an `if` around the call here.
+    resize_append(size + 1);
     s.extend_from_slice(&text);
     Ok(size as i32)
 }

@@ -23,10 +23,8 @@ out="$(mkdir -p "${1:-$here/out}" && cd "${1:-$here/out}" && pwd)"
 crate="$here/../../crates/misc"
 
 # Aeneas has no float type. The two functions whose signature has an `f64`
-# are left out. The modules of C library stand-ins that need floats or
-# formatting (cfloat, and cprintf, the printf engine) stay opaque: their
-# functions become declarations without a body, which is what a C library
-# call is on the C side too. So does the module of system calls.
+# are left out; cfloat and cprintf carry a double as its bits and format
+# and parse it with integer arithmetic, so they are translated.
 exclude=(
 	rmpv_misc::bstr::bstrtod
 	rmpv_misc::random::mp_rand_next_double
@@ -44,15 +42,12 @@ exclude=(
 	# type in Aeneas's library.
 	rmpv_misc::cscanf::_
 	rmpv_misc::bstr::bstr_sscanf
-)
-opaque=(
-	rmpv_misc::cfloat::_
-	rmpv_misc::cprintf::_
-	rmpv_misc::os::_
+	# The host the program runs: the system calls behind the trait Host. The
+	# translated port reaches them only through an instance of it.
+	rmpv_misc::real::_
 )
 args=()
 for name in "${exclude[@]}"; do args+=(--exclude "$name"); done
-for name in "${opaque[@]}"; do args+=(--opaque "$name"); done
 
 # Lean cannot show that a function is well defined when it calls itself
 # from inside a `loop`, so in the default translation the three functions
@@ -74,7 +69,10 @@ translate() { # NAME, extra charon args..., then "--", then extra aeneas args
 	done
 	shift
 	mkdir -p "$out/$name"
-	(cd "$crate" && "$dist/charon" cargo --preset=aeneas --rustc-arg=--cfg=aeneas "${args[@]}" \
+	# `aeneas_misc` renames `cprintf::CArg` to `PrintfArg` here alone: the
+	# stream translation holds a `CArg` too, and the two files are imported
+	# together.
+	(cd "$crate" && "$dist/charon" cargo --preset=aeneas --rustc-arg=--cfg=aeneas --rustc-arg=--cfg=aeneas_misc "${args[@]}" \
 		"${charon_extra[@]}" --dest-file "$out/$name/rmpv_misc.llbc") >"$out/$name/charon.log" 2>&1 ||
 		{
 			cat "$out/$name/charon.log"

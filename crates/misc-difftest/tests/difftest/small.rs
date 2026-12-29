@@ -4,8 +4,11 @@
 use std::ffi::c_char;
 use std::ptr::null_mut;
 
+use rmpv_misc::msg::MpLog;
+use rmpv_misc::real::RealHost;
 use rmpv_misc::{charset_conv, codepoint_width, hash, language, natural_sort, random};
 use rmpv_misc_difftest::ffi::{self, Bstr};
+use rmpv_misc_difftest::host::TestHost;
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::{c, c_view, copy_cstr, copy_out, r_view, same_view, sign};
 
@@ -86,17 +89,31 @@ fn splitmix64() {
 fn mp_rand_seed() {
     run("mp_rand_seed", 103, N, |rng| {
         let s = seed(rng);
-        assert_eq!(c!(mp_rand_seed(s)).v, random::mp_rand_seed(s).v, "{s}");
+        let r = random::mp_rand_seed(&mut RealHost::new(), s);
+        assert_eq!(c!(mp_rand_seed(s)).v, r.v, "{s}");
     });
-    // Seed 0 asks the system for the state. With libavutil's source of
-    // random bytes replaced by fixed ones, the C must return them unchanged;
-    // the port's own system source cannot be fixed, so only its shape is
-    // checked.
+    // Seed 0 asks libavutil for the state. With its random bytes replaced
+    // by fixed ones on both sides, both must return them unchanged.
     let fixed: Vec<u8> = (1..=32).collect();
+    let mut words = [0_u64; 4];
+    for (w, chunk) in words.iter_mut().zip(fixed.chunks(8)) {
+        *w = u64::from_ne_bytes(chunk.try_into().unwrap());
+    }
     c!(dt_fix_random_bytes(fixed.as_ptr(), 1));
     let st = c!(mp_rand_seed(0));
-    assert_eq!(st.v[0].to_ne_bytes(), fixed[..8]);
-    assert_ne!(random::mp_rand_seed(0).v, random::mp_rand_seed(0).v);
+    c!(dt_fix_random_bytes(fixed.as_ptr(), 0));
+    let mut host = TestHost {
+        words: Some(words),
+        ..TestHost::default()
+    };
+    assert_eq!(st.v, random::mp_rand_seed(&mut host, 0).v);
+    assert_eq!(st.v, words);
+    // Without them, the port reads the system's.
+    let mut real = RealHost::new();
+    assert_ne!(
+        random::mp_rand_seed(&mut real, 0).v,
+        random::mp_rand_seed(&mut real, 0).v
+    );
 }
 
 #[test]
@@ -521,15 +538,32 @@ fn charset_conv() {
         let cp0 = cstring(&cp);
         let flags = rng.below(16) as i32;
         let mut out = [0_u8; 64];
+        let mut messages = [0_u8; 1024];
         let where_c = c!(dt_charset_guess(
             Bstr::of(&s),
             cp0.as_ptr().cast(),
             flags,
             out.as_mut_ptr().cast(),
-            out.len()
+            out.len(),
+            messages.as_mut_ptr().cast(),
+            messages.len()
         ));
-        let got = charset_conv::mp_charset_guess(&s, &cp, flags);
+        let log = MpLog { prefix: Vec::new() };
+        let mut host = RealHost::new();
+        host.capture();
+        let got = charset_conv::mp_charset_guess(&mut host, &log, &s, &cp, flags);
         assert_eq!(copy_cstr(out.as_ptr().cast()), got, "{s:?} {cp:?} {flags}");
+        let mut logged = Vec::new();
+        for m in host.take_captured() {
+            logged.extend_from_slice(format!("{} ", m.level).as_bytes());
+            logged.extend_from_slice(&m.text);
+        }
+        assert_eq!(
+            copy_cstr(messages.as_ptr().cast()),
+            logged,
+            "{s:?} {cp:?} {flags}"
+        );
+        assert_eq!(got, charset_conv::guess_charset(&s, &cp, flags));
         // Whether the result is (part of) user_cp or a string of mpv's own.
         let where_r =
             if cp.as_ptr_range().contains(&got.as_ptr()) || got.as_ptr() == cp.as_ptr_range().end {

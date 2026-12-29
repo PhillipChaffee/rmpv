@@ -380,7 +380,7 @@ pub fn float_text(rng: &mut Rng) -> Vec<u8> {
         out.push(rng.pick(b" \t\n"));
     }
     push_sign(rng, &mut out, 5);
-    match rng.below(14) {
+    match rng.below(15) {
         0 => out.extend_from_slice(rng.pick(FLOAT_WORDS)),
         1 => out.extend_from_slice(rng.pick(FLOAT_EDGES)),
         2 | 3 => hex_float_text(rng, &mut out),
@@ -395,6 +395,7 @@ pub fn float_text(rng: &mut Rng) -> Vec<u8> {
             }
         }
         12 => exact_tiny_text(rng, &mut out),
+        13 => halfway_text(rng, &mut out),
         5 => {
             // Around the smallest numbers, where glibc reports ERANGE.
             let digits = 1 + rng.below(18);
@@ -472,6 +473,32 @@ fn exact_tiny_text(rng: &mut Rng, out: &mut Vec<u8>) {
         };
     }
     out.extend_from_slice(&digits);
+    out.extend_from_slice(format!("e-{k}").as_bytes());
+}
+
+/// The exact decimal expansion of a value halfway between two adjacent
+/// doubles, which rounds to the even one, or that value plus a little:
+/// a `1` after a run of zeros, which rounds up. The `1` comes before or
+/// after the 800th digit, where `strtod` stops keeping digits one by one.
+fn halfway_text(rng: &mut Rng, out: &mut Vec<u8>) {
+    let m = (1 << 53) | (rng.next_u64() >> 11) | 1;
+    let k = rng.below(400) as u32;
+    let digits = exact_binary_fraction(m, k);
+    out.extend_from_slice(&digits);
+    out.push(b'.');
+    let zeros = match rng.below(4) {
+        0 => 0,
+        1 => 790 - digits.len() + rng.below(10),
+        _ => 805 - digits.len() + rng.below(100),
+    };
+    for _ in 0..zeros {
+        out.push(b'0');
+    }
+    if rng.chance(4) {
+        out.push(b'0');
+    } else {
+        out.push(b'1');
+    }
     out.extend_from_slice(format!("e-{k}").as_bytes());
 }
 

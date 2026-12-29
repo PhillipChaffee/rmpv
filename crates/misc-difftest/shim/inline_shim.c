@@ -227,14 +227,3 @@ bool dt_node_equal(const uint8_t *a_wire, const uint8_t *b_wire, int format)
     return r;
 }
 
-// mp_charset_guess: copies the result out and says where it points:
-// >= 0 is an offset into user_cp, -1 a string of mpv's own.
-ptrdiff_t dt_charset_guess(struct bstr buf, const char *user_cp, int flags, char *out, size_t size)
-{
-    void *ta = talloc_new(NULL);
-    const char *r = mp_charset_guess(ta, mp_null_log, buf, user_cp, flags);
-    snprintf(out, size, "%s", r);
-    ptrdiff_t where = (r >= user_cp && r <= user_cp + strlen(user_cp)) ? r - user_cp : -1;
-    talloc_free(ta);
-    return where;
-}
