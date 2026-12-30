@@ -63,7 +63,7 @@ impl RealHost {
     }
 
     /// The result of a call that returns -1 on failure, keeping its `errno`.
-    fn status(&mut self, r: Result<(), i32>) -> i32 {
+    const fn status(&mut self, r: Result<(), i32>) -> i32 {
         match r {
             Ok(()) => 0,
             Err(e) => {

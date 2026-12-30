@@ -101,7 +101,7 @@ impl Drop for MpDispatchQueue {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!(state.items.is_empty());
         assert!(!state.in_process);
-        assert!(state.lock_requests == 0);
+        assert_eq!(state.lock_requests, 0);
         assert!(!state.locked);
     }
 }
@@ -422,10 +422,10 @@ pub fn mp_dispatch_lock(queue: &MpDispatchQueue) {
     let me = thread::current().id();
     let mut state = lock(&queue.state);
     if state.in_process {
-        assert!(state.in_process_thread_id != Some(me));
+        assert_ne!(state.in_process_thread_id, Some(me));
     }
     if state.locked_explicit {
-        assert!(state.locked_explicit_thread_id != Some(me));
+        assert_ne!(state.locked_explicit_thread_id, Some(me));
     }
     state.lock_requests += 1;
     // Wait until the target thread is trapped in mp_dispatch_queue_process.
@@ -470,7 +470,10 @@ pub fn mp_dispatch_unlock(queue: &MpDispatchQueue) {
     let mut state = lock(&queue.state);
     assert!(state.locked);
     assert!(state.locked_explicit);
-    assert!(state.locked_explicit_thread_id == Some(thread::current().id()));
+    assert_eq!(
+        state.locked_explicit_thread_id,
+        Some(thread::current().id())
+    );
     state.locked = false;
     state.locked_explicit = false;
     state.lock_requests -= 1;

@@ -30,12 +30,28 @@ pub fn open(path: &[u8], flags: i32, mode: u32) -> (i32, i32) {
 
 /// `read(fd, buffer, len)`, with the result as the `int` the C stores it
 /// in. `buffer` has room for `len` bytes.
+#[expect(
+    clippy::cast_sign_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::indexing_slicing,
+    reason = "a length that is negative or past the buffer is a bug of the caller, and must \
+              panic; the result is at most the length, an i32"
+)]
 pub fn read(fd: i32, buffer: &mut [u8], len: i32) -> i32 {
     nix::unistd::read(fd, &mut buffer[..len as usize]).map_or(-1, |n| n as i32)
 }
 
 /// `write(fd, buffer, len)`, with the result as an `int`.
 #[must_use]
+#[expect(
+    clippy::cast_sign_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::indexing_slicing,
+    reason = "a length that is negative or past the buffer is a bug of the caller, and must \
+              panic; the result is at most the length, an i32"
+)]
 pub fn write(fd: i32, buffer: &[u8], len: i32) -> i32 {
     nix::unistd::write(fd, &buffer[..len as usize]).map_or(-1, |n| n as i32)
 }
@@ -91,9 +107,9 @@ pub fn poll_in(fd: i32, c: i32) -> bool {
         PollFd::new(fd, PollFlags::POLLIN),
         PollFd::new(c, PollFlags::POLLIN),
     ];
-    let nfds = if c >= 0 { 2 } else { 1 };
-    let _ = nix::poll::poll(&mut fds[..nfds], -1);
-    nfds == 2
+    let polled = if c >= 0 { &mut fds[..] } else { &mut fds[..1] };
+    let _ = nix::poll::poll(polled, -1);
+    c >= 0
         && fds[1]
             .revents()
             .is_some_and(|r| r.contains(PollFlags::POLLIN))
@@ -117,8 +133,8 @@ pub fn getenv(name: &[u8]) -> Option<Vec<u8>> {
         let mut entry = key.into_vec();
         entry.push(b'=');
         entry.extend_from_slice(&value.into_vec());
-        (entry.len() > name.len() && entry.starts_with(name) && entry[name.len()] == b'=')
-            .then(|| entry[name.len() + 1..].to_vec())
+        let value = entry.strip_prefix(name)?.strip_prefix(b"=")?;
+        Some(value.to_vec())
     })
 }
 

@@ -174,11 +174,10 @@ impl CFile {
 }
 
 /// `write` until all of `data` is written.
-fn write_all(fd: i32, data: &[u8]) -> Result<(), i32> {
-    let mut done = 0;
-    while done < data.len() {
-        match nix::unistd::write(fd, &data[done..]) {
-            Ok(n) => done += n,
+fn write_all(fd: i32, mut data: &[u8]) -> Result<(), i32> {
+    while !data.is_empty() {
+        match nix::unistd::write(fd, data) {
+            Ok(n) => data = data.split_at(n).1,
             Err(nix::errno::Errno::EINTR) => {}
             Err(e) => return Err(e as i32),
         }

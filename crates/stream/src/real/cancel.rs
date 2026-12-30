@@ -91,10 +91,10 @@ pub fn mp_cancel_set_parent(slave: &Cancel, parent: &Cancel) {
 /// If `c` is NULL, where the C dereferences it.
 #[must_use]
 pub fn mp_cancel_get_fd(c: &Cancel) -> i32 {
-    match cancel_get(c) {
-        Some(c) => thread_tools::mp_cancel_get_fd(&c),
-        None => unreachable!("mp_cancel_get_fd on NULL"),
-    }
+    let Some(c) = cancel_get(c) else {
+        unreachable!("mp_cancel_get_fd on NULL")
+    };
+    thread_tools::mp_cancel_get_fd(&c)
 }
 
 /// `mp_cancel_wait(c, timeout)`, with the timeout in milliseconds.
@@ -104,8 +104,8 @@ pub fn mp_cancel_get_fd(c: &Cancel) -> i32 {
 /// If `c` is NULL, where the C dereferences it.
 #[must_use]
 pub fn mp_cancel_wait(c: &Cancel, timeout_ms: i32) -> bool {
-    match cancel_get(c) {
-        Some(c) => thread_tools::mp_cancel_wait(&c, f64::from(timeout_ms) / 1000.0),
-        None => unreachable!("mp_cancel_wait on NULL"),
-    }
+    let Some(c) = cancel_get(c) else {
+        unreachable!("mp_cancel_wait on NULL")
+    };
+    thread_tools::mp_cancel_wait(&c, f64::from(timeout_ms) / 1000.0)
 }

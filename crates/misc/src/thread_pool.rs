@@ -47,6 +47,11 @@ impl std::fmt::Debug for MpThreadPool {
     }
 }
 
+/// A number of threads or work items as the `int` the C counts them in.
+fn int(count: usize) -> i32 {
+    i32::try_from(count).unwrap_or(i32::MAX)
+}
+
 /// `worker_thread`.
 fn worker_thread(pool: &Arc<Pool>) {
     let mut state = lock(&pool.state);
@@ -57,7 +62,7 @@ fn worker_thread(pool: &Arc<Pool>) {
             if got_timeout || state.terminate {
                 break;
             }
-            if state.threads.len() as i32 > pool.min_threads {
+            if int(state.threads.len()) > pool.min_threads {
                 if destroy_deadline == 0 {
                     destroy_deadline = mp_time_ns() + DESTROY_TIMEOUT * NS_PER_S;
                 }
@@ -65,7 +70,7 @@ fn worker_thread(pool: &Arc<Pool>) {
                     timedwait_until(&pool.wakeup, &pool.state, state, destroy_deadline);
                 state = guard;
                 if timed_out {
-                    got_timeout = state.threads.len() as i32 > pool.min_threads;
+                    got_timeout = int(state.threads.len()) > pool.min_threads;
                 }
             } else {
                 state = wait(&pool.wakeup, state);
@@ -171,7 +176,7 @@ pub fn mp_thread_pool_create(
     for _ in 0..init_threads {
         add_thread(&pool.pool, &mut state);
     }
-    let ok = state.threads.len() as i32 >= init_threads;
+    let ok = int(state.threads.len()) >= init_threads;
     drop(state);
 
     if ok { Some(pool) } else { None }
@@ -186,8 +191,8 @@ fn thread_pool_add(pool: &MpThreadPool, work: Work, allow_queue: bool) -> Result
     // If there are not enough threads to run all work at once, but one more
     // may be started, start it. Threads that have not picked up their work
     // yet count as idle, so queued work counts as busy.
-    let num_threads = state.threads.len() as i32;
-    if state.busy_threads + state.work.len() as i32 + 1 > num_threads
+    let num_threads = int(state.threads.len());
+    if state.busy_threads + int(state.work.len()) + 1 > num_threads
         && num_threads < p.max_threads
         && !add_thread(p, &mut state)
     {
