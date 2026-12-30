@@ -4,10 +4,10 @@ use std::ptr::null_mut;
 
 use rmpv_misc::node::{self, MpvNode};
 use rmpv_misc::{clib, json};
-use rmpv_misc_difftest::ffi::Bstr;
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::node_wire::{random_double, random_node, to_wire};
 use rmpv_misc_difftest::{c, take_malloced};
+use rmpv_mpv_sys::Bstr;
 
 use crate::{N, run};
 

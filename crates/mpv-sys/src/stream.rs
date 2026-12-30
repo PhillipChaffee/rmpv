@@ -1,8 +1,9 @@
-//! mpv's stream functions and the entry points of the C shims.
+//! `stream/`: mpv's functions as `libmpv.a` exports them, and the entry
+//! points of the shims in `../stream-difftest/shim/`.
 
 use std::ffi::{c_char, c_int, c_long, c_void};
 
-pub use rmpv_misc_difftest::ffi::Bstr;
+use crate::misc::Bstr;
 
 /// `struct dt_stream_state` of `shim/dt_stream.h`: the scalar fields of a
 /// `struct stream`.
@@ -38,26 +39,74 @@ pub struct StreamState {
     pub buffer_mask: u32,
 }
 
+/// `struct dt_network_opts` of `shim/network_shim.c`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct DtNetworkOpts {
+    /// `cookies_enabled`.
+    pub cookies_enabled: c_int,
+    /// `cookies_file`.
+    pub cookies_file: *const c_char,
+    /// `useragent`.
+    pub useragent: *const c_char,
+    /// `referrer`.
+    pub referrer: *const c_char,
+    /// `http_header_fields`.
+    pub http_header_fields: *const *const c_char,
+    /// `tls_verify`.
+    pub tls_verify: c_int,
+    /// `tls_ca_file`.
+    pub tls_ca_file: *const c_char,
+    /// `tls_cert_file`.
+    pub tls_cert_file: *const c_char,
+    /// `tls_key_file`.
+    pub tls_key_file: *const c_char,
+    /// `timeout`.
+    pub timeout: f64,
+    /// `http_proxy`.
+    pub http_proxy: *const c_char,
+}
+
+/// `struct dt_icy` of `shim/static_network.c`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct DtIcy {
+    /// `metaint`.
+    pub metaint: u64,
+    /// `data_read`.
+    pub data_read: u64,
+    /// `state`.
+    pub state: c_int,
+    /// `meta_pending`.
+    pub meta_pending: usize,
+    /// `meta_pos`.
+    pub meta_pos: usize,
+    /// `meta_buf`.
+    pub meta_buf: *const u8,
+    /// `meta_buf_size`.
+    pub meta_buf_size: usize,
+    /// `headers`.
+    pub headers: Bstr,
+    /// `packet`.
+    pub packet: Bstr,
+    /// `dirty`.
+    pub dirty: c_int,
+}
+
+/// The callback of `mp_icy_process`.
+pub type WriteFn = extern "C" fn(ctx: *mut c_void, data: *const c_char, len: usize);
+
 #[expect(
     missing_docs,
     reason = "each declaration is the C function of the same name; the C source documents it"
 )]
 unsafe extern "C" {
-    pub fn free(p: *mut c_void);
-
     // libc, for the tests that hand a stream a descriptor or a FIFO
     pub fn dup2(old: c_int, new: c_int) -> c_int;
     pub fn pipe(fds: *mut c_int) -> c_int;
-    pub fn close(fd: c_int) -> c_int;
     pub fn mkfifo(path: *const c_char, mode: u32) -> c_int;
     pub fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
     pub fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
-
-    // misc/thread_tools.c
-    pub fn mp_cancel_new(talloc_ctx: *mut c_void) -> *mut c_void;
-    pub fn mp_cancel_trigger(c: *mut c_void);
-    pub fn mp_cancel_reset(c: *mut c_void);
-    pub fn ta_free(p: *mut c_void);
 
     // shim/stream_shim.c
     pub fn dt_cb_new(
@@ -228,4 +277,118 @@ unsafe extern "C" {
     ) -> *mut c_void;
     pub fn stream_has_proto(proto: *const c_char) -> bool;
     pub fn mp_url_unescape_inplace(buf: *mut c_char);
+
+    // shim/network_shim.c
+    pub fn dt_net_env_new(meta_cp: *const c_char) -> *mut c_void;
+    pub fn dt_net_env_stream(env: *mut c_void) -> *mut c_void;
+    pub fn dt_net_env_global(env: *mut c_void) -> *mut c_void;
+    pub fn dt_net_env_log(env: *mut c_void) -> *mut c_void;
+    pub fn dt_network_defaults(out: *mut DtNetworkOpts);
+    pub fn dt_tags_num(tags: *const c_void) -> c_int;
+    pub fn dt_tags_key(tags: *const c_void, n: c_int) -> *const c_char;
+    pub fn dt_tags_value(tags: *const c_void, n: c_int) -> *const c_char;
+
+    // shim/static_network.c
+    pub fn dt_header_to_utf8(
+        s: *mut c_void,
+        text: Bstr,
+        cp: *const c_char,
+        same: *mut c_int,
+    ) -> Bstr;
+    pub fn dt_icy_dump(icy: *const c_void, out: *mut DtIcy);
+
+    // stream/network.c
+    pub fn mp_icy_new(ta_parent: *mut c_void) -> *mut c_void;
+    pub fn mp_icy_reset(icy: *mut c_void);
+    pub fn mp_icy_add_header(icy: *mut c_void, line: Bstr);
+    pub fn mp_icy_active(icy: *const c_void) -> bool;
+    pub fn mp_icy_process(
+        icy: *mut c_void,
+        buf: *const c_char,
+        len: usize,
+        write_cb: WriteFn,
+        ctx: *mut c_void,
+    );
+    pub fn mp_icy_get_metadata(icy: *mut c_void, s: *mut c_void) -> *mut c_void;
+    pub fn mp_parse_icy_metadata(s: *mut c_void, headers: Bstr, packet: Bstr) -> *mut c_void;
+    pub fn mp_parse_content_disposition(
+        talloc_ctx: *mut c_void,
+        s: *mut c_void,
+        value: Bstr,
+    ) -> *mut c_char;
+
+    // shim/lavf_shim.c
+    pub fn dt_av_protocols() -> *mut c_char;
+    pub fn dt_av_demuxers() -> *mut c_char;
+    pub fn dt_av_dict(kv: *const *const c_char, n: c_int) -> *mut c_void;
+    pub fn dt_av_dict_count(dict: *const c_void) -> c_int;
+    pub fn dt_av_dict_entry(dict: *const c_void, n: c_int, which: c_int) -> *const c_char;
+    pub fn dt_av_dict_free(dict: *mut c_void);
+    pub fn dt_avio_open2(
+        avio: *mut *mut c_void,
+        url: *const c_char,
+        flags: c_int,
+        callback: extern "C" fn(*mut c_void) -> c_int,
+        opaque: *mut c_void,
+        dict: *mut *mut c_void,
+    ) -> c_int;
+    pub fn dt_avio_read_partial(avio: *mut c_void, buf: *mut u8, size: c_int) -> c_int;
+    pub fn dt_avio_write(avio: *mut c_void, buf: *const u8, size: c_int);
+    pub fn dt_avio_flush(avio: *mut c_void);
+    pub fn dt_avio_error(avio: *mut c_void) -> c_int;
+    pub fn dt_avio_seek(avio: *mut c_void, offset: i64, whence: c_int) -> i64;
+    pub fn dt_avio_size(avio: *mut c_void) -> i64;
+    pub fn dt_avio_close(avio: *mut c_void) -> c_int;
+    pub fn dt_avio_seek_time(
+        avio: *mut c_void,
+        stream_index: c_int,
+        timestamp: i64,
+        flags: c_int,
+    ) -> i64;
+    pub fn dt_avio_has_av_class(avio: *mut c_void) -> c_int;
+    pub fn dt_avio_seekable(avio: *mut c_void) -> c_int;
+    pub fn dt_avio_has_read_seek(avio: *mut c_void) -> c_int;
+    pub fn dt_av_opt_get(avio: *mut c_void, name: *const c_char, out: *mut *mut c_char) -> c_int;
+    pub fn dt_av_opt_set(avio: *mut c_void, name: *const c_char, val: *const c_char) -> c_int;
+    pub fn dt_avio_protocol_name(avio: *mut c_void) -> *const c_char;
+    pub fn dt_setup_av_network_options(
+        dict: *mut *mut c_void,
+        target_fmt: *const c_char,
+        global: *mut c_void,
+        log: *mut c_void,
+    );
+    pub fn dt_lavf_control(
+        s: *mut c_void,
+        cmd: c_int,
+        stream_index: c_int,
+        timestamp: i64,
+        flags: c_int,
+        tags: *mut *mut c_void,
+    ) -> c_int;
+
+    // shim/static_stream_lavf.c
+    pub fn dt_get_safe_protocols() -> *mut c_char;
+    pub fn dt_get_unsafe_protocols() -> *mut c_char;
+    pub fn dt_normalize_url(filename: *const c_char) -> *mut c_char;
+
+    // common/av_common.c in libmpv.a
+    pub fn mp_avdict_print_unset(log: *mut c_void, msgl: c_int, dict: *mut c_void);
+
+    // shim/static_cookies.c
+    pub fn dt_col_dup(src: *const c_char) -> *mut c_char;
+    pub fn dt_parse_line(data: *mut c_char, ptr: *mut usize, cols: *mut usize) -> c_int;
+    pub fn dt_load_cookies_from(
+        global: *mut c_void,
+        log: *mut c_void,
+        filename: *const c_char,
+        count: *mut c_int,
+    ) -> Bstr;
+
+    // stream/cookies.c
+    pub fn cookies_lavf(
+        talloc_ctx: *mut c_void,
+        global: *mut c_void,
+        log: *mut c_void,
+        file: *const c_char,
+    ) -> *mut c_char;
 }

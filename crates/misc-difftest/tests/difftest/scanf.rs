@@ -15,8 +15,8 @@ use rmpv_misc::bstr as port;
 use rmpv_misc::cfloat;
 use rmpv_misc::cscanf::{self, ScanArg, ScanfError};
 use rmpv_misc_difftest::c;
-use rmpv_misc_difftest::ffi::Bstr;
 use rmpv_misc_difftest::input::{self, Rng, cstring};
+use rmpv_mpv_sys::Bstr;
 
 use crate::{N, run};
 

@@ -19,15 +19,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use rmpv_misc::thread_tools::{self as port, MpCancel};
 use rmpv_misc_difftest::input::Rng;
 use rmpv_misc_difftest::{c, fd_pending, fd_readable, with_timeout};
+use rmpv_mpv_sys::{Shared, borrow};
 
 use crate::run;
 
 const NODES: usize = 8;
 
 extern "C" fn count(ctx: *mut c_void) {
-    // SAFETY: ctx is the address of an AtomicUsize in the test's `Forest`,
-    // which outlives every C object that holds it.
-    let counter = unsafe { &*ctx.cast::<AtomicUsize>() };
+    // The address of an AtomicUsize in the test's `Forest`, which outlives
+    // every C object that holds it.
+    let counter = borrow::<AtomicUsize>(ctx);
     counter.fetch_add(1, Ordering::SeqCst);
 }
 
@@ -255,19 +256,6 @@ fn mp_cancel_pipe_full() {
     assert!(!fd_readable(rfd));
     c!(ta_free(cc));
     println!("difftest mp_cancel pipe: 70000 triggers agree");
-}
-
-/// A pointer to a C object handed to another thread.
-#[derive(Clone, Copy)]
-struct Shared(*mut c_void);
-
-// SAFETY: mp_cancel locks around everything but `triggered`, which is atomic.
-unsafe impl Send for Shared {}
-
-impl Shared {
-    const fn get(self) -> *mut c_void {
-        self.0
-    }
 }
 
 /// One thread waits with a long timeout, another triggers: the wait returns

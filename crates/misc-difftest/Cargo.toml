@@ -19,6 +19,7 @@ doctest = false
 
 [dependencies]
 rmpv-misc = { version = "0.1.0", path = "../misc" }
+rmpv-mpv-sys = { version = "0.1.0", path = "../mpv-sys" }
 
 # The workspace lint table (full-lint's managed block in the root Cargo.toml)
 # with `unsafe_code` allowed: calling C needs it, and the root's `forbid`

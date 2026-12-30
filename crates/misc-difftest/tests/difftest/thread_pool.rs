@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use rmpv_misc::thread_pool::{self as port, MpThreadPool};
 use rmpv_misc_difftest::{c, with_timeout};
+use rmpv_mpv_sys::{borrow, take_box};
 
 use crate::run;
 
@@ -69,11 +70,10 @@ struct CItem {
 }
 
 extern "C" fn c_item(data: *mut c_void) {
-    // SAFETY: data is a leaked Box<CItem>, freed here; its Log outlives the
-    // pool, which is freed (and so joined) before the Log.
-    let item = unsafe { Box::from_raw(data.cast::<CItem>()) };
-    // SAFETY: see above.
-    unsafe { &*item.log }.item(item.index);
+    // A leaked Box<CItem>, freed here; its Log outlives the pool, which is
+    // freed (and so joined) before the Log.
+    let item = take_box::<CItem>(data);
+    borrow::<Log>(item.log.cast()).item(item.index);
 }
 
 /// One side of a pool under test.
@@ -113,8 +113,8 @@ impl Pool {
                     c!(mp_thread_pool_queue(*p, c_item, data.cast()))
                 };
                 if !ok {
-                    // SAFETY: the pool did not take the item.
-                    drop(unsafe { Box::from_raw(data) });
+                    // The pool did not take the item.
+                    drop(take_box::<CItem>(data.cast()));
                 }
                 ok
             }

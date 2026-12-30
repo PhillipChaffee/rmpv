@@ -1,7 +1,7 @@
 //! Support for the differential tests of `rmpv-misc` against mpv's C.
 //!
-//! `ffi` declares mpv's functions as `libmpv.a` exports them, and the
-//! `dt_*` entry points of the C shims in `shim/`. `input` generates test
+//! `ffi`, the crate `rmpv-mpv-sys`, declares mpv's functions as `libmpv.a`
+//! exports them, and the `dt_*` entry points of the C shims in `shim/`. `input` generates test
 //! inputs from fixed seeds. `node_wire` carries `mpv_node` trees across
 //! the boundary. (Plain names, not links: without the build the modules do
 //! not exist and a link would not resolve.)
@@ -17,64 +17,14 @@
 )]
 #![cfg(mpv_build)]
 
-pub mod ffi;
 pub mod host;
 pub mod input;
 pub mod node_wire;
 
 // Only the integration tests call the port.
 use rmpv_misc as _;
-
-/// Calls a C function declared in [`ffi`].
-#[macro_export]
-macro_rules! c {
-    ($f:ident($($a:expr),* $(,)?)) => {{
-        // SAFETY: the callers in this crate's tests pass pointers that
-        // `ffi::Bstr::of`, `input::cstring` or a local buffer produced: each
-        // points to memory that lives across the call and is as long as the
-        // length passed with it, and each C string ends in a NUL byte. The
-        // declarations in `ffi` match the C prototypes.
-        unsafe { $crate::ffi::$f($($a),*) }
-    }};
-}
-
-/// Copies `len` bytes out of a buffer a C function returned.
-///
-/// # Panics
-///
-/// If `start` is NULL while `len` is not 0.
-#[must_use]
-#[expect(
-    clippy::not_unsafe_ptr_arg_deref,
-    reason = "test helper, always applied directly to what a C call returned"
-)]
-pub fn copy_out(start: *const u8, len: usize) -> Vec<u8> {
-    if len == 0 {
-        return Vec::new();
-    }
-    assert!(!start.is_null());
-    // SAFETY: the caller got `start` and `len` from C code that says `len`
-    // bytes are readable at `start`, and they stay so until the caller frees
-    // the buffer after this copy.
-    unsafe { std::slice::from_raw_parts(start, len) }.to_vec()
-}
-
-/// Copies a NUL-terminated string a C function returned, without the NUL.
-///
-/// # Panics
-///
-/// If `s` is NULL.
-#[must_use]
-#[expect(
-    clippy::not_unsafe_ptr_arg_deref,
-    reason = "test helper, always applied directly to what a C call returned"
-)]
-pub fn copy_cstr(s: *const std::ffi::c_char) -> Vec<u8> {
-    assert!(!s.is_null());
-    // SAFETY: the caller got `s` from C code that returns a NUL-terminated
-    // string, which stays valid until the caller frees it after this copy.
-    unsafe { std::ffi::CStr::from_ptr(s) }.to_bytes().to_vec()
-}
+pub use rmpv_mpv_sys as ffi;
+pub use rmpv_mpv_sys::{c, copy_cstr, copy_out};
 
 /// Takes ownership of a `malloc`ed buffer from a shim and frees it.
 #[must_use]

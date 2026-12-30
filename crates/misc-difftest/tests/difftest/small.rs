@@ -7,10 +7,10 @@ use std::ptr::null_mut;
 use rmpv_misc::msg::MpLog;
 use rmpv_misc::real::RealHost;
 use rmpv_misc::{charset_conv, codepoint_width, hash, language, natural_sort, random};
-use rmpv_misc_difftest::ffi::{self, Bstr};
 use rmpv_misc_difftest::host::TestHost;
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::{c, c_view, copy_cstr, copy_out, r_view, same_view, sign};
+use rmpv_mpv_sys::Bstr;
 
 use crate::{N, run};
 
@@ -125,7 +125,7 @@ fn mp_rand_next() {
             rng.next_u64(),
             rng.next_u64(),
         ];
-        let mut cs = ffi::MpRandState { v };
+        let mut cs = rmpv_mpv_sys::MpRandState { v };
         let mut rs = random::MpRandState { v };
         for _ in 0..3 {
             assert_eq!(
@@ -147,7 +147,7 @@ fn mp_rand_next_double() {
             rng.next_u64(),
             rng.next_u64(),
         ];
-        let mut cs = ffi::MpRandState { v };
+        let mut cs = rmpv_mpv_sys::MpRandState { v };
         let mut rs = random::MpRandState { v };
         let want = c!(mp_rand_next_double(&raw mut cs));
         assert_eq!(
@@ -179,7 +179,7 @@ fn mp_rand_in_range32() {
             return;
         }
         let (min, max) = (a.min(b), a.max(b));
-        let mut cs = ffi::MpRandState { v };
+        let mut cs = rmpv_mpv_sys::MpRandState { v };
         let mut rs = random::MpRandState { v };
         assert_eq!(
             c!(mp_rand_in_range32(&raw mut cs, min, max)),
@@ -371,8 +371,8 @@ fn mp_match_lang() {
         let mut ptrs: Vec<*mut c_char> =
             owned.iter().map(|s| s.as_ptr().cast_mut().cast()).collect();
         ptrs.push(null_mut());
-        let lang0 = cstring(&lang);
-        let want = c!(mp_match_lang(ptrs.as_mut_ptr(), lang0.as_ptr().cast()));
+        let c_tag = cstring(&lang);
+        let want = c!(mp_match_lang(ptrs.as_mut_ptr(), c_tag.as_ptr().cast()));
         assert_eq!(
             want,
             language::mp_match_lang(&langs, &lang),

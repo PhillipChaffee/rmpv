@@ -13,10 +13,10 @@ use std::sync::Mutex;
 use rmpv_misc::host::Host as _;
 use rmpv_misc::real::RealHost;
 use rmpv_misc::{io_utils, path_utils, random};
-use rmpv_misc_difftest::ffi::Bstr;
 use rmpv_misc_difftest::host::{Failing, TestHost};
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::{c, c_view, copy_cstr, r_view, same_view};
+use rmpv_mpv_sys::{Bstr, errno, set_env};
 
 use crate::{N, run};
 
@@ -217,24 +217,45 @@ fn c_getcwd() -> Vec<u8> {
 }
 
 fn set_pwd(value: Option<&[u8]>) {
-    // SAFETY: every test that reads or writes the environment holds
-    // PROCESS_STATE, so no other thread touches it during this call.
-    unsafe {
-        match value {
-            Some(v) => std::env::set_var("PWD", OsStr::from_bytes(v)),
-            None => std::env::remove_var("PWD"),
-        }
+    // Every test that reads or writes the environment holds PROCESS_STATE, so
+    // no other thread touches it during this call.
+    set_env("PWD", value.map(OsStr::from_bytes));
+}
+
+/// `mp_getcwd` in a directory whose path is longer than `PATH_MAX` (4096
+/// bytes), which no `$PWD` names, made a level at a time below the current
+/// one.
+fn getcwd_past_path_max() {
+    let level = "d".repeat(250);
+    for _ in 0..20 {
+        std::fs::create_dir(&level).unwrap();
+        std::env::set_current_dir(&level).unwrap();
     }
+    set_pwd(None);
+    let deep = c_getcwd();
+    assert!(deep.len() > 5000);
+    assert_eq!(
+        Some(deep),
+        path_utils::mp_getcwd(&mut RealHost::new()),
+        "a path longer than PATH_MAX"
+    );
+}
+
+/// A fresh directory with a file, a subdirectory, a link to that and a link
+/// to nothing.
+fn links(name: &str) -> PathBuf {
+    let dir = scratch(name);
+    std::fs::create_dir_all(dir.join("real/sub")).unwrap();
+    std::fs::write(dir.join("real/file"), b"x").unwrap();
+    std::os::unix::fs::symlink(dir.join("real/sub"), dir.join("link")).unwrap();
+    std::os::unix::fs::symlink("nowhere", dir.join("dangling")).unwrap();
+    dir
 }
 
 #[test]
 fn cwd_and_normalize() {
     let _guard = PROCESS_STATE.lock().unwrap();
-    let dir = scratch("normalize");
-    std::fs::create_dir_all(dir.join("real/sub")).unwrap();
-    std::fs::write(dir.join("real/file"), b"x").unwrap();
-    std::os::unix::fs::symlink(dir.join("real/sub"), dir.join("link")).unwrap();
-    std::os::unix::fs::symlink("nowhere", dir.join("dangling")).unwrap();
+    let dir = links("normalize");
     let base = dir.as_os_str().as_bytes().to_vec();
     let cwd = std::env::current_dir()
         .unwrap()
@@ -268,22 +289,8 @@ fn cwd_and_normalize() {
             "PWD={pwd:?}"
         );
     }
-    // A directory whose path is longer than PATH_MAX (4096 bytes), which no
-    // `$PWD` names, made a level at a time.
-    let level = "d".repeat(250);
     std::env::set_current_dir(&dir).unwrap();
-    for _ in 0..20 {
-        std::fs::create_dir(&level).unwrap();
-        std::env::set_current_dir(&level).unwrap();
-    }
-    set_pwd(None);
-    let deep = c_getcwd();
-    assert!(deep.len() > 5000);
-    assert_eq!(
-        Some(deep),
-        path_utils::mp_getcwd(&mut RealHost::new()),
-        "a path longer than PATH_MAX"
-    );
+    getcwd_past_path_max();
     std::env::set_current_dir(OsStr::from_bytes(&cwd)).unwrap();
     println!("difftest mp_getcwd: {} inputs agree", pwds.len() + 1);
 
@@ -335,7 +342,14 @@ fn cwd_and_normalize() {
             String::from_utf8_lossy(&s)
         );
     });
+    set_pwd(old_pwd.as_deref().map(OsStr::as_bytes));
+}
 
+#[test]
+fn exists_and_isdir() {
+    // Some paths are relative, so the working directory must stay.
+    let _guard = PROCESS_STATE.lock().unwrap();
+    let base = links("exists").into_os_string().into_encoded_bytes();
     // 20,000 inputs: one stat() per call on each side.
     let entry = |rng: &mut Rng| {
         let mut s = base.clone();
@@ -380,8 +394,6 @@ fn cwd_and_normalize() {
             String::from_utf8_lossy(&s)
         );
     });
-
-    set_pwd(old_pwd.as_deref().map(OsStr::as_bytes));
 }
 
 /// Every directory below `root`, relative to it, sorted.
@@ -437,12 +449,6 @@ fn mp_mkdirp() {
         std::fs::remove_dir_all(&c_root).unwrap();
         std::fs::remove_dir_all(&r_root).unwrap();
     });
-}
-
-fn errno() -> i32 {
-    // SAFETY: __errno_location returns the calling thread's errno, which is
-    // always valid to read.
-    unsafe { *rmpv_misc_difftest::ffi::__errno_location() }
 }
 
 #[test]

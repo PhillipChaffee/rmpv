@@ -260,12 +260,12 @@ fn stream_create_instance_c() {
         }
         let cancel = rng.chance(2).then_some(&w.cancel);
         w.env.drain_logs();
-        let (ret, pair, rest) = open(&w.env, cancel, &url, flags, sinfo, special);
+        let (ret, pair, script) = open(&w.env, cancel, &url, flags, sinfo, special);
         let what = format!(
             "{:?} flags {flags:#x} sinfo {sinfo} -> {ret}",
             String::from_utf8_lossy(&url)
         );
-        exercise(rng, w, pair, rest, &what);
+        exercise(rng, w, pair, script, &what);
         w.cbs.clear();
     });
 }

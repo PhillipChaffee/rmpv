@@ -6,29 +6,14 @@
 //! whatever the scheduler picks, and nothing here explores the orders.
 //! Each test runs 2,000 rounds, as each round starts a thread per side.
 
-use std::ffi::c_void;
-
 use rmpv_misc::{rendezvous, thread_tools};
 use rmpv_misc_difftest::c;
 use rmpv_misc_difftest::input::Rng;
+use rmpv_mpv_sys::Shared;
 
 use crate::run;
 
 const ROUNDS: usize = 2000;
-
-/// A C pointer that a test hands to a second thread.
-#[derive(Clone, Copy)]
-struct Shared(*mut c_void);
-
-// SAFETY: the pointer names an mp_waiter or a rendezvous tag. mpv's functions
-// lock around every access to the first and never dereference the second.
-unsafe impl Send for Shared {}
-
-impl Shared {
-    const fn get(self) -> *mut c_void {
-        self.0
-    }
-}
 
 fn dawdle(rng: &mut Rng) {
     for _ in 0..rng.below(3) {

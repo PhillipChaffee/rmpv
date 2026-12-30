@@ -448,7 +448,12 @@ name = "rmpv-misc-difftest"
 version = "0.1.0"
 dependencies = [
  "rmpv-misc",
+ "rmpv-mpv-sys",
 ]
+
+[[package]]
+name = "rmpv-mpv-sys"
+version = "0.1.0"
 
 [[package]]
 name = "rmpv-stream"

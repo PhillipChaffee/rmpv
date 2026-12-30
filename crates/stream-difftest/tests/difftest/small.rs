@@ -92,12 +92,12 @@ fn stream_small_backends_c() {
                 }
             }
             let cancel = rng.chance(2).then_some(&w.cancel);
-            let (ret, pair, rest) = open(&w.env, cancel, &url, flags, sinfo, Special::None);
+            let (ret, pair, script) = open(&w.env, cancel, &url, flags, sinfo, Special::None);
             let what = format!(
                 "{:?} flags {flags:#x} sinfo {sinfo} -> {ret}",
                 String::from_utf8_lossy(&url)
             );
-            exercise(rng, &w, pair, rest, &what);
+            exercise(rng, &w, pair, script, &what);
         },
     );
 }
