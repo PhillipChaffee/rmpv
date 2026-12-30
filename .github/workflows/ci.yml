@@ -24,7 +24,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny,typos-cli,taplo-cli
+          tool: taplo-cli
       - name: Install mpv build dependencies
         run: |
           sudo apt-get update
@@ -35,4 +35,5 @@ jobs:
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - run: make ci
+      # `make ci` without full-lint's gates, which full-lint.yml runs.
+      - run: make lint-rest test proofs difftest difftest-stream loom

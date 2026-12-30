@@ -18,16 +18,129 @@
               and shows with --show-output"
 )]
 
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod bstr;
+#[expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod cancel;
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod clib;
+#[expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod dispatch;
+#[expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod fs;
+#[expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod printf;
+#[expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod scanf;
+#[expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod small;
+#[expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod thread_pool;
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod threads;
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod tree;
 
 use rmpv_misc_difftest::input::Rng;

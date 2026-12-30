@@ -18,7 +18,27 @@
 #![cfg(mpv_build)]
 
 pub mod host;
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 pub mod input;
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 pub mod node_wire;
 
 // Only the integration tests call the port.
@@ -114,6 +134,11 @@ pub fn fd_readable(fd: std::ffi::c_int) -> bool {
 /// # Panics
 ///
 /// On the timeout, and with `f`'s panic if it panics.
+#[expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "failing the calling test is what it is for"
+)]
 pub fn with_timeout<T: Send + 'static>(
     name: &str,
     seconds: u64,

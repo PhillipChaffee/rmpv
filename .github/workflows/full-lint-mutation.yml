@@ -8,5 +8,38 @@ on:
   workflow_dispatch:  # manual trigger to verify the gate without waiting for the schedule
 
 jobs:
-  full-lint:
-    uses: PhillipChaffee/full-lint/.github/workflows/rust-mutation.yml@8b2d924b2381f85a6477b34df284528cc8d1b5c3  # main
+  # full-lint's mutation gate, in a job of this repository for the reason the
+  # code gates are (full-lint.yml): its reusable workflow cannot build mpv, and
+  # without mpv the tests that compare the port with the C do not exist.
+  mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350  # a mutant that the first tests miss goes on to the five minutes of the stream/ ones
+    env:
+      # cargo-mutants tests a copy of the tracked files, which has no mpv build.
+      RMPV_MPV_BUILD: ${{ github.workspace }}/formal/.mpv-build
+      RMPV_REQUIRE_MPV_BUILD: 1
+      CARGO_MUTANTS_JOBS: 2  # the long tests mostly wait
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Install mpv build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config gcc g++ git python3 \
+            libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev \
+            libswresample-dev libswscale-dev libass-dev
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6  # v2
+        with:
+          cache-directories: ~/.cache/full-lint
+      - name: Build mpv
+        run: make mpv-build
+      - name: Install cargo-mutants
+        run: ./gates tools mutation
+      # All of the 8,600 mutants would take days of machine time. A night
+      # takes those on the lines whose number ends in the same two digits,
+      # about one in a hundred from every file, and a hundred nights take all.
+      - name: Pick the mutants of this night
+        run: |
+          mkdir -p .cargo
+          printf "examine_re = [':[0-9]*%02d:[0-9]+: ']\n" "$(($(date +%s) / 86400 % 100))" | tee .cargo/mutants.toml
+      - name: Mutation gate (survivors tolerated, errors fail, floor 85)
+        run: ./gates mutation

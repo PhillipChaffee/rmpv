@@ -1,6 +1,12 @@
 //! Compiles the C shims against mpv's headers and links the tests with the
 //! real static build of mpv in `formal/.mpv-build`; see `build_common.rs`.
 
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a build script reports a failure by panicking"
+)]
+
 include!("build_common.rs");
 
 fn main() {

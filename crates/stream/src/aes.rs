@@ -176,6 +176,10 @@ pub fn av_aes_crypt(a: &AvAes, buf: &mut [u8], count: i32) {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
 mod tests {
     use super::{av_aes_crypt, av_aes_init};
 

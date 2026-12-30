@@ -19,8 +19,11 @@ use rmpv_misc as _;
 use nix as _;
 
 #[cfg(loom)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
 mod models {
-
     use std::sync::Arc;
 
     use loom::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -31,15 +34,19 @@ mod models {
 
     /// Runs `f` under loom's exploration with `builder` and prints how many
     /// schedules it ran.
+    #[expect(
+        clippy::print_stdout,
+        reason = "the test harness captures the report line and shows it with --show-output"
+    )]
     fn explore(name: &str, builder: &loom::model::Builder, f: impl Fn() + Sync + Send + 'static) {
         // A plain atomic: loom does not see it, and each test has its own.
         let runs = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let counter = Arc::clone(&runs);
         builder.check(move || {
-            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            counter.fetch_add(1, Ordering::SeqCst);
             f();
         });
-        let runs = runs.load(std::sync::atomic::Ordering::SeqCst);
+        let runs = runs.load(Ordering::SeqCst);
         println!("loom {name}: {runs} schedules explored, all pass");
     }
 

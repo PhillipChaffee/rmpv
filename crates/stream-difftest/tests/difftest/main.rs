@@ -18,13 +18,83 @@
               and shows with --show-output"
 )]
 
+#[expect(
+    clippy::panic,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod aes;
+#[expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod file;
+#[expect(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod files;
+#[expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod lavf;
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod open;
+#[expect(
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod ops;
 mod small;
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod url;
 
 use rmpv_misc as _;

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   # The hygiene gates need nothing beyond the repository.
   full-lint:
-    uses: PhillipChaffee/full-lint/.github/workflows/rust.yml@8b2d924b2381f85a6477b34df284528cc8d1b5c3  # main
+    uses: PhillipChaffee/full-lint/.github/workflows/rust.yml@c384d79d8b4d74039be52c93be7015c08f57d8c5  # main
     with:
       code: false
 

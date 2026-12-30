@@ -1,13 +1,6 @@
 [workspace]
 resolver = "3"
-members = [
-  "crates/misc",
-  "crates/misc-difftest",
-  "crates/stream",
-  "crates/stream-difftest",
-  "formal/cover",
-  "formal/fidelity",
-]
+members = ["crates/misc", "crates/misc-difftest", "crates/stream", "crates/stream-difftest", "formal/cover", "formal/fidelity"]
 # Declares the C functions the differential tests call. `unsafe_code` is
 # forbidden in every member, so the one crate that needs it is not a member.
 exclude = ["crates/mpv-sys"]
@@ -29,9 +22,10 @@ unreachable_pub = "warn"
 trivial_casts = "warn"
 trivial_numeric_casts = "warn"
 unused_qualifications = "warn"
-unused_must_use = "deny"                             # exception: an ignored Result is a lost error, so dropping one is an error, not a warning
-unused_crate_dependencies = "warn"                   # exception: catches a dependency left behind in one target that cargo-shear cannot see
-rust_2018_idioms = { level = "warn", priority = -1 } # exception: a type that borrows shows it at every use (ScanArg<'_>)
+unused_must_use = "deny"                                                             # exception: an ignored Result is a lost error, so dropping one is an error, not a warning
+unused_crate_dependencies = "warn"                                                   # exception: catches a dependency left behind in one target that cargo-shear cannot see
+rust_2018_idioms = { level = "warn", priority = -1 }                                 # exception: a type that borrows shows it at every use (ScanArg<'_>)
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(aeneas, aeneas_misc, loom)'] } # exception: the names of the cfgs that Charon (crates/misc/src/lib.rs) and loom set
 
 [workspace.lints.rustdoc]
 all = "deny"
@@ -51,11 +45,9 @@ print_stdout = "warn"
 print_stderr = "warn"
 allow_attributes_without_reason = "warn"
 doc_paragraphs_missing_punctuation = "warn"
-multiple_crate_versions = "allow"            # exception: duplicate transitive versions are policed by cargo-deny, which can skip a named crate
-redundant_pub_crate = "allow"                # exception: contradicts rustc's unreachable_pub, which this workspace enforces
+redundant_pub_crate = "allow"                # exception: contradicts rustc's unreachable_pub above: in a private module one asks for pub(crate) and the other rejects it
 allow_attributes = "warn"                    # exception: every suppression is an expect, so a stale one fails the build
 indexing_slicing = "warn"                    # exception: an out-of-range index is a panic where the C read past a buffer
-undocumented_unsafe_blocks = "warn"          # exception: each unsafe block states why it is sound
 # <<< full-lint managed
 
 [profile.release]
