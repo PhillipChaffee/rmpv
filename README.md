@@ -11,12 +11,17 @@ tools: `mpv-cover` measures how much of mpv that model accounts for, and
 ```bash
 make setup    # install lint tools, enable the pre-commit hook
 make fmt      # format Rust and TOML
-make lint     # rustfmt, taplo, typos, clippy (-D warnings), cargo-deny
+make lint     # full-lint's gates and what they do not cover
 make test
 make proofs   # build mpv, kernel-check the Lean proofs, validate coverage claims, run the fidelity check
 make cover    # coverage report against the pinned mpv commit
-make ci       # lint + test + proofs, exactly what CI runs
+make ci       # everything CI runs
 ```
+
+The lint rules are [full-lint](https://github.com/PhillipChaffee/full-lint)'s, at
+the commit `.github/workflows/full-lint.yml` pins. `./gates` runs all of its
+gates, `./gates list` prints them, and `Cargo.toml` gives the reason for each
+place where this repository differs.
 
 `make proofs`, `make cover` and `make ci` fetch mpv and libplacebo from the
 network and build them. They run on Linux and need the packages listed in

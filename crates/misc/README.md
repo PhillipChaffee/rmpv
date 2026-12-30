@@ -99,18 +99,20 @@ C uses none. Lean accepts them only in the translation made with Aeneas's
 
 ## Lints
 
-The crate has its own lint table, which is the workspace's with these
-relaxed. The workspace bans `#[allow]`, and a table cannot inherit and
-override.
+The crate takes the workspace's lint table. The modules that are translated
+to Lean cannot meet some of its lints, and `src/lib.rs` names those lints on
+each such module in an `#[expect]`, which fails the build once the module no
+longer needs it. The modules that are not translated meet the whole table,
+but for `cscanf`, which is written as the C is.
 
-| Lint | Why it is off |
+| Lint | Why a module expects it |
 | --- | --- |
 | `indexing_slicing` | Aeneas models `a[i]` and `&a[i..j]` directly; `get` returns an `Option` that every proof would have to unwrap. The C indexes the same way. |
 | `cast_lossless`, `cast_possible_truncation`, `cast_possible_wrap`, `cast_sign_loss`, `cast_precision_loss` | The casts are C's implicit conversions, written out. `From` and `TryFrom` come out of Aeneas as axioms. |
 | `manual_range_contains`, `manual_rotate`, `manual_midpoint`, `manual_is_power_of_two`, `manual_ilog2`, `manual_div_ceil` | The suggested methods are library calls Aeneas has no model for; the manual form is the C expression. |
 | `manual_assert_eq` | `assert!(a == b)` is `mp_assert(a == b)`. |
 | `byte_char_slices` | A byte-string literal of equal bytes cannot be translated; see above. |
-| `manual_let_else`, `manual_map` | Plain `match` is what the probes of Aeneas covered. |
+| `manual_let_else` | Plain `match` is what the probes of Aeneas covered. |
 | `comparison_chain`, `option_if_let_else`, `useless_let_if_seq`, `nonminimal_bool` | The suggested forms (`match` on `cmp`, closures, reordered conditions) move away from the C's control flow. |
-| `missing_const_for_fn` | `const` is part of a signature, and the signatures are the C's: the functions keep the shape Aeneas translated. |
+| `missing_const_for_fn` | The translation quotes the position of each signature, so a `const` changes the Lean files, and every proof about them has to be checked again. |
 | `similar_names`, `many_single_char_names` | The names are mpv's (`str1`, `str2`) or the hash algorithms' (`a`, `b`, `c`, `d`). |

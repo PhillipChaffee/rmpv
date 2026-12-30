@@ -22,6 +22,13 @@ pub struct MpWaiter {
 impl MpWaiter {
     /// `MP_WAITER_INITIALIZER`: a waiter that has not been woken.
     #[must_use]
+    #[cfg_attr(
+        not(loom),
+        expect(
+            clippy::missing_const_for_fn,
+            reason = "loom's Mutex and Condvar have no const constructor"
+        )
+    )]
     pub fn new() -> Self {
         Self {
             state: Mutex::new((false, 0)),

@@ -1,5 +1,10 @@
 //! Runs the `mpv-fidelity` binary the way `make proofs` does.
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+
 use std::process::Command;
 
 // The binary's dependencies; this test only runs the binary.

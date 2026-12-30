@@ -1,4 +1,4 @@
-.PHONY: setup fmt lint test mpv mpv-build proofs cover difftest difftest-stream loom ci
+.PHONY: setup fmt lint lint-rest test mpv mpv-build proofs cover difftest difftest-stream loom ci
 
 MPV := formal/.mpv
 # Only the top-level keys; later tables such as [libplacebo] have their own.
@@ -8,19 +8,26 @@ MPV_COMMIT := $(shell sed -n '/^\[/q; s/^commit = "\(.*\)"/\1/p' formal/mpv.lock
 # One-time: install the lint tools and route git hooks through .githooks.
 # Lean is installed separately, see formal/README.md.
 setup:
-	cargo install --locked cargo-deny typos-cli taplo-cli
+	cargo install --locked taplo-cli
+	./gates tools code hygiene
 	git config core.hooksPath .githooks
 
 fmt:
 	cargo fmt --all
 	taplo fmt
 
-lint:
-	cargo fmt --all --check
+# full-lint's gates, without the two that run the tests.
+lint: lint-rest
+	./gates format lint doc cognitive file-length hygiene
+
+# What full-lint does not check: the format of TOML files, the one crate that
+# is not in the workspace (crates/mpv-sys/README.md), and the code that only
+# `--cfg loom` compiles.
+lint-rest:
 	taplo fmt --check
-	typos
-	cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-	cargo deny check
+	cargo clippy --manifest-path crates/mpv-sys/Cargo.toml --all-targets --locked -- -D warnings
+	RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom \
+		cargo clippy --locked -p rmpv-misc --all-targets -- -D warnings
 
 test:
 	cargo test --workspace --all-features --locked

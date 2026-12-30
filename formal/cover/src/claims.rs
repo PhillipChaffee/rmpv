@@ -225,6 +225,10 @@ fn escape_hatches(text: &str) -> Vec<(usize, &'static str)> {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::expect_used,
+    reason = "a test that meets a surprise should fail there"
+)]
 mod tests {
     use super::*;
 

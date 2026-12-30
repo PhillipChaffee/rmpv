@@ -2,3 +2,6 @@ include = ["*.toml"]
 
 [formatting]
 column_width = 100
+# full-lint reads one key per line in the managed block of Cargo.toml, and a
+# reason after the key makes the line long.
+array_auto_expand = false

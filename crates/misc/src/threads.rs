@@ -59,7 +59,7 @@ pub(crate) fn timedwait_until<'a, T>(
     if timeout > 1000 * 24 * 60 * 60 * NS_PER_S {
         return (wait(cond, guard), false);
     }
-    timed_wait(cond, mutex, guard, timeout as u64)
+    timed_wait(cond, mutex, guard, timeout.unsigned_abs())
 }
 
 #[cfg(not(loom))]
@@ -111,6 +111,10 @@ const TWO_63: f64 = 9_223_372_036_854_775_808.0;
 ///
 /// If `time_ns` is not positive, where the C fails `mp_assert`.
 #[must_use]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the branches before the cast leave a value that fits in 64 bits"
+)]
 pub fn mp_time_ns_add(time_ns: i64, timeout_sec: f64) -> i64 {
     assert!(time_ns > 0);
     let scaled = timeout_sec * 1e9;

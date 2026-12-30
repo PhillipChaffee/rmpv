@@ -83,9 +83,11 @@ pub fn info_zero() -> Callbacks {
 ///
 /// If `read_fn` is NULL, where the C calls through a null pointer.
 pub fn read_fn(info: &StreamCbInfo, buf: &mut [u8]) -> i64 {
-    with(info, |c| match c.read_fn.as_mut() {
-        Some(f) => f(buf),
-        None => unreachable!("read_fn is NULL"),
+    with(info, |c| {
+        let Some(f) = c.read_fn.as_mut() else {
+            unreachable!("read_fn is NULL")
+        };
+        f(buf)
     })
 }
 
@@ -96,9 +98,11 @@ pub fn read_fn(info: &StreamCbInfo, buf: &mut [u8]) -> i64 {
 /// If `seek_fn` is NULL.
 #[must_use]
 pub fn seek_fn(info: &StreamCbInfo, offset: i64) -> i64 {
-    with(info, |c| match c.seek_fn.as_mut() {
-        Some(f) => f(offset),
-        None => unreachable!("seek_fn is NULL"),
+    with(info, |c| {
+        let Some(f) = c.seek_fn.as_mut() else {
+            unreachable!("seek_fn is NULL")
+        };
+        f(offset)
     })
 }
 
@@ -109,9 +113,11 @@ pub fn seek_fn(info: &StreamCbInfo, offset: i64) -> i64 {
 /// If `size_fn` is NULL.
 #[must_use]
 pub fn size_fn(info: &StreamCbInfo) -> i64 {
-    with(info, |c| match c.size_fn.as_mut() {
-        Some(f) => f(),
-        None => unreachable!("size_fn is NULL"),
+    with(info, |c| {
+        let Some(f) = c.size_fn.as_mut() else {
+            unreachable!("size_fn is NULL")
+        };
+        f()
     })
 }
 

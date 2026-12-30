@@ -55,10 +55,10 @@ impl<T> Table<T> {
     /// If there is no entry `id`: the object was freed, or never made.
     #[must_use]
     pub fn get(&self, id: u64) -> Arc<T> {
-        match self.lock().map.get(&id) {
-            Some(value) => Arc::clone(value),
-            None => unreachable!("no entry {id}"),
-        }
+        self.lock()
+            .map
+            .get(&id)
+            .map_or_else(|| unreachable!("no entry {id}"), Arc::clone)
     }
 
     /// Removes entry `id`. The value is dropped after the table is

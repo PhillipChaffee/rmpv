@@ -1,6 +1,11 @@
 //! Test support: checks a generated script against the operations its
 //! harness reads, field by field.
 
+#![expect(
+    clippy::panic,
+    reason = "a test that meets a surprise should fail there"
+)]
+
 use std::collections::BTreeSet;
 
 /// Whether `word` is one field of the kind `kind`: `i` an integer, `b` 0 or

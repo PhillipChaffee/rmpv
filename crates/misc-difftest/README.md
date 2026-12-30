@@ -56,13 +56,12 @@ sample schedules and do not explore them. `crates/misc/tests/loom.rs`
 
 ## Lints
 
-This crate holds the only `unsafe` in the workspace's port: the `extern`
-declarations in `src/ffi.rs`, and the `c!` macro that every C call goes
-through. Its lint table is the workspace's with these changed:
+The crate takes the workspace's lint table, `unsafe_code = "forbid"` included:
+the declarations of the C functions, the `c!` macro that every call goes
+through and what follows a C pointer are in `crates/mpv-sys`, which says why
+it stands outside the workspace.
 
-| Lint | Change and reason |
-| --- | --- |
-| `unsafe_code` | Allowed: calling C needs it. Each `unsafe` block still needs a `SAFETY` comment. |
-| `macro_metavars_in_unsafe` | Allowed: `c!` evaluates its arguments inside its `unsafe` block so that one safety argument covers every call. |
-| `unwrap_used`, `expect_used`, `panic`, `indexing_slicing` | Allowed: the crate is test code, including its library and build script, and a failed expectation should stop the test. |
-| `cast_*`, `similar_names`, `too_many_lines` | Allowed: test inputs are built with casts, and a test of several helpers is long. |
+`tests/difftest/main.rs` and `src/lib.rs` name, for each module, the lints it
+is expected to break: `unwrap_used` and its relatives, because a failed
+expectation should stop the test, and the `cast_*` lints, because the
+generated inputs wrap and lose digits on purpose.

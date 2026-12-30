@@ -27,6 +27,7 @@ use rmpv_misc::dispatch::{self as port, DispatchKey, MpDispatchQueue};
 use rmpv_misc::threads;
 use rmpv_misc_difftest::input::Rng;
 use rmpv_misc_difftest::{c, with_timeout};
+use rmpv_mpv_sys::{Shared, borrow, take_box};
 
 use crate::{N, run};
 
@@ -90,23 +91,22 @@ fn c_fn(f: u8) -> extern "C" fn(*mut c_void) {
 }
 
 extern "C" fn c_wakeup(ctx: *mut c_void) {
-    // SAFETY: ctx is the CSide of the running test, which outlives its queue.
-    let side = unsafe { &*ctx.cast::<CSide>() };
+    // The CSide of the running test, which outlives its queue.
+    let side = borrow::<CSide>(ctx);
     side.log.lock().unwrap().push(Event::Wakeup);
 }
 
 extern "C" fn c_freed(ctx: *mut c_void, id: usize) {
-    // SAFETY: as in c_wakeup.
-    let side = unsafe { &*ctx.cast::<CSide>() };
+    let side = borrow::<CSide>(ctx);
     side.log.lock().unwrap().push(Event::Freed(id));
 }
 
 fn c_ran(f: u8, data: *mut c_void) {
-    // SAFETY: data is a Slot of the CSide, or a dt_autofree whose first two
-    // fields have the same layout.
-    let slot = unsafe { &*data.cast::<Slot>() };
-    // SAFETY: the CSide outlives its queue and every item in it.
-    let side = unsafe { &*slot.ctx };
+    // A Slot of the CSide, or a dt_autofree whose first two fields have the
+    // same layout.
+    let slot = borrow::<Slot>(data);
+    // The CSide outlives its queue and every item in it.
+    let side = borrow::<CSide>(slot.ctx.cast());
     side.log.lock().unwrap().push(Event::Ran(f, slot.id));
     let action = side.script.get(slot.id).copied().unwrap_or(Action::None);
     side.act(action);
@@ -423,8 +423,8 @@ struct AdjustCtx {
 }
 
 extern "C" fn c_adjust(data: *mut c_void) {
-    // SAFETY: data is the AdjustCtx of c_adjust_case, alive during the call.
-    let ctx = unsafe { &*data.cast::<AdjustCtx>() };
+    // The AdjustCtx of c_adjust_case, alive during the call.
+    let ctx = borrow::<AdjustCtx>(data);
     let now = c!(mp_time_ns());
     let until = now.saturating_add(ctx.offset_ms.saturating_mul(1_000_000));
     c!(mp_dispatch_adjust_timeout(ctx.queue, until));
@@ -464,22 +464,6 @@ fn port_adjust_case(timeout: f64, offset_ms: i64) -> Duration {
     let start = Instant::now();
     port::mp_dispatch_queue_process(&q, timeout);
     start.elapsed()
-}
-
-/// A pointer handed to another thread.
-#[derive(Clone, Copy)]
-struct Shared(*mut c_void);
-
-// SAFETY: the pointers name C queues, whose functions lock around every
-// access, or test state that is only touched through atomics and mutexes.
-unsafe impl Send for Shared {}
-// SAFETY: as above.
-unsafe impl Sync for Shared {}
-
-impl Shared {
-    const fn get(self) -> *mut c_void {
-        self.0
-    }
 }
 
 /// The target thread of the handshake test: it enters
@@ -525,15 +509,12 @@ impl Target {
 }
 
 extern "C" fn c_target_wake(ctx: *mut c_void) {
-    // SAFETY: ctx is the Target of the running round, alive across it.
-    unsafe { &*ctx.cast::<Target>() }.wake();
+    // The Target of the running round, alive across it.
+    borrow::<Target>(ctx).wake();
 }
 
 extern "C" fn c_target_onlock(ctx: *mut c_void) {
-    // SAFETY: as in c_target_wake.
-    unsafe { &*ctx.cast::<Target>() }
-        .onlock
-        .fetch_add(1, Ordering::SeqCst);
+    borrow::<Target>(ctx).onlock.fetch_add(1, Ordering::SeqCst);
 }
 
 /// (onlock calls, whether the wakeup callback ran, process calls that
@@ -712,29 +693,24 @@ struct StressItem {
 }
 
 extern "C" fn c_stress_plain(data: *mut c_void) {
-    // SAFETY: data is a leaked Box<StressItem>, freed here; its Stress
-    // outlives the queue.
-    let item = unsafe { Box::from_raw(data.cast::<StressItem>()) };
-    // SAFETY: see above.
-    let stress = unsafe { &*item.stress };
+    // A leaked Box<StressItem>, freed here; its Stress outlives the queue.
+    let item = take_box::<StressItem>(data);
+    let stress = borrow::<Stress>(item.stress.cast());
     stress.callback();
     stress.ran.lock().unwrap().push((item.sender, item.index));
 }
 
 extern "C" fn c_stress_run(data: *mut c_void) {
-    // SAFETY: data is a StressItem on the stack of the mp_dispatch_run
-    // caller, which waits for this call.
-    let item = unsafe { &*data.cast::<StressItem>() };
-    // SAFETY: as in c_stress_plain.
-    unsafe { &*item.stress }.callback();
+    // A StressItem on the stack of the mp_dispatch_run caller, which waits
+    // for this call.
+    let item = borrow::<StressItem>(data);
+    borrow::<Stress>(item.stress.cast()).callback();
 }
 
 extern "C" fn c_stress_notify(data: *mut c_void) {
-    // SAFETY: data is an element of a [StressItem; SENDERS] that outlives
-    // the queue.
-    let item = unsafe { &*data.cast::<StressItem>() };
-    // SAFETY: as in c_stress_plain.
-    let stress = unsafe { &*item.stress };
+    // An element of a [StressItem; SENDERS] that outlives the queue.
+    let item = borrow::<StressItem>(data);
+    let stress = borrow::<Stress>(item.stress.cast());
     stress.callback();
     stress.notified[item.sender].fetch_add(1, Ordering::SeqCst);
 }

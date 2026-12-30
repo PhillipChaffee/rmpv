@@ -224,9 +224,13 @@ pub fn mp_streamcb_lookup(g: &MpvGlobal, protocol: &[u8]) -> Option<OpenRo> {
 /// its place in the list stays.
 pub(super) fn open_fn(open: &OpenRo) -> OpenRoFn {
     let inner = GLOBALS.get(open.global);
-    let list = inner
+    inner
         .custom_protocols
         .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    Arc::clone(&list[open.index].open_fn)
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(open.index)
+        .map_or_else(
+            || unreachable!("a registered protocol was removed"),
+            |registered| Arc::clone(&registered.open_fn),
+        )
 }

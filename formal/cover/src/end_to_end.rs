@@ -3,6 +3,11 @@
 //! script and an excluded file, a compile database for one of the C files,
 //! and a Lean file with claims.
 
+#![expect(
+    clippy::expect_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+
 use super::{Cli, run};
 use clap::Parser as _;
 use std::{fs, path::PathBuf, process::Command};

@@ -25,16 +25,11 @@ pub fn mp_rendezvous(tag: usize, value: isize) -> isize {
     // A panic cannot leave the list half-updated, so a poisoned lock still
     // holds a consistent state.
     let mut guard = WAITERS.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut i = 0;
-    while i < guard.0.len() {
-        if guard.0[i].tag == tag && !guard.0[i].done {
-            let tmp = guard.0[i].value;
-            guard.0[i].value = value;
-            guard.0[i].done = true;
-            WAKEUP.notify_all();
-            return tmp;
-        }
-        i += 1;
+    if let Some(waiter) = guard.0.iter_mut().find(|w| w.tag == tag && !w.done) {
+        waiter.done = true;
+        let tmp = std::mem::replace(&mut waiter.value, value);
+        WAKEUP.notify_all();
+        return tmp;
     }
     let id = guard.1;
     guard.1 = guard.1.wrapping_add(1);
@@ -45,15 +40,7 @@ pub fn mp_rendezvous(tag: usize, value: isize) -> isize {
         id,
     });
     loop {
-        let mut found = None;
-        let mut k = 0;
-        while k < guard.0.len() {
-            if guard.0[k].id == id && guard.0[k].done {
-                found = Some(k);
-            }
-            k += 1;
-        }
-        if let Some(k) = found {
+        if let Some(k) = guard.0.iter().position(|w| w.id == id && w.done) {
             // The C unlinks the entry when the partner arrives; here the
             // entry stays, marked done, until its owner collects the value.
             return guard.0.swap_remove(k).value;

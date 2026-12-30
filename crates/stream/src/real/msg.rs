@@ -33,9 +33,11 @@ pub fn capture(on: bool) {
 /// Takes the messages captured on the calling thread since the last call.
 #[must_use]
 pub fn take_captured() -> Vec<Message> {
-    CAPTURED.with(|c| match c.borrow_mut().as_mut() {
-        Some(list) => core::mem::take(list),
-        None => Vec::new(),
+    CAPTURED.with(|c| {
+        c.borrow_mut()
+            .as_mut()
+            .map(core::mem::take)
+            .unwrap_or_default()
     })
 }
 
@@ -69,9 +71,9 @@ pub fn mp_log_root() -> MpLog {
 /// prefix; the verbose prefix inherits it in every case.
 #[must_use]
 pub fn mp_log_new(parent: &MpLog, name: &[u8]) -> MpLog {
-    let (prefix, name) = match name.first() {
-        Some(b'!') => (Vec::new(), &name[1..]),
-        Some(b'/') => (name[1..].to_vec(), &name[1..]),
+    let (prefix, name) = match name {
+        [b'!', name @ ..] => (Vec::new(), name),
+        [b'/', name @ ..] => (name.to_vec(), name),
         _ => (join_prefix(&parent.prefix, name), name),
     };
     let mut verbose_prefix = join_prefix(&parent.prefix, name);
@@ -98,7 +100,7 @@ fn join_prefix(parent: &[u8], name: &[u8]) -> Vec<u8> {
 }
 
 /// `mp_msg_set_max_level`.
-pub fn mp_msg_set_max_level(log: &mut MpLog, lev: i32) {
+pub const fn mp_msg_set_max_level(log: &mut MpLog, lev: i32) {
     log.max_level = lev;
 }
 

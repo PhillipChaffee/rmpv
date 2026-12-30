@@ -1,6 +1,14 @@
 //! Differential tests of `stream/cookies.c`: each test runs mpv's C and its
 //! port on the same generated inputs and compares every result and output.
 
+#![expect(
+    clippy::expect_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+#![expect(
+    clippy::cast_possible_truncation,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 #![cfg_attr(
     not(mpv_build),
     expect(

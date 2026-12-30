@@ -29,10 +29,10 @@ fn new_context(inner: Box<dyn Avio>) -> AvioContext {
 fn with<R>(s: &AvioContext, f: impl FnOnce(&mut dyn Avio) -> R) -> R {
     let entry = CONTEXTS.get(s.id);
     let mut inner = entry.lock().unwrap_or_else(PoisonError::into_inner);
-    match inner.as_mut() {
-        Some(inner) => f(inner.as_mut()),
-        None => unreachable!("AVIOContext used after avio_close"),
-    }
+    inner.as_mut().map_or_else(
+        || unreachable!("AVIOContext used after avio_close"),
+        |inner| f(inner.as_mut()),
+    )
 }
 
 /// Frees the entry of `s` without closing the context, as freeing the
@@ -81,11 +81,21 @@ pub fn avio_open2(
 }
 
 /// `avio_read_partial(s, buf, size)`. `buf` has room for `size` bytes.
+#[expect(
+    clippy::cast_sign_loss,
+    clippy::indexing_slicing,
+    reason = "a size that is negative or past the buffer is a bug of the caller, and must panic"
+)]
 pub fn avio_read_partial(s: &AvioContext, buf: &mut [u8], size: i32) -> i32 {
     with(s, |s| s.read_partial(&mut buf[..size as usize]))
 }
 
 /// `avio_write(s, buf, size)`.
+#[expect(
+    clippy::cast_sign_loss,
+    clippy::indexing_slicing,
+    reason = "a size that is negative or past the buffer is a bug of the caller, and must panic"
+)]
 pub fn avio_write(s: &AvioContext, buf: &[u8], size: i32) {
     with(s, |s| s.write(&buf[..size as usize]));
 }
@@ -122,10 +132,10 @@ pub fn avio_close(s: AvioContext) -> i32 {
         .unwrap_or_else(PoisonError::into_inner)
         .take();
     context_free(s);
-    match inner {
-        Some(inner) => inner.close(),
-        None => unreachable!("AVIOContext closed twice"),
-    }
+    let Some(inner) = inner else {
+        unreachable!("AVIOContext closed twice")
+    };
+    inner.close()
 }
 
 /// `avio_seek_time`.

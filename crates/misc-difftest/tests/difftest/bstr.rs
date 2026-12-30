@@ -4,9 +4,9 @@ use std::ffi::c_char;
 use std::ptr::null_mut;
 
 use rmpv_misc::{bstr as port, common, ctype};
-use rmpv_misc_difftest::ffi::Bstr;
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::{c, c_view, copy_cstr, copy_out, r_view, same_view, sign};
+use rmpv_mpv_sys::Bstr;
 
 use crate::{N, run};
 
@@ -153,19 +153,19 @@ fn bstr_split() {
         let s = input::bytes(rng, 14);
         let sep = char_set(rng, &s);
         let sep0 = cstring(&sep);
-        let mut rest = Bstr::NULL;
+        let mut tail = Bstr::NULL;
         let ret = c!(bstr_split(
             Bstr::of(&s),
             sep0.as_ptr().cast(),
-            &raw mut rest
+            &raw mut tail
         ));
-        let (r_ret, r_rest) = port::bstr_split(&s, &sep);
+        let (r_ret, r_tail) = port::bstr_split(&s, &sep);
         assert!(
             same_view(c_view(&s, ret), r_view(&s, r_ret)),
             "{s:?} {sep:?}"
         );
         assert!(
-            same_view(c_view(&s, rest), r_view(&s, r_rest)),
+            same_view(c_view(&s, tail), r_view(&s, r_tail)),
             "{s:?} {sep:?}"
         );
     });
@@ -278,12 +278,12 @@ fn bstr_splitchar() {
         } else {
             s[rng.below(s.len())]
         };
-        let mut rest = Bstr::NULL;
-        let ret = c!(bstr_splitchar(Bstr::of(&s), &raw mut rest, ch as c_char));
-        let (r_ret, r_rest) = port::bstr_splitchar(&s, ch);
+        let mut tail = Bstr::NULL;
+        let ret = c!(bstr_splitchar(Bstr::of(&s), &raw mut tail, ch as c_char));
+        let (r_ret, r_tail) = port::bstr_splitchar(&s, ch);
         assert!(same_view(c_view(&s, ret), r_view(&s, r_ret)), "{s:?} {ch}");
         assert!(
-            same_view(c_view(&s, rest), r_view(&s, r_rest)),
+            same_view(c_view(&s, tail), r_view(&s, r_tail)),
             "{s:?} {ch}"
         );
     });
@@ -293,11 +293,11 @@ fn bstr_splitchar() {
 fn bstr_getline() {
     run("bstr_getline", 16, N, |rng| {
         let s = input::bytes(rng, 12);
-        let mut rest = Bstr::NULL;
-        let ret = c!(dt_bstr_getline(Bstr::of(&s), &raw mut rest));
-        let (r_ret, r_rest) = port::bstr_getline(&s);
+        let mut tail = Bstr::NULL;
+        let ret = c!(dt_bstr_getline(Bstr::of(&s), &raw mut tail));
+        let (r_ret, r_tail) = port::bstr_getline(&s);
         assert!(same_view(c_view(&s, ret), r_view(&s, r_ret)), "{s:?}");
-        assert!(same_view(c_view(&s, rest), r_view(&s, r_rest)), "{s:?}");
+        assert!(same_view(c_view(&s, tail), r_view(&s, r_tail)), "{s:?}");
     });
 }
 
@@ -766,7 +766,7 @@ fn ctype() {
 }
 
 #[test]
-fn common_helpers() {
+fn powers_of_two() {
     run("mp_log2", 50, N, |rng| {
         let v = if rng.chance(2) {
             rng.next_u64() as u32
@@ -783,6 +783,10 @@ fn common_helpers() {
             "{v}"
         );
     });
+}
+
+#[test]
+fn mp_append_utf8_bstr() {
     run("mp_append_utf8_bstr", 51, N, |rng| {
         // Below 2^31: above it PUT_UTF8 shifts a 32-bit value by 36, which C
         // leaves undefined.
@@ -798,6 +802,10 @@ fn common_helpers() {
         assert_eq!(copy_out(cs.start, cs.len), rs, "{cp:#x}");
         c!(ta_free(cs.start.cast()));
     });
+}
+
+#[test]
+fn mp_append_escaped_string() {
     run("mp_append_escaped_string", 52, N, |rng| {
         let mut s = Vec::new();
         for _ in 0..rng.below(6) {

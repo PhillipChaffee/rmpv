@@ -89,6 +89,10 @@ pub fn done(t: Text) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
 mod tests {
     use rmpv_misc::cprintf::{CArg, vsnprintf};
 

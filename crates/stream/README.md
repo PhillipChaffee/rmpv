@@ -152,10 +152,12 @@ In addition to the list in `crates/misc/README.md`:
 
 ## Lints
 
-The crate has its own lint table, the one of `crates/misc` (see its README
-for the reasons) with these relaxed in addition:
+As in `crates/misc`, whose README has the reasons for most lints: the modules
+that are translated to Lean name the lints they cannot meet in `src/lib.rs`,
+and `real`, which is not translated, meets them. These are expected here
+only:
 
-| Lint | Why it is off |
+| Lint | Why a module expects it |
 | --- | --- |
 | `single_match`, `single_match_else`, `match_like_matches_macro` | Plain `match` on an enum is what the probes of Aeneas covered, and it is how every call through a C pointer is written here; `matches!` and `if let` chains would make some of them look different from the rest. |
 | `bool_to_int_with_if` | The suggested `i32::from(b)` comes out of Aeneas as an axiom. |

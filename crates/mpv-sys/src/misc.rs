@@ -1,4 +1,5 @@
-//! mpv's C functions and the entry points of the C shims.
+//! `misc/`: mpv's functions as `libmpv.a` exports them, the entry points of
+//! the shims in `../misc-difftest/shim/`, and the C library's.
 
 use std::ffi::{c_char, c_double, c_int, c_long, c_longlong, c_uint, c_void};
 

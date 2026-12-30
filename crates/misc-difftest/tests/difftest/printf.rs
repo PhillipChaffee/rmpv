@@ -17,9 +17,9 @@ use std::ptr::null_mut;
 
 use rmpv_misc::bstr as port;
 use rmpv_misc::cprintf::{self, CArg, PrintfError};
-use rmpv_misc_difftest::ffi::Bstr;
 use rmpv_misc_difftest::input::{self, Rng, cstring};
 use rmpv_misc_difftest::{c, copy_out};
+use rmpv_mpv_sys::Bstr;
 
 use crate::{N, run};
 

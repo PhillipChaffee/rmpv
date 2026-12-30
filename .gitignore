@@ -1,4 +1,5 @@
 /target
+/crates/mpv-sys/target
 /formal/.lake
 /formal/.mpv
 /formal/.fidelity
