@@ -13,7 +13,7 @@ jobs:
   # without mpv the tests that compare the port with the C do not exist.
   mutation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 350  # a mutant that the first tests miss goes on to the five minutes of the stream/ ones
+    timeout-minutes: 350  # a mutant that no test catches takes the five minutes of the longest one
     env:
       # cargo-mutants tests a copy of the tracked files, which has no mpv build.
       RMPV_MPV_BUILD: ${{ github.workspace }}/formal/.mpv-build
@@ -34,12 +34,24 @@ jobs:
         run: make mpv-build
       - name: Install cargo-mutants
         run: ./gates tools mutation
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
       # All of the 8,600 mutants would take days of machine time. A night
       # takes those on the lines whose number ends in the same two digits,
       # about one in a hundred from every file, and a hundred nights take all.
+      #
+      # The gate fails when a mutant runs into cargo-mutants' own time limit.
+      # That limit comes from the tests of the mutated crates, which are done in
+      # seconds, while each mutant gets the tests of all crates. So it is raised
+      # past those, and nextest limits each test (.config/nextest.toml).
       - name: Pick the mutants of this night
         run: |
           mkdir -p .cargo
-          printf "examine_re = [':[0-9]*%02d:[0-9]+: ']\n" "$(($(date +%s) / 86400 % 100))" | tee .cargo/mutants.toml
+          {
+            echo 'test_tool = "nextest"'
+            echo 'minimum_test_timeout = 1200'
+            printf "examine_re = [':[0-9]*%02d:[0-9]+: ']\n" "$(($(date +%s) / 86400 % 100))"
+          } | tee .cargo/mutants.toml
       - name: Mutation gate (survivors tolerated, errors fail, floor 85)
         run: ./gates mutation

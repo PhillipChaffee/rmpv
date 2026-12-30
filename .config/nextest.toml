@@ -1,0 +1,11 @@
+# Used by the nightly mutation check alone (.github/workflows/full-lint-mutation.yml).
+# A mutant that loops forever must fail a test, so every test has a time limit.
+[profile.default]
+fail-fast = { max-fail = 1, terminate = "immediate" }
+slow-timeout = { period = "60s", terminate-after = 2 }
+
+# These wait out mpv's 0.2 s between two reads of a growing file, over a
+# thousand times: the first takes five minutes, the second two.
+[[profile.default.overrides]]
+filter = "test(=file::stream_file_fds_c) | test(=file::stream_file_open_c)"
+slow-timeout = { period = "60s", terminate-after = 15 }
