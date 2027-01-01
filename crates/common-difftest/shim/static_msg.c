@@ -619,12 +619,11 @@ void dt_log_buffer_read(int n)
     talloc_free(e);
 }
 
-// `*path` is malloc'ed or NULL, before and after the call.
-bool dt_check_new_path(char *opt, char **path)
+// `*path` is malloc'ed or NULL: the path after the call.
+bool dt_check_new_path(char *opt, const char *current, char **path)
 {
-    char *cur = talloc_strdup(NULL, *path);
+    char *cur = talloc_strdup(NULL, current);
     bool r = check_new_path(&t.global, opt, &cur);
-    free(*path);
     *path = cur ? strdup(cur) : NULL;
     talloc_free(cur);
     return r;

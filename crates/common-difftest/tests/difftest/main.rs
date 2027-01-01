@@ -55,6 +55,19 @@ mod codecs;
 )]
 mod common;
 #[expect(
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the numbers are small: levels, file descriptors, and the numbers of logs and buffers"
+)]
+mod msg;
+#[expect(
     clippy::unwrap_used,
     reason = "a test that meets a surprise should fail there"
 )]

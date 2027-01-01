@@ -228,7 +228,11 @@ unsafe extern "C" {
     pub fn dt_log_file_thread();
     pub fn dt_log_buffer_full(n: c_int) -> bool;
     pub fn dt_log_buffer_read(n: c_int);
-    pub fn dt_check_new_path(opt: *const c_char, path: *mut *mut c_char) -> bool;
+    pub fn dt_check_new_path(
+        opt: *const c_char,
+        current: *const c_char,
+        path: *mut *mut c_char,
+    ) -> bool;
     pub fn dt_destroy_log(levels: c_int) -> c_int;
     pub fn dt_log_level_name(n: c_int) -> *const c_char;
     pub fn dt_mpv_log_level(n: c_int) -> c_int;
