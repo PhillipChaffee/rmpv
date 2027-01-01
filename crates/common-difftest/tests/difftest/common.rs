@@ -306,7 +306,8 @@ fn mp_tprintf_buf() {
 #[test]
 fn mp_append_utf8_bstr() {
     run("mp_append_utf8_bstr", 61, N, |rng| {
-        let cp = rng.next_u64() as u32 >> rng.below(32);
+        // From 2^31 on, the C shifts by more than the width of the number.
+        let cp = rng.next_u64() as u32 >> (1 + rng.below(31));
         let mut dst = Bstr::NULL;
         c!(mp_append_utf8_bstr(null_mut(), &raw mut dst, cp));
         let mut got = Vec::new();

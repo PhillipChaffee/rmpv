@@ -72,7 +72,8 @@ crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
 
 - The inputs keep what the C asserts, and do not overflow an `int`, which C
   leaves undefined: no corner of a rectangle is past 2^29, `mp_lcm` gets no 0,
-  and `mp_strerror_buf` never gets `INT_MIN`.
+  `mp_strerror_buf` never gets `INT_MIN`, and `mp_append_utf8_bstr` gets no
+  number from 2^31 on, where the C shifts by more than the number's width.
 - `mp_format_double` is not called with a precision near `INT_MAX`, where the
   C writes through NULL and the port panics.
 - Where `printf` fails, glibc may have written a part of the text. The port
