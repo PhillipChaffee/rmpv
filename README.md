@@ -1,5 +1,7 @@
 # rmpv
 
+![coverage](https://coveralls.io/repos/github/PhillipChaffee/rmpv/badge.svg?branch=main)
+
 A from-scratch media player in Rust, specified against [mpv](https://mpv.io).
 
 Nothing plays yet. The repository currently holds the formal model of mpv and two
@@ -27,3 +29,9 @@ place where this repository differs.
 network and build them. They run on Linux and need the packages listed in
 [formal/README.md](formal/README.md#setup); `make proofs` and `make ci` also
 need Lean.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The code translated from mpv keeps mpv's license,
+which is LGPL 2.1 or later for most of those files. That is the Rust in
+`crates/misc` and `crates/stream` and the Lean made from it under `pilot/`.
