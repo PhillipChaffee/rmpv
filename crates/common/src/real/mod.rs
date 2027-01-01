@@ -7,6 +7,7 @@
 //! reaches it only through the trait.
 
 pub mod avutil;
+pub mod logger;
 pub mod msg;
 
 use rmpv_misc::cprintf::CArg;

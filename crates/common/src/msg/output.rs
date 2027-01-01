@@ -334,9 +334,13 @@ fn format_msg(
     buffer
 }
 
-/// `bstr_xappend_vasprintf(root, buffer, format, va) < 0`.
+/// `bstr_xappend_vasprintf(root, buffer, format, va) < 0`. A `match`, because
+/// the Lean library has no body for `is_err`, which would be an axiom.
 fn append_args(buffer: &mut Vec<u8>, format: &[u8], args: &[CArg<'_>]) -> bool {
-    bstr_xappend_vasprintf(buffer, format, args).is_err()
+    match bstr_xappend_vasprintf(buffer, format, args) {
+        Ok(_) => false,
+        Err(_) => true,
+    }
 }
 
 /// What `mp_msg_va` writes where `printf` `failed`. Aeneas does not take the

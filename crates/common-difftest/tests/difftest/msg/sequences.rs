@@ -13,7 +13,7 @@ use super::world::Answers;
 use super::{LEVELS, MODULES, Pair, message, ptr};
 
 /// Random options.
-pub fn options(rng: &mut Rng) -> MsgOpts {
+pub(super) fn options(rng: &mut Rng) -> MsgOpts {
     let mut msg_levels = Vec::new();
     for _ in 0..rng.below(4) {
         msg_levels.push(rng.pick(&MODULES).to_vec());
@@ -37,14 +37,14 @@ pub fn options(rng: &mut Rng) -> MsgOpts {
 }
 
 /// Whether `mp_msg_log_buffer_resize` reads only slots with an entry.
-pub fn resizes(pair: &mut Pair, buffer: MpLogBuffer, size: i32) -> bool {
+fn resizes(pair: &mut Pair, buffer: MpLogBuffer, size: i32) -> bool {
     let b = pair.w.buffer(buffer);
     let kept = b.capacity < size && b.entry0 + b.num_entries <= b.capacity;
     kept || b.capacity == size || (0..b.num_entries).all(|n| b.entries[n as usize].is_some())
 }
 
 /// `mp_msg_log_buffer_resize`, where the C reads no slot without an entry.
-pub fn resize(pair: &mut Pair, buffer: MpLogBuffer, size: i32) {
+pub(super) fn resize(pair: &mut Pair, buffer: MpLogBuffer, size: i32) {
     if resizes(pair, buffer, size) {
         c!(dt_mp_msg_log_buffer_resize(buffer.id as c_int, size));
         port::mp_msg_log_buffer_resize(&mut pair.w, buffer, size);
@@ -84,7 +84,7 @@ fn send(pair: &mut Pair, rng: &mut Rng) {
     }
 }
 
-fn answers(rng: &mut Rng) -> Answers {
+const fn answers(rng: &mut Rng) -> Answers {
     let width = rng.pick(&[0, 1, 2, 7, 40, 80]);
     Answers {
         tty: [!rng.chance(3), !rng.chance(3)],

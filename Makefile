@@ -70,11 +70,13 @@ difftest-stream: mpv-build
 difftest-common: mpv-build
 	RMPV_REQUIRE_MPV_BUILD=1 timeout 3600 cargo test --release --locked -p rmpv-common-difftest -- --show-output
 
-# Run the threaded ports of misc/ under loom, which explores their thread
-# schedules (crates/misc/tests/loom.rs). Its own target directory keeps the
-# --cfg loom build from replacing the normal one.
+# Run the threaded ports of misc/ and the logger of common/ under loom, which
+# explores their thread schedules (tests/loom.rs of each crate). Its own
+# target directory keeps the --cfg loom build from replacing the normal one.
 loom:
 	RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom timeout 1800 \
 		cargo test --release --locked -p rmpv-misc --test loom -- --show-output
+	RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom timeout 1800 \
+		cargo test --release --locked -p rmpv-common --test loom -- --show-output
 
 ci: lint test proofs difftest difftest-stream difftest-common loom

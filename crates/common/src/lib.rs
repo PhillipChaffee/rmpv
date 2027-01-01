@@ -79,6 +79,7 @@ pub mod host;
     clippy::mem_replace_with_default,
     clippy::missing_const_for_fn,
     clippy::option_if_let_else,
+    clippy::redundant_pattern_matching,
     clippy::ref_option,
     clippy::single_match_else,
     clippy::useless_let_if_seq,

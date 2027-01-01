@@ -1,10 +1,11 @@
 //! `common/msg.c`.
 //!
-//! `sequences` runs random calls on one logger of each side. After every
+//! `files` runs both with their threads and files. `sequences` runs random calls on one logger of each side. After every
 //! call it compares the result, the trace of the calls outside, and the whole
 //! state. The other tests run one function, `static` ones too, on inputs made
 //! for it. `world` is the port's world and `shim/static_msg.c` the C's.
 
+mod files;
 mod sequences;
 mod world;
 
@@ -126,7 +127,7 @@ impl Pair {
     fn scripted(&mut self, script: &[u8], f: impl FnOnce(&mut Self)) {
         let c_script = cstring(script);
         c!(dt_msg_script(c_script.as_ptr().cast()));
-        self.w.script = script.to_vec().into_iter();
+        self.w.script = Vec::from(script).into_iter();
         f(self);
         c!(dt_msg_script(c"".as_ptr()));
         self.w.script = Vec::new().into_iter();
@@ -473,6 +474,23 @@ fn write_term_msg() {
         // An unfinished line would grow for ever, so the next message ends it.
         pair.msg(1, lev, b"\n");
     });
+}
+
+#[test]
+fn update_loglevel() {
+    let mut pair = Pair::new();
+    run("update_loglevel", 216, N / 10, |rng| {
+        let mut opts = sequences::options(rng);
+        opts.log_file = None;
+        pair.update(&opts);
+        let file = if rng.chance(2) { 0 } else { 9 };
+        c!(dt_update_loglevel(1, file as c_int));
+        rmpv_common::host::MsgHost::set_log_file(&mut pair.w, port::MpFile { id: file });
+        port::update_loglevel(&mut pair.w, MP_GLOBAL_LOG);
+        rmpv_common::host::MsgHost::set_log_file(&mut pair.w, port::NO_FILE);
+        pair.check("update_loglevel");
+    });
+    pair.uninit();
 }
 
 #[test]

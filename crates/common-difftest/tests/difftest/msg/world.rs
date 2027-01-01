@@ -13,22 +13,22 @@ use rmpv_misc::cprintf::{CArg, vsnprintf};
 
 /// What the calls outside answer, in the order of `dt_msg_world`.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Answers {
-    pub tty: [bool; 2],
-    pub background: bool,
-    pub size: (i32, i32),
-    pub fopen_fails: bool,
-    pub create_result: i32,
-    pub no_path: bool,
+pub(super) struct Answers {
+    pub(super) tty: [bool; 2],
+    pub(super) background: bool,
+    pub(super) size: (i32, i32),
+    pub(super) fopen_fails: bool,
+    pub(super) create_result: i32,
+    pub(super) no_path: bool,
 }
 
 /// One thread's view of a root, and all the memory behind it. A state that
 /// is handed out is `None` here, so a second lock fails the test.
 #[derive(Debug)]
-pub struct World {
-    pub trace: Vec<u8>,
-    pub answers: Answers,
-    pub script: std::vec::IntoIter<u8>,
+pub(super) struct World {
+    pub(super) trace: Vec<u8>,
+    pub(super) answers: Answers,
+    pub(super) script: std::vec::IntoIter<u8>,
     root: Option<MpLogRoot>,
     active: Option<bool>,
     buffers: Vec<Option<MpLogBufferState>>,
@@ -50,7 +50,7 @@ fn show(s: Option<&[u8]>) -> String {
 }
 
 impl World {
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             trace: Vec::new(),
             answers: Answers::default(),
@@ -69,7 +69,7 @@ impl World {
     }
 
     /// Adds `text` to the trace, each `char` as the byte of its number.
-    pub fn say(&mut self, text: &str) {
+    pub(super) fn say(&mut self, text: &str) {
         self.trace.extend(text.chars().map(|c| c as u8));
     }
 
@@ -80,21 +80,21 @@ impl World {
     }
 
     /// `give` of the shim.
-    pub fn give(&mut self, s: &[u8]) {
+    pub(super) fn give(&mut self, s: &[u8]) {
         self.say_bstr("result", s);
     }
 
-    pub fn root(&mut self) -> &mut MpLogRoot {
+    pub(super) const fn root(&mut self) -> &mut MpLogRoot {
         self.root.as_mut().unwrap()
     }
 
-    pub fn buffer(&mut self, id: MpLogBuffer) -> &mut MpLogBufferState {
+    pub(super) fn buffer(&mut self, id: MpLogBuffer) -> &mut MpLogBufferState {
         self.buffers[id.id as usize - 1].as_mut().unwrap()
     }
 
     /// Adds a log that `mp_log_new` made: its number, which is that of the
     /// shim.
-    pub fn add_log(&mut self, log: port::MpLogFields) -> MpLog {
+    pub(super) fn add_log(&mut self, log: port::MpLogFields) -> MpLog {
         if !log.has_root {
             return port::MP_NULL_LOG;
         }
@@ -105,7 +105,7 @@ impl World {
         MpLog { id }
     }
 
-    pub fn say_entry(&mut self, e: &MpLogBufferEntry) {
+    pub(super) fn say_entry(&mut self, e: &MpLogBufferEntry) {
         write!(self.trace, "entry {} ", e.level).unwrap();
         self.trace.extend(&e.prefix);
         self.trace.push(b' ');
@@ -152,7 +152,7 @@ impl World {
     }
 
     /// `dt_msg_state` of the shim.
-    pub fn say_state(&mut self, owner: &MpLogOwner) {
+    pub(super) fn say_state(&mut self, owner: &MpLogOwner) {
         let number = |b: Option<MpLogBuffer>| b.map_or(0, |b| b.id);
         let r = self.root.clone().unwrap();
         for level in &r.msg_levels {
@@ -431,7 +431,7 @@ impl MsgHost for World {
 
     fn mp_time_sec(&mut self) -> u64 {
         self.say("sec\n");
-        self.sec += 1234.567_890_1;
+        self.sec += 1_234.567_890_1;
         self.sec.to_bits()
     }
 

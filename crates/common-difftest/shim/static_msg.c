@@ -608,6 +608,15 @@ void dt_write_term_msg(int log, int lev, bstr text)
     give(s);
 }
 
+
+// `log_file` is the number of root->log_file for the time of the call.
+void dt_update_loglevel(int log, int log_file)
+{
+    t.root->log_file = (FILE *)(intptr_t)log_file;
+    update_loglevel(t.logs[log]);
+    t.root->log_file = NULL;
+}
+
 void dt_dump_stats(int lev, bstr text) { dump_stats(t.global.log, lev, text); }
 void dt_log_file_thread(void) { log_file_thread(t.root); }
 bool dt_log_buffer_full(int n) { return log_buffer_full(buf(n)); }

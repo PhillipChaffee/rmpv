@@ -168,6 +168,9 @@ unsafe extern "C" {
     // common-difftest/shim/static_common.c
     pub fn dt_mp_parse_escape(talloc_ctx: *mut c_void, dst: *mut Bstr, code: *mut Bstr) -> bool;
 
+    // common-difftest/shim/msg_files.c, for common/msg.c
+    pub fn dt_msg_files(log_file: *const c_char, dump_stats: *const c_char, count: c_int);
+
     // common-difftest/shim/static_msg.c, for common/msg.c
     pub fn dt_msg_trace(len: *mut usize) -> *mut u8;
     pub fn dt_msg_world(v: *const c_int);
@@ -224,6 +227,7 @@ unsafe extern "C" {
         term_w: c_int,
     ) -> c_int;
     pub fn dt_write_term_msg(log: c_int, lev: c_int, text: Bstr);
+    pub fn dt_update_loglevel(log: c_int, log_file: c_int);
     pub fn dt_dump_stats(lev: c_int, text: Bstr);
     pub fn dt_log_file_thread();
     pub fn dt_log_buffer_full(n: c_int) -> bool;

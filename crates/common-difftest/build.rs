@@ -15,6 +15,7 @@ fn main() {
     build_shims(&[
         "cdouble_shim",
         "common_shim",
+        "msg_files",
         "msg_shim",
         "static_codecs",
         "static_common",
