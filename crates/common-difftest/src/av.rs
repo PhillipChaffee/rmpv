@@ -1,9 +1,8 @@
 //! `FFmpeg` for both sides of a test of `common/av_common.c`.
 //!
-//! [`install`] makes the libraries that `libmpv.a` is linked with what
-//! `rmpv_common::real::avlib` calls. [`recorded`] records the calls that
-//! either side makes, and can let some of them fail: see
-//! `shim/av_shim.c`.
+//! [`recorded`] records the calls that either side makes, and can let some of
+//! them fail: see `shim/av_shim.c`. It installs the libraries that `libmpv.a`
+//! is linked with as what `rmpv_common::real::avlib` calls.
 
 use std::ffi::{c_char, c_int, c_void};
 use std::ptr::{null, null_mut, with_exposed_provenance, with_exposed_provenance_mut};

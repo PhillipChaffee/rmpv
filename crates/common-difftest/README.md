@@ -26,6 +26,19 @@ shims.
   the level and the formatted text while a test records, and passes the call
   on to mpv otherwise. `log::c_messages` and `log::port_messages` return what
   each side logged. No core of mpv is needed, and the log may be any number.
+- **Calls into FFmpeg.** The tests are linked with `--wrap` for each function
+  of FFmpeg that `av_common.c` and `av_log.c` call. `shim/av_shim.c` and
+  `shim/av_log_shim.c` write the call and its arguments to a text and pass it
+  on. `src/av.rs` is the FFmpeg of the port and calls the same functions, so
+  `av::recorded` returns the calls of either side in one form, and a test
+  compares them in their order. A `Script` lets chosen calls fail, as they do
+  without memory. Calls and messages are two lists; their order among each
+  other is compared only for `exit`.
+- **Objects of FFmpeg.** Each side gets a codec context of its own.
+  `dt_avctx_show` prints one with all its options, and the two texts must be
+  equal after the call.
+- **The lock of `av_log.c`.** Each recorded call says whether the lock was
+  held.
 - **Views.** Where the C returns a part of its input, the test compares where
   the part starts and ends, not only its bytes.
 - `cdouble` is compared with the C's operations on a `double`, compiled with
@@ -40,7 +53,10 @@ Each line `difftest <function>: <n> inputs agree` names the C function.
 | `tests/difftest/tags.rs` | `tags.c`, on tags whose keys may repeat, and keys around the 320 bytes of the buffer in `mp_tags_filtered`. |
 | `tests/difftest/common.rs` | `common.c`, with times around whole and half milliseconds. |
 | `tests/difftest/cdouble.rs` | Each operation on a `double`: subnormals, overflow, NaNs, and sums and products halfway between two values. |
-| `tests/difftest/avutil.rs` | `av_dict_get` and `av_strerror`. `av_gcd` runs under `mp_gcd`. |
+| `tests/difftest/avutil.rs` | The dictionary, `av_strerror`, the fractions and `av_channel_layout_from_mask`. `av_gcd` runs under `mp_gcd`. |
+| `tests/difftest/av_common.rs` | `av_common.c`: every codec, format and protocol of the library, its calls and what they leave in a context. `codec_lists` also shows that each codec has a name, which the port relies on. |
+| `tests/difftest/av_log.rs` | `av_log.c`: messages, `init_libav` and `uninit_libav` in random order on one state, and libraries of other versions. |
+| `tests/difftest/chmap.rs` | The functions of `audio/` that `av_common.c` needs. |
 
 ## Adding the tests of a file
 
@@ -79,6 +95,12 @@ crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
 - Where `printf` fails, glibc may have written a part of the text. The port
   leaves the buffer as it was. No format of mpv fails unless its text is longer
   than `INT_MAX`.
+- `uninit_libav` is called with NULL only before the first `init_libav`; later
+  the C would free a log twice. `mp_codec_info_from_av` gets a context with a
+  codec and a descriptor, which the C reads without a test.
+- FFmpeg is the version the build links with. Its tables are compared whole,
+  so another version would be compared whole too, but the numbers in
+  `rmpv_common::ffmpeg` are those of this one.
 - Which of two NaNs an operation returns is the compiler's choice, so the
   tests then only ask for a NaN.
 
