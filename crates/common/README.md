@@ -111,7 +111,8 @@ alphabetical order of the files.
    `shim/static_foo.c` and name it in `build.rs`, and write
    `tests/difftest/foo.rs`. Then plant a bug per function in
    `tools/mutate.py`. The README there has the details.
-6. **Update** the tables of this file and of the two READMEs named above, and
+6. **Update** the tables of this file, of `crates/common-difftest/README.md` and
+   of `pilot/common-lean/README.md`, and
    run `make lint`, `make test` and `make difftest-common`.
 
 If the C and the port differ, or the C and its Lean model, stop and write down
@@ -138,7 +139,7 @@ came up here:
 - **No name of a module for a parameter or a local**: `tags` is `t` in
   `tags.rs`. In Lean the variable hides the module.
 - **No model** for `mem::take`, `vec![..]`, `From`, `trailing_zeros`,
-  `wrapping_neg`, `Vec::remove` and `Vec::truncate`. Use `mem::replace` with
+  `wrapping_neg`, `Vec::pop`, `Vec::remove` and `Vec::truncate`. Use `mem::replace` with
   `Vec::new()`, `push`, `as`, `63 - (v & 0.wrapping_sub(v)).leading_zeros()`,
   `0.wrapping_sub(x)` and a new list.
 - **`#[derive(Clone, Copy)]`** works on a struct of integers (`MpRect`). Other
@@ -146,7 +147,8 @@ came up here:
 
 ## What is left
 
-All functions of the `.c` files of `common/`. `msg.h` has one more,
+All functions of the `.c` files of `common/`, as `cargo run --release -p
+mpv-cover -- diff common` lists them. It also finds one in `msg.h`,
 `mp_msg_test`, which belongs to `msg.c`.
 
 | File | Functions | State |
