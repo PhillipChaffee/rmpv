@@ -15,13 +15,47 @@ use rmpv_misc::ctype::mp_isalnum;
 
 use crate::avutil::av_gcd;
 use crate::cdouble::{
-    double_abs, double_from_i64, double_lrint, double_lt, double_mul, double_sub, double_to_i64,
+    double_abs, double_add, double_from_i64, double_lrint, double_lt, double_mul, double_sub,
+    double_to_i64,
 };
 use crate::clib::{strnlen, vsnprintf};
 use crate::host::Host;
 
 /// `MP_NOPTS_VALUE`, which is `-0x1p+63`.
 pub const MP_NOPTS_VALUE: u64 = 0xc3e0_0000_0000_0000;
+
+/// `MP_PTS_OR_DEF(a, def)` of `common.h`.
+fn mp_pts_or_def(a: u64, def: u64) -> u64 {
+    if double_eq(a, MP_NOPTS_VALUE) { def } else { a }
+}
+
+/// `MP_PTS_MIN(a, b)` of `common.h`.
+#[must_use]
+pub fn mp_pts_min(a: u64, b: u64) -> u64 {
+    let (x, y) = (mp_pts_or_def(a, b), mp_pts_or_def(b, a));
+    if double_lt(y, x) { y } else { x }
+}
+
+/// `MP_PTS_MAX(a, b)` of `common.h`.
+#[must_use]
+pub fn mp_pts_max(a: u64, b: u64) -> u64 {
+    let (x, y) = (mp_pts_or_def(a, b), mp_pts_or_def(b, a));
+    if double_lt(y, x) { x } else { y }
+}
+
+/// `MP_ADD_PTS(a, b)` of `common.h`.
+#[must_use]
+pub fn mp_add_pts(a: u64, b: u64) -> u64 {
+    if double_eq(a, MP_NOPTS_VALUE) {
+        a
+    } else {
+        double_add(a, b)
+    }
+}
+
+/// `mpv_version` of `common/version.c`, at the pinned commit. A test compares
+/// it with the C.
+pub const MPV_VERSION: &[u8] = b"mpv v0.42.0-dev-gd11ffba25";
 
 /// `0x1p63`.
 const TWO_POW_63: u64 = 0x43e0_0000_0000_0000;

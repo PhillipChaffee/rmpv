@@ -44,6 +44,7 @@ pub mod av_log;
     clippy::cast_sign_loss,
     clippy::indexing_slicing,
     clippy::manual_ilog2,
+    clippy::manual_unwrap_or_default,
     clippy::many_single_char_names,
     clippy::missing_const_for_fn,
     clippy::option_if_let_else,
@@ -99,6 +100,25 @@ pub mod codecs;
 )]
 pub mod common;
 pub mod demux;
+#[expect(
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::collapsible_if,
+    clippy::implicit_clone,
+    clippy::indexing_slicing,
+    clippy::manual_assert_eq,
+    clippy::manual_let_else,
+    clippy::manual_unwrap_or_default,
+    clippy::missing_const_for_fn,
+    clippy::option_if_let_else,
+    clippy::question_mark,
+    clippy::ref_option,
+    clippy::single_match_else,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod encode_lavc;
 #[expect(
     clippy::missing_const_for_fn,
     reason = "README.md, \"Lints\", gives the reason for each"
@@ -161,6 +181,18 @@ pub mod msg;
 pub mod playlist;
 #[cfg(not(aeneas))]
 pub mod real;
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::indexing_slicing,
+    clippy::manual_let_else,
+    clippy::mem_replace_with_default,
+    clippy::option_if_let_else,
+    clippy::ref_option,
+    clippy::single_match_else,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod recorder;
 #[expect(
     clippy::indexing_slicing,
     clippy::option_if_let_else,

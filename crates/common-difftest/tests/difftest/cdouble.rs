@@ -172,3 +172,36 @@ fn double_and_integer() {
         },
     );
 }
+
+/// The bits of a `float` biased as those of [`double_bits`].
+fn float_bits(rng: &mut Rng) -> u32 {
+    match rng.below(4) {
+        0 => (double_bits(rng) >> 32) as u32,
+        1 => (f64::from_bits(double_bits(rng)) as f32).to_bits(),
+        2 => rng.next_u64() as u32 & 0x807f_ffff,
+        _ => rng.next_u64() as u32,
+    }
+}
+
+#[test]
+fn float_and_double() {
+    run("float_to_double, double_to_float", 7, 10 * N, |rng| {
+        let a = float_bits(rng);
+        assert_eq!(
+            c!(dt_float_to_double(f32::from_bits(a))).to_bits(),
+            port::float_to_double(a),
+            "{a:#x}"
+        );
+        let b = match rng.below(3) {
+            0 => double_bits(rng),
+            // Near a `float`, or halfway between two.
+            1 => port::float_to_double(a) ^ 1 << 28,
+            _ => port::float_to_double(a).wrapping_add(rng.below(3) as u64),
+        };
+        assert_eq!(
+            c!(dt_double_to_float(f64::from_bits(b))).to_bits(),
+            port::double_to_float(b),
+            "{b:#x}"
+        );
+    });
+}

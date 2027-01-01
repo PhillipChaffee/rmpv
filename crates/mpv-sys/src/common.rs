@@ -3,7 +3,7 @@
 //! `../common-difftest/shim/`. What `misc/` or `stream/` needed first is
 //! declared in their modules.
 
-use std::ffi::{c_char, c_double, c_int, c_long, c_void};
+use std::ffi::{c_char, c_double, c_float, c_int, c_long, c_void};
 
 use crate::misc::Bstr;
 
@@ -174,6 +174,15 @@ pub struct AvCodec {
     pub r#type: c_int,
     /// `id`.
     pub id: c_int,
+    /// `capabilities`.
+    pub capabilities: c_int,
+    /// `max_lowres`.
+    pub max_lowres: u8,
+    /// `supported_framerates`, `pix_fmts`, `supported_samplerates`,
+    /// `sample_fmts` and `channel_layouts`.
+    pub lists: [*const c_void; 5],
+    /// `priv_class`.
+    pub priv_class: *const c_void,
 }
 
 /// The first fields of `AVCodecDescriptor` of libavcodec.
@@ -192,7 +201,7 @@ pub struct AvCodecDescriptor {
     pub props: c_int,
 }
 
-/// The first fields of `AVOption` of libavutil.
+/// `AVOption` of libavutil.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct AvOption {
@@ -204,6 +213,16 @@ pub struct AvOption {
     pub offset: c_int,
     /// `type`.
     pub r#type: c_int,
+    /// `default_val`.
+    pub default_val: u64,
+    /// `min`.
+    pub min: c_double,
+    /// `max`.
+    pub max: c_double,
+    /// `flags`.
+    pub flags: c_int,
+    /// `unit`.
+    pub unit: *const c_char,
 }
 
 /// `struct mp_chmap` of `audio/chmap.h`.
@@ -812,4 +831,6 @@ unsafe extern "C" {
     pub fn dt_double_to_i64(a: c_double) -> i64;
     pub fn dt_double_lrint(a: c_double) -> i64;
     pub fn dt_double_floor(a: c_double) -> c_double;
+    pub fn dt_float_to_double(a: c_float) -> c_double;
+    pub fn dt_double_to_float(a: c_double) -> c_float;
 }

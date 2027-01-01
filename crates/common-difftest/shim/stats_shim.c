@@ -4,6 +4,7 @@
 // script; otherwise it goes on.
 #include <errno.h>
 #include <pthread.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <time.h>
@@ -12,6 +13,10 @@
 #include "osdep/timer.h"
 
 void __wrap_mp_msg(struct mp_log *log, int lev, const char *format, ...);
+
+// The tests of mux_shim.c, where the locks write to the text of av_shim.c.
+bool dt_mux_on(void);
+void dt_av_note(const char *fmt, ...);
 
 #define EVENT(...) __wrap_mp_msg(NULL, -1, __VA_ARGS__)
 
@@ -56,6 +61,8 @@ static int64_t answer(void)
 int __real_pthread_mutex_init(pthread_mutex_t *m, const pthread_mutexattr_t *attr);
 int __wrap_pthread_mutex_init(pthread_mutex_t *m, const pthread_mutexattr_t *attr)
 {
+    if (dt_mux_on())
+        dt_av_note("mp_mutex_init\n");
     if (script.on)
         EVENT("mp_mutex_init");
     return __real_pthread_mutex_init(m, attr);
@@ -65,6 +72,8 @@ int __wrap_pthread_mutex_init(pthread_mutex_t *m, const pthread_mutexattr_t *att
     int __real_pthread_##name(pthread_mutex_t *m);                          \
     int __wrap_pthread_##name(pthread_mutex_t *m)                           \
     {                                                                       \
+        if (dt_mux_on())                                                    \
+            dt_av_note("mp_" #name "\n");                                   \
         if (script.on)                                                      \
             EVENT("mp_" #name "(%d)", m == script.lock);                    \
         return __real_pthread_##name(m);                                    \

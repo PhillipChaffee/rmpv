@@ -14,3 +14,5 @@ double dt_double_from_i64(int64_t v) { return v; }
 int64_t dt_double_to_i64(double a) { return a; }
 int64_t dt_double_lrint(double a) { return lrint(a); }
 double dt_double_floor(double a) { return floor(a); }
+double dt_float_to_double(float a) { return a; }
+float dt_double_to_float(double a) { return a; }

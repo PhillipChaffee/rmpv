@@ -10,6 +10,9 @@
 
 #include "common/msg.h"
 
+bool dt_mux_on(void);
+void dt_mux_msg(const char *log, int lev, const char *text);
+
 static _Thread_local struct {
     bool on;
     uint8_t *data;
@@ -29,7 +32,13 @@ void __wrap_mp_msg(struct mp_log *log, int lev, const char *format, ...)
 {
     va_list va;
     va_start(va, format);
-    if (rec.on) {
+    if (dt_mux_on()) {
+        char *text = NULL;
+        if (vasprintf(&text, format, va) < 0)
+            abort();
+        dt_mux_msg((const char *)log, lev, text);
+        free(text);
+    } else if (rec.on) {
         char *text;
         int64_t head[3] = {(intptr_t)log, lev, vasprintf(&text, format, va)};
         put(head, sizeof(head));

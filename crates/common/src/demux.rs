@@ -1,4 +1,5 @@
-//! What `common/` uses of mpv's `demux/stheader.h` and `demux/packet.h`.
+//! What `common/` uses of mpv's `demux/stheader.h`, `demux/packet.h` and
+//! `demux/demux.h`.
 //!
 //! The structs have the fields that a ported file reads or writes. Add the
 //! next one when a file needs it.
@@ -76,4 +77,46 @@ pub struct DemuxPacket {
     pub keyframe: bool,
     /// `avpacket`.
     pub avpacket: Option<AvPacket>,
+}
+
+/// `struct demux_packet_pool *`, the number of the pool.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(aeneas), derive(Debug, PartialEq, Eq))]
+pub struct DemuxPacketPool {
+    /// The number.
+    pub id: u64,
+}
+
+/// `struct sh_stream *` with the fields that `recorder.c` reads, which do not
+/// change once the stream exists.
+#[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]
+pub struct ShStream {
+    /// The pointer. `mp_recorder_get_sink` compares it.
+    pub ptr: u64,
+    /// `type`, one of `STREAM_*`.
+    pub r#type: i32,
+    /// `codec`.
+    pub codec: MpCodecParams,
+}
+
+/// `struct demux_attachment` of `demux/demux.h`.
+#[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]
+pub struct DemuxAttachment {
+    /// `name`.
+    pub name: Option<Vec<u8>>,
+    /// `type`.
+    pub r#type: Option<Vec<u8>>,
+    /// `data`, `data_size` bytes.
+    pub data: Vec<u8>,
+}
+
+/// `stream_type_name` of `demux/demux.c`.
+#[must_use]
+pub fn stream_type_name(r#type: i32) -> Vec<u8> {
+    match r#type {
+        STREAM_VIDEO => b"video".to_vec(),
+        STREAM_AUDIO => b"audio".to_vec(),
+        STREAM_SUB => b"sub".to_vec(),
+        _ => b"unknown".to_vec(),
+    }
 }

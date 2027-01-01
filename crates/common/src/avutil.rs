@@ -6,6 +6,7 @@
 //! the differential tests compare each with it.
 
 use rmpv_misc::clib::{cstr_at as at, double_eq, strcasecmp};
+use rmpv_misc::cprintf::{CArg, vsnprintf};
 use rmpv_misc::ctype::mp_toupper;
 
 use crate::cdouble::{
@@ -290,6 +291,84 @@ pub fn av_d2q(d: u64, max: i32) -> AvRational {
         return exact;
     }
     a
+}
+
+/// `av_rescale_rnd(a, b, c, AV_ROUND_NEAR_INF)` for an `a` that is not
+/// negative.
+fn rescale_near(a: i64, b: i64, c: i64) -> i64 {
+    let r = c / 2;
+    if b > INT_MAX || c > INT_MAX {
+        return rescale_wide(a as u64, b as u64, c as u64, r as u64);
+    }
+    if a <= INT_MAX {
+        return (a * b + r) / c;
+    }
+    let ad = a / c;
+    let a2 = (a % c * b + r) / c;
+    if ad >= INT_MAX && b != 0 && ad > (i64::MAX - a2) / b {
+        return i64::MIN;
+    }
+    ad * b + a2
+}
+
+/// The 128-bit division of `av_rescale_rnd`. Where the quotient needs more
+/// than 64 bits it is not a quotient, as in libavutil.
+fn rescale_wide(a: u64, b: u64, c: u64, r: u64) -> i64 {
+    let sum = (a as u128 * b as u128).wrapping_add(r as u128);
+    let a0 = sum as u64;
+    let mut a1 = (sum >> 64) as u64;
+    let mut t1 = 0_u64;
+    let mut i = 64;
+    while i > 0 {
+        i -= 1;
+        a1 = a1.wrapping_add(a1).wrapping_add((a0 >> i) & 1);
+        t1 = t1.wrapping_add(t1);
+        if c <= a1 {
+            a1 -= c;
+            t1 = t1.wrapping_add(1);
+        }
+    }
+    if t1 > i64::MAX as u64 {
+        return i64::MIN;
+    }
+    t1 as i64
+}
+
+/// `av_rescale_rnd(a, b, c, AV_ROUND_NEAR_INF)`, which is `a * b / c` to the
+/// nearest integer, away from zero from halfway.
+#[must_use]
+pub fn av_rescale(a: i64, b: i64, c: i64) -> i64 {
+    if c <= 0 || b < 0 {
+        return i64::MIN;
+    }
+    if a < 0 {
+        let size = if a == i64::MIN { i64::MAX } else { -a };
+        let near = rescale_near(size, b, c);
+        return 0_u64.wrapping_sub(near as u64) as i64;
+    }
+    rescale_near(a, b, c)
+}
+
+/// `av_rescale_q(a, bq, cq)`: `a` units of `bq` in units of `cq`.
+#[must_use]
+pub fn av_rescale_q(a: i64, bq: AvRational, cq: AvRational) -> i64 {
+    let b = bq.num as i64 * cq.den as i64;
+    let c = cq.num as i64 * bq.den as i64;
+    av_rescale(a, b, c)
+}
+
+/// `av_ts_make_time_string(buf, ts, tb)`: the text in `buf`, which is never
+/// longer than its 32 bytes.
+#[must_use]
+pub fn av_ts_make_time_string(ts: i64, tb: AvRational) -> Vec<u8> {
+    if ts == i64::MIN {
+        return b"NOPTS".to_vec();
+    }
+    let time = double_mul(av_q2d(tb), double_from_i64(ts));
+    match vsnprintf(b"%.6g", &[CArg::Double(time)]) {
+        Ok(text) => text,
+        Err(_) => Vec::new(),
+    }
 }
 
 /// `AV_CHANNEL_ORDER_UNSPEC`.

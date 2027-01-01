@@ -31,7 +31,7 @@ use crate::chmap::chmap;
 use crate::codecs::{copy as copy_list, free as free_list};
 
 /// A script that lets a call fail now and then, and early ones more often.
-const fn script(rng: &mut Rng) -> Script {
+pub(crate) const fn script(rng: &mut Rng) -> Script {
     let fail = match rng.below(4) {
         0 => 1 << rng.below(6),
         1 => rng.next_u64() & rng.next_u64() & rng.next_u64(),
@@ -248,8 +248,9 @@ fn fps(rng: &mut Rng) -> u64 {
 }
 
 /// `struct mp_codec_params` as the shim takes it, with what it points to.
-struct CCodecParams {
-    flat: ffi::DtCodecParams,
+pub(crate) struct CCodecParams {
+    /// The struct.
+    pub(crate) flat: ffi::DtCodecParams,
     _strings: [Option<Vec<u8>>; 5],
     _extradata: Vec<u8>,
     _par: Option<CParameters>,
@@ -259,7 +260,8 @@ fn opt_ptr(s: Option<&Vec<u8>>) -> *const c_char {
     s.map_or(null(), |s| s.as_ptr().cast())
 }
 
-fn to_c_codec_params(p: &MpCodecParams) -> CCodecParams {
+/// The parameters as the shims take them.
+pub(crate) fn to_c_codec_params(p: &MpCodecParams) -> CCodecParams {
     let strings = [
         &p.codec,
         &p.codec_desc,

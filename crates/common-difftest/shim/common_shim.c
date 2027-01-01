@@ -17,6 +17,11 @@ char *dt_mp_tprintf_buf(char *buf, size_t buf_size, const char *format,
     return mp_tprintf_buf(buf, buf_size, format, DT_I(ints), DT_D(dbls));
 }
 
+// The macros of common.h.
+double dt_mp_pts_min(double a, double b) { return MP_PTS_MIN(a, b); }
+double dt_mp_pts_max(double a, double b) { return MP_PTS_MAX(a, b); }
+double dt_mp_add_pts(double a, double b) { return MP_ADD_PTS(a, b); }
+
 struct mp_tags *dt_tags_new(void) { return talloc_zero(NULL, struct mp_tags); }
 
 // Appends the pair without looking for the key.

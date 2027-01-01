@@ -9,9 +9,19 @@ expects that test to fail. With FILE arguments (`tags.rs`), only the bugs in
 those files are planted. The source file is restored afterwards. Exits
 non-zero if a bug went unnoticed or the text to replace is no longer there.
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+# The release profile optimizes the whole program, which takes longer than most
+# of the tests. This one builds again in seconds.
+QUICK = os.environ | {
+    "CARGO_INCREMENTAL": "1",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "64",
+    "CARGO_PROFILE_RELEASE_LTO": "off",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "1",
+}
 
 ESCAPED = "common::mp_append_escaped_string"
 MSG_SEQUENCES = "msg::sequences::sequences"
@@ -377,6 +387,61 @@ MUTATIONS = [
     ("common.rs", "b\"[%d]\"", "b\"[%x]\"", "common::mp_tag_str_buf"),
     ("common.rs", "        r.push(bstr0(&s[n]).to_vec());", "        r.push(s[n].clone());", "common::mp_dup_str_array"),
     ("common.rs", "    (x as i64 * (y as i64 / av_gcd(x as i64, y as i64))) as i32", "    (x as i64 * y as i64) as i32", "common::mp_gcd"),
+    # recorder.c
+    ("recorder.rs", "if h.av_codec_get_id(codec_tag, avp.codec_tag) != avp.codec_id {", "if avp.codec_tag != 0 {", "recorder::recorder"),
+    ("recorder.rs", "        avp.video_delay = 16;", "        avp.video_delay = 15;", "recorder::recorder"),
+    ("recorder.rs", "    if sh.codec.lav_codecpar.is_none() {", "    {", "recorder::recorder"),
+    ("recorder.rs", "    if avp.codec_id == AV_CODEC_ID_NONE {\n        return false;\n    }", "    ", "recorder::recorder"),
+    ("recorder.rs", "    h.av_stream_set_time_base(av_stream, mp_get_codec_timebase(&sh.codec));\n", "", "recorder::recorder"),
+    ("recorder.rs", "b\"matroska\") == 0 &&", "b\"matroska\") != 0 &&", "recorder::recorder"),
+    ("recorder.rs", "    rec.muxing_from_start = true;", "", "recorder::recorder"),
+    ("recorder.rs", "    rec.base_ts = MP_NOPTS_VALUE;", "", "recorder::recorder"),
+    ("recorder.rs", "size + AV_INPUT_BUFFER_PADDING_SIZE as usize", "size", "recorder::recorder"),
+    ("recorder.rs", "b\"mimetype\", opt_bytes(&attachment.r#type)", "b\"mimetype\", opt_bytes(&attachment.name)", "recorder::recorder"),
+    ("recorder.rs", "can generate broken files - please", "can generate broken files, please", "recorder::recorder"),
+    ("recorder.rs", "        free_packets(h, &packets);", "", "recorder::recorder"),
+    ("recorder.rs", "double_sub(rec.rebase_ts, rec.base_ts)", "double_sub(rec.base_ts, rec.rebase_ts)", "recorder::recorder"),
+    ("recorder.rs", "mp_pts_max(sink.max_out_pts, pkt.pts)", "mp_pts_max(sink.max_out_pts, mpkt.pts)", "recorder::recorder"),
+    ("recorder.rs", "avpkt.duration < 0 && sink.sh_type != STREAM_SUB", "avpkt.duration < 0", "recorder::recorder"),
+    ("recorder.rs", "    h.av_packet_free(&mut Some(new_packet));\n", "", "recorder::recorder"),
+    ("recorder.rs", "    if !rec.muxing || rec.streams[rst].packets.is_empty() {\n        return;\n    }", "    if rec.streams[rst].packets.is_empty() {\n        return;\n    }", "recorder::recorder"),
+    ("recorder.rs", "        h.talloc_free_packet(&packets[n]);\n", "", "recorder::recorder"),
+    ("recorder.rs", "if rst.sh_type == STREAM_VIDEO {", "if rst.sh_type != STREAM_SUB {", "recorder::recorder"),
+    ("recorder.rs", "rst.packets.len() >= min_packets", "rst.packets.len() > min_packets", "recorder::recorder"),
+    ("recorder.rs", "!rst.proper_eof && rst.sh_type != STREAM_SUB", "!rst.proper_eof", "recorder::recorder"),
+    ("recorder.rs", "    while i < min_packets {", "    while i < packets.len() {", "recorder::recorder"),
+    ("recorder.rs", "    if rec.muxing {\n        return;\n    }", "", "recorder::recorder"),
+    ("recorder.rs", "        rec.streams[n].max_out_pts = min_ts;", "        rec.streams[n].max_out_pts = rebase_ts;", "recorder::recorder"),
+    ("recorder.rs", "    if !rec.muxing_from_start {", "    {", "recorder::recorder"),
+    ("recorder.rs", "    if rec.opened {", "    {", "recorder::recorder"),
+    ("recorder.rs", "        mp_free_av_packet(h, &mut rec.streams[n].avpkt);\n", "", "recorder::recorder"),
+    ("recorder.rs", "        h.avformat_free_context(rec.mux);\n", "", "recorder::recorder"),
+    ("recorder.rs", "        rec.streams[n].proper_eof = false;\n", "", "recorder::recorder"),
+    ("recorder.rs", "        rec.streams[n].discont = true;\n", "", "recorder::recorder"),
+    ("recorder.rs", "    rec.muxing = false;\n", "", "recorder::recorder"),
+    ("recorder.rs", "        if rec.streams[n].sh == stream {", "        if rec.streams[n].sh >= stream {", "recorder::recorder"),
+    ("recorder.rs", "        None => rec.streams[rst].proper_eof = true,", "        None => {}", "recorder::recorder"),
+    ("recorder.rs", "        rec.dts_warning = true;\n", "", "recorder::recorder"),
+    ("recorder.rs", "rec.streams[rst].discont && !pkt.keyframe", "rec.streams[rst].discont", "recorder::recorder"),
+    ("recorder.rs", "packets.len() >= QUEUE_MAX_PACKETS", "packets.len() > QUEUE_MAX_PACKETS", "recorder::recorder"),
+    # the helpers of the muxing files
+    ("common.rs", "if double_lt(y, x) { y } else { x }", "if double_lt(x, y) { x } else { y }", "common::mp_pts_macros"),
+    ("common.rs", "if double_lt(y, x) { x } else { y }", "if double_lt(x, y) { y } else { x }", "common::mp_pts_macros"),
+    ("common.rs", "    if double_eq(a, MP_NOPTS_VALUE) { def } else { a }", "    a", "common::mp_pts_macros"),
+    ("common.rs", "    if double_eq(a, MP_NOPTS_VALUE) {\n        a\n    } else {\n        double_add(a, b)\n    }", "    double_add(a, b)", "common::mp_pts_macros"),
+    ("common.rs", "b\"mpv v0.42.0", "b\"mpv v0.42.1", "recorder::version"),
+    ("demux.rs", "        STREAM_SUB => b\"sub\".to_vec(),", "        STREAM_SUB => b\"subtitle\".to_vec(),", "recorder::stream_type_names"),
+    ("avutil.rs", "    let r = c / 2;", "    let r = (c - 1) / 2;", "avutil::av_rescale"),
+    ("avutil.rs", "    if ad >= INT_MAX && b != 0 && ad > (i64::MAX - a2) / b {\n        return i64::MIN;\n    }\n    ad * b + a2", "    ad.wrapping_mul(b).wrapping_add(a2)", "avutil::av_rescale"),
+    ("avutil.rs", "        if c <= a1 {", "        if c < a1 {", "avutil::av_rescale"),
+    ("avutil.rs", "if a == i64::MIN { i64::MAX } else { -a }", "a.wrapping_neg()", "avutil::av_rescale"),
+    ("avutil.rs", "let b = bq.num as i64 * cq.den as i64;", "let b = cq.num as i64 * bq.den as i64;", "avutil::av_rescale"),
+    ("avutil.rs", "b\"%.6g\"", "b\"%.7g\"", "avutil::av_ts_make_time_string"),
+    ("ffmpeg.rs", "    if pkt.duration > 0 {", "    {", "avutil::av_packet_rescale_ts"),
+    ("cdouble.rs", "        let quiet = if fraction != 0 { QUIET_BIT } else { 0 };", "        let quiet = 0;", "cdouble::float_and_double"),
+    ("cdouble.rs", "field as i32 - 150)", "field as i32 - 149)", "cdouble::float_and_double"),
+    ("cdouble.rs", "    if q < -149 {", "    if q < -150 {", "cdouble::float_and_double"),
+    ("cdouble.rs", "    if q > 104 {", "    if q > 105 {", "cdouble::float_and_double"),
 ]
 
 
@@ -390,7 +455,7 @@ def caught(path: Path, old: str, new: str, test: str) -> bool:
     try:
         run = subprocess.run(
             ["cargo", "test", "-q", "-j2", "-p", "rmpv-common-difftest", "--release", "--", "--exact", test],
-            capture_output=True, text=True, check=False)
+            capture_output=True, text=True, check=False, env=QUICK)
     finally:
         path.write_text(source, encoding="utf-8")
     found = run.returncode != 0 and "panicked" in run.stdout + run.stderr

@@ -274,9 +274,14 @@ struct mp_log *dt_script_log_new(void *ctx, struct mp_log *parent, const char *n
     return script.log;
 }
 
+bool dt_mux_on(void);
+char *dt_mux_user_path(void *ctx, struct mpv_global *global, const char *path);
+
 char *__real_mp_get_user_path(void *ctx, struct mpv_global *global, const char *path);
 char *__wrap_mp_get_user_path(void *ctx, struct mpv_global *global, const char *path)
 {
+    if (dt_mux_on())
+        return dt_mux_user_path(ctx, global, path);
     if (!script.on)
         return __real_mp_get_user_path(ctx, global, path);
     EVENT("mp_get_user_path(%llu, %s)",

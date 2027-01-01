@@ -8,8 +8,11 @@ use rmpv_common::avutil::{
     self as port, AV_DICT_IGNORE_SUFFIX, AV_DICT_MATCH_CASE, AvDictionary, AvDictionaryEntry,
     AvRational, av_dict_get, av_dict_new,
 };
+use rmpv_common::ffmpeg::av_packet_new;
 use rmpv_common::real::avutil::av_strerror as port_av_strerror;
-use rmpv_common_difftest::av::{from_c_layout, from_c_rational, to_c_rational};
+use rmpv_common_difftest::av::{
+    from_c_layout, from_c_packet, from_c_rational, to_c_packet, to_c_rational,
+};
 use rmpv_common_difftest::{N, run, show};
 use rmpv_misc_difftest::ffi::{self, borrow};
 use rmpv_misc_difftest::input::{self, Rng, cstring};
@@ -306,5 +309,68 @@ fn av_channel_layout_from_mask() {
         let got = port::av_channel_layout_from_mask(&mut r_layout, mask);
         assert_eq!(want, got, "{mask:#x}");
         assert_eq!(from_c_layout(&c_layout), r_layout, "{mask:#x}");
+    });
+}
+
+/// A timestamp: of any size, or the one that means none.
+fn timestamp(rng: &mut Rng) -> i64 {
+    match rng.below(4) {
+        0 => rng.pick(&[i64::MIN, i64::MIN + 1, -1, 0, 1, i64::MAX]),
+        1 => i64::from(rng.int()),
+        _ => rng.next_u64() as i64 >> rng.below(64),
+    }
+}
+
+#[test]
+fn av_rescale() {
+    // `AV_ROUND_NEAR_INF`, as `av_rescale` has it.
+    let near_inf = 5;
+    run("av_rescale, av_rescale_q", 122, 10 * N, |rng| {
+        let (a, b, c) = (timestamp(rng), wide(rng), wide(rng));
+        assert_eq!(
+            c!(av_rescale_rnd(a, b, c, near_inf)),
+            port::av_rescale(a, b, c),
+            "{a} * {b} / {c}"
+        );
+        let (bq, cq) = (rational(rng), rational(rng));
+        assert_eq!(
+            c!(av_rescale_q(a, to_c_rational(bq), to_c_rational(cq))),
+            port::av_rescale_q(a, bq, cq),
+            "{a} {bq:?} {cq:?}"
+        );
+    });
+}
+
+#[test]
+fn av_packet_rescale_ts() {
+    run("av_packet_rescale_ts", 123, N, |rng| {
+        let mut r_pkt = av_packet_new();
+        r_pkt.pts = timestamp(rng);
+        r_pkt.dts = timestamp(rng);
+        r_pkt.duration = timestamp(rng);
+        let (src, dst) = (rational(rng), rational(rng));
+        let mut c_pkt = to_c_packet(&r_pkt);
+        c!(av_packet_rescale_ts(
+            &raw mut c_pkt,
+            to_c_rational(src),
+            to_c_rational(dst)
+        ));
+        rmpv_common::ffmpeg::av_packet_rescale_ts(&mut r_pkt, src, dst);
+        assert_eq!(from_c_packet(&c_pkt), r_pkt);
+    });
+}
+
+#[test]
+fn av_ts_make_time_string() {
+    run("av_ts_make_time_string", 124, N, |rng| {
+        let (ts, tb) = (timestamp(rng), rational(rng));
+        let mut buf = [0_u8; 32];
+        c!(dt_av_ts_make_time_string(
+            buf.as_mut_ptr().cast(),
+            ts,
+            to_c_rational(tb)
+        ));
+        let want = copy_cstr(buf.as_ptr().cast());
+        assert_eq!(show(&want), show(&port::av_ts_make_time_string(ts, tb)));
     });
 }

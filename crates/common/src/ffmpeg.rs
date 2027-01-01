@@ -8,7 +8,7 @@
 //! parameters of a codec or a packet, is plain data, and a call that fills
 //! one in takes it as `&mut`.
 
-use crate::avutil::{AvChannelLayout, AvRational, av_channel_layout_unspec};
+use crate::avutil::{AvChannelLayout, AvRational, av_channel_layout_unspec, av_rescale_q};
 
 /// `AVMEDIA_TYPE_UNKNOWN`.
 pub const AVMEDIA_TYPE_UNKNOWN: i32 = -1;
@@ -18,12 +18,30 @@ pub const AVMEDIA_TYPE_VIDEO: i32 = 0;
 pub const AVMEDIA_TYPE_AUDIO: i32 = 1;
 /// `AVMEDIA_TYPE_SUBTITLE`.
 pub const AVMEDIA_TYPE_SUBTITLE: i32 = 3;
+/// `AVMEDIA_TYPE_ATTACHMENT`.
+pub const AVMEDIA_TYPE_ATTACHMENT: i32 = 4;
 /// `AV_CODEC_ID_NONE`.
 pub const AV_CODEC_ID_NONE: i32 = 0;
 /// `AV_CODEC_ID_FLAC`.
 pub const AV_CODEC_ID_FLAC: i32 = 0x1500c;
 /// `AV_CODEC_PROP_LOSSLESS`.
 pub const AV_CODEC_PROP_LOSSLESS: i32 = 4;
+/// `AV_CODEC_CAP_EXPERIMENTAL`.
+pub const AV_CODEC_CAP_EXPERIMENTAL: i32 = 1 << 9;
+/// `AV_CODEC_FLAG_PASS1`.
+pub const AV_CODEC_FLAG_PASS1: i32 = 1 << 9;
+/// `AV_CODEC_FLAG_PASS2`.
+pub const AV_CODEC_FLAG_PASS2: i32 = 1 << 10;
+/// `AV_CODEC_FLAG_GLOBAL_HEADER`.
+pub const AV_CODEC_FLAG_GLOBAL_HEADER: i32 = 1 << 22;
+/// `FF_COMPLIANCE_EXPERIMENTAL`.
+pub const FF_COMPLIANCE_EXPERIMENTAL: i32 = -2;
+/// `AVFMT_NOFILE`.
+pub const AVFMT_NOFILE: i32 = 1;
+/// `AVFMT_GLOBALHEADER`.
+pub const AVFMT_GLOBALHEADER: i32 = 0x40;
+/// `AVIO_FLAG_WRITE`.
+pub const AVIO_FLAG_WRITE: i32 = 2;
 /// `AV_INPUT_BUFFER_PADDING_SIZE`.
 pub const AV_INPUT_BUFFER_PADDING_SIZE: i32 = 64;
 /// `AV_NOPTS_VALUE`.
@@ -35,10 +53,42 @@ pub const AV_TIME_BASE_Q: AvRational = AvRational {
     num: 1,
     den: 1_000_000,
 };
+/// `AV_OPT_TYPE_FLAGS`.
+pub const AV_OPT_TYPE_FLAGS: i32 = 0;
+/// `AV_OPT_TYPE_INT`.
+pub const AV_OPT_TYPE_INT: i32 = 1;
+/// `AV_OPT_TYPE_INT64`.
+pub const AV_OPT_TYPE_INT64: i32 = 2;
+/// `AV_OPT_TYPE_DOUBLE`.
+pub const AV_OPT_TYPE_DOUBLE: i32 = 3;
+/// `AV_OPT_TYPE_FLOAT`.
+pub const AV_OPT_TYPE_FLOAT: i32 = 4;
+/// `AV_OPT_TYPE_STRING`.
+pub const AV_OPT_TYPE_STRING: i32 = 5;
+/// `AV_OPT_TYPE_RATIONAL`.
+pub const AV_OPT_TYPE_RATIONAL: i32 = 6;
+/// `AV_OPT_TYPE_BINARY`.
+pub const AV_OPT_TYPE_BINARY: i32 = 7;
 /// `AV_OPT_TYPE_CONST`.
 pub const AV_OPT_TYPE_CONST: i32 = 10;
 /// `AV_OPT_SEARCH_CHILDREN`.
 pub const AV_OPT_SEARCH_CHILDREN: i32 = 1;
+/// `AV_OPT_FLAG_ENCODING_PARAM`.
+pub const AV_OPT_FLAG_ENCODING_PARAM: i32 = 1;
+/// `AV_OPT_FLAG_AUDIO_PARAM`.
+pub const AV_OPT_FLAG_AUDIO_PARAM: i32 = 8;
+/// `AV_OPT_FLAG_VIDEO_PARAM`.
+pub const AV_OPT_FLAG_VIDEO_PARAM: i32 = 16;
+/// `AVERROR(EAGAIN)`.
+pub const AVERROR_EAGAIN: i32 = -11;
+/// `AVERROR_EOF`.
+pub const AVERROR_EOF: i32 = -0x2046_4f45;
+/// `AVERROR_ENCODER_NOT_FOUND`.
+pub const AVERROR_ENCODER_NOT_FOUND: i32 = -0x434e_45f8;
+/// `AVERROR_MUXER_NOT_FOUND`.
+pub const AVERROR_MUXER_NOT_FOUND: i32 = -0x5855_4df8;
+/// `AVERROR_PROTOCOL_NOT_FOUND`.
+pub const AVERROR_PROTOCOL_NOT_FOUND: i32 = -0x4f52_50f8;
 /// `AVERROR_OPTION_NOT_FOUND`.
 pub const AVERROR_OPTION_NOT_FOUND: i32 = -0x5450_4ff8;
 
@@ -94,13 +144,68 @@ pub struct AvObject {
     pub id: u64,
 }
 
-/// `AVCodecContext *`, not NULL: the number of the context. The same number
+/// `AVCodecContext *`: the number of the context, 0 for NULL. The same number
 /// is the [`AvObject`] of the context.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(aeneas), derive(Debug, PartialEq, Eq))]
 pub struct AvCodecContext {
     /// The number.
     pub id: u64,
+}
+
+/// `AVFormatContext *` of a muxer: the number of the context, 0 for NULL.
+/// The same number is the [`AvObject`] of the context.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(aeneas), derive(Debug, PartialEq, Eq))]
+pub struct AvFormatContext {
+    /// The number.
+    pub id: u64,
+}
+
+/// `AVStream *`: the number of the stream, 0 for NULL.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(aeneas), derive(Debug, PartialEq, Eq))]
+pub struct AvStream {
+    /// The number.
+    pub id: u64,
+}
+
+/// `AVIOContext *`: the number of the context, 0 for NULL.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(aeneas), derive(Debug, PartialEq, Eq))]
+pub struct AvIoContext {
+    /// The number.
+    pub id: u64,
+}
+
+/// `const AVOutputFormat *`: the entry of libavformat's table.
+#[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]
+pub struct AvOutputFormat {
+    /// The pointer, which names the entry when it is passed back to
+    /// libavformat.
+    pub ptr: u64,
+    /// `name`.
+    pub name: Vec<u8>,
+    /// `long_name`, which may be NULL.
+    pub long_name: Option<Vec<u8>>,
+    /// `flags`, a set of `AVFMT_*`.
+    pub flags: i32,
+    /// `codec_tag`, a pointer that only goes back to libavformat.
+    pub codec_tag: u64,
+    /// `&priv_class`, which is an object without any other field, or `None`
+    /// if `priv_class` is NULL.
+    pub priv_class: Option<AvObject>,
+}
+
+/// `const AVFrame *`. mpv passes the pointer on, and prints the `pts` if the
+/// encoder fails.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(aeneas), derive(Debug, PartialEq, Eq))]
+pub struct AvFrame {
+    /// The pointer.
+    pub ptr: u64,
+    /// `pts`.
+    pub pts: i64,
 }
 
 /// `const AVCodec *`: the entry of libavcodec's table.
@@ -119,6 +224,12 @@ pub struct AvCodec {
     pub id: i32,
     /// What `av_codec_is_decoder` says of it.
     pub is_decoder: bool,
+    /// What `av_codec_is_encoder` says of it.
+    pub is_encoder: bool,
+    /// `capabilities`, a set of `AV_CODEC_CAP_*`.
+    pub capabilities: i32,
+    /// `&priv_class`, as in [`AvOutputFormat`].
+    pub priv_class: Option<AvObject>,
 }
 
 /// `const AVCodecDescriptor *`.
@@ -141,10 +252,16 @@ pub struct AvOption {
     pub ptr: u64,
     /// `name`.
     pub name: Vec<u8>,
+    /// `help`, which may be NULL.
+    pub help: Option<Vec<u8>>,
     /// `offset`.
     pub offset: i32,
     /// `type`, one of `AV_OPT_TYPE_*`.
     pub r#type: i32,
+    /// `flags`, a set of `AV_OPT_FLAG_*`.
+    pub flags: i32,
+    /// `unit`, which may be NULL.
+    pub unit: Option<Vec<u8>>,
 }
 
 /// `AVPacketSideData` with its bytes.
@@ -321,5 +438,18 @@ pub fn av_packet_new() -> AvPacket {
         opaque: 0,
         opaque_ref: 0,
         time_base: AvRational { num: 0, den: 1 },
+    }
+}
+
+/// `av_packet_rescale_ts(pkt, tb_src, tb_dst)` of libavcodec.
+pub fn av_packet_rescale_ts(pkt: &mut AvPacket, tb_src: AvRational, tb_dst: AvRational) {
+    if pkt.pts != AV_NOPTS_VALUE {
+        pkt.pts = av_rescale_q(pkt.pts, tb_src, tb_dst);
+    }
+    if pkt.dts != AV_NOPTS_VALUE {
+        pkt.dts = av_rescale_q(pkt.dts, tb_src, tb_dst);
+    }
+    if pkt.duration > 0 {
+        pkt.duration = av_rescale_q(pkt.duration, tb_src, tb_dst);
     }
 }

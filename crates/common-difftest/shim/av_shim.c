@@ -67,6 +67,12 @@ static bool fails(void)
     return fail;
 }
 
+// The same for the other shims.
+bool dt_av_fails(void) { return fails(); }
+
+bool dt_mux_on(void);
+bool dt_mux_no_memory(void);
+
 // Starts recording on the calling thread. `cpus` is what av_cpu_count then
 // returns.
 void dt_av_record(uint64_t fail, int cpus)
@@ -88,14 +94,14 @@ AVCodecParameters *__real_avcodec_parameters_alloc(void);
 AVCodecParameters *__wrap_avcodec_parameters_alloc(void)
 {
     note("avcodec_parameters_alloc()");
-    return fails() ? NULL : __real_avcodec_parameters_alloc();
+    return dt_mux_no_memory() ? NULL : __real_avcodec_parameters_alloc();
 }
 
 int __real_avcodec_parameters_copy(AVCodecParameters *dst, const AVCodecParameters *src);
 int __wrap_avcodec_parameters_copy(AVCodecParameters *dst, const AVCodecParameters *src)
 {
     note("avcodec_parameters_copy(type %d, id %d)", src->codec_type, src->codec_id);
-    return fails() ? AVERROR(ENOMEM) : __real_avcodec_parameters_copy(dst, src);
+    return dt_mux_no_memory() ? AVERROR(ENOMEM) : __real_avcodec_parameters_copy(dst, src);
 }
 
 int __real_avcodec_parameters_to_context(AVCodecContext *c, const AVCodecParameters *par);
@@ -114,8 +120,9 @@ void *__wrap_av_mallocz(size_t size)
     return fails() ? NULL : __real_av_mallocz(size);
 }
 
-// The buffers are borrowed, so a packet that still has them is a bug of the
-// caller; the record shows it, and they are not freed.
+// Except in the tests of mux_shim.c the buffers are borrowed, so a packet that
+// still has them is a bug of the caller; the record shows it, and they are not
+// freed.
 static void note_packet(const char *name, AVPacket *pkt)
 {
     if (!rec.out)
@@ -126,6 +133,8 @@ static void note_packet(const char *name, AVPacket *pkt)
     }
     note("%s(buf %d, side_data %d %d)\n", name, !!pkt->buf, !!pkt->side_data,
          pkt->side_data_elems);
+    if (dt_mux_on())
+        return;
     pkt->buf = NULL;
     pkt->side_data = NULL;
     pkt->side_data_elems = 0;
@@ -229,7 +238,8 @@ int __wrap_av_opt_set(void *obj, const char *name, const char *val, int search_f
     return fails() ? AVERROR(ENOMEM) : __real_av_opt_set(obj, name, val, search_flags);
 }
 
-void dt_av_free(void *ptr) { av_free(ptr); }
+void __real_av_free(void *ptr);
+void dt_av_free(void *ptr) { __real_av_free(ptr); }
 void dt_av_parameters_free(AVCodecParameters *par) { avcodec_parameters_free(&par); }
 
 // Frees what avcodec_parameters_copy allocated for a `par` that is not on
@@ -411,11 +421,68 @@ void dt_mp_set_av_packet(AVPacket *dst, const struct dt_demux_packet *in, AVRati
     mp_set_av_packet(dst, in ? &mpkt : NULL, tb);
 }
 
+// A packet with a copy of `data`, and a piece of side data if `side_data`.
+struct demux_packet *dt_demux_packet_from(void *data, size_t len, bool side_data)
+{
+    struct demux_packet *dp = new_demux_packet_from(NULL, data, len);
+    if (side_data)
+        demux_packet_set_padding(dp, 1, 2);
+    return dp;
+}
+
+void dt_demux_packet_get(const struct demux_packet *dp, struct dt_demux_packet *out)
+{
+    *out = (struct dt_demux_packet){
+        .pts = dp->pts,
+        .dts = dp->dts,
+        .duration = dp->duration,
+        .buffer = dp->buffer,
+        .len = dp->len,
+        .avpacket = dp->avpacket,
+        .keyframe = dp->keyframe,
+    };
+}
+
+void dt_demux_packet_set(struct demux_packet *dp, const struct dt_demux_packet *in)
+{
+    dp->pts = in->pts;
+    dp->dts = in->dts;
+    dp->duration = in->duration;
+    dp->keyframe = in->keyframe;
+}
+
+// demux_copy_packet of a packet that the port has as `in`.
+struct demux_packet *dt_demux_copy_packet(struct demux_packet_pool *pool,
+                                          const struct dt_demux_packet *in)
+{
+    struct demux_packet dp = {
+        .pts = in->pts,
+        .dts = in->dts,
+        .duration = in->duration,
+        .buffer = in->buffer,
+        .len = in->len,
+        .avpacket = in->avpacket,
+        .keyframe = in->keyframe,
+    };
+    return demux_copy_packet(pool, &dp);
+}
+
+// A stream that lives as long as what `in` points to.
+struct sh_stream *dt_sh_stream_new(int type, const struct dt_codec_params *in)
+{
+    struct sh_stream *sh = talloc_zero(NULL, struct sh_stream);
+    sh->type = type;
+    sh->codec = talloc(sh, struct mp_codec_params);
+    *sh->codec = from_flat(in);
+    return sh;
+}
+
 // A packet on the heap of FFmpeg with the fields of `in`, which
 // mp_free_av_packet frees.
+AVPacket *__real_av_packet_alloc(void);
 AVPacket *dt_av_packet_new(const AVPacket *in)
 {
-    AVPacket *pkt = av_packet_alloc();
+    AVPacket *pkt = __real_av_packet_alloc();
     *pkt = *in;
     return pkt;
 }

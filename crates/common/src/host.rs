@@ -12,9 +12,12 @@
 use rmpv_misc::cprintf::CArg;
 
 use crate::av_log::AvLogState;
+use crate::avutil::{AvDictionary, AvRational};
+use crate::demux::{DemuxPacket, DemuxPacketPool};
+use crate::encode_lavc::{EncodeLock, EncodeOpts, EncodePriv, Stream};
 use crate::ffmpeg::{
-    AvClass, AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption,
-    AvPacket,
+    AvClass, AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvFormatContext,
+    AvFrame, AvIoContext, AvObject, AvOption, AvOutputFormat, AvPacket, AvStream,
 };
 use crate::global::MpvGlobal;
 use crate::msg::{MpFile, MpLog, MpLogBuffer, MpLogBufferState, MpLogRoot};
@@ -39,6 +42,54 @@ pub trait Host {
     fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog;
     /// `talloc_free(log)`, with the logs it owns.
     fn talloc_free_log(&mut self, log: MpLog);
+
+    // The muxer of libavformat, for common/encode_lavc.c and
+    // common/recorder.c.
+
+    /// `avformat_alloc_context()`.
+    fn avformat_alloc_context(&mut self) -> AvFormatContext;
+    /// `avformat_free_context(s)`, which takes NULL too.
+    fn avformat_free_context(&mut self, s: AvFormatContext);
+    /// `av_guess_format(short_name, filename, NULL)`.
+    fn av_guess_format(
+        &mut self,
+        short_name: Option<&[u8]>,
+        filename: &[u8],
+    ) -> Option<AvOutputFormat>;
+    /// `s->oformat`.
+    fn avformat_oformat(&mut self, s: AvFormatContext) -> Option<AvOutputFormat>;
+    /// `s->oformat = oformat`.
+    fn avformat_set_oformat(&mut self, s: AvFormatContext, oformat: &AvOutputFormat);
+    /// `s->pb`.
+    fn avformat_pb(&mut self, s: AvFormatContext) -> AvIoContext;
+    /// `av_dict_set(&s->metadata, key, value, 0)`.
+    fn avformat_set_metadata(&mut self, s: AvFormatContext, key: &[u8], value: &[u8]);
+    /// `avio_closep(&s->pb)`.
+    fn avio_closep(&mut self, s: AvFormatContext) -> i32;
+    /// `avformat_new_stream(s, NULL)`.
+    fn avformat_new_stream(&mut self, s: AvFormatContext) -> AvStream;
+    /// `st->index`.
+    fn av_stream_index(&mut self, st: AvStream) -> i32;
+    /// `st->time_base`.
+    fn av_stream_time_base(&mut self, st: AvStream) -> AvRational;
+    /// `st->time_base = time_base`.
+    fn av_stream_set_time_base(&mut self, st: AvStream, time_base: AvRational);
+    /// `avcodec_parameters_copy(st->codecpar, src)`.
+    fn av_stream_codecpar_copy(&mut self, st: AvStream, src: &AvCodecParameters) -> i32;
+    /// `avformat_write_header(s, options)`. `None` is NULL for `options`.
+    /// The call leaves in it the options that it did not know.
+    fn avformat_write_header(
+        &mut self,
+        s: AvFormatContext,
+        options: &mut Option<AvDictionary>,
+    ) -> i32;
+    /// `av_write_trailer(s)`.
+    fn av_write_trailer(&mut self, s: AvFormatContext) -> i32;
+    /// `av_interleaved_write_frame(s, pkt)`, which takes the contents of the
+    /// packet and leaves it blank.
+    fn av_interleaved_write_frame(&mut self, s: AvFormatContext, pkt: &mut AvPacket) -> i32;
+    /// `av_packet_alloc()`.
+    fn av_packet_alloc(&mut self) -> Option<AvPacket>;
 
     // common/av_common.c
 
@@ -146,6 +197,100 @@ pub trait Host {
     /// `av_version_info()`.
     fn av_version_info(&mut self) -> Vec<u8>;
 
+    // common/encode_lavc.c
+
+    /// `mp_mutex_init(&ctx->lock)`, with the first state.
+    fn encode_lock_init(&mut self, state: EncodePriv) -> EncodeLock;
+    /// `mp_mutex_lock(&ctx->lock)`: what it guards.
+    fn encode_lock(&mut self, lock: EncodeLock) -> EncodePriv;
+    /// `mp_mutex_unlock(&ctx->lock)`, with the state as it is now.
+    fn encode_unlock(&mut self, lock: EncodeLock, state: EncodePriv);
+    /// Nothing in C: where it uses the state without the lock, because no
+    /// other thread may use the context yet or any more.
+    fn encode_take(&mut self, lock: EncodeLock) -> EncodePriv;
+    /// The end of what [`Host::encode_take`] began.
+    fn encode_put(&mut self, lock: EncodeLock, state: EncodePriv);
+    /// `mp_mutex_destroy(&ctx->lock)`, with the last state.
+    fn encode_lock_destroy(&mut self, lock: EncodeLock, state: EncodePriv);
+    /// `mp_get_config_group(ta_parent, global, &encode_config)` of
+    /// `options/m_config_frontend.c`.
+    fn mp_get_encode_opts(&mut self, global: MpvGlobal) -> EncodeOpts;
+    /// `mp_msg_force_stderr(global, force_stderr)` of `common/msg.c`.
+    fn mp_msg_force_stderr(&mut self, global: MpvGlobal, force_stderr: bool);
+    /// `mp_time_sec()` of `osdep/timer.h`, as the bits of the `double`.
+    fn mp_time_sec(&mut self) -> u64;
+    /// `stream_create(url, flags, NULL, global)` of `stream/stream.c`.
+    fn stream_create(&mut self, url: &[u8], flags: i32, global: MpvGlobal) -> Stream;
+    /// `stream_read_complete(s, talloc_ctx, max_size)`, `None` for a `start`
+    /// of NULL.
+    fn stream_read_complete(&mut self, s: Stream, max_size: i32) -> Option<Vec<u8>>;
+    /// `free_stream(s)`, which takes NULL too.
+    fn free_stream(&mut self, s: Stream);
+    /// `open_output_stream(filename, global)`.
+    fn open_output_stream(&mut self, filename: &[u8], global: MpvGlobal) -> Stream;
+    /// `stream_write_buffer(s, buf, len)`.
+    fn stream_write_buffer(&mut self, s: Stream, buf: &[u8]) -> i32;
+    /// `av_strdup(s)`, `None` for NULL.
+    fn av_strdup(&mut self, s: &[u8]) -> Option<Vec<u8>>;
+    /// `s->url`.
+    fn avformat_url(&mut self, s: AvFormatContext) -> Vec<u8>;
+    /// `s->url = url`.
+    fn avformat_set_url(&mut self, s: AvFormatContext, url: Vec<u8>);
+    /// `s->streams[index]`.
+    fn avformat_stream(&mut self, s: AvFormatContext, index: i32) -> AvStream;
+    /// `avio_open(&s->pb, url, flags)`.
+    fn avio_open(&mut self, s: AvFormatContext, url: &[u8], flags: i32) -> i32;
+    /// `avio_size(s)`.
+    fn avio_size(&mut self, s: AvIoContext) -> i64;
+    /// `st->codecpar->codec_type`.
+    fn av_stream_codec_type(&mut self, st: AvStream) -> i32;
+    /// `st->sample_aspect_ratio = sample_aspect_ratio`.
+    fn av_stream_set_sample_aspect_ratio(&mut self, st: AvStream, sample_aspect_ratio: AvRational);
+    /// `av_muxer_iterate(&opaque)`, where an `opaque` of 0 is NULL.
+    fn av_muxer_iterate(&mut self, opaque: &mut u64) -> Option<AvOutputFormat>;
+    /// `av_guess_codec(fmt, NULL, filename, NULL, type)`.
+    fn av_guess_codec(&mut self, fmt: &AvOutputFormat, filename: &[u8], r#type: i32) -> i32;
+    /// `avcodec_find_encoder(id)`.
+    fn avcodec_find_encoder(&mut self, id: i32) -> Option<AvCodec>;
+    /// `avcodec_find_encoder_by_name(name)`.
+    fn avcodec_find_encoder_by_name(&mut self, name: &[u8]) -> Option<AvCodec>;
+    /// `avcodec_alloc_context3(codec)`. `None` is NULL for `codec`.
+    fn avcodec_alloc_context3(&mut self, codec: &Option<AvCodec>) -> AvCodecContext;
+    /// `avcodec_free_context(&avctx)`, which takes NULL too.
+    fn avcodec_free_context(&mut self, avctx: AvCodecContext);
+    /// `av_free(avctx)`: the memory of the struct alone.
+    fn av_free_avctx(&mut self, avctx: AvCodecContext);
+    /// `avcodec_is_open(avctx)`.
+    fn avcodec_is_open(&mut self, avctx: AvCodecContext) -> bool;
+    /// `avcodec_open2(avctx, codec, NULL)`.
+    fn avcodec_open2(&mut self, avctx: AvCodecContext, codec: &AvCodec) -> i32;
+    /// `avcodec_parameters_from_context(par, codec)`.
+    fn avcodec_parameters_from_context(
+        &mut self,
+        par: &mut AvCodecParameters,
+        codec: AvCodecContext,
+    ) -> i32;
+    /// `avcodec_send_frame(avctx, frame)`. `None` is NULL for `frame`.
+    fn avcodec_send_frame(&mut self, avctx: AvCodecContext, frame: Option<AvFrame>) -> i32;
+    /// `avcodec_receive_packet(avctx, avpkt)`.
+    fn avcodec_receive_packet(&mut self, avctx: AvCodecContext, avpkt: &mut AvPacket) -> i32;
+    /// `avctx->flags`.
+    fn avctx_flags(&mut self, avctx: AvCodecContext) -> i32;
+    /// `avctx->flags = flags`.
+    fn avctx_set_flags(&mut self, avctx: AvCodecContext, flags: i32);
+    /// `avctx->stats_in = stats_in`. The text lives as long as the encoder.
+    fn avctx_set_stats_in(&mut self, avctx: AvCodecContext, stats_in: Vec<u8>);
+    /// `avctx->stats_out`, `None` for NULL.
+    fn avctx_stats_out(&mut self, avctx: AvCodecContext) -> Option<Vec<u8>>;
+    /// `avctx->strict_std_compliance = strict_std_compliance`.
+    fn avctx_set_strict_std_compliance(
+        &mut self,
+        avctx: AvCodecContext,
+        strict_std_compliance: i32,
+    );
+    /// `avctx->time_base`.
+    fn avctx_time_base(&mut self, avctx: AvCodecContext) -> AvRational;
+
     // common/playlist.c
 
     /// `mp_get_user_path(NULL, global, path)` of `options/path.c`. Not NULL
@@ -165,6 +310,30 @@ pub trait Host {
     /// `demux_free(demuxer)` of `demux/demux.c`, which also frees the
     /// demuxer's playlist.
     fn demux_free(&mut self, w: &mut Playlists, demuxer: Demuxer);
+
+    // common/recorder.c
+
+    /// `demux_packet_pool_get(global)` of `demux/packet_pool.c`.
+    fn demux_packet_pool_get(&mut self, global: MpvGlobal) -> DemuxPacketPool;
+    /// `demux_copy_packet(pool, dp)` of `demux/packet.c`, `None` for NULL.
+    fn demux_copy_packet(&mut self, pool: DemuxPacketPool, dp: &DemuxPacket)
+    -> Option<DemuxPacket>;
+    /// `talloc_free(dp)` on what [`Host::demux_copy_packet`] returned.
+    fn talloc_free_packet(&mut self, dp: &DemuxPacket);
+    /// `avio_open2(&s->pb, url, flags, NULL, NULL)`.
+    fn avio_open2(&mut self, s: AvFormatContext, url: &[u8], flags: i32) -> i32;
+    /// `av_codec_get_id(tags, tag)`.
+    fn av_codec_get_id(&mut self, tags: u64, tag: u32) -> i32;
+    /// `st->codecpar->codec_type = codec_type`.
+    fn av_stream_set_codec_type(&mut self, st: AvStream, codec_type: i32);
+    /// `st->codecpar->extradata = extradata` and
+    /// `st->codecpar->extradata_size = size`.
+    fn av_stream_set_extradata(&mut self, st: AvStream, extradata: Vec<u8>, size: i32);
+    /// `av_dict_set(&st->metadata, key, value, 0)`. `None` is NULL for
+    /// `value`.
+    fn av_stream_set_metadata(&mut self, st: AvStream, key: &[u8], value: Option<&[u8]>);
+    /// `av_packet_clone(src)`, `None` for NULL.
+    fn av_packet_clone(&mut self, src: &AvPacket) -> Option<AvPacket>;
 
     // common/stats.c
 
@@ -186,6 +355,17 @@ pub trait Host {
 }
 
 // common/msg.c
+
+/// Sends a message without arguments. It is a function of its own because
+/// Aeneas does not take the empty list inside an `if`.
+pub fn mp_msg_text<H: Host>(h: &mut H, log: MpLog, lev: i32, text: &[u8]) {
+    h.mp_msg(log, lev, text, &[]);
+}
+
+/// Sends a message with one argument, a string.
+pub fn mp_msg_str<H: Host>(h: &mut H, log: MpLog, lev: i32, format: &[u8], s: &[u8]) {
+    h.mp_msg(log, lev, format, &[CArg::Str(Some(s))]);
+}
 
 /// What the logger itself calls outside `common/msg.c`, and the memory it
 /// shares between threads.

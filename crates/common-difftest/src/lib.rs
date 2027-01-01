@@ -2,7 +2,8 @@
 //!
 //! `av` is `FFmpeg` for both sides, with a record of the calls into it, and
 //! `av_log` the logger and the process for `common/av_log.c`. `log`
-//! records what both sides log. `slots` passes `printf` arguments to
+//! records what both sides log. `mux` has the host of the tests of
+//! `common/recorder.c` and `common/encode_lavc.c`, and their record. `slots` passes `printf` arguments to
 //! a C variadic function. The declarations of the C are in the crate
 //! `rmpv-mpv-sys`, and the input generator is that of `rmpv-misc-difftest`.
 //!
@@ -47,6 +48,16 @@ pub mod host;
     reason = "the numbers fit: the C made them from an int and a length"
 )]
 pub mod log;
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the numbers fit: pointers, and lengths that the C keeps in an int"
+)]
+pub mod mux;
 #[expect(
     clippy::unwrap_used,
     clippy::indexing_slicing,

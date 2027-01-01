@@ -532,3 +532,25 @@ fn mp_gcd() {
         assert_eq!(c!(mp_lcm(x, y)), port::mp_lcm(x, y), "{x} {y}");
     });
 }
+
+/// `MP_PTS_MIN`, `MP_PTS_MAX` and `MP_ADD_PTS`.
+#[test]
+fn mp_pts_macros() {
+    run("MP_PTS_MIN, MP_PTS_MAX, MP_ADD_PTS", 121, 10 * N, |rng| {
+        let mut pts = || {
+            if rng.chance(4) {
+                MP_NOPTS_VALUE
+            } else {
+                double_bits(rng)
+            }
+        };
+        let (a, b) = (pts(), pts());
+        let (x, y) = (f64::from_bits(a), f64::from_bits(b));
+        assert_eq!(c!(dt_mp_pts_min(x, y)).to_bits(), port::mp_pts_min(a, b));
+        assert_eq!(c!(dt_mp_pts_max(x, y)).to_bits(), port::mp_pts_max(a, b));
+        // Which of two NaNs the sum takes is the compiler's choice.
+        if !(x.is_nan() && y.is_nan()) {
+            assert_eq!(c!(dt_mp_add_pts(x, y)).to_bits(), port::mp_add_pts(a, b));
+        }
+    });
+}

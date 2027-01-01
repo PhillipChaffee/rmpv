@@ -1,4 +1,5 @@
-//! The operations of C on a `double`, in integer arithmetic.
+//! The operations of C on a `double`, in integer arithmetic, and the
+//! conversions from and to a `float`.
 //!
 //! Aeneas has no float type, so the port carries a `double` as its bit
 //! pattern, as `rmpv_misc::cfloat` does, and calls one function of this
@@ -297,4 +298,48 @@ pub fn double_floor(a: u64) -> u64 {
     let fraction = e < -63 || down << (-e) as u32 != m;
     let up = if sign != 0 && fraction { 1 } else { 0 };
     pack(sign, (down + up) as u128, 0)
+}
+
+/// `(double)a` of a `float`, which is its bits.
+#[must_use]
+pub fn float_to_double(a: u32) -> u64 {
+    let sign = ((a >> 31) as u64) << 63;
+    let field = (a >> 23) & 0xff;
+    let fraction = (a & 0x7f_ffff) as u64;
+    if field == 0xff {
+        let quiet = if fraction != 0 { QUIET_BIT } else { 0 };
+        return sign | INF_BITS | quiet | (fraction << 29);
+    }
+    if field == 0 {
+        return pack(sign, fraction as u128, -149);
+    }
+    pack(sign, (fraction | 0x80_0000) as u128, field as i32 - 150)
+}
+
+/// `(float)a`, as the bits of the `float`.
+#[must_use]
+pub fn double_to_float(a: u64) -> u32 {
+    let sign = ((a >> 63) as u32) << 31;
+    if double_is_nan(a) {
+        return sign | 0x7fc0_0000 | ((a >> 29) as u32 & 0x3f_ffff);
+    }
+    if is_inf(a) {
+        return sign | 0x7f80_0000;
+    }
+    // The exponent of the last bit of the result: 24 bits, or fewer for a
+    // subnormal result. A subnormal `double` is far below the smallest one.
+    let mut q = exponent(a) + 29;
+    if q < -149 {
+        q = -149;
+    }
+    let s = q - exponent(a);
+    if q > 104 {
+        return sign | 0x7f80_0000;
+    }
+    if s > 127 {
+        return sign;
+    }
+    let r = shift_round(mantissa(a) as u128, s as u32) as u32;
+    // As in `pack`, the implicit bit of `r` and a carry add 1 to the field.
+    sign | ((((q + 149) as u32) << 23) + r)
 }

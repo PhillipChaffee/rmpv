@@ -18,6 +18,7 @@
 
 mod common;
 mod misc;
+mod mux;
 mod stream;
 
 use std::ffi::{CStr, OsStr, c_char, c_int, c_void};
@@ -25,6 +26,7 @@ use std::mem::MaybeUninit;
 
 pub use common::*;
 pub use misc::*;
+pub use mux::*;
 pub use stream::*;
 
 /// Calls a C function this crate declares.

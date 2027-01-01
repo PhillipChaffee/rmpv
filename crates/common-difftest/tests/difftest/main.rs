@@ -116,6 +116,17 @@ mod msg;
 )]
 mod playlist;
 #[expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the numbers are small"
+)]
+mod recorder;
+#[expect(
     clippy::unwrap_used,
     clippy::indexing_slicing,
     reason = "a test that meets a surprise should fail there"

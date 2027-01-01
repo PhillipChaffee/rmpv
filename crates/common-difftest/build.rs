@@ -10,6 +10,117 @@
 
 include!("../misc-difftest/build_common.rs");
 
+/// The calls that go to `__wrap_*` in a shim, by the shim. Each one records
+/// the call, and answers or calls the library.
+const WRAPS: &[(&str, &[&str])] = &[
+    ("msg_shim", &["mp_msg"]),
+    (
+        "av_shim",
+        &[
+            "av_codec_iterate",
+            "av_cpu_count",
+            "av_demuxer_iterate",
+            "av_get_profile_name",
+            "av_mallocz",
+            "av_opt_next",
+            "av_opt_set",
+            "av_packet_free",
+            "av_packet_unref",
+            "avcodec_descriptor_get",
+            "avcodec_descriptor_get_by_name",
+            "avcodec_find_decoder",
+            "avcodec_find_decoder_by_name",
+            "avcodec_parameters_alloc",
+            "avcodec_parameters_copy",
+            "avcodec_parameters_to_context",
+            "avcodec_profile_name",
+            "avio_enum_protocols",
+        ],
+    ),
+    (
+        "av_log_shim",
+        &[
+            "__vfprintf_chk",
+            "av_log_set_callback",
+            "av_version_info",
+            "avcodec_version",
+            "avfilter_version",
+            "avformat_network_init",
+            "avformat_version",
+            "avutil_version",
+            "exit",
+            "mp_log_new",
+            "mp_msg_level",
+            "swresample_version",
+            "swscale_version",
+        ],
+    ),
+    (
+        "playlist_shim",
+        &[
+            "demux_free",
+            "demux_open_url",
+            "mp_get_user_path",
+            "mp_rand_seed",
+        ],
+    ),
+    (
+        "stats_shim",
+        &[
+            "clock_gettime",
+            "mp_time_ns",
+            "pthread_getcpuclockid",
+            "pthread_mutex_destroy",
+            "pthread_mutex_init",
+            "pthread_mutex_lock",
+            "pthread_mutex_unlock",
+            "pthread_self",
+        ],
+    ),
+    (
+        "mux_shim",
+        &[
+            "av_codec_get_id",
+            "av_free",
+            "av_guess_codec",
+            "av_guess_format",
+            "av_interleaved_write_frame",
+            "av_muxer_iterate",
+            "av_packet_alloc",
+            "av_packet_clone",
+            "av_strdup",
+            "av_write_trailer",
+            "avcodec_alloc_context3",
+            "avcodec_find_encoder",
+            "avcodec_find_encoder_by_name",
+            "avcodec_free_context",
+            "avcodec_is_open",
+            "avcodec_open2",
+            "avcodec_parameters_from_context",
+            "avcodec_receive_packet",
+            "avcodec_send_frame",
+            "avformat_alloc_context",
+            "avformat_free_context",
+            "avformat_new_stream",
+            "avformat_write_header",
+            "avio_closep",
+            "avio_open",
+            "avio_open2",
+            "avio_size",
+            "demux_copy_packet",
+            "demux_packet_pool_get",
+            "free_stream",
+            "mp_get_config_group",
+            "mp_msg_force_stderr",
+            "mp_time_sec",
+            "open_output_stream",
+            "stream_create",
+            "stream_read_complete",
+            "stream_write_buffer",
+        ],
+    ),
+];
+
 fn main() {
     println!("cargo::rerun-if-changed=../misc-difftest/build_common.rs");
     build_shims(&[
@@ -19,81 +130,21 @@ fn main() {
         "common_shim",
         "msg_files",
         "msg_shim",
+        "mux_shim",
         "playlist_shim",
         "qsort_shim",
         "static_av_common",
         "static_av_log",
         "static_codecs",
         "static_common",
+        "static_encode_lavc",
         "static_msg",
         "static_playlist",
+        "static_recorder",
         "static_stats",
         "stats_shim",
     ]);
-    // Every call of mp_msg goes to __wrap_mp_msg in shim/msg_shim.c.
-    println!("cargo::rustc-link-arg-tests=-Wl,--wrap=mp_msg");
-    // The calls into FFmpeg go to shim/av_shim.c.
-    for name in [
-        "av_codec_iterate",
-        "av_cpu_count",
-        "av_demuxer_iterate",
-        "av_get_profile_name",
-        "av_mallocz",
-        "av_opt_next",
-        "av_opt_set",
-        "av_packet_free",
-        "av_packet_unref",
-        "avcodec_descriptor_get",
-        "avcodec_descriptor_get_by_name",
-        "avcodec_find_decoder",
-        "avcodec_find_decoder_by_name",
-        "avcodec_parameters_alloc",
-        "avcodec_parameters_copy",
-        "avcodec_parameters_to_context",
-        "avcodec_profile_name",
-        "avio_enum_protocols",
-    ] {
-        println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
-    }
-    // The calls of common/av_log.c go to shim/av_log_shim.c.
-    for name in [
-        "__vfprintf_chk",
-        "av_log_set_callback",
-        "av_version_info",
-        "avcodec_version",
-        "avfilter_version",
-        "avformat_network_init",
-        "avformat_version",
-        "avutil_version",
-        "exit",
-        "mp_log_new",
-        "mp_msg_level",
-        "swresample_version",
-        "swscale_version",
-    ] {
-        println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
-    }
-    // What playlist.c calls outside common/, and mp_rand_seed: the same, in
-    // shim/playlist_shim.c. Its mp_log_new is in shim/av_log_shim.c.
-    for name in [
-        "demux_free",
-        "demux_open_url",
-        "mp_get_user_path",
-        "mp_rand_seed",
-    ] {
-        println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
-    }
-    // What stats.c calls: the same, in shim/stats_shim.c.
-    for name in [
-        "clock_gettime",
-        "mp_time_ns",
-        "pthread_getcpuclockid",
-        "pthread_mutex_destroy",
-        "pthread_mutex_init",
-        "pthread_mutex_lock",
-        "pthread_mutex_unlock",
-        "pthread_self",
-    ] {
+    for name in WRAPS.iter().flat_map(|(_, names)| *names) {
         println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
     }
 }
