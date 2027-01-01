@@ -8,10 +8,12 @@ use std::ptr::{null, null_mut};
 
 use rmpv_common::file_url;
 use rmpv_common::global::MpvGlobal;
+use rmpv_common::host::Host;
 use rmpv_common::playlist::{
     self as port, Cancel, Demuxer, EntryPtr, Playlist, PlaylistEntry, PlaylistParam, PlaylistPtr,
     Playlists,
 };
+use rmpv_common::real::RealHost;
 use rmpv_common_difftest::host::ScriptHost;
 use rmpv_common_difftest::log::{c_messages, port_messages};
 use rmpv_common_difftest::{N, opt_cstr, run, show};
@@ -915,4 +917,38 @@ fn playlist_asserts() {
         died[op as usize] += i32::from(aborts);
     });
     assert!(died.iter().all(|&n| n > 0), "{died:?}");
+}
+
+/// The host of the program, whose demuxers are not ported: no file opens.
+#[test]
+fn real_playlist() {
+    let h = &mut RealHost;
+    let global = MpvGlobal { id: 7 };
+    assert_eq!(h.global_log(global).id, 7);
+    let log = h.global_log(global);
+    assert_ne!(h.mp_log_new(log, b"a"), h.mp_log_new(log, b"a"));
+
+    let home = std::env::var("HOME").unwrap();
+    let expanded = h.mp_get_user_path(global, b"~/list.m3u");
+    assert_eq!(expanded, format!("{home}/list.m3u").into_bytes());
+    assert_eq!(h.mp_get_user_path(global, b"/a/~/b"), b"/a/~/b");
+    assert_eq!(h.mp_get_user_path(global, b"~~/a"), b"~~/a");
+
+    let mut w = port::playlists_new();
+    let cancel = Cancel { ptr: None };
+    let messages = port_messages(|| {
+        let ret = port::playlist_parse_file(h, &mut w, b"~/list.m3u", cancel, global);
+        assert_eq!(ret, None);
+    });
+    assert!(!messages.is_empty());
+
+    // A demuxer owns its playlist.
+    let pl = port::playlist_new(&mut w);
+    let demuxer = Demuxer {
+        id: 0,
+        playlist: Some(pl),
+        filetype: None,
+    };
+    h.demux_free(&mut w, demuxer);
+    assert_eq!(w.lists, [None]);
 }
