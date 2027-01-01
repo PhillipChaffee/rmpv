@@ -128,10 +128,7 @@ unsafe extern "C" {
     pub fn playlist_get_last(pl: *mut c_void) -> *mut c_void;
     pub fn playlist_get_next(pl: *mut c_void, direction: c_int) -> *mut c_void;
     pub fn playlist_entry_get_rel(e: *mut c_void, direction: c_int) -> *mut c_void;
-    pub fn playlist_get_first_in_next_playlist(
-        pl: *mut c_void,
-        direction: c_int,
-    ) -> *mut c_void;
+    pub fn playlist_get_first_in_next_playlist(pl: *mut c_void, direction: c_int) -> *mut c_void;
     pub fn playlist_get_first_in_same_playlist(
         entry: *mut c_void,
         current_playlist_path: *const c_char,
@@ -302,12 +299,7 @@ unsafe extern "C" {
     );
     pub fn dt_stats_find_entry(ctx: *mut c_void, name: *const c_char) -> c_int;
     pub fn dt_stats_cmp_entry(a: *mut c_void, i: c_int, b: *mut c_void, j: c_int) -> c_int;
-    pub fn dt_stats_static_value(
-        ctx: *mut c_void,
-        name: *const c_char,
-        val: f64,
-        val_type: c_int,
-    );
+    pub fn dt_stats_static_value(ctx: *mut c_void, name: *const c_char, val: f64, val_type: c_int);
     pub fn dt_stats_register_thread(ctx: *mut c_void, name: *const c_char, val_type: c_int);
     pub fn dt_stats_add_stat(
         ctx: *mut c_void,
