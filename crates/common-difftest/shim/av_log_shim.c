@@ -59,9 +59,14 @@ static void log_freed(void *log)
     note_lock();
 }
 
+bool dt_script_on(void);
+struct mp_log *dt_script_log_new(void *ctx, struct mp_log *parent, const char *name);
+
 struct mp_log *__real_mp_log_new(void *ctx, struct mp_log *parent, const char *name);
 struct mp_log *__wrap_mp_log_new(void *ctx, struct mp_log *parent, const char *name)
 {
+    if (dt_script_on())
+        return dt_script_log_new(ctx, parent, name);
     if (!dt_av_recording())
         return __real_mp_log_new(ctx, parent, name);
     dt_av_note("mp_log_new(%s, %s, %s)", dt_log_name(ctx), dt_log_name((void *)parent), name);

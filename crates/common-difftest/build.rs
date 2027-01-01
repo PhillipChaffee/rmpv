@@ -19,11 +19,16 @@ fn main() {
         "common_shim",
         "msg_files",
         "msg_shim",
+        "playlist_shim",
+        "qsort_shim",
         "static_av_common",
         "static_av_log",
         "static_codecs",
         "static_common",
         "static_msg",
+        "static_playlist",
+        "static_stats",
+        "stats_shim",
     ]);
     // Every call of mp_msg goes to __wrap_mp_msg in shim/msg_shim.c.
     println!("cargo::rustc-link-arg-tests=-Wl,--wrap=mp_msg");
@@ -65,6 +70,29 @@ fn main() {
         "mp_msg_level",
         "swresample_version",
         "swscale_version",
+    ] {
+        println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
+    }
+    // What playlist.c calls outside common/, and mp_rand_seed: the same, in
+    // shim/playlist_shim.c. Its mp_log_new is in shim/av_log_shim.c.
+    for name in [
+        "demux_free",
+        "demux_open_url",
+        "mp_get_user_path",
+        "mp_rand_seed",
+    ] {
+        println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
+    }
+    // What stats.c calls: the same, in shim/stats_shim.c.
+    for name in [
+        "clock_gettime",
+        "mp_time_ns",
+        "pthread_getcpuclockid",
+        "pthread_mutex_destroy",
+        "pthread_mutex_init",
+        "pthread_mutex_lock",
+        "pthread_mutex_unlock",
+        "pthread_self",
     ] {
         println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
     }

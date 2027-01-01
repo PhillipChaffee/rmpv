@@ -104,8 +104,20 @@ pub mod demux;
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod ffmpeg;
+#[expect(
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::indexing_slicing,
+    clippy::manual_range_contains,
+    clippy::missing_const_for_fn,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod file_url;
 pub mod global;
 pub mod host;
+pub mod m_option;
 #[expect(
     clippy::bool_to_int_with_if,
     clippy::byte_char_slices,
@@ -132,8 +144,29 @@ pub mod host;
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod msg;
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::comparison_chain,
+    clippy::indexing_slicing,
+    clippy::manual_assert_eq,
+    clippy::mem_replace_with_default,
+    clippy::missing_const_for_fn,
+    clippy::option_if_let_else,
+    clippy::question_mark,
+    clippy::ref_option,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod playlist;
 #[cfg(not(aeneas))]
 pub mod real;
+#[expect(
+    clippy::indexing_slicing,
+    clippy::option_if_let_else,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod stats;
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,

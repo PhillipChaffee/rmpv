@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use nix as _;
 use rmpv_common::av_common::{
     mp_add_lavc_decoders, mp_add_lavc_encoders, mp_codec_from_av_codec_id,
     mp_codec_info_from_avcodecpar, mp_codec_is_lossless, mp_codec_params_to_av,

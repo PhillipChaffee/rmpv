@@ -9,6 +9,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use nix as _;
 use rmpv_common::host::Host as _;
 use rmpv_common::msg::{
     self, MP_GLOBAL_LOG, MP_NULL_LOG, MSGL_ERR, MSGL_INFO, MSGL_STATUS, MpLogOwner, MsgOpts,

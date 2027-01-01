@@ -1,5 +1,5 @@
-//! What `common/` calls outside itself: mpv's logger and the calls into
-//! libavutil that reach the C library.
+//! What `common/` calls outside itself: mpv's logger, its demuxers and its
+//! paths, and the calls into libavutil that reach the C library.
 //!
 //! Each is a method of [`Host`], named after the C function it stands for.
 //! A function of the port that reaches one takes the host as its first
@@ -18,6 +18,8 @@ use crate::ffmpeg::{
 };
 use crate::global::MpvGlobal;
 use crate::msg::{MpFile, MpLog, MpLogBuffer, MpLogBufferState, MpLogRoot};
+use crate::playlist::{Cancel, Demuxer, DemuxerParams, Playlists};
+use crate::stats::{MpMutex, MpThreadId};
 
 /// The world outside the ported files. Every method may change it.
 pub trait Host {
@@ -28,6 +30,15 @@ pub trait Host {
     /// the C library for the text of an `errno`. `errbuf` has room for
     /// `errbuf_size` bytes.
     fn av_strerror(&mut self, errnum: i32, errbuf: &mut [u8], errbuf_size: usize) -> i32;
+    /// `global->log`.
+    fn global_log(&mut self, global: MpvGlobal) -> MpLog;
+    /// `mp_log_new(talloc_ctx, parent, name)` of `common/msg.c`. The
+    /// `talloc_ctx` is NULL for the log of `playlist_parse_file` and for the
+    /// root log of `FFmpeg`, which [`Host::talloc_free_log`] frees. For the
+    /// logs below the latter it is the parent.
+    fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog;
+    /// `talloc_free(log)`, with the logs it owns.
+    fn talloc_free_log(&mut self, log: MpLog);
 
     // common/av_common.c
 
@@ -101,16 +112,8 @@ pub trait Host {
     fn av_log_lock(&mut self) -> AvLogState;
     /// `mp_mutex_unlock(&log_lock)`, with the variables as they are now.
     fn av_log_unlock(&mut self, state: AvLogState);
-    /// `global->log`.
-    fn global_log(&mut self, global: MpvGlobal) -> MpLog;
-    /// `mp_log_new(parent, parent, name)` of `common/msg.c`. For the root
-    /// log of `FFmpeg` the C passes a NULL `talloc_ctx`; only
-    /// [`Host::talloc_free_log`] frees it.
-    fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog;
     /// `mp_msg_test(log, lev)` of `common/msg.h`.
     fn mp_msg_test(&mut self, log: MpLog, lev: i32) -> bool;
-    /// `talloc_free(log)`, with the logs below it.
-    fn talloc_free_log(&mut self, log: MpLog);
     /// `av_log_set_callback`: with `mp_msg_av_log_callback` if `mpv`, else
     /// with `av_log_default_callback`.
     fn av_log_set_callback(&mut self, mpv: bool);
@@ -142,6 +145,44 @@ pub trait Host {
     fn swscale_version(&mut self) -> u32;
     /// `av_version_info()`.
     fn av_version_info(&mut self) -> Vec<u8>;
+
+    // common/playlist.c
+
+    /// `mp_get_user_path(NULL, global, path)` of `options/path.c`. Not NULL
+    /// for a `path` that is not.
+    fn mp_get_user_path(&mut self, global: MpvGlobal, path: &[u8]) -> Vec<u8>;
+    /// `demux_open_url(url, params, cancel, global)` of `demux/demux.c`. The
+    /// playlist of a demuxer that has one, and its entries, are made in
+    /// `w`.
+    fn demux_open_url(
+        &mut self,
+        w: &mut Playlists,
+        url: &[u8],
+        params: &DemuxerParams,
+        cancel: Cancel,
+        global: MpvGlobal,
+    ) -> Option<Demuxer>;
+    /// `demux_free(demuxer)` of `demux/demux.c`, which also frees the
+    /// demuxer's playlist.
+    fn demux_free(&mut self, w: &mut Playlists, demuxer: Demuxer);
+
+    // common/stats.c
+
+    /// `mp_mutex_init(&lock)` of `osdep/threads.h`: a new lock. mpv drops
+    /// the errors of all four functions of a lock.
+    fn mp_mutex_init(&mut self) -> MpMutex;
+    /// `mp_mutex_destroy(&lock)`.
+    fn mp_mutex_destroy(&mut self, mutex: MpMutex);
+    /// `mp_mutex_lock(&lock)`.
+    fn mp_mutex_lock(&mut self, mutex: MpMutex);
+    /// `mp_mutex_unlock(&lock)`.
+    fn mp_mutex_unlock(&mut self, mutex: MpMutex);
+    /// `mp_time_ns()` of `osdep/timer.h`.
+    fn mp_time_ns(&mut self) -> i64;
+    /// `mp_thread_current_id()` of `osdep/threads.h`.
+    fn mp_thread_current_id(&mut self) -> MpThreadId;
+    /// `mp_thread_cpu_time_ns(thread)` of `osdep/threads.h`, or -1.
+    fn mp_thread_cpu_time_ns(&mut self, thread: MpThreadId) -> i64;
 }
 
 // common/msg.c

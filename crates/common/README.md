@@ -2,9 +2,10 @@
 
 A safe Rust port of mpv's `common/` folder at the commit pinned in
 `formal/mpv.lock.toml`. Ported so far: `codecs.c`, `tags.c`, `common.c`,
-`msg.c`, `av_common.c` and `av_log.c`, 117 of the folder's 197 functions. It
-has the two aims of `crates/misc`, in the same order: behave exactly like mpv's compiled C (`crates/common-difftest`
-checks this), and be Rust that Aeneas translates to Lean function by function
+`playlist.c`, `msg.c`, `stats.c`, `av_common.c` and `av_log.c`, 165 of the
+folder's 197 functions. It has the two aims of `crates/misc`, in the same
+order: behave exactly like mpv's compiled C (`crates/common-difftest` checks
+this), and be Rust that Aeneas translates to Lean function by function
 (`pilot/common-lean`).
 
 If you are here to port the next file, read [Adding a file](#adding-a-file)
@@ -23,10 +24,12 @@ mpv's name and parameter order. These modules have no C file in `common/`:
 | `ffmpeg` | The objects, records and constants of libavcodec and libavformat. See [The objects of FFmpeg](#the-objects-of-ffmpeg). |
 | `demux` | `struct mp_codec_params` of `demux/stheader.h`, the fields of `struct demux_packet` that `av_common.c` reads, and `STREAM_*`. |
 | `chmap` | `struct mp_chmap`, and the part of `audio/chmap.c` and `audio/chmap_avchannel.c` that `mp_codec_params_to_av` runs. |
-| `global` | `MpvGlobal`, the `struct mpv_global *`: a number. |
 | `avutil` | What `common/` uses of libavutil that is plain computation: `av_gcd`; `AVDictionary` as a list with `av_dict_get`, `av_dict_set` and `av_dict_free`; `AVRational` with `av_q2d`, `av_inv_q`, `av_reduce` and `av_d2q`; `AVChannelLayout` with `av_channel_layout_from_mask`. |
 | `cdouble` | The operations of C on a `double`, in integer arithmetic. |
-| `clib` | `strnlen`, and `vsnprintf` into a caller's buffer. The rest of the C library is in `rmpv_misc::clib`, `rmpv_misc::ctype` and `rmpv_misc::cprintf`. |
+| `clib` | `strnlen`, `vsnprintf` into a caller's buffer, and the `qsort` of glibc 2.39. The rest of the C library is in `rmpv_misc::clib`, `rmpv_misc::ctype` and `rmpv_misc::cprintf`. |
+| `global` | `MpvGlobal`, the `struct mpv_global *`: a number. |
+| `file_url` | What `common/` uses of `stream/` that is plain computation: `mp_file_url_to_filename`. |
+| `m_option` | What `common/` uses of `options/m_option.c`: `format_file_size`. |
 
 `misc/` calls `mp_log2`, `mp_round_next_power_of_2`, `mp_append_utf8_bstr` and
 `mp_parse_escape`, so `rmpv_misc::common` has them, and `common` passes them on.
@@ -44,6 +47,11 @@ pub fn mp_strerror_buf<H: Host>(h: &mut H, buf: &mut [u8], buf_size: usize, errn
 Aeneas turns the trait into a structure with a field per method, and the
 function into one that takes an instance, so the translation has no axiom for
 the world outside. The program passes `&mut real::RealHost`.
+
+A function that reaches only what `misc/` reaches (files, the working
+directory, random bytes) takes the `Host` of `rmpv-misc` instead:
+`playlist_entry_new` calls `rmpv_misc::path_utils::mp_normalize_path` as it is,
+and `playlist_shuffle` calls `mp_rand_seed`.
 
 A call from one file of `common/` to another is a plain call once both are
 ported. Until then the callee is a method of `Host`. `mp_msg` is meant to stay
@@ -124,6 +132,10 @@ The table of `crates/misc/README.md` holds here too. What is new:
 | `av_malloc`ed `extradata` | A `Vec<u8>` with the 64 bytes of padding; `extradata_size` is without them. |
 | `va_list` | `&[CArg]` |
 | `exit(1)` | `h.exit(1)`, after which the function returns. |
+| `struct playlist *`, `struct playlist_entry *` | `PlaylistPtr`, `EntryPtr`: the number of an object in the table `Playlists`, which each function of `playlist.c` takes first. A pointer that may be NULL is an `Option`. |
+| `qsort(list, n, size, cmp)` | `clib::qsort(&mut list, table)`, where the table that the elements are numbers in implements `clib::Compar`. |
+| `struct stats_ctx *`, `struct stat_entry *` | `StatsCtxPtr`, the number of a context in `StatsBase`, and `StatEntryPtr`, a context and a place in it. `global->stats` is an `Option<StatsBase>` of the caller. |
+| `mp_mutex_lock(&lock)` and the other three | `h.mp_mutex_lock(lock)` at the same place. `&mut` already keeps other threads out, so the lock adds nothing to the port; it is there because the C makes the call. |
 | `mp_assert(x)` | `assert!(x)`. In Lean the function fails there. |
 | `a + b` on `int` where the C overflows, which C leaves undefined | Plain `a + b`. In Lean the function fails there. |
 
@@ -151,6 +163,34 @@ Where the port does something that looks wrong, the C does it:
   first message of the next global has no prefix.
 - `check_library_versions` calls the version functions in an initializer,
   whose order C leaves open. GCC keeps the order of the source.
+- `cmp_unshuffle` is no order when only some entries have an
+  `original_index`, which entries added after a shuffle do not have. C leaves
+  the result of `qsort` undefined then. `clib::qsort` is the merge sort of glibc
+  2.39, the version that the build links with (`ldd --version`), so the port
+  gives what mpv gives there. mpv with another C library may give another
+  list.
+- `playlist_get_first_in_next_playlist` reads the path of `current` without a
+  test for NULL. Without a current entry mpv crashes there: for `direction` -1
+  if the playlist is completed and not empty, and for 1 if it is not started
+  and its first entry has a `playlist_path`. The port panics.
+- `playlist_transfer_entries` fails `mp_assert` if `current_was_replaced` is
+  set and `current` is the last entry, because it then skips one place more.
+- `playlist_transfer_entries_to` leaves `current` of the emptied playlist as
+  it was, so it points to an entry of the other playlist.
+- `playlist_entry_new` leaves `pl_index` 0 for an entry in no playlist, where
+  `playlist.h` says it is negative.
+- `stats_global_query` resets its entries if the last query was more than two
+  seconds ago, but keeps `val_d`. The events counted before the pause are in the
+  first number shown after it.
+- `stats_global_query` turns the `double` of `stats_size_value` into an
+  `int64_t`. C leaves that undefined for a value that does not fit. mpv's build
+  gives `INT64_MIN` on x86-64, so the text is `-9223372036854775808 B`, also for
+  a NaN, and the port gives the same.
+- Two contexts can make one full name, as `a/b` with `c` and `a` with `b/c`.
+  Their entries stay in the order of the contexts, because glibc's `qsort` is
+  stable as long as it gets its memory. C does not promise it.
+- The stats page reads `active` before it takes the lock. So another thread can
+  miss the first query for a moment. In the port `&mut` rules that out.
 
 ## msg.c
 
@@ -252,6 +292,17 @@ alphabetical order of the files.
 If the C and the port differ, or the C and its Lean model, stop and write down
 the input and which side is wrong.
 
+### Objects that point to each other
+
+In C the entries and the playlists of `playlist.c` point to each other, and a
+list that owns its entries does not fit: `playlist_entry_get_rel` and
+`playlist_entry_unref` get only the entry and reach the playlist through it, a
+removed entry lives on while it is `reserved`, and a transfer leaves `current`
+of one playlist on an entry of another. So both kinds are in a table, and a
+pointer is a number. `None` in the table is an object that was freed, and a
+function that reaches it panics. A place is not used again, so each entry that
+was freed still costs the size of an empty `PlaylistEntry`.
+
 ### What Aeneas takes
 
 The lists in `crates/misc/README.md` and `crates/stream/README.md` hold. These
@@ -272,6 +323,8 @@ came up here:
   `Bool`. Make the comparison a function that returns `bool` (`same_byte`).
 - **No name of a module for a parameter or a local**: `tags` is `t` in
   `tags.rs`. In Lean the variable hides the module.
+- **No log call with an empty argument list (`&[]`) inside an `if let`** that
+  code follows: "nested borrows". Move the block to a helper (`take_playlist`).
 - **No model** for `mem::take`, `vec![..]`, `From`, `trailing_zeros`,
   `wrapping_neg`, `Vec::pop`, `Vec::remove` and `Vec::truncate`. Use `mem::replace` with
   `Vec::new()`, `push`, `as`, `63 - (v & 0.wrapping_sub(v)).leading_zeros()`,
@@ -294,48 +347,27 @@ mpv-cover -- diff common` lists them. It also finds one in `msg.h`,
 | `codecs.c` | 5 | Ported |
 | `tags.c` | 13 | Ported |
 | `common.c` | 22 | Ported |
-| `playlist.c` | 31 | Open |
+| `playlist.c` | 31 | Ported |
 | `msg.c` | 45 | Ported |
-| `stats.c` | 17 | Open |
+| `stats.c` | 17 | Ported |
 | `av_common.c` | 25 | Ported |
 | `av_log.c` | 7 | Ported |
 | `encode_lavc.c` | 22 | Open |
 | `recorder.c` | 10 | Open |
-| **Sum** | **197** | 117 ported |
+| **Sum** | **197** | 165 ported |
 
 What each open file needs from outside, and the shape proposed for it. The
 proposals come from reading the C; no code stands behind them yet.
 
 | File | Needs from outside | Proposed shape |
 | --- | --- | --- |
-| `playlist.c` | `mp_file_url_to_filename` (`stream/`), `mp_get_user_path` (`options/`), `demux_open_url` and `demux_free`, `mp_cancel`, the log. `mp_normalize_path` is in `rmpv_misc::path_utils`, but takes the `Host` of that crate. Random numbers and string helpers are in `rmpv-misc`. No thread, no FFmpeg, no terminal. | `Playlist` owns its entries: `entries: Vec<PlaylistEntry>`. A `playlist_entry *` is the entry's `id` or its index, and `pl`, `pl_index` and `current` follow from that. A removed entry that is still `reserved` moves to a second list of `Playlist`, so that it can be read until `playlist_entry_unref`. `mp_normalize_path` is a method of `Host` whose real side calls `rmpv-misc`. Opening a playlist file is one method too, and returns the finished `Playlist`. `cmp_unshuffle` is not an order when only some entries have an `original_index`, so `playlist_unshuffle` then depends on how glibc's `qsort` works: port that sort. `formal/fidelity/targets/playlist` has a harness and a script generator to take ideas from. |
-| `stats.c` | A mutex, an atomic flag, the clock, the CPU time of a thread and its id, `qsort` (two entries can have the same name), `format_file_size` (`options/`). `mpv_node` is in `rmpv_misc::node`. | `StatsBase` owns the contexts in a `Vec`, in the order of the C's list; a `stats_ctx *` is a number. An entry of the sorted list is the pair of a context's number and an index. Times are `i64`, values are the bits of a `double`, and `cdouble` has every operation it needs. Locks as in `msg.c`. |
 | `encode_lavc.c` | A mutex, `AVFormatContext`, `AVCodecContext`, `AVStream` and `AVIOContext`, the options of `struct mpv_global`, `stream/` (the two-pass log file), the clock, `mp_msg_force_stderr`. Uses `tags.c` and `av_common.c`. | Last, after `av_common.c`. FFmpeg's objects are numbers, each call on them a method of `Host` with its error code as the result. The list of muxer streams and their state is plain data. Floating point is `cdouble`; `encode_lavc_getstatus` computes in `float`, so add those operations. |
 | `recorder.c` | The muxer of libavformat, `demux_packet` and its pool (`demux/`), the log. Uses `av_common.c`. No lock, no thread. | `MpRecorder` owns its sinks, and a sink its queue of packets. A packet is plain data with a number for its buffers. The muxer is a number, as in `encode_lavc.c`; use the same methods of `Host`. Comparing and shifting timestamps is `cdouble`. |
 
-`playlist.c` and `stats.c` do not wait for each other. `recorder.c` and
-`encode_lavc.c` follow [The objects of FFmpeg](#the-objects-of-ffmpeg).
+Both follow [The objects of FFmpeg](#the-objects-of-ffmpeg).
 
 The functions:
 
-- `playlist.c`: `playlist_entry_new`, `playlist_entry_add_param`,
-  `playlist_entry_add_params`, `playlist_set_params`,
-  `playlist_update_indexes`, `playlist_insert_at`, `playlist_entry_unref`,
-  `playlist_remove`, `playlist_clear`, `playlist_clear_except_current`,
-  `playlist_move`, `playlist_append_file`, `playlist_populate_playlist_path`,
-  `playlist_shuffle`, `cmp_unshuffle`, `playlist_unshuffle`,
-  `playlist_get_first`, `playlist_get_last`, `playlist_get_next`,
-  `playlist_entry_get_rel`, `playlist_get_first_in_next_playlist`,
-  `playlist_get_first_in_same_playlist`, `playlist_set_stream_flags`,
-  `playlist_transfer_entries_to`, `playlist_transfer_entries`,
-  `playlist_append_entries`, `playlist_entry_to_index`,
-  `playlist_entry_count`, `playlist_entry_from_index`, `playlist_parse_file`,
-  `playlist_set_current`.
-- `stats.c`: `stats_destroy`, `stats_global_init`, `add_stat`, `cmp_entry`,
-  `stats_global_query`, `stats_ctx_destroy`, `stats_ctx_create`, `find_entry`,
-  `static_value`, `stats_value`, `stats_size_value`, `stats_time_start`,
-  `stats_time_end`, `stats_event`, `register_thread`,
-  `stats_register_thread_cputime`, `stats_unregister_thread`.
 - `encode_lavc.c`: `encode_lavc_init`, `encode_lavc_set_metadata`,
   `encode_lavc_free`, `maybe_init_muxer`, `find_mux_stream`,
   `encode_lavc_expect_stream`, `encode_lavc_add_stream`,
@@ -362,6 +394,8 @@ made anew:
 | `tags`: `MpTags`, `mp_tags_new`, `mp_tags_set_bstr` | `tags`, whole. The struct and the two functions are the same. |
 | `av_common`: `AvDictionary`, `AvDictionaryEntry`, `av_dict_new` | `avutil`, with the same structs, and with `av_dict_get`. |
 | `av_common`: `av_dict_set`, `mp_set_avdict`, `mp_avdict_print_unset` | `avutil::av_dict_set`, and `av_common` for the other two. `mp_avdict_print_unset` takes the `Host` of this crate. |
+| `stream_file`: `mp_file_url_to_filename`, and `stream`: `hex2dec`, `mp_url_unescape_inplace` | `file_url`, the same code. |
+| `global`: `MpvGlobal` | `global`, the same number, which can be copied. |
 | `msg`: the `MSGL_*` levels | `msg`, the same. |
 | `msg`: `MpLog` with the name and the level of the log in it | `msg::MpLog` is a number. `stream/` reads the fields in its stand-in for `msg.c`, which the port of `msg.c` replaces. |
 
@@ -394,7 +428,9 @@ only:
 | `mem_replace_option_with_none` | The suggested `Option::take` is outside the probes. |
 | `redundant_pattern_matching` | The suggested `is_err` is an axiom in Lean. |
 | `redundant_guards` | The suggested slice pattern `View([])` is outside those probes; `is_empty` in a guard is inside them. |
+| `ref_option` | `&Option<Vec<u8>>` is the field of the struct as it is. `as_ref` and `as_deref` have no model. |
+| `mem_replace_with_default` | `mem::replace` has a model in Aeneas, `mem::take` has none. |
 | `manual_is_multiple_of` | The suggested `is_multiple_of` is outside them too. |
 | `question_mark` | `?` on an `Option` comes out of Aeneas as two axioms. |
-| `bool_to_int_with_if`, `ref_option`, `single_match_else` | See the README of `crates/stream`. |
+| `bool_to_int_with_if`, `single_match_else` | See the README of `crates/stream`. |
 | `suboptimal_flops` | The lint reads `if v < 0 { -v } else { v }` on an `i64` as floating point. It is `llabs`. |

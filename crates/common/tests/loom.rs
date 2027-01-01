@@ -12,7 +12,7 @@
 
 // Without --cfg loom the file holds no test.
 #[cfg(not(loom))]
-use {rmpv_common as _, rmpv_misc as _};
+use {nix as _, rmpv_common as _, rmpv_misc as _};
 
 #[cfg(loom)]
 #[expect(
@@ -25,6 +25,7 @@ mod models {
 
     use loom::sync::atomic::{AtomicUsize, Ordering};
     use loom::thread;
+    use nix as _;
     use rmpv_common::host::MsgHost as _;
     use rmpv_common::msg::{
         self, MP_GLOBAL_LOG, MP_LOG_BUFFER_MSGL_LOGFILE, MSGL_DEBUG, MSGL_INFO, MpLogOwner,

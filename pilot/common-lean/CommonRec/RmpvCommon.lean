@@ -97,6 +97,15 @@ def rmpv_misc.bstr.bstrto0
   (s : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   rmpv_misc.bstr.bstrdup0 s
 
+/-- [rmpv_misc::bstr::bstrdup]:
+    Source: 'crates/misc/src/bstr.rs', lines 42:0-42:35
+    Name pattern: [rmpv_misc::bstr::bstrdup]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstrdup"]
+def rmpv_misc.bstr.bstrdup
+  (s : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  alloc.slice.Slice.to_vec core.clone.CloneU8 s
+
 /-- [rmpv_misc::clib::strlen]: loop 0:
     Source: 'crates/misc/src/clib.rs', lines 21:4-23:5
     Name pattern: [rmpv_misc::clib::strlen]
@@ -4532,6 +4541,16 @@ def rmpv_misc.bstr.bstrcasecmp0
   let s ← rmpv_misc.bstr.bstr0 str2
   rmpv_misc.bstr.bstrcasecmp str1 s
 
+/-- [rmpv_misc::bstr::bstr_find0]:
+    Source: 'crates/misc/src/bstr.rs', lines 722:0-722:56
+    Name pattern: [rmpv_misc::bstr::bstr_find0]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_find0"]
+def rmpv_misc.bstr.bstr_find0
+  (haystack : Slice Std.U8) (needle : Slice Std.U8) : Result Std.I32 := do
+  let s ← rmpv_misc.bstr.bstr0 needle
+  rmpv_misc.bstr.bstr_find haystack s
+
 /-- [rmpv_misc::bstr::bstr_eatstart0]:
     Source: 'crates/misc/src/bstr.rs', lines 728:0-728:73
     Name pattern: [rmpv_misc::bstr::bstr_eatstart0]
@@ -4596,6 +4615,34 @@ def rmpv_misc.clib.strncmp
 def rmpv_misc.clib.strcmp
   (a : Slice Std.U8) (b : Slice Std.U8) : Result Std.I32 := do
   rmpv_misc.clib.strncmp a b core.num.Usize.MAX
+
+/-- [rmpv_misc::clib::strchr]: loop 0:
+    Source: 'crates/misc/src/clib.rs', lines 114:4-124:1
+    Name pattern: [rmpv_misc::clib::strchr]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::clib::strchr"]
+def rmpv_misc.clib.strchr_loop
+  (s : Slice Std.U8) (c : Std.U8) (i : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let cur ← rmpv_misc.clib.cstr_at s i
+  if cur = c
+  then ok (some i)
+  else
+    if cur = 0#u8
+    then ok none
+    else let i1 ← i + 1#usize
+         rmpv_misc.clib.strchr_loop s c i1
+partial_fixpoint
+
+/-- [rmpv_misc::clib::strchr]:
+    Source: 'crates/misc/src/clib.rs', lines 112:0-112:47
+    Name pattern: [rmpv_misc::clib::strchr]
+    Visibility: public -/
+@[reducible, rust_fun "rmpv_misc::clib::strchr"]
+def rmpv_misc.clib.strchr
+  (s : Slice Std.U8) (c : Std.U8) : Result (Option Std.Usize) := do
+  rmpv_misc.clib.strchr_loop s c 0#usize
 
 /-- [rmpv_misc::clib::SIGN_BIT]
     Source: 'crates/misc/src/clib.rs', lines 315:0-315:19
@@ -5613,6 +5660,27 @@ def rmpv_misc.codepoint_width.term_disp_width
   rmpv_misc.codepoint_width.term_disp_width_loop max_width total s s cut_pos
     0#i32 0#usize
 
+/-- [rmpv_misc::common::mp_round_next_power_of_2]:
+    Source: 'crates/misc/src/common.rs', lines 13:0-13:46
+    Name pattern: [rmpv_misc::common::mp_round_next_power_of_2]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::common::mp_round_next_power_of_2"]
+def rmpv_misc.common.mp_round_next_power_of_2
+  (v : Std.U32) : Result Std.U32 := do
+  if v = 0#u32
+  then ok 1#u32
+  else
+    let i ← v - 1#u32
+    let i1 ← lift (v &&& i)
+    if i1 = 0#u32
+    then ok v
+    else
+      let i2 ← rmpv_misc.common.mp_log2 v
+      let l ← i2 + 1#u32
+      if l = 32#u32
+      then ok 0#u32
+      else 1#u32 <<< l
+
 /-- [rmpv_misc::common::mp_append_utf8_bstr]: loop 0:
     Source: 'crates/misc/src/common.rs', lines 41:8-45:9
     Name pattern: [rmpv_misc::common::mp_append_utf8_bstr]
@@ -5890,6 +5958,1035 @@ def rmpv_misc.ctype.mp_toupper (c : Std.U8) : Result Std.U8 := do
        i + 65#u8
   else ok c
 
+/-- [rmpv_misc::msg::MpLog]
+    Source: 'crates/misc/src/msg.rs', lines 10:0-10:16
+    Name pattern: [rmpv_misc::msg::MpLog]
+    Visibility: public -/
+@[rust_type "rmpv_misc::msg::MpLog"]
+structure rmpv_misc.msg.MpLog where
+  «prefix» : alloc.vec.Vec Std.U8
+
+/-- Trait declaration: [rmpv_misc::host::Host]
+    Source: 'crates/misc/src/host.rs', lines 20:0-20:14
+    Name pattern: [rmpv_misc::host::Host]
+    Visibility: public -/
+@[rust_trait "rmpv_misc::host::Host"]
+structure rmpv_misc.host.Host (Self : Type _) where
+  errno : Self → Result (Std.I32 × Self)
+  set_errno : Self → Std.I32 → Result Self
+  getenv : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8)) ×
+    Self)
+  stat : Self → Slice Std.U8 → Result ((Bool × Std.U32 × Std.U64 ×
+    Std.U64) × Self)
+  getcwd : Self → Std.Usize → Result ((Option (alloc.vec.Vec Std.U8)) ×
+    Self)
+  realpath : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8))
+    × Self)
+  mkdir : Self → Slice Std.U8 → Std.U32 → Result (Std.I32 × Self)
+  «open» : Self → Slice Std.U8 → Std.I32 → Std.U32 → Result (Std.I32
+    × Self)
+  fdopen : Self → Std.I32 → Slice Std.U8 → Result ((Option Std.U64) ×
+    Self)
+  fwrite : Self → Slice Std.U8 → Std.U64 → Result (Std.Usize × Self)
+  fclose : Self → Std.U64 → Result (Std.I32 × Self)
+  close : Self → Std.I32 → Result (Std.I32 × Self)
+  rename : Self → Slice Std.U8 → Slice Std.U8 → Result (Std.I32 × Self)
+  unlink : Self → Slice Std.U8 → Result (Std.I32 × Self)
+  av_random_bytes : Self → Result ((Option (Array Std.U64 4#usize)) × Self)
+  mp_raw_time_ns : Self → Result (Std.U64 × Self)
+  mp_msg : Self → rmpv_misc.msg.MpLog → Std.I32 → Slice Std.U8 → Slice
+    rmpv_misc.cprintf.CommonCArg → Result Self
+
+/-- [rmpv_misc::node::MPV_FORMAT_NONE]
+    Source: 'crates/misc/src/node.rs', lines 7:0-7:30
+    Name pattern: [rmpv_misc::node::MPV_FORMAT_NONE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const "rmpv_misc::node::MPV_FORMAT_NONE"]
+def rmpv_misc.node.MPV_FORMAT_NONE : Std.I32 := 0#i32
+
+/-- [rmpv_misc::node::MPV_FORMAT_STRING]
+    Source: 'crates/misc/src/node.rs', lines 9:0-9:32
+    Name pattern: [rmpv_misc::node::MPV_FORMAT_STRING]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const "rmpv_misc::node::MPV_FORMAT_STRING"]
+def rmpv_misc.node.MPV_FORMAT_STRING : Std.I32 := 1#i32
+
+/-- [rmpv_misc::node::MPV_FORMAT_FLAG]
+    Source: 'crates/misc/src/node.rs', lines 13:0-13:30
+    Name pattern: [rmpv_misc::node::MPV_FORMAT_FLAG]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const "rmpv_misc::node::MPV_FORMAT_FLAG"]
+def rmpv_misc.node.MPV_FORMAT_FLAG : Std.I32 := 3#i32
+
+/-- [rmpv_misc::node::MPV_FORMAT_INT64]
+    Source: 'crates/misc/src/node.rs', lines 15:0-15:31
+    Name pattern: [rmpv_misc::node::MPV_FORMAT_INT64]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const "rmpv_misc::node::MPV_FORMAT_INT64"]
+def rmpv_misc.node.MPV_FORMAT_INT64 : Std.I32 := 4#i32
+
+/-- [rmpv_misc::node::MPV_FORMAT_DOUBLE]
+    Source: 'crates/misc/src/node.rs', lines 17:0-17:32
+    Name pattern: [rmpv_misc::node::MPV_FORMAT_DOUBLE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const "rmpv_misc::node::MPV_FORMAT_DOUBLE"]
+def rmpv_misc.node.MPV_FORMAT_DOUBLE : Std.I32 := 5#i32
+
+/-- [rmpv_misc::node::MPV_FORMAT_NODE_ARRAY]
+    Source: 'crates/misc/src/node.rs', lines 21:0-21:36
+    Name pattern: [rmpv_misc::node::MPV_FORMAT_NODE_ARRAY]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::node::MPV_FORMAT_NODE_ARRAY"]
+def rmpv_misc.node.MPV_FORMAT_NODE_ARRAY : Std.I32 := 7#i32
+
+/-- [rmpv_misc::node::MPV_FORMAT_NODE_MAP]
+    Source: 'crates/misc/src/node.rs', lines 23:0-23:34
+    Name pattern: [rmpv_misc::node::MPV_FORMAT_NODE_MAP]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const "rmpv_misc::node::MPV_FORMAT_NODE_MAP"]
+def rmpv_misc.node.MPV_FORMAT_NODE_MAP : Std.I32 := 8#i32
+
+/-- [rmpv_misc::node::MPV_FORMAT_BYTE_ARRAY]
+    Source: 'crates/misc/src/node.rs', lines 25:0-25:36
+    Name pattern: [rmpv_misc::node::MPV_FORMAT_BYTE_ARRAY]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::node::MPV_FORMAT_BYTE_ARRAY"]
+def rmpv_misc.node.MPV_FORMAT_BYTE_ARRAY : Std.I32 := 9#i32
+
+mutual
+
+/-- [rmpv_misc::node::MpvNodeList]
+    Source: 'crates/misc/src/node.rs', lines 30:0-30:22
+    Name pattern: [rmpv_misc::node::MpvNodeList]
+    Visibility: public -/
+@[rust_type "rmpv_misc::node::MpvNodeList"]
+inductive rmpv_misc.node.MpvNodeList where
+| mk :
+  alloc.vec.Vec rmpv_misc.node.CommonMpvNode →
+  alloc.vec.Vec (alloc.vec.Vec Std.U8) →
+  rmpv_misc.node.MpvNodeList
+
+/-- [rmpv_misc::node::MpvNode]
+    Source: 'crates/misc/src/node.rs', lines 43:0-43:16
+    Name pattern: [rmpv_misc::node::MpvNode]
+    Visibility: public -/
+@[discriminant isize, rust_type "rmpv_misc::node::MpvNode"]
+inductive rmpv_misc.node.CommonMpvNode where
+| None : rmpv_misc.node.CommonMpvNode
+| String : alloc.vec.Vec Std.U8 → rmpv_misc.node.CommonMpvNode
+| Flag : Std.I32 → rmpv_misc.node.CommonMpvNode
+| Int64 : Std.I64 → rmpv_misc.node.CommonMpvNode
+| Double : Std.U64 → rmpv_misc.node.CommonMpvNode
+| NodeArray : rmpv_misc.node.MpvNodeList → rmpv_misc.node.CommonMpvNode
+| NodeMap : rmpv_misc.node.MpvNodeList → rmpv_misc.node.CommonMpvNode
+| ByteArray : alloc.vec.Vec Std.U8 → rmpv_misc.node.CommonMpvNode
+
+end
+
+def rmpv_misc.node.MpvNodeList.values (x : rmpv_misc.node.MpvNodeList) :=
+  match x with | rmpv_misc.node.MpvNodeList.mk x1 _ => x1
+
+def rmpv_misc.node.MpvNodeList.keys (x : rmpv_misc.node.MpvNodeList) :=
+  match x with | rmpv_misc.node.MpvNodeList.mk _ x1 => x1
+
+@[simp]
+theorem rmpv_misc.node.MpvNodeList.values._simpLemma_ (values : alloc.vec.Vec
+  rmpv_misc.node.CommonMpvNode) (keys : alloc.vec.Vec (alloc.vec.Vec Std.U8)) :
+  (rmpv_misc.node.MpvNodeList.mk values keys).values = values := by rfl
+
+@[simp]
+theorem rmpv_misc.node.MpvNodeList.keys._simpLemma_ (values : alloc.vec.Vec
+  rmpv_misc.node.CommonMpvNode) (keys : alloc.vec.Vec (alloc.vec.Vec Std.U8)) :
+  (rmpv_misc.node.MpvNodeList.mk values keys).keys = keys := by rfl
+
+/-- [rmpv_misc::node::node_format]:
+    Source: 'crates/misc/src/node.rs', lines 65:0-65:38
+    Name pattern: [rmpv_misc::node::node_format]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::node::node_format"]
+def rmpv_misc.node.node_format
+  (n : rmpv_misc.node.CommonMpvNode) : Result Std.I32 := do
+  match n with
+  | rmpv_misc.node.CommonMpvNode.None => ok rmpv_misc.node.MPV_FORMAT_NONE
+  | rmpv_misc.node.CommonMpvNode.String _ =>
+    ok rmpv_misc.node.MPV_FORMAT_STRING
+  | rmpv_misc.node.CommonMpvNode.Flag _ => ok rmpv_misc.node.MPV_FORMAT_FLAG
+  | rmpv_misc.node.CommonMpvNode.Int64 _ => ok rmpv_misc.node.MPV_FORMAT_INT64
+  | rmpv_misc.node.CommonMpvNode.Double _ =>
+    ok rmpv_misc.node.MPV_FORMAT_DOUBLE
+  | rmpv_misc.node.CommonMpvNode.NodeArray _ =>
+    ok rmpv_misc.node.MPV_FORMAT_NODE_ARRAY
+  | rmpv_misc.node.CommonMpvNode.NodeMap _ =>
+    ok rmpv_misc.node.MPV_FORMAT_NODE_MAP
+  | rmpv_misc.node.CommonMpvNode.ByteArray _ =>
+    ok rmpv_misc.node.MPV_FORMAT_BYTE_ARRAY
+
+/-- [rmpv_misc::node::is_plain_format]:
+    Source: 'crates/misc/src/node.rs', lines 79:0-79:39
+    Name pattern: [rmpv_misc::node::is_plain_format] -/
+@[rust_fun "rmpv_misc::node::is_plain_format"]
+def rmpv_misc.node.is_plain_format (format : Std.I32) : Result Bool := do
+  if format = rmpv_misc.node.MPV_FORMAT_NODE_MAP
+  then ok true
+  else
+    if format = rmpv_misc.node.MPV_FORMAT_NODE_ARRAY
+    then ok true
+    else
+      if format = rmpv_misc.node.MPV_FORMAT_FLAG
+      then ok true
+      else
+        if format = rmpv_misc.node.MPV_FORMAT_INT64
+        then ok true
+        else
+          if format = rmpv_misc.node.MPV_FORMAT_DOUBLE
+          then ok true
+          else
+            if format = rmpv_misc.node.MPV_FORMAT_BYTE_ARRAY
+            then ok true
+            else ok (format = rmpv_misc.node.MPV_FORMAT_NONE)
+
+/-- [rmpv_misc::node::zero_node]:
+    Source: 'crates/misc/src/node.rs', lines 90:0-90:36
+    Name pattern: [rmpv_misc::node::zero_node] -/
+@[rust_fun "rmpv_misc::node::zero_node"]
+def rmpv_misc.node.zero_node
+  (format : Std.I32) : Result rmpv_misc.node.CommonMpvNode := do
+  match format with
+  | 8#iscalar =>
+    ok (rmpv_misc.node.CommonMpvNode.NodeMap (rmpv_misc.node.MpvNodeList.mk
+      (alloc.vec.Vec.new rmpv_misc.node.CommonMpvNode) (alloc.vec.Vec.new
+      (alloc.vec.Vec Std.U8))))
+  | 7#iscalar =>
+    ok (rmpv_misc.node.CommonMpvNode.NodeArray (rmpv_misc.node.MpvNodeList.mk
+      (alloc.vec.Vec.new rmpv_misc.node.CommonMpvNode) (alloc.vec.Vec.new
+      (alloc.vec.Vec Std.U8))))
+  | 3#iscalar => ok (rmpv_misc.node.CommonMpvNode.Flag 0#i32)
+  | 4#iscalar => ok (rmpv_misc.node.CommonMpvNode.Int64 0#i64)
+  | 5#iscalar => ok (rmpv_misc.node.CommonMpvNode.Double 0#u64)
+  | 9#iscalar =>
+    ok (rmpv_misc.node.CommonMpvNode.ByteArray (alloc.vec.Vec.new Std.U8))
+  | _ => ok rmpv_misc.node.CommonMpvNode.None
+
+/-- [rmpv_misc::node::node_init]:
+    Source: 'crates/misc/src/node.rs', lines 114:0-114:74
+    Name pattern: [rmpv_misc::node::node_init]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::node::node_init"]
+def rmpv_misc.node.node_init
+  (dst : rmpv_misc.node.CommonMpvNode) (format : Std.I32)
+  (parent : Option rmpv_misc.node.CommonMpvNode) :
+  Result rmpv_misc.node.CommonMpvNode
+  := do
+  let b ← rmpv_misc.node.is_plain_format format
+  massert b
+  let _ ←
+    match parent with
+    | none => ok none
+    | some parent1 =>
+      do
+      let parent_format ← rmpv_misc.node.node_format parent1
+      massert ((parent_format = rmpv_misc.node.MPV_FORMAT_NODE_MAP) ||
+        (parent_format = rmpv_misc.node.MPV_FORMAT_NODE_ARRAY))
+      ok parent
+  rmpv_misc.node.zero_node format
+
+/-- [rmpv_misc::node::node_array_add]:
+    Source: 'crates/misc/src/node.rs', lines 131:0-131:62
+    Name pattern: [rmpv_misc::node::node_array_add]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::node::node_array_add"]
+def rmpv_misc.node.node_array_add
+  (dst : rmpv_misc.node.CommonMpvNode) (format : Std.I32) :
+  Result (Std.Usize × rmpv_misc.node.CommonMpvNode)
+  := do
+  let i ← rmpv_misc.node.node_format dst
+  massert (i = rmpv_misc.node.MPV_FORMAT_NODE_ARRAY)
+  let entry ←
+    rmpv_misc.node.node_init rmpv_misc.node.CommonMpvNode.None format (some
+      dst)
+  let (i1, dst1, b) ←
+    match dst with
+    | rmpv_misc.node.CommonMpvNode.None =>
+      ok (0#usize, rmpv_misc.node.CommonMpvNode.None, true)
+    | rmpv_misc.node.CommonMpvNode.String _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.Flag _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.Int64 _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.Double _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.NodeArray list =>
+      do
+      let v ← alloc.vec.Vec.push list.values entry
+      let i2 := alloc.vec.Vec.len v
+      let i3 ← i2 - 1#usize
+      ok (i3, rmpv_misc.node.CommonMpvNode.NodeArray
+        (rmpv_misc.node.MpvNodeList.mk v list.keys), false)
+    | rmpv_misc.node.CommonMpvNode.NodeMap _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.ByteArray _ => ok (0#usize, dst, true)
+  if b
+  then ok (i1, dst1)
+  else ok (i1, dst1)
+
+/-- [rmpv_misc::node::node_map_badd]:
+    Source: 'crates/misc/src/node.rs', lines 160:0-160:73
+    Name pattern: [rmpv_misc::node::node_map_badd]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::node::node_map_badd"]
+def rmpv_misc.node.node_map_badd
+  (dst : rmpv_misc.node.CommonMpvNode) (key : Slice Std.U8) (format : Std.I32)
+  :
+  Result (Std.Usize × rmpv_misc.node.CommonMpvNode)
+  := do
+  let i ← rmpv_misc.node.node_format dst
+  massert (i = rmpv_misc.node.MPV_FORMAT_NODE_MAP)
+  let entry ←
+    rmpv_misc.node.node_init rmpv_misc.node.CommonMpvNode.None format (some
+      dst)
+  let (i1, dst1, b) ←
+    match dst with
+    | rmpv_misc.node.CommonMpvNode.None =>
+      ok (0#usize, rmpv_misc.node.CommonMpvNode.None, true)
+    | rmpv_misc.node.CommonMpvNode.String _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.Flag _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.Int64 _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.Double _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.NodeArray _ => ok (0#usize, dst, true)
+    | rmpv_misc.node.CommonMpvNode.NodeMap list =>
+      do
+      let v ← rmpv_misc.bstr.bstrdup0 key
+      let v1 ← alloc.vec.Vec.push list.keys v
+      let v2 ← alloc.vec.Vec.push list.values entry
+      let i2 := alloc.vec.Vec.len v2
+      let i3 ← i2 - 1#usize
+      ok (i3, rmpv_misc.node.CommonMpvNode.NodeMap
+        (rmpv_misc.node.MpvNodeList.mk v2 v1), false)
+    | rmpv_misc.node.CommonMpvNode.ByteArray _ => ok (0#usize, dst, true)
+  if b
+  then ok (i1, dst1)
+  else ok (i1, dst1)
+
+/-- [rmpv_misc::node::node_map_add]:
+    Source: 'crates/misc/src/node.rs', lines 149:0-149:72
+    Name pattern: [rmpv_misc::node::node_map_add]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::node::node_map_add"]
+def rmpv_misc.node.node_map_add
+  (dst : rmpv_misc.node.CommonMpvNode) (key : Slice Std.U8) (format : Std.I32)
+  :
+  Result (Std.Usize × rmpv_misc.node.CommonMpvNode)
+  := do
+  let s ← rmpv_misc.bstr.bstr0 key
+  rmpv_misc.node.node_map_badd dst s format
+
+/-- [rmpv_misc::node::node_set]:
+    Source: 'crates/misc/src/node.rs', lines 176:0-176:60
+    Name pattern: [rmpv_misc::node::node_set] -/
+@[rust_fun "rmpv_misc::node::node_set"]
+def rmpv_misc.node.node_set
+  (dst : rmpv_misc.node.CommonMpvNode) (index : Std.Usize)
+  (value : rmpv_misc.node.CommonMpvNode) :
+  Result rmpv_misc.node.CommonMpvNode
+  := do
+  let (dst1, b) ←
+    match dst with
+    | rmpv_misc.node.CommonMpvNode.None =>
+      ok (rmpv_misc.node.CommonMpvNode.None, true)
+    | rmpv_misc.node.CommonMpvNode.String _ => ok (dst, true)
+    | rmpv_misc.node.CommonMpvNode.Flag _ => ok (dst, true)
+    | rmpv_misc.node.CommonMpvNode.Int64 _ => ok (dst, true)
+    | rmpv_misc.node.CommonMpvNode.Double _ => ok (dst, true)
+    | rmpv_misc.node.CommonMpvNode.NodeArray list =>
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          rmpv_misc.node.CommonMpvNode) list.values index
+      let v := index_mut_back value
+      ok (rmpv_misc.node.CommonMpvNode.NodeArray (rmpv_misc.node.MpvNodeList.mk
+        v list.keys), false)
+    | rmpv_misc.node.CommonMpvNode.NodeMap list =>
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          rmpv_misc.node.CommonMpvNode) list.values index
+      let v := index_mut_back value
+      ok (rmpv_misc.node.CommonMpvNode.NodeMap (rmpv_misc.node.MpvNodeList.mk v
+        list.keys), false)
+    | rmpv_misc.node.CommonMpvNode.ByteArray _ => ok (dst, true)
+  if b
+  then ok dst1
+  else ok dst1
+
+/-- [rmpv_misc::node::node_map_add_string]:
+    Source: 'crates/misc/src/node.rs', lines 188:0-188:69
+    Name pattern: [rmpv_misc::node::node_map_add_string]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::node::node_map_add_string"]
+def rmpv_misc.node.node_map_add_string
+  (dst : rmpv_misc.node.CommonMpvNode) (key : Slice Std.U8)
+  (val : Slice Std.U8) :
+  Result rmpv_misc.node.CommonMpvNode
+  := do
+  let (entry, dst1) ←
+    rmpv_misc.node.node_map_add dst key rmpv_misc.node.MPV_FORMAT_NONE
+  let s ← rmpv_misc.bstr.bstr0 val
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  rmpv_misc.node.node_set dst1 entry (rmpv_misc.node.CommonMpvNode.String v)
+
+/-- [rmpv_misc::node::node_map_add_double]:
+    Source: 'crates/misc/src/node.rs', lines 218:0-218:65
+    Name pattern: [rmpv_misc::node::node_map_add_double]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::node::node_map_add_double"]
+def rmpv_misc.node.node_map_add_double
+  (dst : rmpv_misc.node.CommonMpvNode) (key : Slice Std.U8) (v : Std.U64) :
+  Result rmpv_misc.node.CommonMpvNode
+  := do
+  let (entry, dst1) ←
+    rmpv_misc.node.node_map_add dst key rmpv_misc.node.MPV_FORMAT_DOUBLE
+  rmpv_misc.node.node_set dst1 entry (rmpv_misc.node.CommonMpvNode.Double v)
+
+/-- [rmpv_misc::path_utils::DOT]
+    Source: 'crates/misc/src/path_utils.rs', lines 12:0-12:19
+    Name pattern: [rmpv_misc::path_utils::DOT] -/
+@[global_simps, irreducible, rust_const "rmpv_misc::path_utils::DOT"]
+def rmpv_misc.path_utils.DOT : Array Std.U8 1#usize :=
+  Array.make 1#usize [ 46#u8 ]
+
+/-- [rmpv_misc::path_utils::MP_PATH_SEPARATORS]
+    Source: 'crates/misc/src/path_utils.rs', lines 15:0-15:31
+    Name pattern: [rmpv_misc::path_utils::MP_PATH_SEPARATORS] -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::path_utils::MP_PATH_SEPARATORS"]
+def rmpv_misc.path_utils.MP_PATH_SEPARATORS : Slice Std.U8 :=
+  Array.to_slice (Array.make 1#usize [ 47#u8 ])
+
+/-- [rmpv_misc::path_utils::mp_path_strip_trailing_separator]:
+    Source: 'crates/misc/src/path_utils.rs', lines 46:0-46:56
+    Name pattern: [rmpv_misc::path_utils::mp_path_strip_trailing_separator]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::path_utils::mp_path_strip_trailing_separator"]
+def rmpv_misc.path_utils.mp_path_strip_trailing_separator
+  (path : Slice Std.U8) : Result (Slice Std.U8) := do
+  let len ← rmpv_misc.clib.strlen path
+  if len > 0#usize
+  then
+    let i ← len - 1#usize
+    let i1 ← Slice.index_usize path i
+    let o ← rmpv_misc.clib.strchr rmpv_misc.path_utils.MP_PATH_SEPARATORS i1
+    let b := core.option.Option.is_some o
+    if b
+    then Slice.update path i 0#u8
+    else ok path
+  else ok path
+
+/-- [rmpv_misc::path_utils::mp_path_is_absolute]:
+    Source: 'crates/misc/src/path_utils.rs', lines 88:0-88:47
+    Name pattern: [rmpv_misc::path_utils::mp_path_is_absolute]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::path_utils::mp_path_is_absolute"]
+def rmpv_misc.path_utils.mp_path_is_absolute
+  (path : Slice Std.U8) : Result Bool := do
+  let b ← core.slice.Slice.is_empty path
+  if b
+  then ok false
+  else
+    let i ← Slice.index_usize path 0#usize
+    let o ← rmpv_misc.clib.strchr rmpv_misc.path_utils.MP_PATH_SEPARATORS i
+    ok (core.option.Option.is_some o)
+
+/-- [rmpv_misc::path_utils::mp_path_join_bstr]:
+    Source: 'crates/misc/src/path_utils.rs', lines 95:0-95:57
+    Name pattern: [rmpv_misc::path_utils::mp_path_join_bstr]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::path_utils::mp_path_join_bstr"]
+def rmpv_misc.path_utils.mp_path_join_bstr
+  (p1 : Slice Std.U8) (p2 : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let b ← core.slice.Slice.is_empty p1
+  if b
+  then rmpv_misc.bstr.bstrdup0 p2
+  else
+    let b1 ← core.slice.Slice.is_empty p2
+    if b1
+    then rmpv_misc.bstr.bstrdup0 p1
+    else
+      let b2 ← rmpv_misc.path_utils.mp_path_is_absolute p2
+      if b2
+      then rmpv_misc.bstr.bstrdup0 p2
+      else
+        let i := Slice.len p1
+        let i1 ← i - 1#usize
+        let i2 ← Slice.index_usize p1 i1
+        let o ←
+          rmpv_misc.clib.strchr rmpv_misc.path_utils.MP_PATH_SEPARATORS i2
+        let have_separator := core.option.Option.is_some o
+        let out ← rmpv_misc.bstr.bstrdup0 p1
+        if have_separator
+        then
+          let v ← rmpv_misc.bstr.bstrdup0 p2
+          let s := alloc.vec.Vec.deref v
+          alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out s
+        else
+          let out1 ← alloc.vec.Vec.push out 47#u8
+          let v ← rmpv_misc.bstr.bstrdup0 p2
+          let s := alloc.vec.Vec.deref v
+          alloc.vec.Vec.extend_from_slice core.clone.CloneU8 out1 s
+
+/-- [rmpv_misc::path_utils::mp_path_join]:
+    Source: 'crates/misc/src/path_utils.rs', lines 119:0-119:52
+    Name pattern: [rmpv_misc::path_utils::mp_path_join]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::path_utils::mp_path_join"]
+def rmpv_misc.path_utils.mp_path_join
+  (p1 : Slice Std.U8) (p2 : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let s ← rmpv_misc.bstr.bstr0 p1
+  let s1 ← rmpv_misc.bstr.bstr0 p2
+  rmpv_misc.path_utils.mp_path_join_bstr s s1
+
+/-- [rmpv_misc::path_utils::ERANGE]
+    Source: 'crates/misc/src/path_utils.rs', lines 124:0-124:17
+    Name pattern: [rmpv_misc::path_utils::ERANGE] -/
+@[global_simps, irreducible, rust_const "rmpv_misc::path_utils::ERANGE"]
+def rmpv_misc.path_utils.ERANGE : Std.I32 := 34#i32
+
+/-- [rmpv_misc::path_utils::same_file_as_dot]:
+    Source: 'crates/misc/src/path_utils.rs', lines 157:0-157:60
+    Name pattern: [rmpv_misc::path_utils::same_file_as_dot] -/
+@[rust_fun "rmpv_misc::path_utils::same_file_as_dot"]
+def rmpv_misc.path_utils.same_file_as_dot
+  {H : Type _} (hostHostInst : rmpv_misc.host.Host H) (h : H)
+  (path : Slice Std.U8) :
+  Result (Bool × H)
+  := do
+  let ((ok1, _, dev, ino), h1) ← hostHostInst.stat h path
+  if ok1
+  then
+    let s ← lift (Array.to_slice rmpv_misc.path_utils.DOT)
+    let ((dot_ok, _, dot_dev, dot_ino), h2) ← hostHostInst.stat h1 s
+    if dot_ok
+    then if dev = dot_dev
+         then ok (ino = dot_ino, h2)
+         else ok (false, h2)
+    else ok (false, h2)
+  else ok (false, h1)
+
+/-- [rmpv_misc::path_utils::mp_getcwd]: loop 0:
+    Source: 'crates/misc/src/path_utils.rs', lines 144:4-151:5
+    Name pattern: [rmpv_misc::path_utils::mp_getcwd]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::path_utils::mp_getcwd"]
+def rmpv_misc.path_utils.mp_getcwd_loop0
+  {H : Type _} (hostHostInst : rmpv_misc.host.Host H) (h : H)
+  (size : Std.Usize) (wd : Option (alloc.vec.Vec Std.U8)) (failed : Bool) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let b := core.option.Option.is_none wd
+  if b
+  then
+    if failed
+    then ok (wd, h)
+    else
+      let (i, h1) ← hostHostInst.errno h
+      if i = rmpv_misc.path_utils.ERANGE
+      then
+        let size1 ← size * 2#usize
+        let (wd1, h2) ← hostHostInst.getcwd h1 size1
+        rmpv_misc.path_utils.mp_getcwd_loop0 hostHostInst h2 size1 wd1 failed
+      else rmpv_misc.path_utils.mp_getcwd_loop0 hostHostInst h1 size wd true
+  else ok (wd, h)
+partial_fixpoint
+
+/-- [rmpv_misc::path_utils::mp_getcwd]: loop 1:
+    Source: 'crates/misc/src/path_utils.rs', lines 144:4-151:5
+    Name pattern: [rmpv_misc::path_utils::mp_getcwd]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::path_utils::mp_getcwd"]
+def rmpv_misc.path_utils.mp_getcwd_loop1
+  {H : Type _} (hostHostInst : rmpv_misc.host.Host H) (h : H)
+  (size : Std.Usize) (wd : Option (alloc.vec.Vec Std.U8)) (failed : Bool) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let b := core.option.Option.is_none wd
+  if b
+  then
+    if failed
+    then ok (wd, h)
+    else
+      let (i, h1) ← hostHostInst.errno h
+      if i = rmpv_misc.path_utils.ERANGE
+      then
+        let size1 ← size * 2#usize
+        let (wd1, h2) ← hostHostInst.getcwd h1 size1
+        rmpv_misc.path_utils.mp_getcwd_loop1 hostHostInst h2 size1 wd1 failed
+      else rmpv_misc.path_utils.mp_getcwd_loop1 hostHostInst h1 size wd true
+  else ok (wd, h)
+partial_fixpoint
+
+/-- [rmpv_misc::path_utils::mp_getcwd]: loop 2:
+    Source: 'crates/misc/src/path_utils.rs', lines 144:4-151:5
+    Name pattern: [rmpv_misc::path_utils::mp_getcwd]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::path_utils::mp_getcwd"]
+def rmpv_misc.path_utils.mp_getcwd_loop2
+  {H : Type _} (hostHostInst : rmpv_misc.host.Host H) (h : H)
+  (size : Std.Usize) (wd : Option (alloc.vec.Vec Std.U8)) (failed : Bool) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let b := core.option.Option.is_none wd
+  if b
+  then
+    if failed
+    then ok (wd, h)
+    else
+      let (i, h1) ← hostHostInst.errno h
+      if i = rmpv_misc.path_utils.ERANGE
+      then
+        let size1 ← size * 2#usize
+        let (wd1, h2) ← hostHostInst.getcwd h1 size1
+        rmpv_misc.path_utils.mp_getcwd_loop2 hostHostInst h2 size1 wd1 failed
+      else rmpv_misc.path_utils.mp_getcwd_loop2 hostHostInst h1 size wd true
+  else ok (wd, h)
+partial_fixpoint
+
+/-- [rmpv_misc::path_utils::mp_getcwd]:
+    Source: 'crates/misc/src/path_utils.rs', lines 132:0-132:55
+    Name pattern: [rmpv_misc::path_utils::mp_getcwd]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::path_utils::mp_getcwd"]
+def rmpv_misc.path_utils.mp_getcwd
+  {H : Type _} (hostHostInst : rmpv_misc.host.Host H) (h : H) :
+  Result ((Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let s ← lift (Array.to_slice (Array.make 3#usize [ 80#u8, 87#u8, 68#u8 ]))
+  let (o, h1) ← hostHostInst.getenv h s
+  match o with
+  | none =>
+    let (wd, h2) ← hostHostInst.getcwd h1 20#usize
+    rmpv_misc.path_utils.mp_getcwd_loop0 hostHostInst h2 20#usize wd false
+  | some e_wd =>
+    let s1 := alloc.vec.Vec.deref e_wd
+    let e_wd1 ← rmpv_misc.bstr.bstrdup0 s1
+    let s2 := alloc.vec.Vec.deref e_wd1
+    let b ← rmpv_misc.path_utils.mp_path_is_absolute s2
+    if b
+    then
+      let s3 := alloc.vec.Vec.deref e_wd1
+      let (b1, h2) ← rmpv_misc.path_utils.same_file_as_dot hostHostInst h1 s3
+      if b1
+      then ok (some e_wd1, h2)
+      else
+        let (wd, h3) ← hostHostInst.getcwd h2 20#usize
+        rmpv_misc.path_utils.mp_getcwd_loop1 hostHostInst h3 20#usize wd false
+    else
+      let (wd, h2) ← hostHostInst.getcwd h1 20#usize
+      rmpv_misc.path_utils.mp_getcwd_loop2 hostHostInst h2 20#usize wd false
+
+/-- [rmpv_misc::path_utils::normalize_components]: loop 0:
+    Source: 'crates/misc/src/path_utils.rs', lines 172:4-195:1
+    Name pattern: [rmpv_misc::path_utils::normalize_components] -/
+@[rust_loop, rust_fun "rmpv_misc::path_utils::normalize_components"]
+def rmpv_misc.path_utils.normalize_components_loop
+  (path : Slice Std.U8) (result : alloc.vec.Vec Std.U8) («end» : Std.Usize)
+  (ptr : Std.Usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  if ptr < «end»
+  then
+    let s ←
+      core.slice.index.Slice.index
+        (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) path
+        { start := ptr }
+    let i ← «end» - ptr
+    let o ← rmpv_misc.clib.memchr s 47#u8 i
+    let next ←
+      match o with
+      | none => ok «end»
+      | some offset => ptr + offset
+    let component ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) path { start := ptr, «end» := next }
+    let ptr1 ← next + 1#usize
+    let len := Slice.len component
+    let skip ←
+      if len = 0#usize
+      then ok true
+      else
+        if len = 1#usize
+        then do
+             let i1 ← Slice.index_usize component 0#usize
+             ok (i1 = 46#u8)
+        else ok false
+    if len = 2#usize
+    then
+      let i1 ← Slice.index_usize component 0#usize
+      if i1 = 46#u8
+      then
+        let i2 ← Slice.index_usize component 1#usize
+        if i2 = 46#u8
+        then ok none
+        else
+          if skip
+          then
+            rmpv_misc.path_utils.normalize_components_loop path result «end»
+              ptr1
+          else
+            let result1 ← alloc.vec.Vec.push result 47#u8
+            let result2 ←
+              alloc.vec.Vec.extend_from_slice core.clone.CloneU8 result1
+                component
+            rmpv_misc.path_utils.normalize_components_loop path result2 «end»
+              ptr1
+      else
+        if skip
+        then
+          rmpv_misc.path_utils.normalize_components_loop path result «end»
+            ptr1
+        else
+          let result1 ← alloc.vec.Vec.push result 47#u8
+          let result2 ←
+            alloc.vec.Vec.extend_from_slice core.clone.CloneU8 result1
+              component
+          rmpv_misc.path_utils.normalize_components_loop path result2 «end»
+            ptr1
+    else
+      if skip
+      then
+        rmpv_misc.path_utils.normalize_components_loop path result «end» ptr1
+      else
+        let result1 ← alloc.vec.Vec.push result 47#u8
+        let result2 ←
+          alloc.vec.Vec.extend_from_slice core.clone.CloneU8 result1 component
+        rmpv_misc.path_utils.normalize_components_loop path result2 «end»
+          ptr1
+  else
+    let b ← alloc.vec.Vec.is_empty result
+    if b
+    then let result1 ← alloc.vec.Vec.push result 47#u8
+         ok (some result1)
+    else ok (some result)
+partial_fixpoint
+
+/-- [rmpv_misc::path_utils::normalize_components]:
+    Source: 'crates/misc/src/path_utils.rs', lines 168:0-168:55
+    Name pattern: [rmpv_misc::path_utils::normalize_components] -/
+@[rust_fun "rmpv_misc::path_utils::normalize_components"]
+def rmpv_misc.path_utils.normalize_components
+  (path : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
+  let «end» := Slice.len path
+  rmpv_misc.path_utils.normalize_components_loop path (alloc.vec.Vec.new
+    Std.U8) «end» 0#usize
+
+/-- [rmpv_misc::path_utils::mp_is_url]: loop 0:
+    Source: 'crates/misc/src/path_utils.rs', lines 249:4-259:1
+    Name pattern: [rmpv_misc::path_utils::mp_is_url]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::path_utils::mp_is_url"]
+def rmpv_misc.path_utils.mp_is_url_loop
+  (path : Slice Std.U8) (proto : Std.I32) (i : Std.I32) : Result Bool := do
+  if i < proto
+  then
+    let i1 ← lift (IScalar.hcast .Usize i)
+    let c ← Slice.index_usize path i1
+    let bad ←
+      if i = 0#i32
+      then
+        do
+        let b ← rmpv_misc.ctype.mp_isalpha c
+        if b
+        then
+          let b1 ← rmpv_misc.ctype.mp_isalnum c
+          if b1
+          then ok false
+          else
+            if c != 46#u8
+            then if c != 45#u8
+                 then ok (c != 43#u8)
+                 else ok false
+            else ok false
+        else ok true
+      else
+        do
+        let b ← rmpv_misc.ctype.mp_isalnum c
+        if b
+        then ok false
+        else
+          if c != 46#u8
+          then if c != 45#u8
+               then ok (c != 43#u8)
+               else ok false
+          else ok false
+    if bad
+    then ok false
+    else let i2 ← i + 1#i32
+         rmpv_misc.path_utils.mp_is_url_loop path proto i2
+  else ok true
+partial_fixpoint
+
+/-- [rmpv_misc::path_utils::mp_is_url]:
+    Source: 'crates/misc/src/path_utils.rs', lines 242:0-242:37
+    Name pattern: [rmpv_misc::path_utils::mp_is_url]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::path_utils::mp_is_url"]
+def rmpv_misc.path_utils.mp_is_url (path : Slice Std.U8) : Result Bool := do
+  let s ← lift (Array.to_slice (Array.make 3#usize [ 58#u8, 47#u8, 47#u8 ]))
+  let proto ← rmpv_misc.bstr.bstr_find0 path s
+  if proto < 1#i32
+  then ok false
+  else rmpv_misc.path_utils.mp_is_url_loop path proto 0#i32
+
+/-- [rmpv_misc::path_utils::mp_normalize_path]:
+    Source: 'crates/misc/src/path_utils.rs', lines 202:0-202:68
+    Name pattern: [rmpv_misc::path_utils::mp_normalize_path]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::path_utils::mp_normalize_path"]
+def rmpv_misc.path_utils.mp_normalize_path
+  {H : Type _} (hostHostInst : rmpv_misc.host.Host H) (h : H)
+  (path : Slice Std.U8) :
+  Result ((alloc.vec.Vec Std.U8) × H)
+  := do
+  let path1 ← rmpv_misc.bstr.bstr0 path
+  let i ← rmpv_misc.clib.cstr_at path1 0#usize
+  if i = 0#u8
+  then
+    let resolved ← alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+    ok (resolved, h)
+  else
+    let b ← rmpv_misc.path_utils.mp_is_url path1
+    if b
+    then
+      let resolved ← alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+      ok (resolved, h)
+    else
+      let s ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
+      let i1 ← rmpv_misc.clib.strcmp path1 s
+      if i1 = 0#i32
+      then
+        let resolved ← alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+        ok (resolved, h)
+      else
+        let b1 ← rmpv_misc.path_utils.mp_path_is_absolute path1
+        if b1
+        then
+          let o ← rmpv_misc.path_utils.normalize_components path1
+          match o with
+          | none =>
+            let (o1, h1) ← hostHostInst.realpath h path1
+            let v ←
+              match o1 with
+              | none => alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+              | some resolved => ok resolved
+            ok (v, h1)
+          | some result => ok (result, h)
+        else
+          let (o, h1) ← rmpv_misc.path_utils.mp_getcwd hostHostInst h
+          match o with
+          | none =>
+            let resolved ← alloc.slice.Slice.to_vec core.clone.CloneU8 path1
+            ok (resolved, h1)
+          | some cwd =>
+            let s1 := alloc.vec.Vec.deref cwd
+            let joined ← rmpv_misc.path_utils.mp_path_join s1 path1
+            let full := alloc.vec.Vec.deref joined
+            let o1 ← rmpv_misc.path_utils.normalize_components full
+            match o1 with
+            | none =>
+              let (o2, h2) ← hostHostInst.realpath h1 full
+              let v ←
+                match o2 with
+                | none => alloc.slice.Slice.to_vec core.clone.CloneU8 full
+                | some resolved => ok resolved
+              ok (v, h2)
+            | some result => ok (result, h1)
+
+/-- [rmpv_misc::path_utils::mp_split_proto]:
+    Source: 'crates/misc/src/path_utils.rs', lines 265:0-265:84
+    Name pattern: [rmpv_misc::path_utils::mp_split_proto]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::path_utils::mp_split_proto"]
+def rmpv_misc.path_utils.mp_split_proto
+  (path : Slice Std.U8) (out_url : Slice Std.U8) :
+  Result ((Slice Std.U8) × (Slice Std.U8))
+  := do
+  let b ← rmpv_misc.path_utils.mp_is_url path
+  if b
+  then
+    let s ←
+      lift (Array.to_slice (Array.make 3#usize [ 58#u8, 47#u8, 47#u8 ]))
+    let (_, r, url) ← rmpv_misc.bstr.bstr_split_tok path s
+    ok (r, url)
+  else
+    let s ←
+      core.slice.index.Slice.index
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8) path
+        { «end» := 0#usize }
+    ok (s, out_url)
+
+/-- [rmpv_misc::random::MpRandState]
+    Source: 'crates/misc/src/random.rs', lines 12:0-12:22
+    Name pattern: [rmpv_misc::random::MpRandState]
+    Visibility: public -/
+@[rust_type "rmpv_misc::random::MpRandState"]
+structure rmpv_misc.random.MpRandState where
+  v : Array Std.U64 4#usize
+
+/-- [rmpv_misc::random::rotl_u64]:
+    Source: 'crates/misc/src/random.rs', lines 19:0-19:38
+    Name pattern: [rmpv_misc::random::rotl_u64]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::random::rotl_u64"]
+def rmpv_misc.random.rotl_u64
+  (x : Std.U64) (k : Std.I32) : Result Std.U64 := do
+  let i ← x <<< k
+  let i1 ← 64#i32 - k
+  let i2 ← x >>> i1
+  ok (i ||| i2)
+
+/-- [rmpv_misc::random::splitmix64]:
+    Source: 'crates/misc/src/random.rs', lines 24:0-24:37
+    Name pattern: [rmpv_misc::random::splitmix64]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::random::splitmix64"]
+def rmpv_misc.random.splitmix64
+  (x : Std.U64) : Result (Std.U64 × Std.U64) := do
+  let x1 ← lift (core.num.U64.wrapping_add x 11400714819323198485#u64)
+  let i ← x1 >>> 30#i32
+  let i1 ← lift (x1 ^^^ i)
+  let z ← lift (core.num.U64.wrapping_mul i1 13787848793156543929#u64)
+  let i2 ← z >>> 27#i32
+  let i3 ← lift (z ^^^ i2)
+  let z1 ← lift (core.num.U64.wrapping_mul i3 10723151780598845931#u64)
+  let i4 ← z1 >>> 31#i32
+  let i5 ← lift (z1 ^^^ i4)
+  ok (i5, x1)
+
+/-- [rmpv_misc::random::mp_rand_seed_from]: loop 0:
+    Source: 'crates/misc/src/random.rs', lines 39:4-42:5
+    Name pattern: [rmpv_misc::random::mp_rand_seed_from]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::random::mp_rand_seed_from"]
+def rmpv_misc.random.mp_rand_seed_from_loop
+  (seed : Std.U64) (a : Array Std.U64 4#usize) (i : Std.Usize) :
+  Result (Array Std.U64 4#usize)
+  := do
+  if i < 4#usize
+  then
+    let (i1, seed1) ← rmpv_misc.random.splitmix64 seed
+    let a1 ← Array.update a i i1
+    let i2 ← i + 1#usize
+    rmpv_misc.random.mp_rand_seed_from_loop seed1 a1 i2
+  else ok a
+partial_fixpoint
+
+/-- [rmpv_misc::random::mp_rand_seed_from]:
+    Source: 'crates/misc/src/random.rs', lines 34:0-34:50
+    Name pattern: [rmpv_misc::random::mp_rand_seed_from]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::random::mp_rand_seed_from"]
+def rmpv_misc.random.mp_rand_seed_from
+  (seed : Std.U64) : Result rmpv_misc.random.MpRandState := do
+  let a := Array.repeat 4#usize 0#u64
+  let a1 ← Array.update a 0#usize seed
+  let a2 ← rmpv_misc.random.mp_rand_seed_from_loop seed a1 1#usize
+  ok { v := a2 }
+
+/-- [rmpv_misc::random::mp_rand_seed]:
+    Source: 'crates/misc/src/random.rs', lines 52:0-52:65
+    Name pattern: [rmpv_misc::random::mp_rand_seed]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::random::mp_rand_seed"]
+def rmpv_misc.random.mp_rand_seed
+  {H : Type _} (hostHostInst : rmpv_misc.host.Host H) (h : H) (seed : Std.U64)
+  :
+  Result (rmpv_misc.random.MpRandState × H)
+  := do
+  if seed = 0#u64
+  then
+    let (o, h1) ← hostHostInst.av_random_bytes h
+    match o with
+    | none =>
+      let (i, h2) ← hostHostInst.mp_raw_time_ns h1
+      let mrs ← rmpv_misc.random.mp_rand_seed_from i
+      ok (mrs, h2)
+    | some v => ok ({ v }, h1)
+  else let mrs ← rmpv_misc.random.mp_rand_seed_from seed
+       ok (mrs, h)
+
+/-- [rmpv_misc::random::mp_rand_next]:
+    Source: 'crates/misc/src/random.rs', lines 63:0-63:47
+    Name pattern: [rmpv_misc::random::mp_rand_next]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::random::mp_rand_next"]
+def rmpv_misc.random.mp_rand_next
+  (s : rmpv_misc.random.MpRandState) :
+  Result (Std.U64 × rmpv_misc.random.MpRandState)
+  := do
+  let i ← Array.index_usize s.v 1#usize
+  let i1 ← lift (core.num.U64.wrapping_mul i 5#u64)
+  let i2 ← rmpv_misc.random.rotl_u64 i1 7#i32
+  let result ← lift (core.num.U64.wrapping_mul i2 9#u64)
+  let t ← i <<< 17#i32
+  let i3 ← Array.index_usize s.v 0#usize
+  let i4 ← Array.index_usize s.v 2#usize
+  let i5 ← lift (i4 ^^^ i3)
+  let a ← Array.update s.v 2#usize i5
+  let i6 ← Array.index_usize a 1#usize
+  let i7 ← Array.index_usize a 3#usize
+  let i8 ← lift (i7 ^^^ i6)
+  let a1 ← Array.update a 3#usize i8
+  let i9 ← Array.index_usize a1 2#usize
+  let i10 ← Array.index_usize a1 1#usize
+  let i11 ← lift (i10 ^^^ i9)
+  let a2 ← Array.update a1 1#usize i11
+  let i12 ← Array.index_usize a2 3#usize
+  let i13 ← Array.index_usize a2 0#usize
+  let i14 ← lift (i13 ^^^ i12)
+  let a3 ← Array.update a2 0#usize i14
+  let i15 ← Array.index_usize a3 2#usize
+  let i16 ← lift (i15 ^^^ t)
+  let a4 ← Array.update a3 2#usize i16
+  let i17 ← Array.index_usize a4 3#usize
+  let i18 ← rmpv_misc.random.rotl_u64 i17 45#i32
+  let a5 ← Array.update a4 3#usize i18
+  ok (result, { v := a5 })
+
+/-- [rmpv_misc::random::mp_rand_in_range32]: loop 0:
+    Source: 'crates/misc/src/random.rs', lines 94:4-96:5
+    Name pattern: [rmpv_misc::random::mp_rand_in_range32]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::random::mp_rand_in_range32"]
+def rmpv_misc.random.mp_rand_in_range32_loop
+  (s : rmpv_misc.random.MpRandState) (range : Std.U32) (mask : Std.U32)
+  (ret : Std.U32) :
+  Result (rmpv_misc.random.MpRandState × Std.U32)
+  := do
+  if ret >= range
+  then
+    let (i, s1) ← rmpv_misc.random.mp_rand_next s
+    let i1 ← lift (UScalar.cast .U32 i)
+    let ret1 ← lift (i1 &&& mask)
+    rmpv_misc.random.mp_rand_in_range32_loop s1 range mask ret1
+  else ok (s, ret)
+partial_fixpoint
+
+/-- [rmpv_misc::random::mp_rand_in_range32]:
+    Source: 'crates/misc/src/random.rs', lines 89:0-89:73
+    Name pattern: [rmpv_misc::random::mp_rand_in_range32]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::random::mp_rand_in_range32"]
+def rmpv_misc.random.mp_rand_in_range32
+  (s : rmpv_misc.random.MpRandState) (min : Std.U32) (max : Std.U32) :
+  Result (Std.U32 × rmpv_misc.random.MpRandState)
+  := do
+  massert (min < max)
+  let range ← max - min
+  let i ← rmpv_misc.common.mp_round_next_power_of_2 range
+  let mask ← lift (core.num.U32.wrapping_sub i 1#u32)
+  let (i1, s1) ← rmpv_misc.random.mp_rand_next s
+  let i2 ← lift (UScalar.cast .U32 i1)
+  let ret ← lift (i2 &&& mask)
+  let (s2, ret1) ← rmpv_misc.random.mp_rand_in_range32_loop s1 range mask ret
+  let i3 ← lift (core.num.U32.wrapping_add min ret1)
+  ok (i3, s2)
+
 /-- [rmpv_common::av_common::FLAC_STREAMINFO_SIZE]
     Source: 'crates/common/src/av_common.rs', lines 28:0-28:37 -/
 @[global_simps, irreducible]
@@ -5935,6 +7032,96 @@ def av_common.mp_to_av_stream_type (type : Std.I32) : Result Std.I32 := do
   | 1#iscalar => ok ffmpeg.AVMEDIA_TYPE_AUDIO
   | 2#iscalar => ok ffmpeg.AVMEDIA_TYPE_SUBTITLE
   | _ => ok ffmpeg.AVMEDIA_TYPE_UNKNOWN
+
+/-- [rmpv_common::stats::MpThreadId]
+    Source: 'crates/common/src/stats.rs', lines 58:0-61:1
+    Visibility: public -/
+structure stats.MpThreadId where
+  id : Std.U64
+
+/-- [rmpv_common::stats::MpMutex]
+    Source: 'crates/common/src/stats.rs', lines 50:0-53:1
+    Visibility: public -/
+structure stats.MpMutex where
+  id : Std.U64
+
+/-- [rmpv_common::playlist::PlaylistPtr]
+    Source: 'crates/common/src/playlist.rs', lines 53:0-56:1
+    Visibility: public -/
+structure playlist.PlaylistPtr where
+  id : Std.Usize
+
+/-- [rmpv_common::playlist::Demuxer]
+    Source: 'crates/common/src/playlist.rs', lines 920:0-927:1
+    Visibility: public -/
+structure playlist.Demuxer where
+  id : Std.U64
+  playlist : Option playlist.PlaylistPtr
+  filetype : Option (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_common::playlist::DemuxerParams]
+    Source: 'crates/common/src/playlist.rs', lines 910:0-915:1
+    Visibility: public -/
+structure playlist.DemuxerParams where
+  force_format : alloc.vec.Vec Std.U8
+  stream_flags : Std.I32
+
+/-- [rmpv_common::playlist::Cancel]
+    Source: 'crates/common/src/playlist.rs', lines 902:0-905:1
+    Visibility: public -/
+structure playlist.Cancel where
+  ptr : Option Std.U64
+
+/-- [rmpv_common::playlist::EntryPtr]
+    Source: 'crates/common/src/playlist.rs', lines 44:0-47:1
+    Visibility: public -/
+structure playlist.EntryPtr where
+  id : Std.Usize
+
+/-- [rmpv_common::playlist::Playlist]
+    Source: 'crates/common/src/playlist.rs', lines 94:0-109:1
+    Visibility: public -/
+structure playlist.Playlist where
+  entries : alloc.vec.Vec playlist.EntryPtr
+  current : Option playlist.EntryPtr
+  current_was_replaced : Bool
+  playlist_completed : Bool
+  playlist_started : Bool
+  playlist_dir : Option (alloc.vec.Vec Std.U8)
+  id_alloc : Std.U64
+
+/-- [rmpv_common::playlist::PlaylistParam]
+    Source: 'crates/common/src/playlist.rs', lines 33:0-38:1
+    Visibility: public -/
+structure playlist.PlaylistParam where
+  «name» : alloc.vec.Vec Std.U8
+  value : alloc.vec.Vec Std.U8
+
+/-- [rmpv_common::playlist::PlaylistEntry]
+    Source: 'crates/common/src/playlist.rs', lines 61:0-90:1
+    Visibility: public -/
+structure playlist.PlaylistEntry where
+  pl : Option playlist.PlaylistPtr
+  pl_index : Std.I32
+  id : Std.U64
+  filename : Option (alloc.vec.Vec Std.U8)
+  playlist_path : Option (alloc.vec.Vec Std.U8)
+  params : alloc.vec.Vec playlist.PlaylistParam
+  title : Option (alloc.vec.Vec Std.U8)
+  original_index : Std.I32
+  playlist_prev_attempt : Bool
+  init_failed : Bool
+  removed : Bool
+  reloading : Bool
+  reserved : Std.I32
+  stream_flags : Std.I32
+
+/-- [rmpv_common::playlist::Playlists]
+    Source: 'crates/common/src/playlist.rs', lines 114:0-119:1
+    Visibility: public -/
+structure playlist.Playlists where
+  entries : alloc.vec.Vec (Option playlist.PlaylistEntry)
+  lists : alloc.vec.Vec (Option playlist.Playlist)
 
 /-- [rmpv_common::msg::MpLog]
     Source: 'crates/common/src/msg/mod.rs', lines 61:0-65:1
@@ -6097,13 +7284,17 @@ structure av_log.AvLogState where
   log_buffer : alloc.vec.Vec Std.U8
 
 /-- Trait declaration: [rmpv_common::host::Host]
-    Source: 'crates/common/src/host.rs', lines 23:0-145:1
+    Source: 'crates/common/src/host.rs', lines 25:0-186:1
     Visibility: public -/
 structure host.Host (Self : Type _) where
   mp_msg : Self → msg.MpLog → Std.I32 → Slice Std.U8 → Slice
     rmpv_misc.cprintf.CommonCArg → Result Self
   av_strerror : Self → Std.I32 → Slice Std.U8 → Std.Usize → Result
     (Std.I32 × Self × (Slice Std.U8))
+  global_log : Self → global.MpvGlobal → Result (msg.MpLog × Self)
+  mp_log_new : Self → msg.MpLog → Slice Std.U8 → Result (msg.MpLog ×
+    Self)
+  talloc_free_log : Self → msg.MpLog → Result Self
   avcodec_parameters_alloc : Self → Result ((Option ffmpeg.AvCodecParameters)
     × Self)
   avcodec_parameters_copy : Self → ffmpeg.AvCodecParameters →
@@ -6156,11 +7347,7 @@ structure host.Host (Self : Type _) where
     Std.I32 → Result (Std.I32 × Self)
   av_log_lock : Self → Result (av_log.AvLogState × Self)
   av_log_unlock : Self → av_log.AvLogState → Result Self
-  global_log : Self → global.MpvGlobal → Result (msg.MpLog × Self)
-  mp_log_new : Self → msg.MpLog → Slice Std.U8 → Result (msg.MpLog ×
-    Self)
   mp_msg_test : Self → msg.MpLog → Std.I32 → Result (Bool × Self)
-  talloc_free_log : Self → msg.MpLog → Result Self
   av_log_set_callback : Self → Bool → Result Self
   avformat_network_init : Self → Result (Std.I32 × Self)
   av_class : Self → ffmpeg.AvObject → Result ((Option ffmpeg.AvClass) ×
@@ -6178,6 +7365,21 @@ structure host.Host (Self : Type _) where
   swresample_version : Self → Result (Std.U32 × Self)
   swscale_version : Self → Result (Std.U32 × Self)
   av_version_info : Self → Result ((alloc.vec.Vec Std.U8) × Self)
+  mp_get_user_path : Self → global.MpvGlobal → Slice Std.U8 → Result
+    ((alloc.vec.Vec Std.U8) × Self)
+  demux_open_url : Self → playlist.Playlists → Slice Std.U8 →
+    playlist.DemuxerParams → playlist.Cancel → global.MpvGlobal → Result
+    ((Option playlist.Demuxer) × Self × playlist.Playlists)
+  demux_free : Self → playlist.Playlists → playlist.Demuxer → Result
+    (Self × playlist.Playlists)
+  mp_mutex_init : Self → Result (stats.MpMutex × Self)
+  mp_mutex_destroy : Self → stats.MpMutex → Result Self
+  mp_mutex_lock : Self → stats.MpMutex → Result Self
+  mp_mutex_unlock : Self → stats.MpMutex → Result Self
+  mp_time_ns : Self → Result (Std.I64 × Self)
+  mp_thread_current_id : Self → Result (stats.MpThreadId × Self)
+  mp_thread_cpu_time_ns : Self → stats.MpThreadId → Result (Std.I64 ×
+    Self)
 
 /-- [rmpv_common::chmap::MpChmap]
     Source: 'crates/common/src/chmap.rs', lines 17:0-23:1
@@ -9606,7 +10808,7 @@ def chmap.MpChmap.Insts.CoreMarkerCopy : core.marker.Copy chmap.MpChmap := {
 }
 
 /-- [rmpv_common::clib::strnlen]: loop 0:
-    Source: 'crates/common/src/clib.rs', lines 10:4-12:5
+    Source: 'crates/common/src/clib.rs', lines 11:4-13:5
     Visibility: public -/
 @[rust_loop]
 def clib.strnlen_loop
@@ -9624,7 +10826,7 @@ def clib.strnlen_loop
 partial_fixpoint
 
 /-- [rmpv_common::clib::strnlen]:
-    Source: 'crates/common/src/clib.rs', lines 8:0-14:1
+    Source: 'crates/common/src/clib.rs', lines 9:0-15:1
     Visibility: public -/
 @[reducible]
 def clib.strnlen
@@ -9632,7 +10834,7 @@ def clib.strnlen
   clib.strnlen_loop s maxlen 0#usize
 
 /-- [rmpv_common::clib::copy_cut]: loop 0:
-    Source: 'crates/common/src/clib.rs', lines 44:4-47:5 -/
+    Source: 'crates/common/src/clib.rs', lines 45:4-48:5 -/
 @[rust_loop]
 def clib.copy_cut_loop
   (buf : Slice Std.U8) (size : Std.Usize) (text : Slice Std.U8) (n : Std.Usize)
@@ -9654,7 +10856,7 @@ def clib.copy_cut_loop
 partial_fixpoint
 
 /-- [rmpv_common::clib::copy_cut]:
-    Source: 'crates/common/src/clib.rs', lines 39:0-49:1 -/
+    Source: 'crates/common/src/clib.rs', lines 40:0-50:1 -/
 def clib.copy_cut
   (buf : Slice Std.U8) (size : Std.Usize) (text : Slice Std.U8) :
   Result (Slice Std.U8)
@@ -9666,7 +10868,7 @@ def clib.copy_cut
     Slice.update buf1 n 0#u8
 
 /-- [rmpv_common::clib::vsnprintf]:
-    Source: 'crates/common/src/clib.rs', lines 26:0-35:1
+    Source: 'crates/common/src/clib.rs', lines 27:0-36:1
     Visibility: public -/
 def clib.vsnprintf
   (buf : Slice Std.U8) (size : Std.Usize) (fmt : Slice Std.U8)
@@ -9689,6 +10891,166 @@ def clib.vsnprintf
         Std.I32 (core.convert.FromSame rmpv_misc.cprintf.CommonPrintfError)
         residual
     ok (r1, buf)
+
+/-- Trait declaration: [rmpv_common::clib::Compar]
+    Source: 'crates/common/src/clib.rs', lines 56:0-59:1
+    Visibility: public -/
+structure clib.Compar (Self : Type _) (T : Type _) where
+  compar : Self → T → T → Result Std.I32
+
+/-- [rmpv_common::clib::copy_back]: loop 0:
+    Source: 'crates/common/src/clib.rs', lines 136:4-139:5 -/
+@[rust_loop]
+def clib.copy_back_loop
+  {T : Type _} (tmp : Slice T) (b : Slice T) (start : Std.Usize)
+  (n : Std.Usize) (i : Std.Usize) :
+  Result (Slice T)
+  := do
+  if i < n
+  then
+    let t ← Slice.index_usize tmp i
+    let i1 ← start + i
+    let s ← Slice.update b i1 t
+    let i2 ← i + 1#usize
+    clib.copy_back_loop tmp s start n i2
+  else ok b
+partial_fixpoint
+
+/-- [rmpv_common::clib::copy_back]:
+    Source: 'crates/common/src/clib.rs', lines 134:0-140:1 -/
+@[reducible]
+def clib.copy_back
+  {T : Type _} (coremarkerCopyInst : core.marker.Copy T) (tmp : Slice T)
+  (b : Slice T) (start : Std.Usize) (n : Std.Usize) :
+  Result (Slice T)
+  := do
+  clib.copy_back_loop tmp b start n 0#usize
+
+/-- [rmpv_common::clib::merge]: loop 0:
+    Source: 'crates/common/src/clib.rs', lines 115:4-124:5 -/
+@[rust_loop]
+def clib.merge_loop0
+  {T : Type _} {C : Type _} (ComparInst : clib.Compar C T) (compar : C)
+  (tmp : Slice T) (b : Slice T) (mid : Std.Usize) («end» : Std.Usize)
+  (b1 : Std.Usize) (b2 : Std.Usize) (out : Std.Usize) :
+  Result ((Slice T) × Std.Usize × Std.Usize)
+  := do
+  if b1 < mid
+  then
+    if b2 < «end»
+    then
+      let t ← Slice.index_usize b b1
+      let t1 ← Slice.index_usize b b2
+      let i ← ComparInst.compar compar t t1
+      let (tmp1, b11, b21) ←
+        if i <= 0#i32
+        then
+          do
+          let s ← Slice.update tmp out t
+          let b12 ← b1 + 1#usize
+          ok (s, b12, b2)
+        else
+          do
+          let s ← Slice.update tmp out t1
+          let b22 ← b2 + 1#usize
+          ok (s, b1, b22)
+      let out1 ← out + 1#usize
+      clib.merge_loop0 ComparInst compar tmp1 b mid «end» b11 b21 out1
+    else ok (tmp, b1, out)
+  else ok (tmp, b1, out)
+partial_fixpoint
+
+/-- [rmpv_common::clib::merge]: loop 1:
+    Source: 'crates/common/src/clib.rs', lines 125:4-129:5 -/
+@[rust_loop]
+def clib.merge_loop1
+  {T : Type _} (tmp : Slice T) (b : Slice T) (mid : Std.Usize) (b1 : Std.Usize)
+  (out : Std.Usize) :
+  Result (Std.Usize × (Slice T))
+  := do
+  if b1 < mid
+  then
+    let t ← Slice.index_usize b b1
+    let s ← Slice.update tmp out t
+    let b11 ← b1 + 1#usize
+    let out1 ← out + 1#usize
+    clib.merge_loop1 s b mid b11 out1
+  else ok (out, tmp)
+partial_fixpoint
+
+/-- [rmpv_common::clib::merge]:
+    Source: 'crates/common/src/clib.rs', lines 104:0-131:1 -/
+def clib.merge
+  {T : Type _} {C : Type _} (coremarkerCopyInst : core.marker.Copy T)
+  (ComparInst : clib.Compar C T) (compar : C) (tmp : Slice T) (b : Slice T)
+  (b1 : Std.Usize) (mid : Std.Usize) («end» : Std.Usize) :
+  Result (Std.Usize × (Slice T))
+  := do
+  let (tmp1, b11, out) ←
+    clib.merge_loop0 ComparInst compar tmp b mid «end» b1 mid 0#usize
+  clib.merge_loop1 tmp1 b mid b11 out
+
+/-- [rmpv_common::clib::msort_with_tmp]:
+    Source: 'crates/common/src/clib.rs', lines 83:0-99:1 -/
+def clib.msort_with_tmp
+  {T : Type _} {C : Type _} (coremarkerCopyInst : core.marker.Copy T)
+  (ComparInst : clib.Compar C T) (compar : C) (tmp : Slice T) (b : Slice T)
+  (start : Std.Usize) (n : Std.Usize) :
+  Result ((Slice T) × (Slice T))
+  := do
+  if n <= 1#usize
+  then ok (tmp, b)
+  else
+    let n1 ← n / 2#usize
+    let n2 ← n - n1
+    let (tmp1, b1) ←
+      clib.msort_with_tmp coremarkerCopyInst ComparInst compar tmp b start n1
+    let i ← start + n1
+    let (tmp2, b2) ←
+      clib.msort_with_tmp coremarkerCopyInst ComparInst compar tmp1 b1 i n2
+    let i1 ← start + n
+    let (merged, tmp3) ←
+      clib.merge coremarkerCopyInst ComparInst compar tmp2 b2 start i i1
+    let b3 ← clib.copy_back coremarkerCopyInst tmp3 b2 start merged
+    ok (tmp3, b3)
+partial_fixpoint
+
+/-- [rmpv_common::clib::qsort]: loop 0:
+    Source: 'crates/common/src/clib.rs', lines 76:4-78:5
+    Visibility: public -/
+@[rust_loop]
+def clib.qsort_loop
+  {T : Type _} (base : Slice T) (total_elems : Std.Usize)
+  (tmp : alloc.vec.Vec T) :
+  Result (alloc.vec.Vec T)
+  := do
+  let i := alloc.vec.Vec.len tmp
+  if i < total_elems
+  then
+    let t ← Slice.index_usize base 0#usize
+    let tmp1 ← alloc.vec.Vec.push tmp t
+    clib.qsort_loop base total_elems tmp1
+  else ok tmp
+partial_fixpoint
+
+/-- [rmpv_common::clib::qsort]:
+    Source: 'crates/common/src/clib.rs', lines 70:0-80:1
+    Visibility: public -/
+def clib.qsort
+  {T : Type _} {C : Type _} (coremarkerCopyInst : core.marker.Copy T)
+  (ComparInst : clib.Compar C T) (base : Slice T) (compar : C) :
+  Result (Slice T)
+  := do
+  let total_elems := Slice.len base
+  if total_elems <= 1#usize
+  then ok base
+  else
+    let tmp ← clib.qsort_loop base total_elems (alloc.vec.Vec.new T)
+    let (s, _) ← lift (alloc.vec.Vec.deref_mut tmp)
+    let (_, base1) ←
+      clib.msort_with_tmp coremarkerCopyInst ComparInst compar s base 0#usize
+        total_elems
+    ok base1
 
 /-- [rmpv_common::codecs::mp_decoder_list_new]:
     Source: 'crates/common/src/codecs.rs', lines 32:0-36:1
@@ -10978,6 +12340,196 @@ def ffmpeg.av_packet_new : Result ffmpeg.AvPacket := do
       time_base := { num := 0#i32, den := 1#i32 }
     }
 
+/-- [rmpv_common::file_url::hex2dec]:
+    Source: 'crates/common/src/file_url.rs', lines 14:0-25:1
+    Visibility: public -/
+def file_url.hex2dec (c : Std.U8) : Result Std.I32 := do
+  if c >= 48#u8
+  then
+    if c <= 57#u8
+    then let i ← c - 48#u8
+         ok (UScalar.hcast .I32 i)
+    else
+      if c >= 65#u8
+      then
+        if c <= 70#u8
+        then
+          let i ← c - 65#u8
+          let i1 ← lift (UScalar.hcast .I32 i)
+          10#i32 + i1
+        else
+          if c >= 97#u8
+          then
+            if c <= 102#u8
+            then
+              let i ← c - 97#u8
+              let i1 ← lift (UScalar.hcast .I32 i)
+              10#i32 + i1
+            else ok (-1)#i32
+          else ok (-1)#i32
+      else
+        if c >= 97#u8
+        then
+          if c <= 102#u8
+          then
+            let i ← c - 97#u8
+            let i1 ← lift (UScalar.hcast .I32 i)
+            10#i32 + i1
+          else ok (-1)#i32
+        else ok (-1)#i32
+  else
+    if c >= 65#u8
+    then
+      if c <= 70#u8
+      then
+        let i ← c - 65#u8
+        let i1 ← lift (UScalar.hcast .I32 i)
+        10#i32 + i1
+      else
+        if c >= 97#u8
+        then
+          if c <= 102#u8
+          then
+            let i ← c - 97#u8
+            let i1 ← lift (UScalar.hcast .I32 i)
+            10#i32 + i1
+          else ok (-1)#i32
+        else ok (-1)#i32
+    else
+      if c >= 97#u8
+      then
+        if c <= 102#u8
+        then
+          let i ← c - 97#u8
+          let i1 ← lift (UScalar.hcast .I32 i)
+          10#i32 + i1
+        else ok (-1)#i32
+      else ok (-1)#i32
+
+/-- [rmpv_common::file_url::url_put]:
+    Source: 'crates/common/src/file_url.rs', lines 57:0-62:1 -/
+def file_url.url_put
+  (url : Slice Std.U8) (o : Std.I32) (c : Std.U8) :
+  Result (Std.I32 × (Slice Std.U8))
+  := do
+  let i ← lift (IScalar.hcast .Usize o)
+  let i1 := Slice.len url
+  let url1 ←
+    if i < i1
+    then do
+         let i2 ← lift (IScalar.hcast .Usize o)
+         Slice.update url i2 c
+    else ok url
+  let i2 ← o + 1#i32
+  ok (i2, url1)
+
+/-- [rmpv_common::file_url::mp_url_unescape_inplace]: loop 0:
+    Source: 'crates/common/src/file_url.rs', lines 35:4-52:5
+    Visibility: public -/
+@[rust_loop]
+def file_url.mp_url_unescape_inplace_loop
+  (url : Slice Std.U8) (len : Std.I32) (i : Std.I32) (o : Std.I32) :
+  Result (Slice Std.U8)
+  := do
+  if i <= len
+  then
+    let i1 ← lift (IScalar.hcast .Usize i)
+    let i2 ← rmpv_misc.clib.cstr_at url i1
+    if i2 != 37#u8
+    then
+      let i3 ← lift (IScalar.hcast .Usize i)
+      let i4 ← rmpv_misc.clib.cstr_at url i3
+      let (o1, url1) ← file_url.url_put url o i4
+      let i5 ← i + 1#i32
+      file_url.mp_url_unescape_inplace_loop url1 len i5 o1
+    else
+      let i3 ← len - 3#i32
+      if i > i3
+      then
+        let i4 ← lift (IScalar.hcast .Usize i)
+        let i5 ← rmpv_misc.clib.cstr_at url i4
+        let (o1, url1) ← file_url.url_put url o i5
+        let i6 ← i + 1#i32
+        file_url.mp_url_unescape_inplace_loop url1 len i6 o1
+      else
+        let i4 ← i + 1#i32
+        let i5 ← lift (IScalar.hcast .Usize i4)
+        let i6 ← rmpv_misc.clib.cstr_at url i5
+        let msd ← file_url.hex2dec i6
+        let i7 ← i + 2#i32
+        let i8 ← lift (IScalar.hcast .Usize i7)
+        let i9 ← rmpv_misc.clib.cstr_at url i8
+        let lsd ← file_url.hex2dec i9
+        let (url1, o1) ←
+          if msd >= 0#i32
+          then
+            if lsd >= 0#i32
+            then
+              do
+              let i10 ← 16#i32 * msd
+              let i11 ← i10 + lsd
+              let i12 ← lift (IScalar.hcast .U8 i11)
+              let (o2, url2) ← file_url.url_put url o i12
+              ok (url2, o2)
+            else
+              do
+              let i10 ← lift (IScalar.hcast .Usize i)
+              let i11 ← rmpv_misc.clib.cstr_at url i10
+              let (o2, url2) ← file_url.url_put url o i11
+              let i12 ← lift (IScalar.hcast .Usize i4)
+              let i13 ← rmpv_misc.clib.cstr_at url2 i12
+              let (o3, url3) ← file_url.url_put url2 o2 i13
+              let i14 ← lift (IScalar.hcast .Usize i7)
+              let i15 ← rmpv_misc.clib.cstr_at url3 i14
+              let (o4, url4) ← file_url.url_put url3 o3 i15
+              ok (url4, o4)
+          else
+            do
+            let i10 ← lift (IScalar.hcast .Usize i)
+            let i11 ← rmpv_misc.clib.cstr_at url i10
+            let (o2, url2) ← file_url.url_put url o i11
+            let i12 ← lift (IScalar.hcast .Usize i4)
+            let i13 ← rmpv_misc.clib.cstr_at url2 i12
+            let (o3, url3) ← file_url.url_put url2 o2 i13
+            let i14 ← lift (IScalar.hcast .Usize i7)
+            let i15 ← rmpv_misc.clib.cstr_at url3 i14
+            let (o4, url4) ← file_url.url_put url3 o3 i15
+            ok (url4, o4)
+        let i10 ← i + 3#i32
+        file_url.mp_url_unescape_inplace_loop url1 len i10 o1
+  else ok url
+partial_fixpoint
+
+/-- [rmpv_common::file_url::mp_url_unescape_inplace]:
+    Source: 'crates/common/src/file_url.rs', lines 31:0-53:1
+    Visibility: public -/
+def file_url.mp_url_unescape_inplace
+  (url : Slice Std.U8) : Result (Slice Std.U8) := do
+  let i ← rmpv_misc.clib.strlen url
+  let len ← lift (UScalar.hcast .I32 i)
+  file_url.mp_url_unescape_inplace_loop url len 0#i32 0#i32
+
+/-- [rmpv_common::file_url::mp_file_url_to_filename]:
+    Source: 'crates/common/src/file_url.rs', lines 67:0-75:1
+    Visibility: public -/
+def file_url.mp_file_url_to_filename
+  (url : Slice Std.U8) : Result (Option (alloc.vec.Vec Std.U8)) := do
+  let (proto, url1) ← rmpv_misc.path_utils.mp_split_proto url url
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 102#u8, 105#u8, 108#u8, 101#u8 ]))
+  let i ← rmpv_misc.bstr.bstrcasecmp0 proto s
+  if i != 0#i32
+  then ok none
+  else
+    let filename ← rmpv_misc.bstr.bstrto0 url1
+    let (s1, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut filename)
+    let s2 ← file_url.mp_url_unescape_inplace s1
+    let filename1 := deref_mut_back s2
+    let s3 := alloc.vec.Vec.deref filename1
+    let v ← rmpv_misc.bstr.bstrdup0 s3
+    ok (some v)
+
 /-- [rmpv_common::global::{impl core::clone::Clone for rmpv_common::global::MpvGlobal}::clone]:
     Source: 'crates/common/src/global.rs', lines 8:9-8:14
     Visibility: public -/
@@ -11089,7 +12641,7 @@ structure msg.MpLogBufferState where
   silent : Bool
 
 /-- Trait declaration: [rmpv_common::host::MsgHost]
-    Source: 'crates/common/src/host.rs', lines 158:0-273:1
+    Source: 'crates/common/src/host.rs', lines 199:0-314:1
     Visibility: public -/
 structure host.MsgHost (Self : Type _) where
   root_lock_init : Self → msg.MpLogRoot → Result Self
@@ -11147,6 +12699,92 @@ structure host.MsgHost (Self : Type _) where
   mp_time_ns : Self → Result (Std.I64 × Self)
   mp_get_user_path : Self → Option (Slice Std.U8) → Result ((Option
     (alloc.vec.Vec Std.U8)) × Self)
+
+/-- [rmpv_common::m_option::KIB]
+    Source: 'crates/common/src/m_option.rs', lines 9:0-9:39 -/
+@[global_simps, irreducible]
+def m_option.KIB : Std.U64 := 4652218415073722368#u64
+
+/-- [rmpv_common::m_option::MIB]
+    Source: 'crates/common/src/m_option.rs', lines 11:0-11:39 -/
+@[global_simps, irreducible]
+def m_option.MIB : Std.U64 := 4697254411347427328#u64
+
+/-- [rmpv_common::m_option::GIB]
+    Source: 'crates/common/src/m_option.rs', lines 13:0-13:39 -/
+@[global_simps, irreducible]
+def m_option.GIB : Std.U64 := 4742290407621132288#u64
+
+/-- [rmpv_common::m_option::TIB]
+    Source: 'crates/common/src/m_option.rs', lines 15:0-15:39 -/
+@[global_simps, irreducible]
+def m_option.TIB : Std.U64 := 4787326403894837248#u64
+
+/-- [rmpv_common::m_option::asprintf_double]:
+    Source: 'crates/common/src/m_option.rs', lines 18:0-22:1 -/
+def m_option.asprintf_double
+  (fmt : Slice Std.U8) (d : Std.U64) : Result (alloc.vec.Vec Std.U8) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Double d ]))
+  let (_, s1) ←
+    rmpv_misc.bstr.bstr_xappend_asprintf (alloc.vec.Vec.new Std.U8) fmt s
+  ok s1
+
+/-- [rmpv_common::m_option::format_file_size]:
+    Source: 'crates/common/src/m_option.rs', lines 26:0-41:1
+    Visibility: public -/
+def m_option.format_file_size
+  (size : Std.I64) : Result (alloc.vec.Vec Std.U8) := do
+  let s ← cdouble.double_from_i64 size
+  if size < 1024#i64
+  then
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 37#u8, 46#u8, 48#u8, 102#u8, 32#u8, 66#u8 ]))
+    m_option.asprintf_double s1 s
+  else
+    let i ← 1024#i64 * 1024#i64
+    if size < i
+    then
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 8#usize [
+            37#u8, 46#u8, 51#u8, 102#u8, 32#u8, 75#u8, 105#u8, 66#u8
+            ]))
+      let i1 ← cdouble.double_div s m_option.KIB
+      m_option.asprintf_double s1 i1
+    else
+      let i1 ← i * 1024#i64
+      if size < i1
+      then
+        let s1 ←
+          lift (Array.to_slice
+            (Array.make 8#usize [
+              37#u8, 46#u8, 51#u8, 102#u8, 32#u8, 77#u8, 105#u8, 66#u8
+              ]))
+        let i2 ← cdouble.double_div s m_option.MIB
+        m_option.asprintf_double s1 i2
+      else
+        let i2 ← i * 1024#i64
+        let i3 ← i2 * 1024#i64
+        if size < i3
+        then
+          let s1 ←
+            lift (Array.to_slice
+              (Array.make 8#usize [
+                37#u8, 46#u8, 51#u8, 102#u8, 32#u8, 71#u8, 105#u8, 66#u8
+                ]))
+          let i4 ← cdouble.double_div s m_option.GIB
+          m_option.asprintf_double s1 i4
+        else
+          let s1 ←
+            lift (Array.to_slice
+              (Array.make 8#usize [
+                37#u8, 46#u8, 51#u8, 102#u8, 32#u8, 84#u8, 105#u8, 66#u8
+                ]))
+          let i4 ← cdouble.double_div s m_option.TIB
+          m_option.asprintf_double s1 i4
 
 /-- [rmpv_common::msg::control::FILE_BUF]
     Source: 'crates/common/src/msg/control.rs', lines 19:0-19:26 -/
@@ -14570,6 +16208,2777 @@ def msg.terminal.mp_msg_has_status_line
   let (root, h1) ← hostMsgHostInst.root_lock h
   let h2 ← hostMsgHostInst.root_unlock h1 root
   ok (root.status_lines > 0#i32, h2)
+
+/-- [rmpv_common::playlist::STREAM_ORIGIN_DIRECT]
+    Source: 'crates/common/src/playlist.rs', lines 29:0-29:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def playlist.STREAM_ORIGIN_DIRECT : Result Std.I32 := 1#i32 <<< 2#i32
+
+/-- [rmpv_common::playlist::{impl core::clone::Clone for rmpv_common::playlist::EntryPtr}::clone]:
+    Source: 'crates/common/src/playlist.rs', lines 42:9-42:14
+    Visibility: public -/
+def playlist.EntryPtr.Insts.CoreCloneClone.clone
+  (self : playlist.EntryPtr) : Result playlist.EntryPtr := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::playlist::{impl core::clone::Clone for rmpv_common::playlist::EntryPtr}]
+    Source: 'crates/common/src/playlist.rs', lines 42:9-42:14 -/
+@[reducible]
+def playlist.EntryPtr.Insts.CoreCloneClone : core.clone.Clone playlist.EntryPtr
+  := {
+  clone := playlist.EntryPtr.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::playlist::{impl core::marker::Copy for rmpv_common::playlist::EntryPtr}]
+    Source: 'crates/common/src/playlist.rs', lines 42:16-42:20 -/
+@[reducible]
+def playlist.EntryPtr.Insts.CoreMarkerCopy : core.marker.Copy playlist.EntryPtr
+  := {
+  cloneInst := playlist.EntryPtr.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::playlist::{impl core::clone::Clone for rmpv_common::playlist::PlaylistPtr}::clone]:
+    Source: 'crates/common/src/playlist.rs', lines 51:9-51:14
+    Visibility: public -/
+def playlist.PlaylistPtr.Insts.CoreCloneClone.clone
+  (self : playlist.PlaylistPtr) : Result playlist.PlaylistPtr := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::playlist::{impl core::clone::Clone for rmpv_common::playlist::PlaylistPtr}]
+    Source: 'crates/common/src/playlist.rs', lines 51:9-51:14 -/
+@[reducible]
+def playlist.PlaylistPtr.Insts.CoreCloneClone : core.clone.Clone
+  playlist.PlaylistPtr := {
+  clone := playlist.PlaylistPtr.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::playlist::{impl core::marker::Copy for rmpv_common::playlist::PlaylistPtr}]
+    Source: 'crates/common/src/playlist.rs', lines 51:16-51:20 -/
+@[reducible]
+def playlist.PlaylistPtr.Insts.CoreMarkerCopy : core.marker.Copy
+  playlist.PlaylistPtr := {
+  cloneInst := playlist.PlaylistPtr.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::playlist::playlists_new]:
+    Source: 'crates/common/src/playlist.rs', lines 123:0-128:1
+    Visibility: public -/
+def playlist.playlists_new : Result playlist.Playlists := do
+  ok
+    {
+      entries := (alloc.vec.Vec.new (Option playlist.PlaylistEntry)),
+      lists := (alloc.vec.Vec.new (Option playlist.Playlist))
+    }
+
+/-- [rmpv_common::playlist::entry_ref]:
+    Source: 'crates/common/src/playlist.rs', lines 136:0-141:1
+    Visibility: public -/
+def playlist.entry_ref
+  (w : playlist.Playlists) (e : playlist.EntryPtr) :
+  Result playlist.PlaylistEntry
+  := do
+  let o ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Option
+      playlist.PlaylistEntry)) w.entries e.id
+  match o with
+  | none => fail panic
+  | some entry => ok entry
+
+/-- [rmpv_common::playlist::entry_mut]:
+    Source: 'crates/common/src/playlist.rs', lines 149:0-154:1
+    Visibility: public -/
+def playlist.entry_mut
+  (w : playlist.Playlists) (e : playlist.EntryPtr) :
+  Result (playlist.PlaylistEntry × (playlist.PlaylistEntry →
+    playlist.Playlists))
+  := do
+  let (o, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      playlist.PlaylistEntry)) w.entries e.id
+  match o with
+  | none => fail panic
+  | some entry =>
+    let back :=
+      fun pe => let v := index_mut_back (some pe)
+                { w with entries := v }
+    ok (entry, back)
+
+/-- [rmpv_common::playlist::list_ref]:
+    Source: 'crates/common/src/playlist.rs', lines 162:0-167:1
+    Visibility: public -/
+def playlist.list_ref
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result playlist.Playlist
+  := do
+  let o ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Option
+      playlist.Playlist)) w.lists pl.id
+  match o with
+  | none => fail panic
+  | some list => ok list
+
+/-- [rmpv_common::playlist::list_mut]:
+    Source: 'crates/common/src/playlist.rs', lines 175:0-180:1
+    Visibility: public -/
+def playlist.list_mut
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result (playlist.Playlist × (playlist.Playlist → playlist.Playlists))
+  := do
+  let (o, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      playlist.Playlist)) w.lists pl.id
+  match o with
+  | none => fail panic
+  | some list =>
+    let back := fun p => let v := index_mut_back (some p)
+                         { w with lists := v }
+    ok (list, back)
+
+/-- [rmpv_common::playlist::playlist_new]:
+    Source: 'crates/common/src/playlist.rs', lines 183:0-196:1
+    Visibility: public -/
+def playlist.playlist_new
+  (w : playlist.Playlists) :
+  Result (playlist.PlaylistPtr × playlist.Playlists)
+  := do
+  let v ←
+    alloc.vec.Vec.push w.lists (some
+      ({
+         entries := (alloc.vec.Vec.new playlist.EntryPtr),
+         current := none,
+         current_was_replaced := false,
+         playlist_completed := false,
+         playlist_started := false,
+         playlist_dir := none,
+         id_alloc := 0#u64
+       } : playlist.Playlist))
+  let i := alloc.vec.Vec.len v
+  let i1 ← i - 1#usize
+  ok ({ id := i1 }, { w with lists := v })
+
+/-- [rmpv_common::playlist::playlist_free]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 206:4-210:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_free_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let i := alloc.vec.Vec.len p.entries
+  if n < i
+  then
+    let e ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) p.entries n
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+        playlist.PlaylistEntry)) w.entries e.id
+    let n1 ← n + 1#usize
+    let v := index_mut_back none
+    playlist.playlist_free_loop { w with entries := v } pl n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_free]:
+    Source: 'crates/common/src/playlist.rs', lines 204:0-212:1
+    Visibility: public -/
+def playlist.playlist_free
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result playlist.Playlists
+  := do
+  let w1 ← playlist.playlist_free_loop w pl 0#usize
+  let (_, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      playlist.Playlist)) w1.lists pl.id
+  let v := index_mut_back none
+  ok { w1 with lists := v }
+
+/-- [rmpv_common::playlist::same_entry]:
+    Source: 'crates/common/src/playlist.rs', lines 215:0-221:1 -/
+def playlist.same_entry
+  (a : Option playlist.EntryPtr) (b : Option playlist.EntryPtr) :
+  Result Bool
+  := do
+  match a with
+  | none => match b with
+            | none => ok true
+            | some _ => ok false
+  | some a1 => match b with
+               | none => ok false
+               | some b1 => ok (a1.id = b1.id)
+
+/-- [rmpv_common::playlist::is_in]:
+    Source: 'crates/common/src/playlist.rs', lines 224:0-229:1 -/
+def playlist.is_in
+  (w : playlist.Playlists) (e : playlist.EntryPtr) (pl : playlist.PlaylistPtr)
+  :
+  Result Bool
+  := do
+  let pe ← playlist.entry_ref w e
+  match pe.pl with
+  | none => ok false
+  | some p => ok (p.id = pl.id)
+
+/-- [rmpv_common::playlist::is_null_or_in]:
+    Source: 'crates/common/src/playlist.rs', lines 232:0-237:1 -/
+def playlist.is_null_or_in
+  (w : playlist.Playlists) («at» : Option playlist.EntryPtr)
+  (pl : playlist.PlaylistPtr) :
+  Result Bool
+  := do
+  match «at» with
+  | none => ok true
+  | some at1 => playlist.is_in w at1 pl
+
+/-- [rmpv_common::playlist::num_entries]:
+    Source: 'crates/common/src/playlist.rs', lines 240:0-242:1 -/
+def playlist.num_entries
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) : Result Std.I32 := do
+  let p ← playlist.list_ref w pl
+  let i := alloc.vec.Vec.len p.entries
+  ok (UScalar.hcast .I32 i)
+
+/-- [rmpv_common::playlist::playlist_entry_new]:
+    Source: 'crates/common/src/playlist.rs', lines 245:0-269:1
+    Visibility: public -/
+def playlist.playlist_entry_new
+  {H : Type _} (rmpv_mischostHostInst : rmpv_misc.host.Host H) (h : H)
+  (w : playlist.Playlists) (filename : Slice Std.U8) :
+  Result (playlist.EntryPtr × H × playlist.Playlists)
+  := do
+  let s ← rmpv_misc.bstr.bstr0 filename
+  let o ← file_url.mp_file_url_to_filename s
+  let (h1, filename1) ←
+    match o with
+    | none =>
+      do
+      let (filename2, h2) ←
+        rmpv_misc.path_utils.mp_normalize_path rmpv_mischostHostInst h filename
+      ok (h2, filename2)
+    | some local_filename =>
+      do
+      let s1 := alloc.vec.Vec.deref local_filename
+      let (filename2, h2) ←
+        rmpv_misc.path_utils.mp_normalize_path rmpv_mischostHostInst h s1
+      ok (h2, filename2)
+  let i ← playlist.STREAM_ORIGIN_DIRECT
+  let v ←
+    alloc.vec.Vec.push w.entries (some
+      ({
+         pl := none,
+         pl_index := 0#i32,
+         id := 0#u64,
+         filename := (some filename1),
+         playlist_path := none,
+         params := (alloc.vec.Vec.new playlist.PlaylistParam),
+         title := none,
+         original_index := (-1)#i32,
+         playlist_prev_attempt := false,
+         init_failed := false,
+         removed := false,
+         reloading := false,
+         reserved := 0#i32,
+         stream_flags := i
+       } : playlist.PlaylistEntry))
+  let i1 := alloc.vec.Vec.len v
+  let i2 ← i1 - 1#usize
+  ok ({ id := i2 }, h1, { w with entries := v })
+
+/-- [rmpv_common::playlist::playlist_entry_add_param]:
+    Source: 'crates/common/src/playlist.rs', lines 272:0-278:1
+    Visibility: public -/
+def playlist.playlist_entry_add_param
+  (w : playlist.Playlists) (e : playlist.EntryPtr) («name» : Slice Std.U8)
+  (value : Slice Std.U8) :
+  Result playlist.Playlists
+  := do
+  let v ← rmpv_misc.bstr.bstrdup «name»
+  let v1 ← rmpv_misc.bstr.bstrdup value
+  let (pe, entry_mut_back) ← playlist.entry_mut w e
+  let v2 ←
+    alloc.vec.Vec.push pe.params ({ «name» := v, value := v1 } :
+      playlist.PlaylistParam)
+  ok (entry_mut_back { pe with params := v2 })
+
+/-- [rmpv_common::playlist::playlist_entry_add_params]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 283:4-286:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_entry_add_params_loop
+  (w : playlist.Playlists) (e : playlist.EntryPtr)
+  (params : Slice playlist.PlaylistParam) (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  let i := Slice.len params
+  if n < i
+  then
+    let pp ← Slice.index_usize params n
+    let s := alloc.vec.Vec.deref pp.name
+    let s1 := alloc.vec.Vec.deref pp.value
+    let w1 ← playlist.playlist_entry_add_param w e s s1
+    let n1 ← n + 1#usize
+    playlist.playlist_entry_add_params_loop w1 e params n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_entry_add_params]:
+    Source: 'crates/common/src/playlist.rs', lines 281:0-287:1
+    Visibility: public -/
+@[reducible]
+def playlist.playlist_entry_add_params
+  (w : playlist.Playlists) (e : playlist.EntryPtr)
+  (params : Slice playlist.PlaylistParam) :
+  Result playlist.Playlists
+  := do
+  playlist.playlist_entry_add_params_loop w e params 0#usize
+
+/-- [rmpv_common::playlist::playlist_set_params]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 292:4-297:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_set_params_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (params : Slice playlist.PlaylistParam) (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let i := alloc.vec.Vec.len p.entries
+  if n < i
+  then
+    let e ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) p.entries n
+    let (pe, entry_mut_back) ← playlist.entry_mut w e
+    let w1 :=
+      entry_mut_back
+        { pe with params := (alloc.vec.Vec.new playlist.PlaylistParam) }
+    let w2 ← playlist.playlist_entry_add_params w1 e params
+    let n1 ← n + 1#usize
+    playlist.playlist_set_params_loop w2 pl params n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_set_params]:
+    Source: 'crates/common/src/playlist.rs', lines 290:0-298:1
+    Visibility: public -/
+@[reducible]
+def playlist.playlist_set_params
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (params : Slice playlist.PlaylistParam) :
+  Result playlist.Playlists
+  := do
+  playlist.playlist_set_params_loop w pl params 0#usize
+
+/-- [rmpv_common::playlist::playlist_update_indexes]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 307:4-311:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_update_indexes_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) («end» : Std.I32)
+  (n : Std.I32) :
+  Result playlist.Playlists
+  := do
+  if n < «end»
+  then
+    let p ← playlist.list_ref w pl
+    let i ← lift (IScalar.hcast .Usize n)
+    let e ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) p.entries i
+    let (pe, entry_mut_back) ← playlist.entry_mut w e
+    let n1 ← n + 1#i32
+    let w1 := entry_mut_back { pe with pl_index := n }
+    playlist.playlist_update_indexes_loop w1 pl «end» n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_update_indexes]:
+    Source: 'crates/common/src/playlist.rs', lines 301:0-312:1
+    Visibility: public -/
+def playlist.playlist_update_indexes
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (start : Std.I32)
+  («end» : Std.I32) :
+  Result playlist.Playlists
+  := do
+  let num ← playlist.num_entries w pl
+  let start1 ← if start > 0#i32
+                 then ok start
+                 else ok 0#i32
+  let end1 ←
+    if «end» < 0#i32
+    then ok num
+    else if «end» > num
+         then ok num
+         else ok «end»
+  playlist.playlist_update_indexes_loop w pl end1 start1
+
+/-- [rmpv_common::playlist::remove_at]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 323:4-326:5 -/
+@[rust_loop]
+def playlist.remove_at_loop
+  (list : alloc.vec.Vec playlist.EntryPtr) («end» : Std.Usize)
+  (n : Std.Usize) :
+  Result (alloc.vec.Vec playlist.EntryPtr)
+  := do
+  if n < «end»
+  then
+    let i ← n + 1#usize
+    let ep ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) list i
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) list n
+    let list1 := index_mut_back ep
+    playlist.remove_at_loop list1 «end» i
+  else ok list
+partial_fixpoint
+
+/-- [rmpv_common::playlist::remove_at]:
+    Source: 'crates/common/src/playlist.rs', lines 319:0-328:1 -/
+def playlist.remove_at
+  (list : alloc.vec.Vec playlist.EntryPtr) («at» : Std.Usize) :
+  Result (alloc.vec.Vec playlist.EntryPtr)
+  := do
+  let removed ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      playlist.EntryPtr) list «at»
+  let i := alloc.vec.Vec.len list
+  let «end» ← i - 1#usize
+  let list1 ← playlist.remove_at_loop list «end» «at»
+  alloc.vec.Vec.resize playlist.EntryPtr.Insts.CoreCloneClone list1 «end»
+    removed
+
+/-- [rmpv_common::playlist::insert_n_at]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 341:4-344:5 -/
+@[rust_loop]
+def playlist.insert_n_at_loop
+  (list : alloc.vec.Vec playlist.EntryPtr) («at» : Std.Usize) (c : Std.Usize)
+  (n : Std.Usize) :
+  Result (alloc.vec.Vec playlist.EntryPtr)
+  := do
+  if n > «at»
+  then
+    let n1 ← n - 1#usize
+    let ep ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) list n1
+    let i ← n1 + c
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) list i
+    let list1 := index_mut_back ep
+    playlist.insert_n_at_loop list1 «at» c n1
+  else ok list
+partial_fixpoint
+
+/-- [rmpv_common::playlist::insert_n_at]:
+    Source: 'crates/common/src/playlist.rs', lines 336:0-345:1 -/
+def playlist.insert_n_at
+  (list : alloc.vec.Vec playlist.EntryPtr) («at» : Std.Usize) (c : Std.Usize)
+  (fill : playlist.EntryPtr) :
+  Result (alloc.vec.Vec playlist.EntryPtr)
+  := do
+  let old_len := alloc.vec.Vec.len list
+  massert («at» <= old_len)
+  let i ← old_len + c
+  let list1 ←
+    alloc.vec.Vec.resize playlist.EntryPtr.Insts.CoreCloneClone list i fill
+  playlist.insert_n_at_loop list1 «at» c old_len
+
+/-- [rmpv_common::playlist::index_of]:
+    Source: 'crates/common/src/playlist.rs', lines 348:0-353:1 -/
+def playlist.index_of
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  («at» : Option playlist.EntryPtr) :
+  Result Std.I32
+  := do
+  match «at» with
+  | none => playlist.num_entries w pl
+  | some at1 => let pe ← playlist.entry_ref w at1
+                ok pe.pl_index
+
+/-- [rmpv_common::playlist::playlist_insert_at]:
+    Source: 'crates/common/src/playlist.rs', lines 362:0-379:1
+    Visibility: public -/
+def playlist.playlist_insert_at
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (add : playlist.EntryPtr) («at» : Option playlist.EntryPtr) :
+  Result playlist.Playlists
+  := do
+  let pe ← playlist.entry_ref w add
+  let b := core.option.Option.is_some pe.filename
+  massert b
+  let b1 ← playlist.is_null_or_in w «at» pl
+  massert b1
+  let index ← playlist.index_of w pl «at»
+  let (list, list_mut_back) ← playlist.list_mut w pl
+  let i ← lift (IScalar.hcast .Usize index)
+  let v ← alloc.vec.Vec.insert list.entries i add
+  let id ← lift (core.num.U64.wrapping_add list.id_alloc 1#u64)
+  let w1 := list_mut_back { list with entries := v, id_alloc := id }
+  let (entry, entry_mut_back) ← playlist.entry_mut w1 add
+  let w2 :=
+    entry_mut_back { entry with pl := (some pl), pl_index := index, id }
+  let num ← playlist.num_entries w2 pl
+  playlist.playlist_update_indexes w2 pl index num
+
+/-- [rmpv_common::playlist::playlist_entry_unref]:
+    Source: 'crates/common/src/playlist.rs', lines 386:0-393:1
+    Visibility: public -/
+def playlist.playlist_entry_unref
+  (w : playlist.Playlists) (e : playlist.EntryPtr) :
+  Result playlist.Playlists
+  := do
+  let (entry, entry_mut_back) ← playlist.entry_mut w e
+  let i ← entry.reserved - 1#i32
+  let b := core.option.Option.is_none entry.pl
+  massert ((¬ (i < 0#i32)) || b)
+  if i < 0#i32
+  then
+    let w1 := entry_mut_back { entry with reserved := i }
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+        playlist.PlaylistEntry)) w1.entries e.id
+    let v := index_mut_back none
+    ok { w1 with entries := v }
+  else ok (entry_mut_back { entry with reserved := i })
+
+/-- [rmpv_common::playlist::playlist_entry_from_index]:
+    Source: 'crates/common/src/playlist.rs', lines 890:0-896:1
+    Visibility: public -/
+def playlist.playlist_entry_from_index
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (index : Std.I32) :
+  Result (Option playlist.EntryPtr)
+  := do
+  if index >= 0#i32
+  then
+    let i ← playlist.num_entries w pl
+    if index < i
+    then
+      let p ← playlist.list_ref w pl
+      let i1 ← lift (IScalar.hcast .Usize index)
+      let ep ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          playlist.EntryPtr) p.entries i1
+      ok (some ep)
+    else ok none
+  else ok none
+
+/-- [rmpv_common::playlist::playlist_entry_get_rel]:
+    Source: 'crates/common/src/playlist.rs', lines 639:0-645:1
+    Visibility: public -/
+def playlist.playlist_entry_get_rel
+  (w : playlist.Playlists) (e : playlist.EntryPtr) (direction : Std.I32) :
+  Result (Option playlist.EntryPtr)
+  := do
+  massert ((direction = (-1)#i32) || (direction = 1#i32))
+  let pe ← playlist.entry_ref w e
+  match pe.pl with
+  | none => ok none
+  | some pl =>
+    let i ← pe.pl_index + direction
+    playlist.playlist_entry_from_index w pl i
+
+/-- [rmpv_common::playlist::playlist_remove]:
+    Source: 'crates/common/src/playlist.rs', lines 401:0-420:1
+    Visibility: public -/
+def playlist.playlist_remove
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (entry : playlist.EntryPtr) :
+  Result playlist.Playlists
+  := do
+  let b ← playlist.is_in w entry pl
+  massert b
+  let p ← playlist.list_ref w pl
+  let b1 ← playlist.same_entry p.current (some entry)
+  let w1 ←
+    if b1
+    then
+      do
+      let next ← playlist.playlist_entry_get_rel w entry 1#i32
+      let (list, list_mut_back) ← playlist.list_mut w pl
+      ok (list_mut_back
+        { list with current := next, current_was_replaced := true })
+    else ok w
+  let pe ← playlist.entry_ref w1 entry
+  let (p1, list_mut_back) ← playlist.list_mut w1 pl
+  let i ← lift (IScalar.hcast .Usize pe.pl_index)
+  let v ← playlist.remove_at p1.entries i
+  let w2 := list_mut_back { p1 with entries := v }
+  let w3 ← playlist.playlist_update_indexes w2 pl pe.pl_index (-1)#i32
+  let (e, entry_mut_back) ← playlist.entry_mut w3 entry
+  let w4 :=
+    entry_mut_back { e with pl := none, pl_index := (-1)#i32, removed := true }
+  playlist.playlist_entry_unref w4 entry
+
+/-- [rmpv_common::playlist::playlist_clear]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 430:4-434:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_clear_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  if n > 0#usize
+  then
+    let n1 ← n - 1#usize
+    let p ← playlist.list_ref w pl
+    let e ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) p.entries n1
+    let w1 ← playlist.playlist_remove w pl e
+    playlist.playlist_clear_loop w1 pl n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_clear]:
+    Source: 'crates/common/src/playlist.rs', lines 428:0-441:1
+    Visibility: public -/
+def playlist.playlist_clear
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let n := alloc.vec.Vec.len p.entries
+  let w1 ← playlist.playlist_clear_loop w pl n
+  let (list, list_mut_back) ← playlist.list_mut w1 pl
+  let b := core.option.Option.is_none list.current
+  massert b
+  ok (list_mut_back
+    {
+      list
+        with
+        current_was_replaced := false,
+        playlist_completed := false,
+        playlist_started := false,
+        playlist_dir := none
+    })
+
+/-- [rmpv_common::playlist::remove_unless_current]:
+    Source: 'crates/common/src/playlist.rs', lines 456:0-461:1 -/
+def playlist.remove_unless_current
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let e ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      playlist.EntryPtr) p.entries n
+  let b ← playlist.same_entry (some e) p.current
+  if b
+  then ok w
+  else playlist.playlist_remove w pl e
+
+/-- [rmpv_common::playlist::playlist_clear_except_current]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 446:4-449:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_clear_except_current_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  if n > 0#usize
+  then
+    let n1 ← n - 1#usize
+    let w1 ← playlist.remove_unless_current w pl n1
+    playlist.playlist_clear_except_current_loop w1 pl n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_clear_except_current]:
+    Source: 'crates/common/src/playlist.rs', lines 444:0-453:1
+    Visibility: public -/
+def playlist.playlist_clear_except_current
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let n := alloc.vec.Vec.len p.entries
+  let w1 ← playlist.playlist_clear_except_current_loop w pl n
+  let (list, list_mut_back) ← playlist.list_mut w1 pl
+  ok (list_mut_back
+    { list with playlist_completed := false, playlist_started := false })
+
+/-- [rmpv_common::playlist::playlist_move]:
+    Source: 'crates/common/src/playlist.rs', lines 469:0-492:1
+    Visibility: public -/
+def playlist.playlist_move
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (entry : playlist.EntryPtr) («at» : Option playlist.EntryPtr) :
+  Result playlist.Playlists
+  := do
+  let b ← playlist.same_entry (some entry) «at»
+  if b
+  then ok w
+  else
+    let b1 ← playlist.is_in w entry pl
+    massert b1
+    let b2 ← playlist.is_null_or_in w «at» pl
+    massert b2
+    let index ← playlist.index_of w pl «at»
+    let (p, list_mut_back) ← playlist.list_mut w pl
+    let i ← lift (IScalar.hcast .Usize index)
+    let v ← alloc.vec.Vec.insert p.entries i entry
+    let w1 := list_mut_back { p with entries := v }
+    let pe ← playlist.entry_ref w1 entry
+    let old_index ←
+      if pe.pl_index >= index
+      then pe.pl_index + 1#i32
+      else ok pe.pl_index
+    let (p1, list_mut_back1) ← playlist.list_mut w1 pl
+    let i1 ← lift (IScalar.hcast .Usize old_index)
+    let v1 ← playlist.remove_at p1.entries i1
+    let (w2, low, high) ←
+      if index < old_index
+      then
+        let w3 := list_mut_back1 { p1 with entries := v1 }
+        ok (w3, index, old_index)
+      else
+        let w3 := list_mut_back1 { p1 with entries := v1 }
+        ok (w3, old_index, index)
+    let i2 ← low - 1#i32
+    let i3 ← high + 1#i32
+    playlist.playlist_update_indexes w2 pl i2 i3
+
+/-- [rmpv_common::playlist::playlist_append_file]:
+    Source: 'crates/common/src/playlist.rs', lines 495:0-503:1
+    Visibility: public -/
+def playlist.playlist_append_file
+  {H : Type _} (rmpv_mischostHostInst : rmpv_misc.host.Host H) (h : H)
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (filename : Slice Std.U8) :
+  Result (H × playlist.Playlists)
+  := do
+  let (e, h1, w1) ←
+    playlist.playlist_entry_new rmpv_mischostHostInst h w filename
+  let w2 ← playlist.playlist_insert_at w1 pl e none
+  ok (h1, w2)
+
+/-- [rmpv_common::playlist::playlist_populate_playlist_path]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 509:4-513:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_populate_playlist_path_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (path : Slice Std.U8)
+  (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let i := alloc.vec.Vec.len p.entries
+  if n < i
+  then
+    let e ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) p.entries n
+    let v ← rmpv_misc.bstr.bstrdup0 path
+    let (pe, entry_mut_back) ← playlist.entry_mut w e
+    let n1 ← n + 1#usize
+    let w1 := entry_mut_back { pe with playlist_path := (some v) }
+    playlist.playlist_populate_playlist_path_loop w1 pl path n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_populate_playlist_path]:
+    Source: 'crates/common/src/playlist.rs', lines 507:0-514:1
+    Visibility: public -/
+@[reducible]
+def playlist.playlist_populate_playlist_path
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (path : Slice Std.U8) :
+  Result playlist.Playlists
+  := do
+  playlist.playlist_populate_playlist_path_loop w pl path 0#usize
+
+/-- [rmpv_common::playlist::set_original_indexes]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 519:4-523:5 -/
+@[rust_loop]
+def playlist.set_original_indexes_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let i := alloc.vec.Vec.len p.entries
+  if n < i
+  then
+    let e ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) p.entries n
+    let (pe, entry_mut_back) ← playlist.entry_mut w e
+    let i1 ← lift (UScalar.hcast .I32 n)
+    let n1 ← n + 1#usize
+    let w1 := entry_mut_back { pe with original_index := i1 }
+    playlist.set_original_indexes_loop w1 pl n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::set_original_indexes]:
+    Source: 'crates/common/src/playlist.rs', lines 517:0-524:1 -/
+@[reducible]
+def playlist.set_original_indexes
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result playlist.Playlists
+  := do
+  playlist.set_original_indexes_loop w pl 0#usize
+
+/-- [rmpv_common::playlist::playlist_shuffle]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 532:4-536:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_shuffle_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (state : rmpv_misc.random.MpRandState) (num : Std.I32) (n : Std.I32) :
+  Result playlist.Playlists
+  := do
+  let i ← num - 1#i32
+  if n < i
+  then
+    let i1 ← lift (IScalar.hcast .U32 n)
+    let i2 ← lift (IScalar.hcast .U32 num)
+    let (j, state1) ← rmpv_misc.random.mp_rand_in_range32 state i1 i2
+    let (p, list_mut_back) ← playlist.list_mut w pl
+    let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut p.entries)
+    let i3 ← lift (IScalar.hcast .Usize n)
+    let i4 ← lift (UScalar.cast .Usize j)
+    let s1 ← core.slice.Slice.swap s i3 i4
+    let n1 ← n + 1#i32
+    let v := deref_mut_back s1
+    let w1 := list_mut_back { p with entries := v }
+    playlist.playlist_shuffle_loop w1 pl state1 num n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_shuffle]:
+    Source: 'crates/common/src/playlist.rs', lines 527:0-538:1
+    Visibility: public -/
+def playlist.playlist_shuffle
+  {H : Type _} (rmpv_mischostHostInst : rmpv_misc.host.Host H) (h : H)
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result (H × playlist.Playlists)
+  := do
+  let w1 ← playlist.set_original_indexes w pl
+  let (state, h1) ←
+    rmpv_misc.random.mp_rand_seed rmpv_mischostHostInst h 0#u64
+  let num ← playlist.num_entries w1 pl
+  let w2 ← playlist.playlist_shuffle_loop w1 pl state num 0#i32
+  let w3 ← playlist.playlist_update_indexes w2 pl 0#i32 (-1)#i32
+  ok (h1, w3)
+
+/-- [rmpv_common::playlist::cmp_int]:
+    Source: 'crates/common/src/playlist.rs', lines 541:0-549:1 -/
+def playlist.cmp_int (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
+  if a = b
+  then ok 0#i32
+  else if a > b
+       then ok 1#i32
+       else ok (-1)#i32
+
+/-- [rmpv_common::playlist::cmp_unshuffle]:
+    Source: 'crates/common/src/playlist.rs', lines 557:0-565:1
+    Visibility: public -/
+def playlist.cmp_unshuffle
+  (w : playlist.Playlists) (a : playlist.EntryPtr) (b : playlist.EntryPtr) :
+  Result Std.I32
+  := do
+  let ea ← playlist.entry_ref w a
+  let eb ← playlist.entry_ref w b
+  if ea.original_index >= 0#i32
+  then
+    if ea.original_index != eb.original_index
+    then playlist.cmp_int ea.original_index eb.original_index
+    else playlist.cmp_int ea.pl_index eb.pl_index
+  else playlist.cmp_int ea.pl_index eb.pl_index
+
+/-- [rmpv_common::playlist::{impl rmpv_common::clib::Compar<rmpv_common::playlist::EntryPtr> for rmpv_common::playlist::Playlists}::compar]:
+    Source: 'crates/common/src/playlist.rs', lines 568:4-570:5
+    Visibility: public -/
+def playlist.Playlists.Insts.Rmpv_commonClibComparEntryPtr.compar
+  (self : playlist.Playlists) (a : playlist.EntryPtr) (b : playlist.EntryPtr) :
+  Result Std.I32
+  := do
+  playlist.cmp_unshuffle self a b
+
+/-- Trait implementation: [rmpv_common::playlist::{impl rmpv_common::clib::Compar<rmpv_common::playlist::EntryPtr> for rmpv_common::playlist::Playlists}]
+    Source: 'crates/common/src/playlist.rs', lines 567:0-571:1 -/
+@[reducible]
+def playlist.Playlists.Insts.Rmpv_commonClibComparEntryPtr : clib.Compar
+  playlist.Playlists playlist.EntryPtr := {
+  compar := playlist.Playlists.Insts.Rmpv_commonClibComparEntryPtr.compar
+}
+
+/-- [rmpv_common::playlist::playlist_unshuffle]:
+    Source: 'crates/common/src/playlist.rs', lines 574:0-579:1
+    Visibility: public -/
+def playlist.playlist_unshuffle
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result playlist.Playlists
+  := do
+  let (p, list_mut_back) ← playlist.list_mut w pl
+  let (entries, v) :=
+    core.mem.replace p.entries (alloc.vec.Vec.new playlist.EntryPtr)
+  let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut entries)
+  let w1 := list_mut_back { p with entries := v }
+  let s1 ←
+    clib.qsort playlist.EntryPtr.Insts.CoreMarkerCopy
+      playlist.Playlists.Insts.Rmpv_commonClibComparEntryPtr s w1
+  let entries1 := deref_mut_back s1
+  let (p1, list_mut_back1) ← playlist.list_mut w1 pl
+  let w2 := list_mut_back1 { p1 with entries := entries1 }
+  playlist.playlist_update_indexes w2 pl 0#i32 (-1)#i32
+
+/-- [rmpv_common::playlist::playlist_get_first]:
+    Source: 'crates/common/src/playlist.rs', lines 583:0-590:1
+    Visibility: public -/
+def playlist.playlist_get_first
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result (Option playlist.EntryPtr)
+  := do
+  let list ← playlist.list_ref w pl
+  let b ← alloc.vec.Vec.is_empty list.entries
+  if b
+  then ok none
+  else
+    let ep ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) list.entries 0#usize
+    ok (some ep)
+
+/-- [rmpv_common::playlist::playlist_get_last]:
+    Source: 'crates/common/src/playlist.rs', lines 594:0-601:1
+    Visibility: public -/
+def playlist.playlist_get_last
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result (Option playlist.EntryPtr)
+  := do
+  let list ← playlist.list_ref w pl
+  let b ← alloc.vec.Vec.is_empty list.entries
+  if b
+  then ok none
+  else
+    let i := alloc.vec.Vec.len list.entries
+    let i1 ← i - 1#usize
+    let ep ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) list.entries i1
+    ok (some ep)
+
+/-- [rmpv_common::playlist::playlist_get_next]:
+    Source: 'crates/common/src/playlist.rs', lines 610:0-631:1
+    Visibility: public -/
+def playlist.playlist_get_next
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (direction : Std.I32) :
+  Result (Option playlist.EntryPtr)
+  := do
+  massert ((direction = (-1)#i32) || (direction = 1#i32))
+  let list ← playlist.list_ref w pl
+  match list.current with
+  | none =>
+    if list.playlist_completed
+    then
+      if direction < 0#i32
+      then
+        let i ← playlist.num_entries w pl
+        let i1 ← i - 1#i32
+        playlist.playlist_entry_from_index w pl i1
+      else
+        if list.playlist_started
+        then ok none
+        else
+          if direction > 0#i32
+          then playlist.playlist_entry_from_index w pl 0#i32
+          else ok none
+    else
+      if list.playlist_started
+      then ok none
+      else
+        if direction > 0#i32
+        then playlist.playlist_entry_from_index w pl 0#i32
+        else ok none
+  | some current =>
+    let b ← playlist.is_in w current pl
+    massert b
+    if direction < 0#i32
+    then playlist.playlist_entry_get_rel w current (-1)#i32
+    else
+      if list.current_was_replaced
+      then ok list.current
+      else playlist.playlist_entry_get_rel w current 1#i32
+
+/-- [rmpv_common::playlist::same_path]:
+    Source: 'crates/common/src/playlist.rs', lines 648:0-653:1 -/
+def playlist.same_path
+  (a : Option (alloc.vec.Vec Std.U8)) (b : Option (alloc.vec.Vec Std.U8)) :
+  Result Bool
+  := do
+  match a with
+  | none => ok false
+  | some a1 =>
+    match b with
+    | none => ok false
+    | some b1 =>
+      let s := alloc.vec.Vec.deref a1
+      let s1 := alloc.vec.Vec.deref b1
+      let i ← rmpv_misc.clib.strcmp s s1
+      ok (i = 0#i32)
+
+/-- [rmpv_common::playlist::current_path]:
+    Source: 'crates/common/src/playlist.rs', lines 656:0-661:1 -/
+def playlist.current_path
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let p ← playlist.list_ref w pl
+  match p.current with
+  | none => fail panic
+  | some current => let pe ← playlist.entry_ref w current
+                    ok pe.playlist_path
+
+/-- [rmpv_common::playlist::in_current_playlist]:
+    Source: 'crates/common/src/playlist.rs', lines 664:0-672:1 -/
+def playlist.in_current_playlist
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (entry : Option playlist.EntryPtr) :
+  Result Bool
+  := do
+  match entry with
+  | none => ok false
+  | some e =>
+    let pe ← playlist.entry_ref w e
+    let b := core.option.Option.is_some pe.playlist_path
+    if b
+    then
+      let o ← playlist.current_path w pl
+      playlist.same_path pe.playlist_path o
+    else ok false
+
+/-- [rmpv_common::playlist::has_path_of]:
+    Source: 'crates/common/src/playlist.rs', lines 720:0-728:1 -/
+def playlist.has_path_of
+  (w : playlist.Playlists) (prev : Option playlist.EntryPtr)
+  (entry : playlist.EntryPtr) :
+  Result Bool
+  := do
+  match prev with
+  | none => ok false
+  | some prev1 =>
+    let pe ← playlist.entry_ref w prev1
+    let pe1 ← playlist.entry_ref w entry
+    playlist.same_path pe.playlist_path pe1.playlist_path
+
+/-- [rmpv_common::playlist::with_one_separator]:
+    Source: 'crates/common/src/playlist.rs', lines 710:0-716:1 -/
+def playlist.with_one_separator
+  (path : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  let stripped ← rmpv_misc.bstr.bstrdup0 path
+  let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut stripped)
+  let s1 ← rmpv_misc.path_utils.mp_path_strip_trailing_separator s
+  let stripped1 := deref_mut_back s1
+  let s2 := alloc.vec.Vec.deref stripped1
+  let out ← rmpv_misc.bstr.bstrdup0 s2
+  alloc.vec.Vec.push out 47#u8
+
+/-- [rmpv_common::playlist::playlist_get_first_in_same_playlist]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 750:4-755:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_get_first_in_same_playlist_loop
+  (w : playlist.Playlists) (first : playlist.EntryPtr)
+  (prev : Option playlist.EntryPtr) :
+  Result playlist.EntryPtr
+  := do
+  let b ← playlist.has_path_of w prev first
+  if b
+  then
+    let first1 ← match prev with
+                   | none => ok first
+                   | some p => ok p
+    let prev1 ← playlist.playlist_entry_get_rel w first1 (-1)#i32
+    playlist.playlist_get_first_in_same_playlist_loop w first1 prev1
+  else ok first
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_get_first_in_same_playlist]:
+    Source: 'crates/common/src/playlist.rs', lines 733:0-757:1
+    Visibility: public -/
+def playlist.playlist_get_first_in_same_playlist
+  (w : playlist.Playlists) (entry : Option playlist.EntryPtr)
+  (current_playlist_path : Slice Std.U8) :
+  Result (Option playlist.EntryPtr)
+  := do
+  match entry with
+  | none => ok none
+  | some first =>
+    let pe ← playlist.entry_ref w first
+    match pe.playlist_path with
+    | none => ok entry
+    | some path =>
+      let s ← rmpv_misc.bstr.bstr0 current_playlist_path
+      let s1 := alloc.vec.Vec.deref path
+      let v ← playlist.with_one_separator s1
+      let s2 := alloc.vec.Vec.deref v
+      let b ← rmpv_misc.bstr.bstr_startswith s s2
+      if b
+      then ok entry
+      else
+        let prev ← playlist.playlist_entry_get_rel w first (-1)#i32
+        let first1 ←
+          playlist.playlist_get_first_in_same_playlist_loop w first prev
+        ok (some first1)
+
+/-- [rmpv_common::playlist::playlist_get_first_in_next_playlist]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 692:4-697:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_get_first_in_next_playlist_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (direction : Std.I32)
+  (entry : Option playlist.EntryPtr) :
+  Result (Option playlist.EntryPtr)
+  := do
+  let b ← playlist.in_current_playlist w pl entry
+  if b
+  then
+    match entry with
+    | none =>
+      playlist.playlist_get_first_in_next_playlist_loop w pl direction none
+    | some e =>
+      let entry1 ← playlist.playlist_entry_get_rel w e direction
+      playlist.playlist_get_first_in_next_playlist_loop w pl direction entry1
+  else ok entry
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_get_first_in_next_playlist]:
+    Source: 'crates/common/src/playlist.rs', lines 682:0-706:1
+    Visibility: public -/
+def playlist.playlist_get_first_in_next_playlist
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (direction : Std.I32) :
+  Result (Option playlist.EntryPtr)
+  := do
+  let entry ← playlist.playlist_get_next w pl direction
+  let b := core.option.Option.is_none entry
+  if b
+  then ok none
+  else
+    let entry1 ←
+      playlist.playlist_get_first_in_next_playlist_loop w pl direction entry
+    if direction < 0#i32
+    then
+      let o ← playlist.current_path w pl
+      match o with
+      | none =>
+        let s ← lift (Array.to_slice (Std.Array.empty Std.U8))
+        playlist.playlist_get_first_in_same_playlist w entry1 s
+      | some path =>
+        let s := alloc.vec.Vec.deref path
+        playlist.playlist_get_first_in_same_playlist w entry1 s
+    else ok entry1
+
+/-- [rmpv_common::playlist::playlist_set_stream_flags]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 762:4-766:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_set_stream_flags_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (flags : Std.I32)
+  (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let i := alloc.vec.Vec.len p.entries
+  if n < i
+  then
+    let e ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) p.entries n
+    let (pe, entry_mut_back) ← playlist.entry_mut w e
+    let n1 ← n + 1#usize
+    let w1 := entry_mut_back { pe with stream_flags := flags }
+    playlist.playlist_set_stream_flags_loop w1 pl flags n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_set_stream_flags]:
+    Source: 'crates/common/src/playlist.rs', lines 760:0-767:1
+    Visibility: public -/
+@[reducible]
+def playlist.playlist_set_stream_flags
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (flags : Std.I32) :
+  Result playlist.Playlists
+  := do
+  playlist.playlist_set_stream_flags_loop w pl flags 0#usize
+
+/-- [rmpv_common::playlist::transfer_entry]:
+    Source: 'crates/common/src/playlist.rs', lines 817:0-834:1 -/
+def playlist.transfer_entry
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (index : Std.I32)
+  (source_pl : playlist.PlaylistPtr) (n : Std.Usize) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w source_pl
+  let e ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      playlist.EntryPtr) p.entries n
+  let (list, list_mut_back) ← playlist.list_mut w pl
+  let id ← lift (core.num.U64.wrapping_add list.id_alloc 1#u64)
+  let i ← lift (IScalar.hcast .Usize index)
+  let (_, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      playlist.EntryPtr) list.entries i
+  let v := index_mut_back e
+  let w1 := list_mut_back { list with entries := v, id_alloc := id }
+  let (entry, entry_mut_back) ← playlist.entry_mut w1 e
+  ok (entry_mut_back { entry with pl := (some pl), pl_index := index, id })
+
+/-- [rmpv_common::playlist::playlist_transfer_entries_to]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 794:4-797:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_transfer_entries_to_loop
+  (w : playlist.Playlists) (i : Std.Usize) (dst_index : Std.I32)
+  (i1 : Std.Usize) (count : Std.I32) (n : Std.I32) :
+  Result playlist.Playlists
+  := do
+  if n < count
+  then
+    let i2 ← dst_index + n
+    let i3 ← lift (IScalar.hcast .Usize n)
+    let w1 ← playlist.transfer_entry w { id := i } i2 { id := i1 } i3
+    let n1 ← n + 1#i32
+    playlist.playlist_transfer_entries_to_loop w1 i dst_index i1 count n1
+  else ok w
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_transfer_entries_to]:
+    Source: 'crates/common/src/playlist.rs', lines 779:0-813:1
+    Visibility: public -/
+def playlist.playlist_transfer_entries_to
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (dst_index : Std.I32)
+  (source_pl : playlist.PlaylistPtr) :
+  Result (Std.I64 × playlist.Playlists)
+  := do
+  massert (pl.id != source_pl.id)
+  let first ← playlist.playlist_get_first w source_pl
+  let count ← playlist.num_entries w source_pl
+  let (p, list_mut_back) ← playlist.list_mut w pl
+  let i ← lift (IScalar.hcast .Usize dst_index)
+  let i1 ← lift (IScalar.hcast .Usize count)
+  let entries ← playlist.insert_n_at p.entries i i1 { id := 0#usize }
+  let p1 := list_mut_back { p with entries }
+  let w1 ←
+    playlist.playlist_transfer_entries_to_loop p1 pl.id dst_index source_pl.id
+      count 0#i32
+  let i2 ← dst_index + count
+  let w2 ← playlist.playlist_update_indexes w1 pl i2 (-1)#i32
+  let (source, list_mut_back1) ← playlist.list_mut w2 source_pl
+  let w3 :=
+    list_mut_back1
+      { source with entries := (alloc.vec.Vec.new playlist.EntryPtr) }
+  let (list, list_mut_back2) ← playlist.list_mut w3 pl
+  match first with
+  | none =>
+    let w4 :=
+      list_mut_back2
+        {
+          list
+            with
+            playlist_completed := source.playlist_completed,
+            playlist_started := source.playlist_started
+        }
+    ok (0#i64, w4)
+  | some first1 =>
+    let w4 :=
+      list_mut_back2
+        {
+          list
+            with
+            playlist_completed := source.playlist_completed,
+            playlist_started := source.playlist_started
+        }
+    let pe ← playlist.entry_ref w4 first1
+    let i3 ← lift (UScalar.hcast .I64 pe.id)
+    ok (i3, w4)
+
+/-- [rmpv_common::playlist::playlist_transfer_entries]:
+    Source: 'crates/common/src/playlist.rs', lines 844:0-861:1
+    Visibility: public -/
+def playlist.playlist_transfer_entries
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (source_pl : playlist.PlaylistPtr) :
+  Result (Std.I64 × playlist.Playlists)
+  := do
+  let num ← playlist.num_entries w pl
+  let p ← playlist.list_ref w pl
+  let add_at ←
+    match p.current with
+    | none => ok num
+    | some current =>
+      do
+      let pe ← playlist.entry_ref w current
+      let add_at1 ← pe.pl_index + 1#i32
+      if p.current_was_replaced
+      then add_at1 + 1#i32
+      else ok add_at1
+  massert (add_at >= 0#i32)
+  massert (add_at <= num)
+  playlist.playlist_transfer_entries_to w pl add_at source_pl
+
+/-- [rmpv_common::playlist::playlist_append_entries]:
+    Source: 'crates/common/src/playlist.rs', lines 868:0-871:1
+    Visibility: public -/
+def playlist.playlist_append_entries
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (source_pl : playlist.PlaylistPtr) :
+  Result (Std.I64 × playlist.Playlists)
+  := do
+  let num ← playlist.num_entries w pl
+  playlist.playlist_transfer_entries_to w pl num source_pl
+
+/-- [rmpv_common::playlist::playlist_entry_to_index]:
+    Source: 'crates/common/src/playlist.rs', lines 875:0-880:1
+    Visibility: public -/
+def playlist.playlist_entry_to_index
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr)
+  (e : Option playlist.EntryPtr) :
+  Result Std.I32
+  := do
+  match e with
+  | none => ok (-1)#i32
+  | some e1 =>
+    let b ← playlist.is_in w e1 pl
+    if b
+    then let pe ← playlist.entry_ref w e1
+         ok pe.pl_index
+    else ok (-1)#i32
+
+/-- [rmpv_common::playlist::playlist_entry_count]:
+    Source: 'crates/common/src/playlist.rs', lines 884:0-886:1
+    Visibility: public -/
+def playlist.playlist_entry_count
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) : Result Std.I32 := do
+  playlist.num_entries w pl
+
+/-- [rmpv_common::playlist::{impl core::clone::Clone for rmpv_common::playlist::Cancel}::clone]:
+    Source: 'crates/common/src/playlist.rs', lines 900:9-900:14
+    Visibility: public -/
+def playlist.Cancel.Insts.CoreCloneClone.clone
+  (self : playlist.Cancel) : Result playlist.Cancel := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::playlist::{impl core::clone::Clone for rmpv_common::playlist::Cancel}]
+    Source: 'crates/common/src/playlist.rs', lines 900:9-900:14 -/
+@[reducible]
+def playlist.Cancel.Insts.CoreCloneClone : core.clone.Clone playlist.Cancel
+  := {
+  clone := playlist.Cancel.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::playlist::{impl core::marker::Copy for rmpv_common::playlist::Cancel}]
+    Source: 'crates/common/src/playlist.rs', lines 900:16-900:20 -/
+@[reducible]
+def playlist.Cancel.Insts.CoreMarkerCopy : core.marker.Copy playlist.Cancel
+  := {
+  cloneInst := playlist.Cancel.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::playlist::is_hls]:
+    Source: 'crates/common/src/playlist.rs', lines 930:0-935:1 -/
+def playlist.is_hls (d : playlist.Demuxer) : Result Bool := do
+  match d.filetype with
+  | none => ok false
+  | some filetype =>
+    let s := alloc.vec.Vec.deref filetype
+    let s1 ←
+      lift (Array.to_slice (Array.make 3#usize [ 104#u8, 108#u8, 115#u8 ]))
+    let i ← rmpv_misc.clib.strcmp s s1
+    ok (i = 0#i32)
+
+/-- [rmpv_common::playlist::take_playlist]:
+    Source: 'crates/common/src/playlist.rs', lines 939:0-962:1 -/
+def playlist.take_playlist
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (w : playlist.Playlists)
+  (log : msg.MpLog) (d : playlist.Demuxer) (file : Slice Std.U8) :
+  Result ((Option playlist.PlaylistPtr) × H × playlist.Playlists)
+  := do
+  match d.playlist with
+  | none => ok (none, h, w)
+  | some source =>
+    let (ret, w1) ← playlist.playlist_new w
+    let w2 ← playlist.playlist_populate_playlist_path w1 source file
+    let (_, w3) ← playlist.playlist_transfer_entries w2 ret source
+    let b ← playlist.is_hls d
+    if b
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 105#usize [
+            84#u8, 104#u8, 105#u8, 115#u8, 32#u8, 109#u8, 105#u8, 103#u8,
+            104#u8, 116#u8, 32#u8, 98#u8, 101#u8, 32#u8, 97#u8, 32#u8, 72#u8,
+            76#u8, 83#u8, 32#u8, 115#u8, 116#u8, 114#u8, 101#u8, 97#u8, 109#u8,
+            46#u8, 32#u8, 70#u8, 111#u8, 114#u8, 32#u8, 99#u8, 111#u8, 114#u8,
+            114#u8, 101#u8, 99#u8, 116#u8, 32#u8, 111#u8, 112#u8, 101#u8,
+            114#u8, 97#u8, 116#u8, 105#u8, 111#u8, 110#u8, 44#u8, 32#u8,
+            112#u8, 97#u8, 115#u8, 115#u8, 32#u8, 105#u8, 116#u8, 32#u8,
+            116#u8, 111#u8, 32#u8, 116#u8, 104#u8, 101#u8, 32#u8, 112#u8,
+            108#u8, 97#u8, 121#u8, 101#u8, 114#u8, 10#u8, 100#u8, 105#u8,
+            114#u8, 101#u8, 99#u8, 116#u8, 108#u8, 121#u8, 46#u8, 32#u8, 68#u8,
+            111#u8, 110#u8, 39#u8, 116#u8, 32#u8, 117#u8, 115#u8, 101#u8,
+            32#u8, 45#u8, 45#u8, 112#u8, 108#u8, 97#u8, 121#u8, 108#u8, 105#u8,
+            115#u8, 116#u8, 46#u8, 10#u8
+            ]))
+      let s1 ←
+        lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CommonCArg))
+      let h1 ← hostHostInst.mp_msg h log msg.MSGL_WARN s s1
+      ok (some ret, h1, w3)
+    else ok (some ret, h, w3)
+
+/-- [rmpv_common::playlist::report_parsed]:
+    Source: 'crates/common/src/playlist.rs', lines 965:0-974:1 -/
+def playlist.report_parsed
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (w : playlist.Playlists)
+  (log : msg.MpLog) (ret : Option playlist.PlaylistPtr) :
+  Result H
+  := do
+  match ret with
+  | none =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 29#usize [
+          69#u8, 114#u8, 114#u8, 111#u8, 114#u8, 32#u8, 119#u8, 104#u8, 105#u8,
+          108#u8, 101#u8, 32#u8, 112#u8, 97#u8, 114#u8, 115#u8, 105#u8, 110#u8,
+          103#u8, 32#u8, 112#u8, 108#u8, 97#u8, 121#u8, 108#u8, 105#u8, 115#u8,
+          116#u8, 10#u8
+          ]))
+    let s1 ←
+      lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CommonCArg))
+    hostHostInst.mp_msg h log msg.MSGL_ERR s s1
+  | some ret1 =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 29#usize [
+          80#u8, 108#u8, 97#u8, 121#u8, 108#u8, 105#u8, 115#u8, 116#u8, 32#u8,
+          115#u8, 117#u8, 99#u8, 99#u8, 101#u8, 115#u8, 115#u8, 102#u8, 117#u8,
+          108#u8, 108#u8, 121#u8, 32#u8, 112#u8, 97#u8, 114#u8, 115#u8, 101#u8,
+          100#u8, 10#u8
+          ]))
+    let s1 ←
+      lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CommonCArg))
+    let h1 ← hostHostInst.mp_msg h log msg.MSGL_V s s1
+    let i ← playlist.num_entries w ret1
+    if i = 0#i32
+    then
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 24#usize [
+            87#u8, 97#u8, 114#u8, 110#u8, 105#u8, 110#u8, 103#u8, 58#u8, 32#u8,
+            101#u8, 109#u8, 112#u8, 116#u8, 121#u8, 32#u8, 112#u8, 108#u8,
+            97#u8, 121#u8, 108#u8, 105#u8, 115#u8, 116#u8, 10#u8
+            ]))
+      let s3 ←
+        lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CommonCArg))
+      hostHostInst.mp_msg h1 log msg.MSGL_WARN s2 s3
+    else ok h1
+
+/-- [rmpv_common::playlist::playlist_parse_file]:
+    Source: 'crates/common/src/playlist.rs', lines 981:0-1012:1
+    Visibility: public -/
+def playlist.playlist_parse_file
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (w : playlist.Playlists)
+  (file : Slice Std.U8) (cancel : playlist.Cancel) (global : global.MpvGlobal)
+  :
+  Result ((Option playlist.PlaylistPtr) × H × playlist.Playlists)
+  := do
+  let (parent, h1) ← hostHostInst.global_log h global
+  let s ←
+    lift (Array.to_slice
+      (Array.make 16#usize [
+        33#u8, 112#u8, 108#u8, 97#u8, 121#u8, 108#u8, 105#u8, 115#u8, 116#u8,
+        95#u8, 112#u8, 97#u8, 114#u8, 115#u8, 101#u8, 114#u8
+        ]))
+  let (log, h2) ← hostHostInst.mp_log_new h1 parent s
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 28#usize [
+        80#u8, 97#u8, 114#u8, 115#u8, 105#u8, 110#u8, 103#u8, 32#u8, 112#u8,
+        108#u8, 97#u8, 121#u8, 108#u8, 105#u8, 115#u8, 116#u8, 32#u8, 102#u8,
+        105#u8, 108#u8, 101#u8, 32#u8, 37#u8, 115#u8, 46#u8, 46#u8, 46#u8,
+        10#u8
+        ]))
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str (some file) ]))
+  let h3 ← hostHostInst.mp_msg h2 log msg.MSGL_V s1 s2
+  let (path, h4) ← hostHostInst.mp_get_user_path h3 global file
+  let s3 ←
+    lift (Array.to_slice
+      (Array.make 8#usize [
+        112#u8, 108#u8, 97#u8, 121#u8, 108#u8, 105#u8, 115#u8, 116#u8
+        ]))
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s3
+  let i ← playlist.STREAM_ORIGIN_DIRECT
+  let s4 := alloc.vec.Vec.deref path
+  let (o, h5, w1) ←
+    hostHostInst.demux_open_url h4 w s4
+      { force_format := v, stream_flags := i } cancel global
+  match o with
+  | none => let h6 ← hostHostInst.talloc_free_log h5 log
+            ok (none, h6, w1)
+  | some d =>
+    let (ret, h6, w2) ← playlist.take_playlist hostHostInst h5 w1 log d file
+    let (h7, w3) ← hostHostInst.demux_free h6 w2 d
+    let h8 ← playlist.report_parsed hostHostInst h7 w3 log ret
+    let h9 ← hostHostInst.talloc_free_log h8 log
+    ok (ret, h9, w3)
+
+/-- [rmpv_common::playlist::is_its_own_playlist]:
+    Source: 'crates/common/src/playlist.rs', lines 1016:0-1018:1 -/
+def playlist.is_its_own_playlist
+  (e : playlist.PlaylistEntry) : Result Bool := do
+  let b := core.option.Option.is_some e.playlist_path
+  if b
+  then playlist.same_path e.filename e.playlist_path
+  else ok false
+
+/-- [rmpv_common::playlist::playlist_set_current]: loop 0:
+    Source: 'crates/common/src/playlist.rs', lines 1029:4-1031:5
+    Visibility: public -/
+@[rust_loop]
+def playlist.playlist_set_current_loop
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) (num : Std.Usize)
+  (i : Std.Usize) :
+  Result Std.Usize
+  := do
+  if i < num
+  then
+    let p ← playlist.list_ref w pl
+    let ep ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        playlist.EntryPtr) p.entries i
+    let pe ← playlist.entry_ref w ep
+    let b ← playlist.is_its_own_playlist pe
+    if b
+    then ok i
+    else let i1 ← i + 1#usize
+         playlist.playlist_set_current_loop w pl num i1
+  else ok i
+partial_fixpoint
+
+/-- [rmpv_common::playlist::playlist_set_current]:
+    Source: 'crates/common/src/playlist.rs', lines 1022:0-1036:1
+    Visibility: public -/
+def playlist.playlist_set_current
+  (w : playlist.Playlists) (pl : playlist.PlaylistPtr) :
+  Result playlist.Playlists
+  := do
+  let p ← playlist.list_ref w pl
+  let b := core.option.Option.is_none p.playlist_dir
+  if b
+  then ok w
+  else
+    let num := alloc.vec.Vec.len p.entries
+    let i ← playlist.playlist_set_current_loop w pl num 0#usize
+    if i < num
+    then
+      let p1 ← playlist.list_ref w pl
+      let e ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          playlist.EntryPtr) p1.entries i
+      let (p2, list_mut_back) ← playlist.list_mut w pl
+      ok (list_mut_back { p2 with current := (some e) })
+    else ok w
+
+/-- [rmpv_common::stats::ZERO]
+    Source: 'crates/common/src/stats.rs', lines 32:0-32:20 -/
+@[global_simps, irreducible] def stats.ZERO : Std.U64 := 0#u64
+
+/-- [rmpv_common::stats::ONE]
+    Source: 'crates/common/src/stats.rs', lines 34:0-34:39 -/
+@[global_simps, irreducible] def stats.ONE : Std.U64 := 4607182418800017408#u64
+
+/-- [rmpv_common::stats::HUNDRED]
+    Source: 'crates/common/src/stats.rs', lines 36:0-36:43 -/
+@[global_simps, irreducible]
+def stats.HUNDRED : Std.U64 := 4636737291354636288#u64
+
+/-- [rmpv_common::stats::TWO_THOUSAND]
+    Source: 'crates/common/src/stats.rs', lines 38:0-38:48 -/
+@[global_simps, irreducible]
+def stats.TWO_THOUSAND : Std.U64 := 4656510908468559872#u64
+
+/-- [rmpv_common::stats::MILLION]
+    Source: 'crates/common/src/stats.rs', lines 40:0-40:43 -/
+@[global_simps, irreducible]
+def stats.MILLION : Std.U64 := 4696837146684686336#u64
+
+/-- [rmpv_common::stats::NAME_SIZE]
+    Source: 'crates/common/src/stats.rs', lines 43:0-43:28 -/
+@[global_simps, irreducible] def stats.NAME_SIZE : Std.Usize := 32#usize
+
+/-- [rmpv_common::stats::TEXT_SIZE]
+    Source: 'crates/common/src/stats.rs', lines 45:0-45:28 -/
+@[global_simps, irreducible] def stats.TEXT_SIZE : Std.Usize := 80#usize
+
+/-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::MpMutex}::clone]:
+    Source: 'crates/common/src/stats.rs', lines 48:9-48:14
+    Visibility: public -/
+def stats.MpMutex.Insts.CoreCloneClone.clone
+  (self : stats.MpMutex) : Result stats.MpMutex := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::MpMutex}]
+    Source: 'crates/common/src/stats.rs', lines 48:9-48:14 -/
+@[reducible]
+def stats.MpMutex.Insts.CoreCloneClone : core.clone.Clone stats.MpMutex := {
+  clone := stats.MpMutex.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::MpMutex}]
+    Source: 'crates/common/src/stats.rs', lines 48:16-48:20 -/
+@[reducible]
+def stats.MpMutex.Insts.CoreMarkerCopy : core.marker.Copy stats.MpMutex := {
+  cloneInst := stats.MpMutex.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::MpThreadId}::clone]:
+    Source: 'crates/common/src/stats.rs', lines 56:9-56:14
+    Visibility: public -/
+def stats.MpThreadId.Insts.CoreCloneClone.clone
+  (self : stats.MpThreadId) : Result stats.MpThreadId := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::MpThreadId}]
+    Source: 'crates/common/src/stats.rs', lines 56:9-56:14 -/
+@[reducible]
+def stats.MpThreadId.Insts.CoreCloneClone : core.clone.Clone stats.MpThreadId
+  := {
+  clone := stats.MpThreadId.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::MpThreadId}]
+    Source: 'crates/common/src/stats.rs', lines 56:16-56:20 -/
+@[reducible]
+def stats.MpThreadId.Insts.CoreMarkerCopy : core.marker.Copy stats.MpThreadId
+  := {
+  cloneInst := stats.MpThreadId.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::stats::StatsCtxPtr]
+    Source: 'crates/common/src/stats.rs', lines 67:0-70:1
+    Visibility: public -/
+structure stats.StatsCtxPtr where
+  id : Std.Usize
+
+/-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatsCtxPtr}::clone]:
+    Source: 'crates/common/src/stats.rs', lines 65:9-65:14
+    Visibility: public -/
+def stats.StatsCtxPtr.Insts.CoreCloneClone.clone
+  (self : stats.StatsCtxPtr) : Result stats.StatsCtxPtr := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatsCtxPtr}]
+    Source: 'crates/common/src/stats.rs', lines 65:9-65:14 -/
+@[reducible]
+def stats.StatsCtxPtr.Insts.CoreCloneClone : core.clone.Clone stats.StatsCtxPtr
+  := {
+  clone := stats.StatsCtxPtr.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::StatsCtxPtr}]
+    Source: 'crates/common/src/stats.rs', lines 65:16-65:20 -/
+@[reducible]
+def stats.StatsCtxPtr.Insts.CoreMarkerCopy : core.marker.Copy stats.StatsCtxPtr
+  := {
+  cloneInst := stats.StatsCtxPtr.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::stats::StatEntryPtr]
+    Source: 'crates/common/src/stats.rs', lines 76:0-81:1
+    Visibility: public -/
+structure stats.StatEntryPtr where
+  ctx : stats.StatsCtxPtr
+  index : Std.Usize
+
+/-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatEntryPtr}::clone]:
+    Source: 'crates/common/src/stats.rs', lines 74:9-74:14
+    Visibility: public -/
+def stats.StatEntryPtr.Insts.CoreCloneClone.clone
+  (self : stats.StatEntryPtr) : Result stats.StatEntryPtr := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatEntryPtr}]
+    Source: 'crates/common/src/stats.rs', lines 74:9-74:14 -/
+@[reducible]
+def stats.StatEntryPtr.Insts.CoreCloneClone : core.clone.Clone
+  stats.StatEntryPtr := {
+  clone := stats.StatEntryPtr.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::StatEntryPtr}]
+    Source: 'crates/common/src/stats.rs', lines 74:16-74:20 -/
+@[reducible]
+def stats.StatEntryPtr.Insts.CoreMarkerCopy : core.marker.Copy
+  stats.StatEntryPtr := {
+  cloneInst := stats.StatEntryPtr.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::stats::StatValType]
+    Source: 'crates/common/src/stats.rs', lines 116:0-129:1
+    Visibility: public -/
+@[discriminant isize]
+inductive stats.StatValType where
+| Unset : stats.StatValType
+| Static : stats.StatValType
+| StaticSize : stats.StatValType
+| Inc : stats.StatValType
+| Time : stats.StatValType
+| ThreadCpuTime : stats.StatValType
+
+/-- [rmpv_common::stats::StatEntry]
+    Source: 'crates/common/src/stats.rs', lines 133:0-152:1
+    Visibility: public -/
+structure stats.StatEntry where
+  «name» : alloc.vec.Vec Std.U8
+  full_name : alloc.vec.Vec Std.U8
+  val_type : stats.StatValType
+  val_d : Std.U64
+  val_rt : Std.I64
+  val_th : Std.I64
+  time_start_ns : Std.I64
+  cpu_start_ns : Std.I64
+  thread_id : stats.MpThreadId
+
+/-- [rmpv_common::stats::StatsCtx]
+    Source: 'crates/common/src/stats.rs', lines 106:0-111:1
+    Visibility: public -/
+structure stats.StatsCtx where
+  «prefix» : alloc.vec.Vec Std.U8
+  entries : alloc.vec.Vec stats.StatEntry
+
+/-- [rmpv_common::stats::StatsBase]
+    Source: 'crates/common/src/stats.rs', lines 85:0-102:1
+    Visibility: public -/
+structure stats.StatsBase where
+  global : global.MpvGlobal
+  active : Bool
+  lock : stats.MpMutex
+  list : alloc.vec.Vec stats.StatsCtxPtr
+  entries : alloc.vec.Vec stats.StatEntryPtr
+  last_time : Std.I64
+  ctxs : alloc.vec.Vec (Option stats.StatsCtx)
+
+/-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatValType}::clone]:
+    Source: 'crates/common/src/stats.rs', lines 114:9-114:14
+    Visibility: public -/
+def stats.StatValType.Insts.CoreCloneClone.clone
+  (self : stats.StatValType) : Result stats.StatValType := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatValType}]
+    Source: 'crates/common/src/stats.rs', lines 114:9-114:14 -/
+@[reducible]
+def stats.StatValType.Insts.CoreCloneClone : core.clone.Clone stats.StatValType
+  := {
+  clone := stats.StatValType.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::StatValType}]
+    Source: 'crates/common/src/stats.rs', lines 114:16-114:20 -/
+@[reducible]
+def stats.StatValType.Insts.CoreMarkerCopy : core.marker.Copy stats.StatValType
+  := {
+  cloneInst := stats.StatValType.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::stats::ctx_ref]:
+    Source: 'crates/common/src/stats.rs', lines 155:0-160:1 -/
+def stats.ctx_ref
+  (base : stats.StatsBase) (ctx : stats.StatsCtxPtr) :
+  Result stats.StatsCtx
+  := do
+  let o ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Option
+      stats.StatsCtx)) base.ctxs ctx.id
+  match o with
+  | none => fail panic
+  | some c => ok c
+
+/-- [rmpv_common::stats::ctx_mut]:
+    Source: 'crates/common/src/stats.rs', lines 163:0-168:1 -/
+def stats.ctx_mut
+  (base : stats.StatsBase) (ctx : stats.StatsCtxPtr) :
+  Result (stats.StatsCtx × (stats.StatsCtx → stats.StatsBase))
+  := do
+  let (o, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      stats.StatsCtx)) base.ctxs ctx.id
+  match o with
+  | none => fail panic
+  | some c =>
+    let back :=
+      fun sc => let v := index_mut_back (some sc)
+                { base with ctxs := v }
+    ok (c, back)
+
+/-- [rmpv_common::stats::entry_ref]:
+    Source: 'crates/common/src/stats.rs', lines 171:0-173:1 -/
+def stats.entry_ref
+  (base : stats.StatsBase) (e : stats.StatEntryPtr) :
+  Result stats.StatEntry
+  := do
+  let sc ← stats.ctx_ref base e.ctx
+  alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice stats.StatEntry)
+    sc.entries e.index
+
+/-- [rmpv_common::stats::entry_mut]:
+    Source: 'crates/common/src/stats.rs', lines 176:0-178:1 -/
+def stats.entry_mut
+  (base : stats.StatsBase) (e : stats.StatEntryPtr) :
+  Result (stats.StatEntry × (stats.StatEntry → stats.StatsBase))
+  := do
+  let (sc, ctx_mut_back) ← stats.ctx_mut base e.ctx
+  let (se, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      stats.StatEntry) sc.entries e.index
+  let back :=
+    fun se1 =>
+      let v := index_mut_back se1
+      ctx_mut_back { sc with entries := v }
+  ok (se, back)
+
+/-- [rmpv_common::stats::base_mut]:
+    Source: 'crates/common/src/stats.rs', lines 181:0-186:1 -/
+def stats.base_mut
+  (slot : Option stats.StatsBase) :
+  Result (stats.StatsBase × (stats.StatsBase → Option stats.StatsBase))
+  := do
+  match slot with
+  | none => fail panic
+  | some base => ok (base, some)
+
+/-- [rmpv_common::stats::ns_to_ms]:
+    Source: 'crates/common/src/stats.rs', lines 189:0-191:1 -/
+def stats.ns_to_ms (ns : Std.I64) : Result Std.U64 := do
+  let i ← cdouble.double_from_i64 ns
+  cdouble.double_div i stats.MILLION
+
+/-- [rmpv_common::stats::stats_destroy]:
+    Source: 'crates/common/src/stats.rs', lines 198:0-202:1
+    Visibility: public -/
+def stats.stats_destroy
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase) :
+  Result H
+  := do
+  let b ← alloc.vec.Vec.is_empty base.list
+  massert b
+  hostHostInst.mp_mutex_destroy h base.lock
+
+/-- [rmpv_common::stats::stats_global_free]:
+    Source: 'crates/common/src/stats.rs', lines 210:0-215:1
+    Visibility: public -/
+def stats.stats_global_free
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (slot : Option stats.StatsBase) :
+  Result (H × (Option stats.StatsBase))
+  := do
+  match slot with
+  | none => ok (h, none)
+  | some base =>
+    let h1 ← stats.stats_destroy hostHostInst h base
+    ok (h1, none)
+
+/-- [rmpv_common::stats::stats_global_init]:
+    Source: 'crates/common/src/stats.rs', lines 222:0-234:1
+    Visibility: public -/
+def stats.stats_global_init
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (slot : Option stats.StatsBase) (global : global.MpvGlobal) :
+  Result (H × (Option stats.StatsBase))
+  := do
+  let b := core.option.Option.is_none slot
+  massert b
+  let (lock, h1) ← hostHostInst.mp_mutex_init h
+  ok (h1, some
+    {
+      global,
+      active := false,
+      lock,
+      list := (alloc.vec.Vec.new stats.StatsCtxPtr),
+      entries := (alloc.vec.Vec.new stats.StatEntryPtr),
+      last_time := 0#i64,
+      ctxs := (alloc.vec.Vec.new (Option stats.StatsCtx))
+    })
+
+/-- [rmpv_common::stats::tprintf_80]:
+    Source: 'crates/common/src/stats.rs', lines 237:0-241:1 -/
+def stats.tprintf_80
+  (format : Slice Std.U8) (args : Slice rmpv_misc.cprintf.CommonCArg) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let buf := Array.repeat 80#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut buf)
+  let (_, s1) ← common.mp_tprintf_buf s stats.TEXT_SIZE format args
+  let buf1 := to_slice_mut_back s1
+  let s2 ← lift (Array.to_slice buf1)
+  rmpv_misc.bstr.bstrdup0 s2
+
+/-- [rmpv_common::stats::array_entry]:
+    Source: 'crates/common/src/stats.rs', lines 244:0-249:1 -/
+def stats.array_entry
+  (list : rmpv_misc.node.CommonMpvNode) (index : Std.Usize) :
+  Result (rmpv_misc.node.CommonMpvNode × (rmpv_misc.node.CommonMpvNode →
+    rmpv_misc.node.CommonMpvNode))
+  := do
+  match list with
+  | rmpv_misc.node.CommonMpvNode.None => fail panic
+  | rmpv_misc.node.CommonMpvNode.String _ => fail panic
+  | rmpv_misc.node.CommonMpvNode.Flag _ => fail panic
+  | rmpv_misc.node.CommonMpvNode.Int64 _ => fail panic
+  | rmpv_misc.node.CommonMpvNode.Double _ => fail panic
+  | rmpv_misc.node.CommonMpvNode.NodeArray nodes =>
+    let (mn, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        rmpv_misc.node.CommonMpvNode) nodes.values index
+    let back :=
+      fun mn1 =>
+        let v := index_mut_back mn1
+        rmpv_misc.node.CommonMpvNode.NodeArray (rmpv_misc.node.MpvNodeList.mk v
+          nodes.keys)
+    ok (mn, back)
+  | rmpv_misc.node.CommonMpvNode.NodeMap _ => fail panic
+  | rmpv_misc.node.CommonMpvNode.ByteArray _ => fail panic
+
+/-- [rmpv_common::stats::add_stat]:
+    Source: 'crates/common/src/stats.rs', lines 256:0-278:1
+    Visibility: public -/
+def stats.add_stat
+  (list : rmpv_misc.node.CommonMpvNode) (e : stats.StatEntry)
+  (suffix : Option (Slice Std.U8)) (num_val : Std.U64)
+  (text : Option (Slice Std.U8)) :
+  Result rmpv_misc.node.CommonMpvNode
+  := do
+  let (index, list1) ←
+    rmpv_misc.node.node_array_add list rmpv_misc.node.MPV_FORMAT_NODE_MAP
+  let (ne, array_entry_back) ← stats.array_entry list1 index
+  let ne1 ←
+    match suffix with
+    | none =>
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 110#u8, 97#u8, 109#u8, 101#u8 ]))
+      let s1 := alloc.vec.Vec.deref e.full_name
+      rmpv_misc.node.node_map_add_string ne s s1
+    | some _ =>
+      do
+      let s := alloc.vec.Vec.deref e.full_name
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 5#usize [ 37#u8, 115#u8, 47#u8, 37#u8, 115#u8 ]))
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 2#usize [
+            rmpv_misc.cprintf.CommonCArg.Str (some s),
+            rmpv_misc.cprintf.CommonCArg.Str suffix
+            ]))
+      let «name» ← stats.tprintf_80 s1 s2
+      let s3 ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 110#u8, 97#u8, 109#u8, 101#u8 ]))
+      let s4 := alloc.vec.Vec.deref «name»
+      rmpv_misc.node.node_map_add_string ne s3 s4
+  let s ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 118#u8, 97#u8, 108#u8, 117#u8, 101#u8 ]))
+  let ne2 ← rmpv_misc.node.node_map_add_double ne1 s num_val
+  match text with
+  | none => ok (array_entry_back ne2)
+  | some text1 =>
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 116#u8, 101#u8, 120#u8, 116#u8 ]))
+    let ne3 ← rmpv_misc.node.node_map_add_string ne2 s1 text1
+    ok (array_entry_back ne3)
+
+/-- [rmpv_common::stats::cmp_entry]:
+    Source: 'crates/common/src/stats.rs', lines 282:0-287:1
+    Visibility: public -/
+def stats.cmp_entry
+  (base : stats.StatsBase) (e1 : stats.StatEntryPtr) (e2 : stats.StatEntryPtr)
+  :
+  Result Std.I32
+  := do
+  let se ← stats.entry_ref base e1
+  let s := alloc.vec.Vec.deref se.full_name
+  let se1 ← stats.entry_ref base e2
+  let s1 := alloc.vec.Vec.deref se1.full_name
+  rmpv_misc.clib.strcmp s s1
+
+/-- [rmpv_common::stats::{impl rmpv_common::clib::Compar<rmpv_common::stats::StatEntryPtr> for rmpv_common::stats::StatsBase}::compar]:
+    Source: 'crates/common/src/stats.rs', lines 290:4-292:5
+    Visibility: public -/
+def stats.StatsBase.Insts.Rmpv_commonClibComparStatEntryPtr.compar
+  (self : stats.StatsBase) (a : stats.StatEntryPtr) (b : stats.StatEntryPtr) :
+  Result Std.I32
+  := do
+  stats.cmp_entry self a b
+
+/-- Trait implementation: [rmpv_common::stats::{impl rmpv_common::clib::Compar<rmpv_common::stats::StatEntryPtr> for rmpv_common::stats::StatsBase}]
+    Source: 'crates/common/src/stats.rs', lines 289:0-293:1 -/
+@[reducible]
+def stats.StatsBase.Insts.Rmpv_commonClibComparStatEntryPtr : clib.Compar
+  stats.StatsBase stats.StatEntryPtr := {
+  compar := stats.StatsBase.Insts.Rmpv_commonClibComparStatEntryPtr.compar
+}
+
+/-- [rmpv_common::stats::collect_entries]: loop 1:
+    Source: 'crates/common/src/stats.rs', lines 305:8-308:9 -/
+@[rust_loop]
+def stats.collect_entries_loop0_loop0
+  (entries : alloc.vec.Vec stats.StatEntryPtr) (ctx : stats.StatsCtxPtr)
+  (num_entries : Std.Usize) (n : Std.Usize) :
+  Result (alloc.vec.Vec stats.StatEntryPtr)
+  := do
+  if n < num_entries
+  then
+    let entries1 ←
+      alloc.vec.Vec.push entries ({ ctx, index := n } : stats.StatEntryPtr)
+    let n1 ← n + 1#usize
+    stats.collect_entries_loop0_loop0 entries1 ctx num_entries n1
+  else ok entries
+partial_fixpoint
+
+/-- [rmpv_common::stats::collect_entries]: loop 0:
+    Source: 'crates/common/src/stats.rs', lines 301:4-310:5 -/
+@[rust_loop]
+def stats.collect_entries_loop0
+  (base : stats.StatsBase) (entries : alloc.vec.Vec stats.StatEntryPtr)
+  (c : Std.Usize) :
+  Result (global.MpvGlobal × Bool × stats.MpMutex × (alloc.vec.Vec
+    stats.StatsCtxPtr) × (alloc.vec.Vec stats.StatEntryPtr) × Std.I64 ×
+    (alloc.vec.Vec (Option stats.StatsCtx)) × (alloc.vec.Vec
+    stats.StatEntryPtr))
+  := do
+  let i := alloc.vec.Vec.len base.list
+  if c < i
+  then
+    let ctx ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        stats.StatsCtxPtr) base.list c
+    let sc ← stats.ctx_ref base ctx
+    let num_entries := alloc.vec.Vec.len sc.entries
+    let entries1 ←
+      stats.collect_entries_loop0_loop0 entries ctx num_entries 0#usize
+    let c1 ← c + 1#usize
+    stats.collect_entries_loop0 base entries1 c1
+  else
+    ok (base.global, base.active, base.lock, base.list, base.entries,
+      base.last_time, base.ctxs, entries)
+partial_fixpoint
+
+/-- [rmpv_common::stats::collect_entries]:
+    Source: 'crates/common/src/stats.rs', lines 298:0-313:1 -/
+def stats.collect_entries
+  (base : stats.StatsBase) : Result stats.StatsBase := do
+  let (mg, b, mm, v, v1, i, v2, entries) ←
+    stats.collect_entries_loop0 base (alloc.vec.Vec.new stats.StatEntryPtr)
+      0#usize
+  let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut entries)
+  let s1 ←
+    clib.qsort stats.StatEntryPtr.Insts.CoreMarkerCopy
+      stats.StatsBase.Insts.Rmpv_commonClibComparStatEntryPtr s
+      {
+        global := mg,
+        active := b,
+        lock := mm,
+        list := v,
+        entries := v1,
+        last_time := i,
+        ctxs := v2
+      }
+  let entries1 := deref_mut_back s1
+  ok
+    {
+      global := mg,
+      active := b,
+      lock := mm,
+      list := v,
+      entries := entries1,
+      last_time := i,
+      ctxs := v2
+    }
+
+/-- [rmpv_common::stats::fmt_t]:
+    Source: 'crates/common/src/stats.rs', lines 316:0-326:1 -/
+def stats.fmt_t
+  (e : Std.U64) (t : Std.U64) : Result (alloc.vec.Vec Std.U8) := do
+  let b ← cdouble.double_lt stats.ZERO t
+  if b
+  then
+    let i ← cdouble.double_div e t
+    let percent ← cdouble.double_mul i stats.HUNDRED
+    let s ←
+      lift (Array.to_slice
+        (Array.make 16#usize [
+          37#u8, 46#u8, 51#u8, 102#u8, 32#u8, 109#u8, 115#u8, 32#u8, 40#u8,
+          37#u8, 46#u8, 50#u8, 102#u8, 37#u8, 37#u8, 41#u8
+          ]))
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CommonCArg.Double e,
+          rmpv_misc.cprintf.CommonCArg.Double percent
+          ]))
+    stats.tprintf_80 s s1
+  else
+    let s ←
+      lift (Array.to_slice
+        (Array.make 7#usize [
+          37#u8, 46#u8, 51#u8, 102#u8, 32#u8, 109#u8, 115#u8
+          ]))
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Double e ]))
+    stats.tprintf_80 s s1
+
+/-- [rmpv_common::stats::reset_entries]: loop 0:
+    Source: 'crates/common/src/stats.rs', lines 332:4-344:5 -/
+@[rust_loop]
+def stats.reset_entries_loop
+  (base : stats.StatsBase) (n : Std.Usize) :
+  Result (global.MpvGlobal × Bool × stats.MpMutex × (alloc.vec.Vec
+    stats.StatsCtxPtr) × (alloc.vec.Vec stats.StatEntryPtr) × Std.I64 ×
+    (alloc.vec.Vec (Option stats.StatsCtx)))
+  := do
+  let i := alloc.vec.Vec.len base.entries
+  if n < i
+  then
+    let p ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        stats.StatEntryPtr) base.entries n
+    let (e, entry_mut_back) ← stats.entry_mut base p
+    let svt ←
+      match e.val_type with
+      | stats.StatValType.Unset => ok stats.StatValType.Unset
+      | stats.StatValType.Static => ok stats.StatValType.Unset
+      | stats.StatValType.StaticSize => ok stats.StatValType.Unset
+      | stats.StatValType.Inc => ok stats.StatValType.Unset
+      | stats.StatValType.Time => ok stats.StatValType.Unset
+      | stats.StatValType.ThreadCpuTime => ok stats.StatValType.ThreadCpuTime
+    let n1 ← n + 1#usize
+    let base1 :=
+      entry_mut_back
+        {
+          e
+            with
+            val_type := svt,
+            val_rt := 0#i64,
+            val_th := 0#i64,
+            time_start_ns := 0#i64,
+            cpu_start_ns := 0#i64
+        }
+    stats.reset_entries_loop base1 n1
+  else
+    ok (base.global, base.active, base.lock, base.list, base.entries,
+      base.last_time, base.ctxs)
+partial_fixpoint
+
+/-- [rmpv_common::stats::reset_entries]:
+    Source: 'crates/common/src/stats.rs', lines 330:0-345:1 -/
+def stats.reset_entries (base : stats.StatsBase) : Result stats.StatsBase := do
+  let (mg, b, mm, v, v1, i, v2) ← stats.reset_entries_loop base 0#usize
+  ok
+    {
+      global := mg,
+      active := b,
+      lock := mm,
+      list := v,
+      entries := v1,
+      last_time := i,
+      ctxs := v2
+    }
+
+/-- [rmpv_common::stats::poll_time]:
+    Source: 'crates/common/src/stats.rs', lines 349:0-365:1 -/
+def stats.poll_time
+  (base : stats.StatsBase) (out : rmpv_misc.node.CommonMpvNode) (now : Std.I64)
+  :
+  Result (Std.U64 × stats.StatsBase × rmpv_misc.node.CommonMpvNode)
+  := do
+  if base.last_time = 0#i64
+  then ok (stats.ZERO, base, out)
+  else
+    let i ← lift (core.num.I64.wrapping_sub now base.last_time)
+    let t_ms ← stats.ns_to_ms i
+    let (index, out1) ←
+      rmpv_misc.node.node_array_add out rmpv_misc.node.MPV_FORMAT_NODE_MAP
+    let (ne, array_entry_back) ← stats.array_entry out1 index
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 110#u8, 97#u8, 109#u8, 101#u8 ]))
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 9#usize [
+          112#u8, 111#u8, 108#u8, 108#u8, 45#u8, 116#u8, 105#u8, 109#u8, 101#u8
+          ]))
+    let ne1 ← rmpv_misc.node.node_map_add_string ne s s1
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 118#u8, 97#u8, 108#u8, 117#u8, 101#u8 ]))
+    let ne2 ← rmpv_misc.node.node_map_add_double ne1 s2 t_ms
+    let text ← stats.fmt_t t_ms stats.ZERO
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 116#u8, 101#u8, 120#u8, 116#u8 ]))
+    let s4 := alloc.vec.Vec.deref text
+    let ne3 ← rmpv_misc.node.node_map_add_string ne2 s3 s4
+    let b ← cdouble.double_lt stats.TWO_THOUSAND t_ms
+    if b
+    then
+      let base1 ← stats.reset_entries base
+      let out2 := array_entry_back ne3
+      ok (t_ms, base1, out2)
+    else let out2 := array_entry_back ne3
+         ok (t_ms, base, out2)
+
+/-- [rmpv_common::stats::query_time]:
+    Source: 'crates/common/src/stats.rs', lines 368:0-386:1 -/
+def stats.query_time
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (e : stats.StatEntry)
+  (out : rmpv_misc.node.CommonMpvNode) (now : Std.I64) (t_ms : Std.U64) :
+  Result (H × stats.StatEntry × rmpv_misc.node.CommonMpvNode)
+  := do
+  let (h1, i, i1, i2, i3) ←
+    if e.time_start_ns != 0#i64
+    then
+      do
+      let i4 ← lift (core.num.I64.wrapping_sub now e.time_start_ns)
+      let i5 ← lift (core.num.I64.wrapping_add e.val_rt i4)
+      let (t, h2) ← hostHostInst.mp_thread_cpu_time_ns h e.thread_id
+      let i6 ← lift (core.num.I64.wrapping_sub t e.cpu_start_ns)
+      let i7 ← lift (core.num.I64.wrapping_add e.val_th i6)
+      ok (h2, i5, i7, now, t)
+    else ok (h, e.val_rt, e.val_th, e.time_start_ns, e.cpu_start_ns)
+  let t_cpu ← stats.ns_to_ms i1
+  let out1 ←
+    if i3 >= 0#i64
+    then
+      do
+      let text ← stats.fmt_t t_cpu t_ms
+      let s ←
+        lift (Array.to_slice (Array.make 3#usize [ 99#u8, 112#u8, 117#u8 ]))
+      let s1 := alloc.vec.Vec.deref text
+      stats.add_stat out
+        {
+          e
+            with
+            val_rt := i, val_th := i1, time_start_ns := i2, cpu_start_ns := i3
+        } (some s) t_cpu (some s1)
+    else ok out
+  let t_rt ← stats.ns_to_ms i
+  let text ← stats.fmt_t t_rt t_ms
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 116#u8, 105#u8, 109#u8, 101#u8 ]))
+  let s1 := alloc.vec.Vec.deref text
+  let out2 ←
+    stats.add_stat out1
+      {
+        e
+          with
+          val_rt := i, val_th := i1, time_start_ns := i2, cpu_start_ns := i3
+      } (some s) t_rt (some s1)
+  ok (h1,
+    {
+      e
+        with
+        val_rt := 0#i64,
+        val_th := 0#i64,
+        time_start_ns := i2,
+        cpu_start_ns := i3
+    }, out2)
+
+/-- [rmpv_common::stats::query_thread]:
+    Source: 'crates/common/src/stats.rs', lines 389:0-400:1 -/
+def stats.query_thread
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (e : stats.StatEntry)
+  (out : rmpv_misc.node.CommonMpvNode) (t_ms : Std.U64) :
+  Result (H × stats.StatEntry × rmpv_misc.node.CommonMpvNode)
+  := do
+  let (t, h1) ← hostHostInst.mp_thread_cpu_time_ns h e.thread_id
+  let i ← if e.cpu_start_ns = 0#i64
+            then ok t
+            else ok e.cpu_start_ns
+  let i1 ← lift (core.num.I64.wrapping_sub t i)
+  let t_msec ← stats.ns_to_ms i1
+  if i >= 0#i64
+  then
+    let text ← stats.fmt_t t_msec t_ms
+    let s := alloc.vec.Vec.deref text
+    let out1 ←
+      stats.add_stat out { e with cpu_start_ns := i } none t_msec (some s)
+    ok (h1, { e with cpu_start_ns := t }, out1)
+  else ok (h1, { e with cpu_start_ns := t }, out)
+
+/-- [rmpv_common::stats::query_entry]:
+    Source: 'crates/common/src/stats.rs', lines 403:0-418:1 -/
+def stats.query_entry
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (e : stats.StatEntry)
+  (out : rmpv_misc.node.CommonMpvNode) (now : Std.I64) (t_ms : Std.U64) :
+  Result (H × stats.StatEntry × rmpv_misc.node.CommonMpvNode)
+  := do
+  match e.val_type with
+  | stats.StatValType.Unset => ok (h, e, out)
+  | stats.StatValType.Static =>
+    let out1 ← stats.add_stat out e none e.val_d none
+    ok (h, e, out1)
+  | stats.StatValType.StaticSize =>
+    let i ← cdouble.double_to_i64 e.val_d
+    let s ← m_option.format_file_size i
+    let s1 := alloc.vec.Vec.deref s
+    let out1 ← stats.add_stat out e none e.val_d (some s1)
+    ok (h, e, out1)
+  | stats.StatValType.Inc =>
+    let out1 ← stats.add_stat out e none e.val_d none
+    ok (h, { e with val_d := stats.ZERO }, out1)
+  | stats.StatValType.Time => stats.query_time hostHostInst h e out now t_ms
+  | stats.StatValType.ThreadCpuTime =>
+    stats.query_thread hostHostInst h e out t_ms
+
+/-- [rmpv_common::stats::stats_global_query]: loop 0:
+    Source: 'crates/common/src/stats.rs', lines 443:4-447:5
+    Visibility: public -/
+@[rust_loop]
+def stats.stats_global_query_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (out : rmpv_misc.node.CommonMpvNode) (base : stats.StatsBase) (now : Std.I64)
+  (t_ms : Std.U64) (n : Std.Usize) :
+  Result (H × rmpv_misc.node.CommonMpvNode × global.MpvGlobal × Bool ×
+    stats.MpMutex × (alloc.vec.Vec stats.StatsCtxPtr) × (alloc.vec.Vec
+    stats.StatEntryPtr) × Std.I64 × (alloc.vec.Vec (Option stats.StatsCtx)))
+  := do
+  let i := alloc.vec.Vec.len base.entries
+  if n < i
+  then
+    let p ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        stats.StatEntryPtr) base.entries n
+    let (se, entry_mut_back) ← stats.entry_mut base p
+    let (h1, se1, out1) ← stats.query_entry hostHostInst h se out now t_ms
+    let n1 ← n + 1#usize
+    let base1 := entry_mut_back se1
+    stats.stats_global_query_loop hostHostInst h1 out1 base1 now t_ms n1
+  else
+    ok (h, out, base.global, base.active, base.lock, base.list, base.entries,
+      base.last_time, base.ctxs)
+partial_fixpoint
+
+/-- [rmpv_common::stats::stats_global_query]:
+    Source: 'crates/common/src/stats.rs', lines 425:0-450:1
+    Visibility: public -/
+def stats.stats_global_query
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (slot : Option stats.StatsBase) (out : rmpv_misc.node.CommonMpvNode) :
+  Result (H × (Option stats.StatsBase) × rmpv_misc.node.CommonMpvNode)
+  := do
+  let (base, base_mut_back) ← stats.base_mut slot
+  let h1 ← hostHostInst.mp_mutex_lock h base.lock
+  let b ← alloc.vec.Vec.is_empty base.entries
+  let base1 ←
+    if b
+    then stats.collect_entries { base with active := true }
+    else ok { base with active := true }
+  let out1 ←
+    rmpv_misc.node.node_init out rmpv_misc.node.MPV_FORMAT_NODE_ARRAY none
+  let (now, h2) ← hostHostInst.mp_time_ns h1
+  let (t_ms, base2, out2) ← stats.poll_time base1 out1 now
+  let (h3, out3, mg, b1, mm, v, v1, i, v2) ←
+    stats.stats_global_query_loop hostHostInst h2 out2
+      { base2 with last_time := now } now t_ms 0#usize
+  let h4 ← hostHostInst.mp_mutex_unlock h3 mm
+  let slot1 :=
+    base_mut_back
+      {
+        global := mg,
+        active := b1,
+        lock := mm,
+        list := v,
+        entries := v1,
+        last_time := i,
+        ctxs := v2
+      }
+  ok (h4, slot1, out3)
+
+/-- [rmpv_common::stats::list_remove]: loop 0:
+    Source: 'crates/common/src/stats.rs', lines 456:4-462:5 -/
+@[rust_loop]
+def stats.list_remove_loop
+  (base : stats.StatsBase) (ctx : stats.StatsCtxPtr)
+  (list : alloc.vec.Vec stats.StatsCtxPtr) (n : Std.Usize) :
+  Result (global.MpvGlobal × Bool × stats.MpMutex × (alloc.vec.Vec
+    stats.StatEntryPtr) × Std.I64 × (alloc.vec.Vec (Option stats.StatsCtx))
+    × (alloc.vec.Vec stats.StatsCtxPtr))
+  := do
+  let i := alloc.vec.Vec.len base.list
+  if n < i
+  then
+    let other ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        stats.StatsCtxPtr) base.list n
+    let list1 ←
+      if other.id != ctx.id
+      then alloc.vec.Vec.push list other
+      else ok list
+    let n1 ← n + 1#usize
+    stats.list_remove_loop base ctx list1 n1
+  else
+    ok (base.global, base.active, base.lock, base.entries, base.last_time,
+      base.ctxs, list)
+partial_fixpoint
+
+/-- [rmpv_common::stats::list_remove]:
+    Source: 'crates/common/src/stats.rs', lines 453:0-464:1 -/
+def stats.list_remove
+  (base : stats.StatsBase) (ctx : stats.StatsCtxPtr) :
+  Result stats.StatsBase
+  := do
+  let (mg, b, mm, v, i, v1, list) ←
+    stats.list_remove_loop base ctx (alloc.vec.Vec.new stats.StatsCtxPtr)
+      0#usize
+  ok
+    {
+      global := mg,
+      active := b,
+      lock := mm,
+      list,
+      entries := v,
+      last_time := i,
+      ctxs := v1
+    }
+
+/-- [rmpv_common::stats::stats_ctx_destroy]:
+    Source: 'crates/common/src/stats.rs', lines 467:0-472:1
+    Visibility: public -/
+def stats.stats_ctx_destroy
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) :
+  Result (H × stats.StatsBase)
+  := do
+  let h1 ← hostHostInst.mp_mutex_lock h base.lock
+  let base1 ← stats.list_remove base ctx
+  let h2 ← hostHostInst.mp_mutex_unlock h1 base1.lock
+  ok (h2, { base1 with entries := (alloc.vec.Vec.new stats.StatEntryPtr) })
+
+/-- [rmpv_common::stats::stats_ctx_free]:
+    Source: 'crates/common/src/stats.rs', lines 476:0-479:1
+    Visibility: public -/
+def stats.stats_ctx_free
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) :
+  Result (H × stats.StatsBase)
+  := do
+  let (h1, base1) ← stats.stats_ctx_destroy hostHostInst h base ctx
+  let (_, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      stats.StatsCtx)) base1.ctxs ctx.id
+  let v := index_mut_back none
+  ok (h1, { base1 with ctxs := v })
+
+/-- [rmpv_common::stats::stats_ctx_create]:
+    Source: 'crates/common/src/stats.rs', lines 487:0-508:1
+    Visibility: public -/
+def stats.stats_ctx_create
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (slot : Option stats.StatsBase) («prefix» : Slice Std.U8) :
+  Result (stats.StatsCtxPtr × H × (Option stats.StatsBase))
+  := do
+  let (base, base_mut_back) ← stats.base_mut slot
+  let i := alloc.vec.Vec.len base.ctxs
+  let v ← rmpv_misc.bstr.bstrdup0 «prefix»
+  let v1 ←
+    alloc.vec.Vec.push base.ctxs (some
+      ({ «prefix» := v, entries := (alloc.vec.Vec.new stats.StatEntry) } :
+      stats.StatsCtx))
+  let h1 ← hostHostInst.mp_mutex_lock h base.lock
+  let v2 ← alloc.vec.Vec.push base.list ({ id := i } : stats.StatsCtxPtr)
+  let h2 ← hostHostInst.mp_mutex_unlock h1 base.lock
+  let slot1 :=
+    base_mut_back
+      {
+        base
+          with
+          list := v2,
+          entries := (alloc.vec.Vec.new stats.StatEntryPtr),
+          ctxs := v1
+      }
+  ok ({ id := i }, h2, slot1)
+
+/-- [rmpv_common::stats::entry_index]: loop 0:
+    Source: 'crates/common/src/stats.rs', lines 513:4-520:1 -/
+@[rust_loop]
+def stats.entry_index_loop
+  (ctx : stats.StatsCtx) («name» : Slice Std.U8) (n : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let i := alloc.vec.Vec.len ctx.entries
+  if n < i
+  then
+    let se ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        stats.StatEntry) ctx.entries n
+    let s := alloc.vec.Vec.deref se.name
+    let i1 ← rmpv_misc.clib.strcmp s «name»
+    if i1 = 0#i32
+    then ok (some n)
+    else let n1 ← n + 1#usize
+         stats.entry_index_loop ctx «name» n1
+  else ok none
+partial_fixpoint
+
+/-- [rmpv_common::stats::entry_index]:
+    Source: 'crates/common/src/stats.rs', lines 511:0-520:1 -/
+@[reducible]
+def stats.entry_index
+  (ctx : stats.StatsCtx) («name» : Slice Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  stats.entry_index_loop ctx «name» 0#usize
+
+/-- [rmpv_common::stats::find_entry]:
+    Source: 'crates/common/src/stats.rs', lines 529:0-557:1
+    Visibility: public -/
+def stats.find_entry
+  (base : stats.StatsBase) (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8)
+  :
+  Result (stats.StatEntryPtr × stats.StatsBase)
+  := do
+  let sc ← stats.ctx_ref base ctx
+  let o ← stats.entry_index sc «name»
+  match o with
+  | none =>
+    let i ← rmpv_misc.clib.strlen «name»
+    massert (i < stats.NAME_SIZE)
+    let name1 ← rmpv_misc.bstr.bstrdup0 «name»
+    let (c, ctx_mut_back) ← stats.ctx_mut base ctx
+    let s := alloc.vec.Vec.deref c.prefix
+    let s1 := alloc.vec.Vec.deref name1
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 37#u8, 115#u8, 47#u8, 37#u8, 115#u8 ]))
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CommonCArg.Str (some s),
+          rmpv_misc.cprintf.CommonCArg.Str (some s1)
+          ]))
+    let (_, full_name) ←
+      rmpv_misc.bstr.bstr_xappend_asprintf (alloc.vec.Vec.new Std.U8) s2 s3
+    let index := alloc.vec.Vec.len c.entries
+    let v ←
+      alloc.vec.Vec.push c.entries
+        ({
+           «name» := name1,
+           full_name,
+           val_type := stats.StatValType.Unset,
+           val_d := stats.ZERO,
+           val_rt := 0#i64,
+           val_th := 0#i64,
+           time_start_ns := 0#i64,
+           cpu_start_ns := 0#i64,
+           thread_id := { id := 0#u64 }
+         } : stats.StatEntry)
+    let base1 := ctx_mut_back { c with entries := v }
+    ok ({ ctx, index },
+      { base1 with entries := (alloc.vec.Vec.new stats.StatEntryPtr) })
+  | some index => ok ({ ctx, index }, base)
+
+/-- [rmpv_common::stats::static_value]:
+    Source: 'crates/common/src/stats.rs', lines 564:0-581:1
+    Visibility: public -/
+def stats.static_value
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8) (val : Std.U64)
+  (val_type : stats.StatValType) :
+  Result (H × stats.StatsBase)
+  := do
+  if base.active
+  then
+    let h1 ← hostHostInst.mp_mutex_lock h base.lock
+    let (p, base1) ← stats.find_entry base ctx «name»
+    let (e, entry_mut_back) ← stats.entry_mut base1 p
+    let base2 := entry_mut_back { e with val_type, val_d := val }
+    let h2 ← hostHostInst.mp_mutex_unlock h1 base2.lock
+    ok (h2, base2)
+  else ok (h, base)
+
+/-- [rmpv_common::stats::stats_value]:
+    Source: 'crates/common/src/stats.rs', lines 588:0-596:1
+    Visibility: public -/
+def stats.stats_value
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8) (val : Std.U64) :
+  Result (H × stats.StatsBase)
+  := do
+  stats.static_value hostHostInst h base ctx «name» val
+    stats.StatValType.Static
+
+/-- [rmpv_common::stats::stats_size_value]:
+    Source: 'crates/common/src/stats.rs', lines 607:0-615:1
+    Visibility: public -/
+def stats.stats_size_value
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8) (val : Std.U64) :
+  Result (H × stats.StatsBase)
+  := do
+  stats.static_value hostHostInst h base ctx «name» val
+    stats.StatValType.StaticSize
+
+/-- [rmpv_common::stats::stats_time_start]:
+    Source: 'crates/common/src/stats.rs', lines 622:0-639:1
+    Visibility: public -/
+def stats.stats_time_start
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8) :
+  Result (H × stats.StatsBase)
+  := do
+  let (log, h1) ← hostHostInst.global_log h base.global
+  let s ←
+    lift (Array.to_slice
+      (Array.make 8#usize [
+        115#u8, 116#u8, 97#u8, 114#u8, 116#u8, 32#u8, 37#u8, 115#u8
+        ]))
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str (some «name») ]))
+  let h2 ← hostHostInst.mp_msg h1 log msg.MSGL_STATS s s1
+  if base.active
+  then
+    let h3 ← hostHostInst.mp_mutex_lock h2 base.lock
+    let (p, base1) ← stats.find_entry base ctx «name»
+    let (thread_id, h4) ← hostHostInst.mp_thread_current_id h3
+    let (cpu_start_ns, h5) ← hostHostInst.mp_thread_cpu_time_ns h4 thread_id
+    let (time_start_ns, h6) ← hostHostInst.mp_time_ns h5
+    let (e, entry_mut_back) ← stats.entry_mut base1 p
+    let base2 :=
+      entry_mut_back
+        {
+          e
+            with
+            val_type := stats.StatValType.Time,
+            time_start_ns,
+            cpu_start_ns,
+            thread_id
+        }
+    let h7 ← hostHostInst.mp_mutex_unlock h6 base2.lock
+    ok (h7, base2)
+  else ok (h2, base)
+
+/-- [rmpv_common::stats::end_time]:
+    Source: 'crates/common/src/stats.rs', lines 642:0-648:1 -/
+def stats.end_time
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (e : stats.StatEntry) :
+  Result (H × stats.StatEntry)
+  := do
+  let (t, h1) ← hostHostInst.mp_thread_cpu_time_ns h e.thread_id
+  let i ← lift (core.num.I64.wrapping_sub t e.cpu_start_ns)
+  let i1 ← lift (core.num.I64.wrapping_add e.val_th i)
+  let (now, h2) ← hostHostInst.mp_time_ns h1
+  let i2 ← lift (core.num.I64.wrapping_sub now e.time_start_ns)
+  let i3 ← lift (core.num.I64.wrapping_add e.val_rt i2)
+  ok (h2, { e with val_rt := i3, val_th := i1, time_start_ns := 0#i64 })
+
+/-- [rmpv_common::stats::stats_time_end]:
+    Source: 'crates/common/src/stats.rs', lines 655:0-669:1
+    Visibility: public -/
+def stats.stats_time_end
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8) :
+  Result (H × stats.StatsBase)
+  := do
+  let (log, h1) ← hostHostInst.global_log h base.global
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 101#u8, 110#u8, 100#u8, 32#u8, 37#u8, 115#u8 ]))
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str (some «name») ]))
+  let h2 ← hostHostInst.mp_msg h1 log msg.MSGL_STATS s s1
+  if base.active
+  then
+    let h3 ← hostHostInst.mp_mutex_lock h2 base.lock
+    let (p, base1) ← stats.find_entry base ctx «name»
+    let (e, entry_mut_back) ← stats.entry_mut base1 p
+    let (h4, e1) ←
+      match e.val_type with
+      | stats.StatValType.Unset => ok (h3, e)
+      | stats.StatValType.Static => ok (h3, e)
+      | stats.StatValType.StaticSize => ok (h3, e)
+      | stats.StatValType.Inc => ok (h3, e)
+      | stats.StatValType.Time =>
+        if e.time_start_ns != 0#i64
+        then stats.end_time hostHostInst h3 e
+        else ok (h3, e)
+      | stats.StatValType.ThreadCpuTime => ok (h3, e)
+    let base2 := entry_mut_back e1
+    let h5 ← hostHostInst.mp_mutex_unlock h4 base2.lock
+    ok (h5, base2)
+  else ok (h2, base)
+
+/-- [rmpv_common::stats::stats_event]:
+    Source: 'crates/common/src/stats.rs', lines 676:0-686:1
+    Visibility: public -/
+def stats.stats_event
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8) :
+  Result (H × stats.StatsBase)
+  := do
+  if base.active
+  then
+    let h1 ← hostHostInst.mp_mutex_lock h base.lock
+    let (p, base1) ← stats.find_entry base ctx «name»
+    let (e, entry_mut_back) ← stats.entry_mut base1 p
+    let i ← cdouble.double_add e.val_d stats.ONE
+    let base2 :=
+      entry_mut_back { e with val_type := stats.StatValType.Inc, val_d := i }
+    let h2 ← hostHostInst.mp_mutex_unlock h1 base2.lock
+    ok (h2, base2)
+  else ok (h, base)
+
+/-- [rmpv_common::stats::register_thread]:
+    Source: 'crates/common/src/stats.rs', lines 693:0-707:1
+    Visibility: public -/
+def stats.register_thread
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8)
+  (val_type : stats.StatValType) :
+  Result (H × stats.StatsBase)
+  := do
+  let h1 ← hostHostInst.mp_mutex_lock h base.lock
+  let (p, base1) ← stats.find_entry base ctx «name»
+  let (thread_id, h2) ← hostHostInst.mp_thread_current_id h1
+  let (e, entry_mut_back) ← stats.entry_mut base1 p
+  let base2 := entry_mut_back { e with val_type, thread_id }
+  let h3 ← hostHostInst.mp_mutex_unlock h2 base2.lock
+  ok (h3, base2)
+
+/-- [rmpv_common::stats::stats_register_thread_cputime]:
+    Source: 'crates/common/src/stats.rs', lines 714:0-721:1
+    Visibility: public -/
+def stats.stats_register_thread_cputime
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8) :
+  Result (H × stats.StatsBase)
+  := do
+  stats.register_thread hostHostInst h base ctx «name»
+    stats.StatValType.ThreadCpuTime
+
+/-- [rmpv_common::stats::stats_unregister_thread]:
+    Source: 'crates/common/src/stats.rs', lines 728:0-735:1
+    Visibility: public -/
+def stats.stats_unregister_thread
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
+  (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8) :
+  Result (H × stats.StatsBase)
+  := do
+  stats.register_thread hostHostInst h base ctx «name»
+    stats.StatValType.Unset
 
 /-- [rmpv_common::tags::MpTags]
     Source: 'crates/common/src/tags.rs', lines 19:0-24:1

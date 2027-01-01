@@ -15,6 +15,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+nix = { version = "=0.26.4", default-features = false, features = ["process", "time"] }
 rmpv-misc = { version = "0.1.0", path = "../misc" }
 
 # loom replaces the locks, atomics and the thread of src/real/logger.rs when

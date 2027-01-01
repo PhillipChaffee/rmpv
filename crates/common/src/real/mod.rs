@@ -11,6 +11,8 @@ pub mod avlib;
 pub mod avutil;
 pub mod logger;
 pub mod msg;
+pub mod playlist;
+pub mod stats;
 
 use rmpv_misc::cprintf::CArg;
 
@@ -22,6 +24,8 @@ use crate::ffmpeg::{
 use crate::global::MpvGlobal;
 use crate::host::Host;
 use crate::msg::MpLog;
+use crate::playlist::{Cancel, Demuxer, DemuxerParams, Playlists};
+use crate::stats::{MpMutex, MpThreadId};
 use avlib::library;
 
 /// The host of the program: each method calls the function of the same name
@@ -36,6 +40,18 @@ impl Host for RealHost {
 
     fn av_strerror(&mut self, errnum: i32, errbuf: &mut [u8], errbuf_size: usize) -> i32 {
         avutil::av_strerror(errnum, errbuf, errbuf_size)
+    }
+
+    fn global_log(&mut self, global: MpvGlobal) -> MpLog {
+        av_log::outside().global_log(global)
+    }
+
+    fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog {
+        av_log::outside().mp_log_new(parent, name)
+    }
+
+    fn talloc_free_log(&mut self, log: MpLog) {
+        av_log::outside().talloc_free_log(log);
     }
 
     // common/av_common.c
@@ -162,20 +178,8 @@ impl Host for RealHost {
         av_log::unlock(state);
     }
 
-    fn global_log(&mut self, global: MpvGlobal) -> MpLog {
-        av_log::outside().global_log(global)
-    }
-
-    fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog {
-        av_log::outside().mp_log_new(parent, name)
-    }
-
     fn mp_msg_test(&mut self, log: MpLog, lev: i32) -> bool {
         av_log::outside().mp_msg_test(log, lev)
-    }
-
-    fn talloc_free_log(&mut self, log: MpLog) {
-        av_log::outside().talloc_free_log(log);
     }
 
     fn av_log_set_callback(&mut self, mpv: bool) {
@@ -232,5 +236,56 @@ impl Host for RealHost {
 
     fn av_version_info(&mut self) -> Vec<u8> {
         library().av_version_info()
+    }
+
+    // common/playlist.c
+
+    fn mp_get_user_path(&mut self, global: MpvGlobal, path: &[u8]) -> Vec<u8> {
+        playlist::mp_get_user_path(global, path)
+    }
+
+    fn demux_open_url(
+        &mut self,
+        w: &mut Playlists,
+        url: &[u8],
+        params: &DemuxerParams,
+        cancel: Cancel,
+        global: MpvGlobal,
+    ) -> Option<Demuxer> {
+        playlist::demux_open_url(w, url, params, cancel, global)
+    }
+
+    fn demux_free(&mut self, w: &mut Playlists, demuxer: Demuxer) {
+        playlist::demux_free(w, &demuxer);
+    }
+
+    // common/stats.c
+
+    fn mp_mutex_init(&mut self) -> MpMutex {
+        stats::mp_mutex_init()
+    }
+
+    fn mp_mutex_destroy(&mut self, mutex: MpMutex) {
+        stats::mp_mutex_destroy(mutex);
+    }
+
+    fn mp_mutex_lock(&mut self, mutex: MpMutex) {
+        stats::mp_mutex_lock(mutex);
+    }
+
+    fn mp_mutex_unlock(&mut self, mutex: MpMutex) {
+        stats::mp_mutex_unlock(mutex);
+    }
+
+    fn mp_time_ns(&mut self) -> i64 {
+        rmpv_misc::threads::mp_time_ns()
+    }
+
+    fn mp_thread_current_id(&mut self) -> MpThreadId {
+        stats::mp_thread_current_id()
+    }
+
+    fn mp_thread_cpu_time_ns(&mut self, thread: MpThreadId) -> i64 {
+        stats::mp_thread_cpu_time_ns(thread)
     }
 }

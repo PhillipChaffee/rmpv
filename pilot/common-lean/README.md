@@ -46,15 +46,20 @@ it reaches, which is translated again into this file under its own name
 | `msg` | All 45 of `msg.c`, and `mp_msg_test` of `msg.h`. Their parts are in `msg.control`, `msg.output`, `msg.rings` and `msg.terminal` in Lean. |
 | `av_common` | `mp_to_av_stream_type`, `mp_codec_params_to_av`, `mp_set_avctx_codec_headers`, `mp_get_codec_timebase`, `get_def_tb`, `mp_pts_to_av`, `mp_pts_from_av`, `mp_set_av_packet`, `mp_set_avcodec_threads`, `add_codecs`, `mp_add_lavc_decoders`, `mp_add_lavc_encoders`, `mp_get_lavf_demuxers`, `mp_get_lavf_protocols`, `mp_codec_to_av_codec_id`, `mp_codec_from_av_codec_id`, `mp_codec_is_lossless`, `mp_set_avdict`, `mp_avdict_print_unset`, `resolve_positional_arg`, `mp_set_avopts`, `mp_set_avopts_pos`, `mp_free_av_packet`, `mp_codec_info_from_av`, `mp_codec_info_from_avcodecpar` |
 | `av_log` | `av_log_level_to_mp_level`, `get_av_log`, `avclass_item_name`, `mp_msg_av_log_callback`, `init_libav`, `uninit_libav`, `check_library_versions` |
+| `playlist` | `playlist_entry_new`, `playlist_entry_add_param`, `playlist_entry_add_params`, `playlist_set_params`, `playlist_update_indexes`, `playlist_insert_at`, `playlist_entry_unref`, `playlist_remove`, `playlist_clear`, `playlist_clear_except_current`, `playlist_move`, `playlist_append_file`, `playlist_populate_playlist_path`, `playlist_shuffle`, `cmp_unshuffle`, `playlist_unshuffle`, `playlist_get_first`, `playlist_get_last`, `playlist_get_next`, `playlist_entry_get_rel`, `playlist_get_first_in_next_playlist`, `playlist_get_first_in_same_playlist`, `playlist_set_stream_flags`, `playlist_transfer_entries_to`, `playlist_transfer_entries`, `playlist_append_entries`, `playlist_entry_to_index`, `playlist_entry_count`, `playlist_entry_from_index`, `playlist_parse_file`, `playlist_set_current` |
+| `file_url` | `mp_file_url_to_filename`, `mp_url_unescape_inplace`, `hex2dec` |
+| `stats` | `stats_destroy`, `stats_global_init`, `add_stat`, `cmp_entry`, `stats_global_query`, `stats_ctx_destroy`, `stats_ctx_create`, `find_entry`, `static_value`, `stats_value`, `stats_size_value`, `stats_time_start`, `stats_time_end`, `stats_event`, `register_thread`, `stats_register_thread_cputime`, `stats_unregister_thread` |
+| `m_option` | `format_file_size` |
 | `rmpv_misc.common` | `mp_log2`, `mp_round_next_power_of_2`, `mp_append_utf8_bstr`, `mp_parse_escape` |
 | `avutil` | `av_gcd`, `av_dict_get`, `av_dict_set`, `av_dict_free`, `av_q2d`, `av_inv_q`, `av_reduce`, `av_d2q`, `av_channel_layout_from_mask` |
 | `chmap` | `mp_chmap_is_valid`, `mp_chmap_is_unknown`, `mp_chmap_is_lavc`, `mp_chmap_to_lavc_unchecked`, `mp_chmap_to_lavc`, `mp_chmap_to_av_layout` |
 | `cdouble` | The operations on a `double`. |
-| `clib` | `strnlen`, `vsnprintf` |
+| `clib` | `strnlen`, `vsnprintf`, `qsort` |
 
 A function that reaches the world outside `common/` takes it as an instance of
 the structure `host.Host`, and a function of the logger that locks, waits or
-writes takes one of `host.MsgHost`.
+writes takes one of `host.MsgHost`. `playlist_entry_new`, `playlist_append_file` and
+`playlist_shuffle` take the one of `rmpv-misc`, `rmpv_misc.host.Host`.
 
 ## The names of the enums
 
