@@ -6,15 +6,19 @@
 //! `pilot/common-lean/translate.sh` excludes the module; the translated port
 //! reaches it only through the trait.
 
+pub mod av_log;
 pub mod avlib;
 pub mod avutil;
 pub mod msg;
 
 use rmpv_misc::cprintf::CArg;
 
+use crate::av_log::AvLogState;
 use crate::ffmpeg::{
-    AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption, AvPacket,
+    AvClass, AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption,
+    AvPacket,
 };
+use crate::global::MpvGlobal;
 use crate::host::Host;
 use crate::msg::MpLog;
 use avlib::library;
@@ -145,5 +149,87 @@ impl Host for RealHost {
 
     fn av_opt_set(&mut self, obj: AvObject, name: &[u8], val: &[u8], search_flags: i32) -> i32 {
         library().av_opt_set(obj, name, val, search_flags)
+    }
+
+    // common/av_log.c
+
+    fn av_log_lock(&mut self) -> AvLogState {
+        av_log::lock()
+    }
+
+    fn av_log_unlock(&mut self, state: AvLogState) {
+        av_log::unlock(state);
+    }
+
+    fn global_log(&mut self, global: MpvGlobal) -> MpLog {
+        av_log::outside().global_log(global)
+    }
+
+    fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog {
+        av_log::outside().mp_log_new(parent, name)
+    }
+
+    fn mp_msg_test(&mut self, log: MpLog, lev: i32) -> bool {
+        av_log::outside().mp_msg_test(log, lev)
+    }
+
+    fn talloc_free_log(&mut self, log: MpLog) {
+        av_log::outside().talloc_free_log(log);
+    }
+
+    fn av_log_set_callback(&mut self, mpv: bool) {
+        library().av_log_set_callback(mpv);
+    }
+
+    fn avformat_network_init(&mut self) -> i32 {
+        library().avformat_network_init()
+    }
+
+    fn av_class(&mut self, obj: AvObject) -> Option<AvClass> {
+        library().av_class(obj)
+    }
+
+    fn av_class_item_name(&mut self, obj: AvObject) -> Option<Vec<u8>> {
+        library().av_class_item_name(obj)
+    }
+
+    fn avformat_has_iformat(&mut self, s: AvObject) -> bool {
+        library().avformat_has_iformat(s)
+    }
+
+    fn vfprintf_stderr(&mut self, fmt: &[u8], vl: &[CArg<'_>]) {
+        av_log::vfprintf_stderr(fmt, vl);
+    }
+
+    fn exit(&mut self, status: i32) {
+        av_log::outside().exit(status);
+    }
+
+    fn avcodec_version(&mut self) -> u32 {
+        library().avcodec_version()
+    }
+
+    fn avfilter_version(&mut self) -> u32 {
+        library().avfilter_version()
+    }
+
+    fn avformat_version(&mut self) -> u32 {
+        library().avformat_version()
+    }
+
+    fn avutil_version(&mut self) -> u32 {
+        library().avutil_version()
+    }
+
+    fn swresample_version(&mut self) -> u32 {
+        library().swresample_version()
+    }
+
+    fn swscale_version(&mut self) -> u32 {
+        library().swscale_version()
+    }
+
+    fn av_version_info(&mut self) -> Vec<u8> {
+        library().av_version_info()
     }
 }

@@ -8,9 +8,11 @@
 use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::ffmpeg::{
-    AV_CODEC_ID_NONE, AVERROR_OPTION_NOT_FOUND, AVMEDIA_TYPE_UNKNOWN, AvCodec, AvCodecContext,
-    AvCodecDescriptor, AvCodecParameters, AvObject, AvOption, AvPacket, av_codec_parameters_new,
-    av_packet_new,
+    AV_CODEC_ID_NONE, AVERROR_OPTION_NOT_FOUND, AVMEDIA_TYPE_UNKNOWN, AvClass, AvCodec,
+    AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption, AvPacket,
+    FFMPEG_VERSION, LIBAVCODEC_VERSION_INT, LIBAVFILTER_VERSION_INT, LIBAVFORMAT_VERSION_INT,
+    LIBAVUTIL_VERSION_INT, LIBSWRESAMPLE_VERSION_INT, LIBSWSCALE_VERSION_INT,
+    av_codec_parameters_new, av_packet_new,
 };
 
 /// The FFmpeg libraries. Each method is the call of the same name in
@@ -122,6 +124,59 @@ pub trait AvLib: Send + Sync {
     /// See [`crate::host::Host::av_opt_set`].
     fn av_opt_set(&self, _obj: AvObject, _name: &[u8], _val: &[u8], _search_flags: i32) -> i32 {
         AVERROR_OPTION_NOT_FOUND
+    }
+    /// See [`crate::host::Host::av_log_set_callback`].
+    fn av_log_set_callback(&self, _mpv: bool) {}
+    /// See [`crate::host::Host::avformat_network_init`].
+    fn avformat_network_init(&self) -> i32 {
+        0
+    }
+    /// See [`crate::host::Host::av_class`].
+    fn av_class(&self, _obj: AvObject) -> Option<AvClass> {
+        None
+    }
+    /// See [`crate::host::Host::av_class_item_name`].
+    fn av_class_item_name(&self, _obj: AvObject) -> Option<Vec<u8>> {
+        None
+    }
+    /// See [`crate::host::Host::avformat_has_iformat`].
+    fn avformat_has_iformat(&self, _s: AvObject) -> bool {
+        false
+    }
+    /// See [`crate::host::Host::avcodec_version`]. Without a library, that of the
+    /// build.
+    fn avcodec_version(&self) -> u32 {
+        LIBAVCODEC_VERSION_INT
+    }
+    /// See [`crate::host::Host::avfilter_version`]. Without a library, that of the
+    /// build.
+    fn avfilter_version(&self) -> u32 {
+        LIBAVFILTER_VERSION_INT
+    }
+    /// See [`crate::host::Host::avformat_version`]. Without a library, that of the
+    /// build.
+    fn avformat_version(&self) -> u32 {
+        LIBAVFORMAT_VERSION_INT
+    }
+    /// See [`crate::host::Host::avutil_version`]. Without a library, that of the
+    /// build.
+    fn avutil_version(&self) -> u32 {
+        LIBAVUTIL_VERSION_INT
+    }
+    /// See [`crate::host::Host::swresample_version`]. Without a library, that of the
+    /// build.
+    fn swresample_version(&self) -> u32 {
+        LIBSWRESAMPLE_VERSION_INT
+    }
+    /// See [`crate::host::Host::swscale_version`]. Without a library, that of the
+    /// build.
+    fn swscale_version(&self) -> u32 {
+        LIBSWSCALE_VERSION_INT
+    }
+    /// See [`crate::host::Host::av_version_info`]. Without a library, that of the
+    /// build.
+    fn av_version_info(&self) -> Vec<u8> {
+        FFMPEG_VERSION.to_vec()
     }
 }
 

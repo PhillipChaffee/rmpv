@@ -42,6 +42,44 @@ pub const AV_OPT_SEARCH_CHILDREN: i32 = 1;
 /// `AVERROR_OPTION_NOT_FOUND`.
 pub const AVERROR_OPTION_NOT_FOUND: i32 = -0x5450_4ff8;
 
+/// `AV_LOG_FATAL`.
+pub const AV_LOG_FATAL: i32 = 8;
+/// `AV_LOG_ERROR`.
+pub const AV_LOG_ERROR: i32 = 16;
+/// `AV_LOG_WARNING`.
+pub const AV_LOG_WARNING: i32 = 24;
+/// `AV_LOG_INFO`.
+pub const AV_LOG_INFO: i32 = 32;
+/// `AV_LOG_VERBOSE`.
+pub const AV_LOG_VERBOSE: i32 = 40;
+
+// The versions of the headers that mpv is compiled with. A test compares
+// them with the headers.
+
+/// `FFMPEG_VERSION`.
+pub const FFMPEG_VERSION: &[u8] = b"6.1.1-3ubuntu5";
+/// `LIBAVCODEC_VERSION_INT`.
+pub const LIBAVCODEC_VERSION_INT: u32 = (60 << 16) | (31 << 8) | 102;
+/// `LIBAVFILTER_VERSION_INT`.
+pub const LIBAVFILTER_VERSION_INT: u32 = (9 << 16) | (12 << 8) | 100;
+/// `LIBAVFORMAT_VERSION_INT`.
+pub const LIBAVFORMAT_VERSION_INT: u32 = (60 << 16) | (16 << 8) | 100;
+/// `LIBAVUTIL_VERSION_INT`.
+pub const LIBAVUTIL_VERSION_INT: u32 = (58 << 16) | (29 << 8) | 100;
+/// `LIBSWRESAMPLE_VERSION_INT`.
+pub const LIBSWRESAMPLE_VERSION_INT: u32 = (4 << 16) | (12 << 8) | 100;
+/// `LIBSWSCALE_VERSION_INT`.
+pub const LIBSWSCALE_VERSION_INT: u32 = (7 << 16) | (5 << 8) | 100;
+
+/// `const AVClass *`: what the log needs of the class of an object.
+#[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]
+pub struct AvClass {
+    /// `class_name`.
+    pub class_name: Vec<u8>,
+    /// Whether `item_name` is not NULL.
+    pub has_item_name: bool,
+}
+
 /// `void *` to an object of FFmpeg that starts with an `AVClass *`, so that
 /// it has `AVOption`s: the number of the object.
 #[derive(Clone, Copy)]

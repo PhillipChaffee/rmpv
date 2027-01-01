@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod av_common;
+pub mod av_log;
 #[expect(
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,

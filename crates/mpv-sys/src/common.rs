@@ -260,6 +260,22 @@ pub struct DtDemuxPacket {
     pub keyframe: bool,
 }
 
+/// `struct dt_av_log_state` of `common-difftest/shim/static_av_log.c`: the
+/// static variables of `av_log.c`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "each field is the C variable of the same name")]
+pub struct DtAvLogState {
+    pub log_mpv_instance: *mut c_void,
+    pub log_root: *const c_void,
+    pub log_decaudio: *const c_void,
+    pub log_decvideo: *const c_void,
+    pub log_demuxer: *const c_void,
+    pub buffer: *const u8,
+    pub buffer_len: usize,
+    pub log_print_prefix: bool,
+}
+
 #[expect(
     missing_docs,
     reason = "each declaration is the C function of the same name; the C source documents it"
@@ -325,6 +341,7 @@ unsafe extern "C" {
     pub fn avcodec_descriptor_get(id: c_int) -> *const AvCodecDescriptor;
     pub fn avcodec_descriptor_get_by_name(name: *const c_char) -> *const AvCodecDescriptor;
     pub fn avcodec_find_decoder(id: c_int) -> *const AvCodec;
+    pub fn avcodec_find_encoder_by_name(name: *const c_char) -> *const AvCodec;
     pub fn avcodec_find_decoder_by_name(name: *const c_char) -> *const AvCodec;
     pub fn av_get_profile_name(codec: *const AvCodec, profile: c_int) -> *const c_char;
     pub fn avcodec_profile_name(codec_id: c_int, profile: c_int) -> *const c_char;
@@ -377,6 +394,57 @@ unsafe extern "C" {
     pub fn dt_get_def_tb(tb: *const AvRational) -> AvRational;
     pub fn dt_add_codecs(list: *mut MpDecoderList, r#type: c_int, decoders: bool);
     pub fn dt_resolve_positional_arg(avobj: *mut c_void, name: *const c_char) -> *const c_char;
+
+    // FFmpeg and the logger, as common/av_log.c calls them
+    pub fn avcodec_version() -> u32;
+    pub fn avfilter_version() -> u32;
+    pub fn avformat_network_init() -> c_int;
+    pub fn avformat_version() -> u32;
+    pub fn avutil_version() -> u32;
+    pub fn av_version_info() -> *const c_char;
+    pub fn swresample_version() -> u32;
+    pub fn swscale_version() -> u32;
+    pub fn mp_log_new(
+        talloc_ctx: *mut c_void,
+        parent: *mut c_void,
+        name: *const c_char,
+    ) -> *mut c_void;
+    pub fn mp_msg_level(log: *mut c_void) -> c_int;
+
+    // common-difftest/shim/av_log_shim.c
+    pub fn dt_av_log_setup(locked: extern "C" fn() -> bool, level: c_int);
+    pub fn dt_log_name(log: *const c_void) -> *const c_char;
+    pub fn dt_log_new(ctx: *mut c_void, name: *const c_char) -> *mut c_void;
+    pub fn dt_global_new(log_name: *const c_char) -> *mut c_void;
+    pub fn dt_global_log(global: *mut c_void) -> *mut c_void;
+    pub fn dt_av_log_set_callback(mpv: bool);
+    pub fn dt_av_versions(version: *const u32, version_info: *const c_char);
+    pub fn dt_av_real_versions(version: *mut u32);
+    pub fn dt_av_stderr(text: *const c_char);
+    pub fn dt_av_exit(status: c_int);
+    pub fn dt_check_library_versions(log: *mut c_void, v: c_int);
+    pub fn dt_av_object(n: c_int) -> *mut c_void;
+    pub fn dt_avformat_new(demuxer: *const c_char) -> *mut c_void;
+    pub fn dt_avformat_free(s: *mut c_void);
+    pub fn dt_avformat_has_iformat(s: *mut c_void) -> bool;
+    pub fn dt_av_class(obj: *mut c_void, has_item_name: *mut bool) -> *const c_char;
+    pub fn dt_av_class_item_name(obj: *mut c_void) -> *const c_char;
+
+    // common-difftest/shim/static_av_log.c
+    pub fn dt_av_log_level_to_mp_level(av_level: c_int) -> c_int;
+    pub fn dt_get_av_log(ptr: *mut c_void) -> *const c_void;
+    pub fn dt_avclass_item_name(obj: *mut c_void) -> *const c_char;
+    pub fn dt_mp_msg_av_log_callback(
+        ptr: *mut c_void,
+        level: c_int,
+        fmt: *const c_char,
+        ints: *const c_long,
+        dbls: *const c_double,
+    );
+    pub fn dt_init_libav(global: *mut c_void);
+    pub fn dt_uninit_libav(global: *mut c_void);
+    pub fn dt_av_log_locked() -> bool;
+    pub fn dt_av_log_state(out: *mut DtAvLogState);
 }
 
 #[expect(

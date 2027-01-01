@@ -11,9 +11,12 @@
 
 use rmpv_misc::cprintf::CArg;
 
+use crate::av_log::AvLogState;
 use crate::ffmpeg::{
-    AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption, AvPacket,
+    AvClass, AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption,
+    AvPacket,
 };
+use crate::global::MpvGlobal;
 use crate::msg::MpLog;
 
 /// The world outside the ported files. Every method may change it.
@@ -91,4 +94,52 @@ pub trait Host {
     fn av_opt_next(&mut self, obj: AvObject, prev: u64) -> Option<AvOption>;
     /// `av_opt_set(obj, name, val, search_flags)`.
     fn av_opt_set(&mut self, obj: AvObject, name: &[u8], val: &[u8], search_flags: i32) -> i32;
+
+    // common/av_log.c
+
+    /// `mp_mutex_lock(&log_lock)`: the variables it guards.
+    fn av_log_lock(&mut self) -> AvLogState;
+    /// `mp_mutex_unlock(&log_lock)`, with the variables as they are now.
+    fn av_log_unlock(&mut self, state: AvLogState);
+    /// `global->log`.
+    fn global_log(&mut self, global: MpvGlobal) -> MpLog;
+    /// `mp_log_new(parent, parent, name)` of `common/msg.c`. For the root
+    /// log of FFmpeg the C passes a NULL `talloc_ctx`; only
+    /// [`Host::talloc_free_log`] frees it.
+    fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog;
+    /// `mp_msg_test(log, lev)` of `common/msg.h`.
+    fn mp_msg_test(&mut self, log: MpLog, lev: i32) -> bool;
+    /// `talloc_free(log)`, with the logs below it.
+    fn talloc_free_log(&mut self, log: MpLog);
+    /// `av_log_set_callback`: with `mp_msg_av_log_callback` if `mpv`, else
+    /// with `av_log_default_callback`.
+    fn av_log_set_callback(&mut self, mpv: bool);
+    /// `avformat_network_init()`. It may log, so the caller must not hold
+    /// the lock.
+    fn avformat_network_init(&mut self) -> i32;
+    /// `*(AVClass **)obj`, `None` for NULL.
+    fn av_class(&mut self, obj: AvObject) -> Option<AvClass>;
+    /// `(*(AVClass **)obj)->item_name(obj)`.
+    fn av_class_item_name(&mut self, obj: AvObject) -> Option<Vec<u8>>;
+    /// Whether `((AVFormatContext *)s)->iformat` is not NULL.
+    fn avformat_has_iformat(&mut self, s: AvObject) -> bool;
+    /// `vfprintf(stderr, fmt, vl)`.
+    fn vfprintf_stderr(&mut self, fmt: &[u8], vl: &[CArg<'_>]);
+    /// `exit(status)`. In the program it does not return; the port returns
+    /// at once after it.
+    fn exit(&mut self, status: i32);
+    /// `avcodec_version()`.
+    fn avcodec_version(&mut self) -> u32;
+    /// `avfilter_version()`.
+    fn avfilter_version(&mut self) -> u32;
+    /// `avformat_version()`.
+    fn avformat_version(&mut self) -> u32;
+    /// `avutil_version()`.
+    fn avutil_version(&mut self) -> u32;
+    /// `swresample_version()`.
+    fn swresample_version(&mut self) -> u32;
+    /// `swscale_version()`.
+    fn swscale_version(&mut self) -> u32;
+    /// `av_version_info()`.
+    fn av_version_info(&mut self) -> Vec<u8>;
 }

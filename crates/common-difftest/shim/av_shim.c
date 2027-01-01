@@ -46,6 +46,18 @@ static void note(const char *fmt, ...)
     va_end(va);
 }
 
+// The same for the other shims.
+void dt_av_note(const char *fmt, ...)
+{
+    va_list va;
+    va_start(va, fmt);
+    if (rec.out)
+        vfprintf(rec.out, fmt, va);
+    va_end(va);
+}
+
+bool dt_av_recording(void) { return rec.out; }
+
 // Whether this call is to fail: the next bit of the mask.
 static bool fails(void)
 {

@@ -13,11 +13,13 @@ include!("../misc-difftest/build_common.rs");
 fn main() {
     println!("cargo::rerun-if-changed=../misc-difftest/build_common.rs");
     build_shims(&[
+        "av_log_shim",
         "av_shim",
         "cdouble_shim",
         "common_shim",
         "msg_shim",
         "static_av_common",
+        "static_av_log",
         "static_codecs",
         "static_common",
     ]);
@@ -43,6 +45,24 @@ fn main() {
         "avcodec_parameters_to_context",
         "avcodec_profile_name",
         "avio_enum_protocols",
+    ] {
+        println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
+    }
+    // The calls of common/av_log.c go to shim/av_log_shim.c.
+    for name in [
+        "__vfprintf_chk",
+        "av_log_set_callback",
+        "av_version_info",
+        "avcodec_version",
+        "avfilter_version",
+        "avformat_network_init",
+        "avformat_version",
+        "avutil_version",
+        "exit",
+        "mp_log_new",
+        "mp_msg_level",
+        "swresample_version",
+        "swscale_version",
     ] {
         println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
     }

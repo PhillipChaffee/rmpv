@@ -11,8 +11,8 @@ use std::sync::{Arc, Once};
 
 use rmpv_common::avutil::{AvChannelCustom, AvChannelLayout, AvRational};
 use rmpv_common::ffmpeg::{
-    AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption, AvPacket,
-    AvPacketSideData,
+    AvClass, AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption,
+    AvPacket, AvPacketSideData,
 };
 use rmpv_common::real::avlib::{self, AvLib};
 use rmpv_misc_difftest::ffi::{self, borrow};
@@ -485,5 +485,58 @@ impl AvLib for Linked {
             val.as_ptr().cast(),
             search_flags
         ))
+    }
+
+    fn av_log_set_callback(&self, mpv: bool) {
+        c!(dt_av_log_set_callback(mpv));
+    }
+
+    fn avformat_network_init(&self) -> i32 {
+        c!(avformat_network_init())
+    }
+
+    fn av_class(&self, obj: AvObject) -> Option<AvClass> {
+        let mut has_item_name = false;
+        let class_name = opt_cstr(c!(dt_av_class(object(obj), &raw mut has_item_name)))?;
+        Some(AvClass {
+            class_name,
+            has_item_name,
+        })
+    }
+
+    fn av_class_item_name(&self, obj: AvObject) -> Option<Vec<u8>> {
+        opt_cstr(c!(dt_av_class_item_name(object(obj))))
+    }
+
+    fn avformat_has_iformat(&self, s: AvObject) -> bool {
+        c!(dt_avformat_has_iformat(object(s)))
+    }
+
+    fn avcodec_version(&self) -> u32 {
+        c!(avcodec_version())
+    }
+
+    fn avfilter_version(&self) -> u32 {
+        c!(avfilter_version())
+    }
+
+    fn avformat_version(&self) -> u32 {
+        c!(avformat_version())
+    }
+
+    fn avutil_version(&self) -> u32 {
+        c!(avutil_version())
+    }
+
+    fn swresample_version(&self) -> u32 {
+        c!(swresample_version())
+    }
+
+    fn swscale_version(&self) -> u32 {
+        c!(swscale_version())
+    }
+
+    fn av_version_info(&self) -> Vec<u8> {
+        copy_cstr(c!(av_version_info()))
     }
 }
