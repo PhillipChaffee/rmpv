@@ -61,6 +61,17 @@ pub mod codecs;
 )]
 pub mod common;
 pub mod host;
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::indexing_slicing,
+    clippy::manual_let_else,
+    clippy::manual_map,
+    clippy::missing_const_for_fn,
+    clippy::ref_option,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
 pub mod msg;
 pub mod real;
 #[expect(

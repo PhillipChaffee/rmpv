@@ -31,6 +31,8 @@ include=(
 	rmpv_misc::bstr::_
 	rmpv_misc::cfloat::_
 	rmpv_misc::clib::_
+	rmpv_misc::codepoint_width::_
+	rmpv_misc::codepoint_width_tables::_
 	rmpv_misc::common::_
 	rmpv_misc::cprintf::_
 	rmpv_misc::ctype::_
