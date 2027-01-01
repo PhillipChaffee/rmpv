@@ -9,6 +9,7 @@
 pub mod avutil;
 pub mod msg;
 pub mod playlist;
+pub mod stats;
 
 use rmpv_misc::cprintf::CArg;
 
@@ -16,6 +17,7 @@ use crate::global::MpvGlobal;
 use crate::host::Host;
 use crate::msg::MpLog;
 use crate::playlist::{Cancel, Demuxer, DemuxerParams, Playlists};
+use crate::stats::{MpMutex, MpThreadId};
 
 /// The host of the program: each method calls the function of the same name
 /// in a module of [`crate::real`].
@@ -61,5 +63,34 @@ impl Host for RealHost {
 
     fn demux_free(&mut self, w: &mut Playlists, demuxer: Demuxer) {
         playlist::demux_free(w, &demuxer);
+    }
+
+    // common/stats.c
+    fn mp_mutex_init(&mut self) -> MpMutex {
+        stats::mp_mutex_init()
+    }
+
+    fn mp_mutex_destroy(&mut self, mutex: MpMutex) {
+        stats::mp_mutex_destroy(mutex);
+    }
+
+    fn mp_mutex_lock(&mut self, mutex: MpMutex) {
+        stats::mp_mutex_lock(mutex);
+    }
+
+    fn mp_mutex_unlock(&mut self, mutex: MpMutex) {
+        stats::mp_mutex_unlock(mutex);
+    }
+
+    fn mp_time_ns(&mut self) -> i64 {
+        rmpv_misc::threads::mp_time_ns()
+    }
+
+    fn mp_thread_current_id(&mut self) -> MpThreadId {
+        stats::mp_thread_current_id()
+    }
+
+    fn mp_thread_cpu_time_ns(&mut self, thread: MpThreadId) -> i64 {
+        stats::mp_thread_cpu_time_ns(thread)
     }
 }

@@ -39,6 +39,8 @@ include=(
 	rmpv_misc::msg::_
 	rmpv_misc::path_utils::_
 	rmpv_misc::random::_
+	# common/stats.c
+	rmpv_misc::node::_
 )
 exclude=(
 	# The host the program runs: closures, `dyn` types, locks, system calls

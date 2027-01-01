@@ -17,6 +17,15 @@
 
 #[expect(
     clippy::unwrap_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_sign_loss,
+    reason = "the C's pthread_t has the bits of the scripted answer"
+)]
+pub mod host;
+#[expect(
+    clippy::unwrap_used,
     clippy::panic,
     clippy::indexing_slicing,
     reason = "a test that meets a surprise should fail there"

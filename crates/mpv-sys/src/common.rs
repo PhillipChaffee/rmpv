@@ -149,6 +149,23 @@ unsafe extern "C" {
     pub fn playlist_entry_from_index(pl: *mut c_void, index: c_int) -> *mut c_void;
     pub fn playlist_set_current(pl: *mut c_void);
 
+    // common/stats.c, and what it calls of options/m_option.c. A base is in
+    // its `struct mpv_global`, and a context is opaque.
+    pub fn stats_global_init(global: *mut c_void);
+    pub fn stats_ctx_create(
+        ta_parent: *mut c_void,
+        global: *mut c_void,
+        prefix: *const c_char,
+    ) -> *mut c_void;
+    pub fn stats_value(ctx: *mut c_void, name: *const c_char, val: f64);
+    pub fn stats_size_value(ctx: *mut c_void, name: *const c_char, val: f64);
+    pub fn stats_time_start(ctx: *mut c_void, name: *const c_char);
+    pub fn stats_time_end(ctx: *mut c_void, name: *const c_char);
+    pub fn stats_event(ctx: *mut c_void, name: *const c_char);
+    pub fn stats_register_thread_cputime(ctx: *mut c_void, name: *const c_char);
+    pub fn stats_unregister_thread(ctx: *mut c_void, name: *const c_char);
+    pub fn format_file_size(size: i64) -> *mut c_char;
+
     // common/tags.c
     pub fn mp_tags_set_str(tags: *mut c_void, key: *const c_char, value: *const c_char);
     pub fn mp_tags_set_bstr(tags: *mut c_void, key: Bstr, value: Bstr);
@@ -271,6 +288,54 @@ unsafe extern "C" {
         kinds: usize,
         calls: *mut i64,
     ) -> usize;
+
+    // common-difftest/shim/static_stats.c
+    pub fn dt_stats_global_new(log: *mut c_void) -> *mut c_void;
+    pub fn dt_stats_lock_expected(global: *mut c_void);
+    pub fn dt_stats_set_base(global: *mut c_void, active: bool, last_time: i64);
+    pub fn dt_stats_raw_entry(
+        ctx: *mut c_void,
+        name: *const c_char,
+        val_type: c_int,
+        val_d: f64,
+        v: *const i64,
+    );
+    pub fn dt_stats_find_entry(ctx: *mut c_void, name: *const c_char) -> c_int;
+    pub fn dt_stats_cmp_entry(a: *mut c_void, i: c_int, b: *mut c_void, j: c_int) -> c_int;
+    pub fn dt_stats_static_value(
+        ctx: *mut c_void,
+        name: *const c_char,
+        val: f64,
+        val_type: c_int,
+    );
+    pub fn dt_stats_register_thread(ctx: *mut c_void, name: *const c_char, val_type: c_int);
+    pub fn dt_stats_add_stat(
+        ctx: *mut c_void,
+        index: c_int,
+        count: c_int,
+        suffix: *const c_char,
+        num_val: f64,
+        text: *mut c_char,
+        len: *mut usize,
+    ) -> *mut u8;
+    pub fn dt_stats_query(global: *mut c_void, len: *mut usize) -> *mut u8;
+    pub fn dt_stats_dump(
+        global: *mut c_void,
+        ctxs: *const *mut c_void,
+        num: c_int,
+        len: *mut usize,
+    ) -> *mut u8;
+    pub fn dt_thread_cpu_time_ns() -> i64;
+    pub fn dt_stats_dies(
+        op: c_int,
+        global: *mut c_void,
+        ctx: *mut c_void,
+        name: *const c_char,
+    ) -> bool;
+
+    // common-difftest/shim/stats_shim.c
+    pub fn dt_stats_script(answers: *const i64, num: usize);
+    pub fn dt_stats_script_end() -> usize;
 
     // common-difftest/shim/msg_shim.c
     pub fn dt_msg_record();

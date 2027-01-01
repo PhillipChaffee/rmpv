@@ -8,17 +8,13 @@ use std::ptr::{null, null_mut};
 
 use rmpv_common::file_url;
 use rmpv_common::global::MpvGlobal;
-use rmpv_common::host::Host;
-use rmpv_common::msg::MpLog;
 use rmpv_common::playlist::{
-    self as port, Cancel, Demuxer, DemuxerParams, EntryPtr, Playlist, PlaylistEntry, PlaylistParam,
-    PlaylistPtr, Playlists,
+    self as port, Cancel, Demuxer, EntryPtr, Playlist, PlaylistEntry, PlaylistParam, PlaylistPtr,
+    Playlists,
 };
-use rmpv_common::real::RealHost;
-use rmpv_common::real::msg::mp_msg;
+use rmpv_common_difftest::host::ScriptHost;
 use rmpv_common_difftest::log::{c_messages, port_messages};
 use rmpv_common_difftest::{N, opt_cstr, run, show};
-use rmpv_misc::cprintf::CArg;
 use rmpv_misc_difftest::ffi::Bstr;
 use rmpv_misc_difftest::host::TestHost;
 use rmpv_misc_difftest::input::{self, Rng, cstring};
@@ -810,84 +806,6 @@ fn playlist_transfer() {
     });
 }
 
-/// The calls of `playlist_parse_file`, answered as the script of
-/// `shim/playlist_shim.c` answers them, and noted among the messages as it
-/// notes them.
-struct ScriptHost {
-    log: MpLog,
-    demuxer: Option<Demuxer>,
-}
-
-fn event(text: &str) {
-    mp_msg(
-        MpLog { id: 0 },
-        -1,
-        b"%s",
-        &[CArg::Str(Some(text.as_bytes()))],
-    );
-}
-
-/// `s` in an [`event`], whose text has no byte outside ASCII.
-fn lossy(s: &[u8]) -> &str {
-    std::str::from_utf8(s).unwrap()
-}
-
-impl Host for ScriptHost {
-    fn mp_msg(&mut self, log: MpLog, lev: i32, format: &[u8], args: &[CArg<'_>]) {
-        mp_msg(log, lev, format, args);
-    }
-
-    fn av_strerror(&mut self, errnum: i32, errbuf: &mut [u8], errbuf_size: usize) -> i32 {
-        RealHost.av_strerror(errnum, errbuf, errbuf_size)
-    }
-
-    fn global_log(&mut self, global: MpvGlobal) -> MpLog {
-        MpLog { id: global.id }
-    }
-
-    fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog {
-        event(&format!("mp_log_new(1, {}, {})", parent.id, lossy(name)));
-        self.log
-    }
-
-    fn mp_log_free(&mut self, log: MpLog) {
-        event(&format!("talloc_free({})", i32::from(log == self.log)));
-    }
-
-    fn mp_get_user_path(&mut self, global: MpvGlobal, path: &[u8]) -> Vec<u8> {
-        let path = lossy(path);
-        event(&format!("mp_get_user_path({}, {path})", global.id));
-        format!("user:{path}").into_bytes()
-    }
-
-    fn demux_open_url(
-        &mut self,
-        _w: &mut Playlists,
-        url: &[u8],
-        params: &DemuxerParams,
-        cancel: Cancel,
-        global: MpvGlobal,
-    ) -> Option<Demuxer> {
-        event(&format!(
-            "demux_open_url({}, {}, {}, 0, {}, {})",
-            lossy(url),
-            lossy(&params.force_format),
-            params.stream_flags,
-            cancel.ptr.unwrap_or_default(),
-            global.id
-        ));
-        self.demuxer.take()
-    }
-
-    fn demux_free(&mut self, w: &mut Playlists, demuxer: Demuxer) {
-        let count = demuxer
-            .playlist
-            .map_or(-1, |pl| port::playlist_entry_count(w, pl));
-        event(&format!("demux_free({count})"));
-        RealHost.demux_free(w, demuxer);
-    }
-}
-
 #[test]
 fn playlist_parse_file() {
     worlds("playlist_parse_file", 101, WORLDS, |rng, w, c_pl, pl| {
@@ -918,14 +836,13 @@ fn playlist_parse_file() {
         }
 
         let mut host = ScriptHost {
-            log: MpLog {
-                id: log.addr() as u64,
-            },
+            log: log.addr() as u64,
             demuxer: (kind > 0).then(|| Demuxer {
                 id: 0,
                 playlist: (kind == 2).then_some(pl),
                 filetype: filetype.clone(),
             }),
+            ..ScriptHost::default()
         };
         let mut ret = None;
         let got = port_messages(|| {

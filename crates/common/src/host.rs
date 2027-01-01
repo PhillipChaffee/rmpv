@@ -14,6 +14,7 @@ use rmpv_misc::cprintf::CArg;
 use crate::global::MpvGlobal;
 use crate::msg::MpLog;
 use crate::playlist::{Cancel, Demuxer, DemuxerParams, Playlists};
+use crate::stats::{MpMutex, MpThreadId};
 
 /// The world outside the ported files. Every method may change it.
 pub trait Host {
@@ -49,4 +50,21 @@ pub trait Host {
     /// `demux_free(demuxer)` of `demux/demux.c`, which also frees the
     /// demuxer's playlist.
     fn demux_free(&mut self, w: &mut Playlists, demuxer: Demuxer);
+
+    // common/stats.c
+    /// `mp_mutex_init(&lock)` of `osdep/threads.h`: a new lock. mpv drops
+    /// the errors of all four functions of a lock.
+    fn mp_mutex_init(&mut self) -> MpMutex;
+    /// `mp_mutex_destroy(&lock)`.
+    fn mp_mutex_destroy(&mut self, mutex: MpMutex);
+    /// `mp_mutex_lock(&lock)`.
+    fn mp_mutex_lock(&mut self, mutex: MpMutex);
+    /// `mp_mutex_unlock(&lock)`.
+    fn mp_mutex_unlock(&mut self, mutex: MpMutex);
+    /// `mp_time_ns()` of `osdep/timer.h`.
+    fn mp_time_ns(&mut self) -> i64;
+    /// `mp_thread_current_id()` of `osdep/threads.h`.
+    fn mp_thread_current_id(&mut self) -> MpThreadId;
+    /// `mp_thread_cpu_time_ns(thread)` of `osdep/threads.h`, or -1.
+    fn mp_thread_cpu_time_ns(&mut self, thread: MpThreadId) -> i64;
 }

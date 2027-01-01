@@ -73,6 +73,7 @@ pub mod common;
 pub mod file_url;
 pub mod global;
 pub mod host;
+pub mod m_option;
 pub mod msg;
 #[expect(
     clippy::cast_possible_truncation,
@@ -90,6 +91,12 @@ pub mod msg;
 )]
 pub mod playlist;
 pub mod real;
+#[expect(
+    clippy::indexing_slicing,
+    clippy::option_if_let_else,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod stats;
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
