@@ -17,7 +17,7 @@ pub(super) const STDERR_FILENO: i32 = 2;
 const TERM_ESC_HIDE_CURSOR: &[u8] = b"\x1b[?25l";
 
 /// `TERM_ESC_RESTORE_CURSOR`.
-pub(super) const TERM_ESC_RESTORE_CURSOR: &[u8] = b"\x1b[?25h";
+const TERM_ESC_RESTORE_CURSOR: &[u8] = b"\x1b[?25h";
 
 /// `term_msg_fileno`. The C does not use `lev`.
 #[must_use]
@@ -113,10 +113,23 @@ fn clear_status_line(root: &MpLogRoot, out: &mut Vec<u8>, new_lines: i32) -> i32
     line_skip
 }
 
-/// `fprintf(file, text)` of a text without a `%`. Aeneas does not take the
-/// call without arguments inside an `if`.
-pub(super) fn print_text<H: MsgHost>(h: &mut H, file: MpFile, text: &[u8]) {
-    h.fprintf(file, text, &[]);
+/// `fprintf(file, TERM_ESC_RESTORE_CURSOR)`. Aeneas does not take a call
+/// with a constant inside an `if`.
+pub(super) fn print_restore_cursor<H: MsgHost>(h: &mut H, file: MpFile) {
+    h.fprintf(file, b"\x1b[?25h", &[]);
+}
+
+/// The part of `msg_flush_status_line` that keeps the status line and goes on
+/// below it.
+fn leave_status_line<H: MsgHost>(h: &mut H, root: &mut MpLogRoot, fp: MpFile) {
+    h.terminal_lock_output();
+    if root.isatty[term_msg_fileno(root, MSGL_STATUS) as usize] {
+        print_restore_cursor(h, fp);
+    }
+    h.fprintf(fp, b"\n", &[]);
+    h.terminal_unlock_output();
+    root.blank_lines = 0;
+    root.status_lines = 0;
 }
 
 /// `msg_flush_status_line`.
@@ -136,14 +149,7 @@ pub fn msg_flush_status_line<H: MsgHost>(h: &mut H, root: &mut MpLogRoot, clear:
                 h.terminal_unlock_output();
             }
         } else {
-            h.terminal_lock_output();
-            if root.isatty[term_msg_fileno(root, MSGL_STATUS) as usize] {
-                print_text(h, fp, TERM_ESC_RESTORE_CURSOR);
-            }
-            print_text(h, fp, b"\n");
-            h.terminal_unlock_output();
-            root.blank_lines = 0;
-            root.status_lines = 0;
+            leave_status_line(h, root, fp);
         }
     }
     root.status_line = Vec::new();

@@ -5,7 +5,7 @@ use rmpv_misc::bstr::bstr0;
 use rmpv_misc::clib::strcmp;
 use rmpv_misc::cprintf::CArg;
 
-use super::terminal::{STDERR_FILENO, STDOUT_FILENO, TERM_ESC_RESTORE_CURSOR, print_text};
+use super::terminal::{STDERR_FILENO, STDOUT_FILENO, print_restore_cursor};
 use super::{
     MP_GLOBAL_LOG, MP_LOG_BUFFER_MSGL_LOGFILE, MP_LOG_BUFFER_MSGL_TERM, MP_NULL_LOG, MSGL_ERR,
     MSGL_STATUS, MpFile, MpLogBuffer, MpLogBufferEntry, MpLogFields, MpLogOwner, MpLogRoot,
@@ -212,14 +212,22 @@ pub fn mp_msg_update_msglevels<H: MsgHost>(h: &mut H, global: &mut MpLogOwner, o
     h.root_reload_counter_add(1);
     h.root_unlock(root);
 
-    let new_log_file = check_new_path(h, view(&opts.log_file), &mut global.log_path);
-    if new_log_file {
+    if new_log_path(h, global, opts) {
         change_log_file(h, global);
     }
-    let new_stats_file = check_new_path(h, view(&opts.dump_stats), &mut global.stats_path);
-    if new_stats_file {
+    if new_stats_path(h, global, opts) {
         change_stats_file(h, global);
     }
+}
+
+/// `check_new_path(global, opts->log_file, &root->log_path)`.
+fn new_log_path<H: MsgHost>(h: &mut H, global: &mut MpLogOwner, opts: &MsgOpts) -> bool {
+    check_new_path(h, view(&opts.log_file), &mut global.log_path)
+}
+
+/// `check_new_path(global, opts->dump_stats, &root->stats_path)`.
+fn new_stats_path<H: MsgHost>(h: &mut H, global: &mut MpLogOwner, opts: &MsgOpts) -> bool {
+    check_new_path(h, view(&opts.dump_stats), &mut global.stats_path)
 }
 
 /// The body of the loop of `mp_msg_update_msglevels` over the two outputs.
@@ -292,11 +300,7 @@ fn change_stats_file<H: MsgHost>(h: &mut H, global: &MpLogOwner) {
         h.fclose(root.stats_file);
     }
     root.stats_file = NO_FILE;
-    let mut open_error = false;
-    if !path.is_empty() {
-        root.stats_file = h.fopen(&path, b"wb");
-        open_error = root.stats_file.id == 0;
-    }
+    let open_error = open_stats_file(h, &mut root, &path);
     h.root_unlock(root);
     if open_error {
         mp_msg(
@@ -307,6 +311,15 @@ fn change_stats_file<H: MsgHost>(h: &mut H, global: &MpLogOwner) {
             &[CArg::Str(Some(&path))],
         );
     }
+}
+
+/// Opens the stats file, if there is a path: whether that failed.
+fn open_stats_file<H: MsgHost>(h: &mut H, root: &mut MpLogRoot, path: &[u8]) -> bool {
+    if path.is_empty() {
+        return false;
+    }
+    root.stats_file = h.fopen(path, b"wb");
+    root.stats_file.id == 0
 }
 
 /// `mp_msg_force_stderr`.
@@ -334,7 +347,7 @@ pub fn mp_msg_uninit<H: MsgHost>(h: &mut H, global: &mut MpLogOwner) {
     let root = h.root_take();
     if root.really_quiet && root.isatty[term_msg_fileno(&root, MSGL_STATUS) as usize] {
         h.terminal_lock_output();
-        print_text(h, term_msg_fp(&root, MSGL_STATUS), TERM_ESC_RESTORE_CURSOR);
+        print_restore_cursor(h, term_msg_fp(&root, MSGL_STATUS));
         h.terminal_unlock_output();
     }
     let early_buffer = root.early_buffer;

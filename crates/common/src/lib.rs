@@ -62,14 +62,27 @@ pub mod codecs;
 pub mod common;
 pub mod host;
 #[expect(
+    clippy::bool_to_int_with_if,
+    clippy::byte_char_slices,
+    clippy::cast_lossless,
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
+    clippy::collapsible_if,
+    clippy::implicit_clone,
     clippy::indexing_slicing,
+    clippy::manual_assert_eq,
     clippy::manual_let_else,
     clippy::manual_map,
+    clippy::manual_range_contains,
+    clippy::mem_replace_option_with_none,
+    clippy::mem_replace_with_default,
     clippy::missing_const_for_fn,
+    clippy::option_if_let_else,
     clippy::ref_option,
+    clippy::single_match_else,
+    clippy::useless_let_if_seq,
+    clippy::vec_init_then_push,
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod msg;

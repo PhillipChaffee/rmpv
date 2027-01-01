@@ -18,6 +18,7 @@ fn main() {
         "msg_shim",
         "static_codecs",
         "static_common",
+        "static_msg",
     ]);
     // Every call of mp_msg goes to __wrap_mp_msg in shim/msg_shim.c.
     println!("cargo::rustc-link-arg-tests=-Wl,--wrap=mp_msg");

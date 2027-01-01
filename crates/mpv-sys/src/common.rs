@@ -168,6 +168,71 @@ unsafe extern "C" {
     // common-difftest/shim/static_common.c
     pub fn dt_mp_parse_escape(talloc_ctx: *mut c_void, dst: *mut Bstr, code: *mut Bstr) -> bool;
 
+    // common-difftest/shim/static_msg.c, for common/msg.c
+    pub fn dt_msg_trace(len: *mut usize) -> *mut u8;
+    pub fn dt_msg_world(v: *const c_int);
+    pub fn dt_msg_script(script: *const c_char);
+    pub fn dt_msg_state();
+    pub fn dt_msg_set_root(v: *const c_int);
+    pub fn dt_mp_msg_init();
+    pub fn dt_mp_msg_uninit();
+    pub fn dt_mp_log_new(parent: c_int, name: *const c_char) -> c_int;
+    pub fn dt_mp_msg_update_msglevels(
+        v: *const c_int,
+        levels: *const *const c_char,
+        log_file: *const c_char,
+        dump_stats: *const c_char,
+    );
+    pub fn dt_mp_msg(
+        log: c_int,
+        lev: c_int,
+        format: *const c_char,
+        ints: *const c_long,
+        dbls: *const c_double,
+    );
+    pub fn dt_mp_msg_level(log: c_int) -> c_int;
+    pub fn dt_mp_msg_test(log: c_int, lev: c_int) -> bool;
+    pub fn dt_mp_msg_set_max_level(log: c_int, lev: c_int);
+    pub fn dt_mp_msg_flush_status_line(log: c_int, clear: bool);
+    pub fn dt_mp_msg_set_term_title(log: c_int, title: *const c_char);
+    pub fn dt_mp_msg_has_status_line() -> bool;
+    pub fn dt_mp_msg_has_log_file() -> bool;
+    pub fn dt_mp_msg_force_stderr(v: bool);
+    pub fn dt_mp_msg_set_early_logging(v: bool);
+    pub fn dt_mp_msg_log_buffer_new(size: c_int, level: c_int, cb: c_int) -> c_int;
+    pub fn dt_mp_msg_log_buffer_destroy(n: c_int);
+    pub fn dt_mp_msg_log_buffer_resize(n: c_int, size: c_int);
+    pub fn dt_mp_msg_log_buffer_set_silent(n: c_int, v: bool);
+    pub fn dt_mp_msg_log_buffer_read(n: c_int);
+    pub fn dt_match_mod(name: *const c_char, module: *const c_char) -> bool;
+    pub fn dt_term_msg_fileno(lev: c_int) -> c_int;
+    pub fn dt_term_msg_fp(lev: c_int) -> c_int;
+    pub fn dt_is_status_output(lev: c_int) -> bool;
+    pub fn dt_test_terminal_level(lev: c_int) -> bool;
+    pub fn dt_mp_msg_sanitize(text: *mut Bstr, allow_sgr: bool);
+    pub fn dt_utf8_tail_start(s: Bstr) -> usize;
+    pub fn dt_mp_msg_find_level(s: *const c_char) -> c_int;
+    pub fn dt_prepare_prefix(lev: c_int, term_lines: c_int);
+    pub fn dt_set_term_color(c: c_int);
+    pub fn dt_set_msg_color(lev: c_int);
+    pub fn dt_pretty_print_module(prefix: *const c_char, lev: c_int);
+    pub fn dt_append_terminal_line(
+        log: c_int,
+        lev: c_int,
+        text: Bstr,
+        before: Bstr,
+        term_w: c_int,
+    ) -> c_int;
+    pub fn dt_write_term_msg(log: c_int, lev: c_int, text: Bstr);
+    pub fn dt_dump_stats(lev: c_int, text: Bstr);
+    pub fn dt_log_file_thread();
+    pub fn dt_log_buffer_full(n: c_int) -> bool;
+    pub fn dt_log_buffer_read(n: c_int);
+    pub fn dt_check_new_path(opt: *const c_char, path: *mut *mut c_char) -> bool;
+    pub fn dt_destroy_log(levels: c_int) -> c_int;
+    pub fn dt_log_level_name(n: c_int) -> *const c_char;
+    pub fn dt_mpv_log_level(n: c_int) -> c_int;
+
     // common-difftest/shim/msg_shim.c
     pub fn dt_msg_record();
     pub fn dt_msg_recorded(len: *mut usize) -> *mut u8;

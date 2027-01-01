@@ -104,6 +104,11 @@ fn write_status_rest<H: MsgHost>(
 
 /// `write_term_msg`. The C's `text` and `out` are fields of the root, which
 /// the callers take out first.
+///
+/// # Panics
+///
+/// Where the C fails `mp_assert`, which no input reaches: the text after a
+/// line without a newline is empty.
 pub fn write_term_msg<H: MsgHost>(
     h: &mut H,
     root: &mut MpLogRoot,
@@ -286,14 +291,7 @@ pub fn mp_msg_va<H: MsgHost>(h: &mut H, log: MpLog, lev: i32, format: &[u8], arg
     }
     let mut root = h.root_lock();
     let text = format_msg(&mut root, log, lev, format, args);
-    if lev == MSGL_STATUS {
-        keep_status(&mut root, log, &text);
-    }
-    if lev == MSGL_STATS {
-        dump_stats(h, &root, lev, &text);
-    } else if lev != MSGL_STATUS || test_terminal_level(h, &root, log, lev) {
-        write_msg(h, &mut root, log, lev, &text);
-    }
+    put_msg(h, &mut root, log, lev, &text);
     root.buffer = text;
     h.root_unlock(root);
 }
@@ -302,6 +300,18 @@ pub fn mp_msg_va<H: MsgHost>(h: &mut H, log: MpLog, lev: i32, format: &[u8], arg
 fn keep_status(root: &mut MpLogRoot, log: MpLog, text: &[u8]) {
     root.status_log = log;
     root.status_line = text.to_vec();
+}
+
+/// The second half of `mp_msg_va`: where the message goes by its level.
+fn put_msg<H: MsgHost>(h: &mut H, root: &mut MpLogRoot, log: MpLog, lev: i32, text: &[u8]) {
+    if lev == MSGL_STATUS {
+        keep_status(root, log, text);
+    }
+    if lev == MSGL_STATS {
+        dump_stats(h, root, lev, text);
+    } else if lev != MSGL_STATUS || test_terminal_level(h, root, log, lev) {
+        write_msg(h, root, log, lev, text);
+    }
 }
 
 /// The first half of `mp_msg_va`: the unfinished line of the log and the new
@@ -318,18 +328,24 @@ fn format_msg(
         Vec::new(),
     );
     let sanitized = utf8_tail_start(&buffer);
-    match bstr_xappend_vasprintf(&mut buffer, format, args) {
-        Ok(_) => {}
-        Err(_) => append_format_error(&mut buffer, format),
-    }
+    let failed = append_args(&mut buffer, format, args);
+    append_format_error(&mut buffer, format, failed);
     mp_msg_sanitize(&mut buffer[sanitized..], true);
     buffer
 }
 
-/// What `mp_msg_va` writes where `printf` fails.
-fn append_format_error(buffer: &mut Vec<u8>, format: &[u8]) {
-    bstr_xappend(buffer, b"format error: ");
-    bstr_xappend(buffer, bstr0(format));
+/// `bstr_xappend_vasprintf(root, buffer, format, va) < 0`.
+fn append_args(buffer: &mut Vec<u8>, format: &[u8], args: &[CArg<'_>]) -> bool {
+    bstr_xappend_vasprintf(buffer, format, args).is_err()
+}
+
+/// What `mp_msg_va` writes where `printf` `failed`. Aeneas does not take the
+/// `if` next to the arguments of the message.
+fn append_format_error(buffer: &mut Vec<u8>, format: &[u8], failed: bool) {
+    if failed {
+        bstr_xappend(buffer, b"format error: ");
+        bstr_xappend(buffer, bstr0(format));
+    }
 }
 
 /// The part of `mp_msg_va` that writes the message to the buffers and the
