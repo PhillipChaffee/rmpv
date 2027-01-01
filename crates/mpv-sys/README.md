@@ -7,12 +7,14 @@ operations on C pointers that those tests need.
   shims in `../misc-difftest/shim` and a few functions of the C library.
 - `src/stream.rs` declares the functions of `stream/` and the entry points of
   the shims in `../stream-difftest/shim`.
+- `src/common.rs` declares the functions of `common/` and the entry points of
+  the shims in `../common-difftest/shim`.
 - `src/lib.rs` has the `c!` macro that every C call goes through, and what
   copies a returned buffer, reads the context of a callback or hands a
   pointer to another thread.
 
-The crate links nothing. The build scripts of `misc-difftest` and
-`stream-difftest` compile the shims and link the tests with mpv.
+The crate links nothing. The build scripts of `misc-difftest`,
+`stream-difftest` and `common-difftest` compile the shims and link the tests with mpv.
 
 ## Why it is not in the workspace
 

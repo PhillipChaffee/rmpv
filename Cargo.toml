@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/common", "crates/misc", "crates/misc-difftest", "crates/stream", "crates/stream-difftest", "formal/cover", "formal/fidelity"]
+members = ["crates/common", "crates/common-difftest", "crates/misc", "crates/misc-difftest", "crates/stream", "crates/stream-difftest", "formal/cover", "formal/fidelity"]
 # Declares the C functions the differential tests call. `unsafe_code` is
 # forbidden in every member, so the one crate that needs it is not a member.
 exclude = ["crates/mpv-sys"]

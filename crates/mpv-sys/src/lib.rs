@@ -16,12 +16,14 @@
               function documents what its pointer must be"
 )]
 
+mod common;
 mod misc;
 mod stream;
 
 use std::ffi::{CStr, OsStr, c_char, c_int, c_void};
 use std::mem::MaybeUninit;
 
+pub use common::*;
 pub use misc::*;
 pub use stream::*;
 

@@ -1,0 +1,26 @@
+[package]
+name = "rmpv-common-difftest"
+description = "Differential tests of the rmpv-common port against mpv's compiled C"
+keywords = ["mpv", "testing"]
+categories = ["development-tools::testing"]
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+# The library only declares and wraps mpv's C functions. They are linked into
+# the integration tests alone, so a unit-test or doc-test binary would not link.
+test = false
+doctest = false
+
+[dependencies]
+rmpv-common = { version = "0.1.0", path = "../common" }
+rmpv-misc = { version = "0.1.0", path = "../misc" }
+rmpv-misc-difftest = { version = "0.1.0", path = "../misc-difftest" }
+
+[lints]
+workspace = true

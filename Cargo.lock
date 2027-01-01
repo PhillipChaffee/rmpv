@@ -443,6 +443,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rmpv-common-difftest"
+version = "0.1.0"
+dependencies = [
+ "rmpv-common",
+ "rmpv-misc",
+ "rmpv-misc-difftest",
+]
+
+[[package]]
 name = "rmpv-misc"
 version = "0.1.0"
 dependencies = [
