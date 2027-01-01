@@ -34,6 +34,11 @@ include=(
 	rmpv_misc::common::_
 	rmpv_misc::cprintf::_
 	rmpv_misc::ctype::_
+	# common/playlist.c
+	rmpv_misc::host::_
+	rmpv_misc::msg::_
+	rmpv_misc::path_utils::_
+	rmpv_misc::random::_
 )
 exclude=(
 	# The host the program runs: closures, `dyn` types, locks, system calls
@@ -43,6 +48,7 @@ exclude=(
 	# They take an `f64` or the scanf engine, as in pilot/misc-lean.
 	rmpv_misc::bstr::bstrtod
 	rmpv_misc::bstr::bstr_sscanf
+	rmpv_misc::random::mp_rand_next_double
 )
 args=()
 for name in "${include[@]}"; do args+=(--include "$name"); done

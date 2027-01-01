@@ -16,9 +16,23 @@ fn main() {
         "cdouble_shim",
         "common_shim",
         "msg_shim",
+        "playlist_shim",
+        "qsort_shim",
         "static_codecs",
         "static_common",
+        "static_playlist",
     ]);
     // Every call of mp_msg goes to __wrap_mp_msg in shim/msg_shim.c.
     println!("cargo::rustc-link-arg-tests=-Wl,--wrap=mp_msg");
+    // What playlist.c calls outside common/, and mp_rand_seed: the same, in
+    // shim/playlist_shim.c.
+    for name in [
+        "demux_free",
+        "demux_open_url",
+        "mp_get_user_path",
+        "mp_log_new",
+        "mp_rand_seed",
+    ] {
+        println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
+    }
 }

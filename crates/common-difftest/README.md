@@ -28,6 +28,16 @@ shims.
   each side logged. No core of mpv is needed, and the log may be any number.
 - **Views.** Where the C returns a part of its input, the test compares where
   the part starts and ends, not only its bytes.
+- **The calls of `playlist_parse_file`** outside `common/` go to
+  `shim/playlist_shim.c`, also with `--wrap`. A test scripts what
+  `demux_open_url` finds. Each call is recorded among the messages, so their
+  order is compared too. `ScriptHost` in `playlist.rs` does the same for the
+  port.
+- **Objects that point to each other** (`playlist.c`) have a number on both
+  sides. After each call both sides write down the state of every object, freed
+  ones included, and the two texts are compared.
+- **Where the C dies.** `playlist_asserts` runs the C in a forked process, and
+  the port must panic where that process ends by a signal and nowhere else.
 - `cdouble` is compared with the C's operations on a `double`, compiled with
   mpv's flags (`shim/cdouble_shim.c`), and `avutil` with the libavutil that
   the build links with.
@@ -39,6 +49,8 @@ Each line `difftest <function>: <n> inputs agree` names the C function.
 | `tests/difftest/codecs.rs` | `codecs.c`, with the messages of `mp_select_decoders` and `mp_print_decoders`. |
 | `tests/difftest/tags.rs` | `tags.c`, on tags whose keys may repeat, and keys around the 320 bytes of the buffer in `mp_tags_filtered`. |
 | `tests/difftest/common.rs` | `common.c`, with times around whole and half milliseconds. |
+| `tests/difftest/playlist.rs` | `playlist.c`, on two lists with runs of entries of one path, and entries that only partly have an `original_index`; `mp_file_url_to_filename`. |
+| `tests/difftest/clib.rs` | `qsort` of the C library against `clib::qsort`: the result and the pairs it compares, in their order, with comparison functions that contradict themselves. |
 | `tests/difftest/cdouble.rs` | Each operation on a `double`: subnormals, overflow, NaNs, and sums and products halfway between two values. |
 | `tests/difftest/avutil.rs` | `av_dict_get` and `av_strerror`. `av_gcd` runs under `mp_gcd`. |
 
@@ -76,6 +88,7 @@ crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
   number from 2^31 on, where the C shifts by more than the number's width.
 - `mp_format_double` is not called with a precision near `INT_MAX`, where the
   C writes through NULL and the port panics.
+- `qsort` is not run with a failing `malloc`, where glibc sorts with a heap.
 - Where `printf` fails, glibc may have written a part of the text. The port
   leaves the buffer as it was. No format of mpv fails unless its text is longer
   than `INT_MAX`.

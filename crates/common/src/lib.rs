@@ -60,8 +60,35 @@ pub mod codecs;
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod common;
+#[expect(
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::indexing_slicing,
+    clippy::manual_range_contains,
+    clippy::missing_const_for_fn,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod file_url;
+pub mod global;
 pub mod host;
 pub mod msg;
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::comparison_chain,
+    clippy::indexing_slicing,
+    clippy::manual_assert_eq,
+    clippy::mem_replace_with_default,
+    clippy::missing_const_for_fn,
+    clippy::option_if_let_else,
+    clippy::question_mark,
+    clippy::ref_option,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod playlist;
 pub mod real;
 #[expect(
     clippy::cast_possible_truncation,

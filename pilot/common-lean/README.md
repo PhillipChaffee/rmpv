@@ -43,13 +43,16 @@ it reaches, which is translated again into this file under its own name
 | `codecs` | `mp_add_decoder`, `add_new`, `mp_select_decoders`, `mp_append_decoders`, `mp_print_decoders` |
 | `tags` | `mp_tags_set_str`, `mp_tags_set_bstr`, `mp_tags_remove_str`, `mp_tags_remove_bstr`, `mp_tags_get_str`, `mp_tags_get_bstr`, `mp_tags_clear`, `mp_tags_dup`, `mp_tags_replace`, `mp_tags_filtered`, `mp_tags_merge`, `mp_tags_copy_from_av_dictionary`, `mp_tags_move_from_av_dictionary` |
 | `common` | `mp_format_time_fmt`, `mp_format_time`, `mp_format_double`, `mp_rect_union`, `mp_rect_contains`, `mp_rect_intersection`, `mp_rect_equals`, `mp_rect_rotate`, `mp_rect_subtract`, `mp_snprintf_cat`, `mp_append_escaped_string_noalloc`, `mp_append_escaped_string`, `mp_strerror_buf`, `mp_tag_str_buf`, `mp_tprintf_buf`, `mp_dup_str_array`, `mp_lcm`, `mp_gcd` |
+| `playlist` | `playlist_entry_new`, `playlist_entry_add_param`, `playlist_entry_add_params`, `playlist_set_params`, `playlist_update_indexes`, `playlist_insert_at`, `playlist_entry_unref`, `playlist_remove`, `playlist_clear`, `playlist_clear_except_current`, `playlist_move`, `playlist_append_file`, `playlist_populate_playlist_path`, `playlist_shuffle`, `cmp_unshuffle`, `playlist_unshuffle`, `playlist_get_first`, `playlist_get_last`, `playlist_get_next`, `playlist_entry_get_rel`, `playlist_get_first_in_next_playlist`, `playlist_get_first_in_same_playlist`, `playlist_set_stream_flags`, `playlist_transfer_entries_to`, `playlist_transfer_entries`, `playlist_append_entries`, `playlist_entry_to_index`, `playlist_entry_count`, `playlist_entry_from_index`, `playlist_parse_file`, `playlist_set_current` |
+| `file_url` | `mp_file_url_to_filename`, `mp_url_unescape_inplace`, `hex2dec` |
 | `rmpv_misc.common` | `mp_log2`, `mp_round_next_power_of_2`, `mp_append_utf8_bstr`, `mp_parse_escape` |
 | `avutil` | `av_gcd`, `av_dict_get`, `av_dict_free` |
 | `cdouble` | The operations on a `double`. |
-| `clib` | `strnlen`, `vsnprintf` |
+| `clib` | `strnlen`, `vsnprintf`, `qsort` |
 
 A function that reaches the world outside `common/` takes it as an instance of
-the structure `host.Host`.
+the structure `host.Host`. `playlist_entry_new`, `playlist_append_file` and
+`playlist_shuffle` take the one of `rmpv-misc`, `rmpv_misc.host.Host`.
 
 ## The names of the enums
 
