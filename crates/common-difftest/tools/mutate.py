@@ -57,7 +57,7 @@ MUTATIONS = [
     ("playlist.rs", "    if old_index >= index {", "    if old_index < index {", "playlist::playlist_insert_and_move"),
     ("playlist.rs", "low - 1, high + 1);", "low + 1, high + 1);", "playlist::playlist_insert_and_move"),
     ("playlist.rs", "= Some(bstrdup0(path));", "= Some(path.to_vec());", "playlist::playlist_set_on_all"),
-    ("playlist.rs", "    while n < num - 1 {\n        let j", "    while n < num {\n        let j", "playlist::playlist_shuffle"),
+    ("playlist.rs", "&mut state, n as u32, num as u32", "&mut state, 0, num as u32", "playlist::playlist_shuffle"),
     ("playlist.rs", "        entry_mut(w, e).original_index = n as i32;", "", "playlist::playlist_shuffle"),
     ("playlist.rs", "    if ea.original_index >= 0 && ea", "    if ea.original_index >= 0 && eb.original_index >= 0 && ea",
      "playlist::playlist_shuffle"),
