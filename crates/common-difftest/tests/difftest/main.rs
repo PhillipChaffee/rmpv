@@ -14,7 +14,26 @@
 )]
 #![cfg(mpv_build)]
 
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod av_common;
+#[expect(
+    clippy::expect_used,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod av_log;
 #[expect(
     clippy::indexing_slicing,
@@ -23,6 +42,7 @@ mod av_log;
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
     reason = "the generated inputs wrap and lose digits on purpose"
 )]
 mod avutil;
@@ -34,6 +54,14 @@ mod avutil;
     reason = "the generated inputs wrap and lose digits on purpose"
 )]
 mod cdouble;
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that meets a surprise should fail there"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the generated inputs wrap and lose digits on purpose"
+)]
 mod chmap;
 #[expect(
     clippy::unwrap_used,

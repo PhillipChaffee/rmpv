@@ -24,7 +24,7 @@ use crate::ffmpeg::{
 use crate::host::Host;
 use crate::msg::{MSGL_ERR, MSGL_V, MSGL_WARN, MpLog};
 
-/// `FLAC_STREAMINFO_SIZE` of FFmpeg, as the C's comment calls its 34.
+/// `FLAC_STREAMINFO_SIZE` of `FFmpeg`, as the C's comment calls its 34.
 const FLAC_STREAMINFO_SIZE: i32 = 34;
 /// `INT_MAX`.
 const INT_MAX: i64 = 0x7fff_ffff;
@@ -252,10 +252,11 @@ fn fill_av_packet(dst: &mut AvPacket, mpkt: &DemuxPacket, tb: Option<AvRational>
         }
         dst.flags |= avpacket.flags;
     }
-    if let Some(tb) = tb {
-        if tb.num > 0 && tb.den > 0 {
-            dst.duration = double_to_i64(double_div(mpkt.duration, av_q2d(tb)));
-        }
+    if let Some(tb) = tb
+        && tb.num > 0
+        && tb.den > 0
+    {
+        dst.duration = double_to_i64(double_div(mpkt.duration, av_q2d(tb)));
     }
     dst.pts = mp_pts_to_av(mpkt.pts, tb);
     dst.dts = mp_pts_to_av(mpkt.dts, tb);
@@ -315,7 +316,7 @@ fn detected_threads<H: Host>(h: &mut H, l: MpLog, threads: i32) -> i32 {
 ///
 /// If libavcodec has neither a descriptor nor a decoder for the id of one of
 /// its codecs. The C then adds an entry without a codec name, on which every
-/// reader of the list crashes; the tests show that the pinned FFmpeg has no
+/// reader of the list crashes; the tests show that the pinned `FFmpeg` has no
 /// such codec.
 pub fn add_codecs<H: Host>(h: &mut H, list: &mut MpDecoderList, r#type: i32, decoders: bool) {
     let mut iter = 0;
@@ -385,10 +386,10 @@ pub fn mp_codec_to_av_codec_id<H: Host>(h: &mut H, codec: Option<&[u8]>) -> i32 
         if let Some(desc) = h.avcodec_descriptor_get_by_name(codec) {
             id = desc.id;
         }
-        if id == AV_CODEC_ID_NONE {
-            if let Some(avcodec) = h.avcodec_find_decoder_by_name(codec) {
-                id = avcodec.id;
-            }
+        if id == AV_CODEC_ID_NONE
+            && let Some(avcodec) = h.avcodec_find_decoder_by_name(codec)
+        {
+            id = avcodec.id;
         }
     }
     id
@@ -396,16 +397,15 @@ pub fn mp_codec_to_av_codec_id<H: Host>(h: &mut H, codec: Option<&[u8]>) -> i32 
 
 /// `mp_codec_from_av_codec_id`, `None` for NULL.
 pub fn mp_codec_from_av_codec_id<H: Host>(h: &mut H, codec_id: i32) -> Option<Vec<u8>> {
-    let mut name = None;
-    if let Some(desc) = h.avcodec_descriptor_get(codec_id) {
-        name = desc.name;
+    if let Some(desc) = h.avcodec_descriptor_get(codec_id)
+        && let Some(name) = desc.name
+    {
+        return Some(name);
     }
-    if name.is_none() {
-        if let Some(avcodec) = h.avcodec_find_decoder(codec_id) {
-            name = Some(avcodec.name);
-        }
+    match h.avcodec_find_decoder(codec_id) {
+        Some(avcodec) => Some(avcodec.name),
+        None => None,
     }
-    name
 }
 
 /// `mp_codec_is_lossless`. `None` stands for NULL.
@@ -583,7 +583,7 @@ pub fn mp_codec_info_from_av<H: Host>(h: &mut H, avctx: AvCodecContext, c: &mut 
 }
 
 /// `mp_codec_info_from_avcodecpar`. A string of `c` stays as it was where
-/// FFmpeg does not know the codec.
+/// `FFmpeg` does not know the codec.
 pub fn mp_codec_info_from_avcodecpar<H: Host>(
     h: &mut H,
     avcodecpar: &AvCodecParameters,

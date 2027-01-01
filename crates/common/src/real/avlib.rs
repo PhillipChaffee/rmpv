@@ -1,6 +1,8 @@
-//! What stands for the FFmpeg libraries behind [`super::RealHost`]: an
-//! [`AvLib`] that the embedding program installs with [`install`]. The crate
-//! has no `unsafe` code, so it cannot call the C libraries itself.
+//! The libraries of `FFmpeg` behind [`super::RealHost`].
+//!
+//! They are an [`AvLib`] that the embedding program installs with
+//! [`install`]. The crate has no `unsafe` code, so it cannot call the C
+//! libraries itself.
 //!
 //! Aeneas takes no `dyn` type; the module is part of [`super`], which the
 //! translation leaves out.
@@ -15,7 +17,7 @@ use crate::ffmpeg::{
     av_codec_parameters_new, av_packet_new,
 };
 
-/// The FFmpeg libraries. Each method is the call of the same name in
+/// The `FFmpeg` libraries. Each method is the call of the same name in
 /// [`crate::host::Host`], which documents it.
 ///
 /// The bodies given here are those of a library that has no codec, format,

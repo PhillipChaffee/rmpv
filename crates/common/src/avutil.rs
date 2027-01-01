@@ -196,16 +196,17 @@ fn convergent(x: u64, a: i32, b: i32) -> u64 {
 /// The last step of `av_reduce`, where the next convergent after `a0` and
 /// `a1` is past `max`: the best fraction between the two, or `a1`.
 fn semiconvergent(num: i64, den: i64, max: i64, a0: AvRational, a1: AvRational) -> AvRational {
-    let mut x = (num / den) as u64;
-    if a1.num != 0 {
-        x = ((max - a0.num as i64) / a1.num as i64) as u64;
-    }
-    if a1.den != 0 {
-        let by_den = ((max - a0.den as i64) / a1.den as i64) as u64;
-        if by_den < x {
-            x = by_den;
-        }
-    }
+    let by_num = if a1.num != 0 {
+        ((max - a0.num as i64) / a1.num as i64) as u64
+    } else {
+        (num / den) as u64
+    };
+    let by_den = if a1.den != 0 {
+        ((max - a0.den as i64) / a1.den as i64) as u64
+    } else {
+        by_num
+    };
+    let x = if by_den < by_num { by_den } else { by_num };
     let twice = convergent(2_u64.wrapping_mul(x), a1.den, a0.den);
     if (den as u64).wrapping_mul(twice) > (num as u64).wrapping_mul(a1.den as u64) {
         AvRational {
@@ -266,7 +267,7 @@ pub fn av_reduce(num: i64, den: i64, max: i64) -> (i32, AvRational) {
 /// `FFMAX(exponent - 1, 0)` after `frexp(d, &exponent)`, for a finite `d`.
 fn exponent_or_zero(d: u64) -> u32 {
     let field = ((d >> 52) & 0x7ff) as u32;
-    if field > 1023 { field - 1023 } else { 0 }
+    field.saturating_sub(1023)
 }
 
 /// `av_d2q(d, max)`.

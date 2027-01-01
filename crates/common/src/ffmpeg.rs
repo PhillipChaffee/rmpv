@@ -1,7 +1,7 @@
 //! The objects of libavcodec and libavformat that `common/` holds, and the
 //! constants it passes.
 //!
-//! There are two kinds. An object that FFmpeg changes behind a call, as it
+//! There are two kinds. An object that `FFmpeg` changes behind a call, as it
 //! does a codec context, is a number: the pointer. Its fields are read and
 //! written by methods of [`crate::host::Host`], and two equal numbers are
 //! two equal pointers. A record that only its owner writes, as the
@@ -56,20 +56,25 @@ pub const AV_LOG_VERBOSE: i32 = 40;
 // The versions of the headers that mpv is compiled with. A test compares
 // them with the headers.
 
+/// `AV_VERSION_INT`.
+const fn av_version_int(a: u32, b: u32, c: u32) -> u32 {
+    (a << 16) | (b << 8) | c
+}
+
 /// `FFMPEG_VERSION`.
 pub const FFMPEG_VERSION: &[u8] = b"6.1.1-3ubuntu5";
 /// `LIBAVCODEC_VERSION_INT`.
-pub const LIBAVCODEC_VERSION_INT: u32 = (60 << 16) | (31 << 8) | 102;
+pub const LIBAVCODEC_VERSION_INT: u32 = av_version_int(60, 31, 102);
 /// `LIBAVFILTER_VERSION_INT`.
-pub const LIBAVFILTER_VERSION_INT: u32 = (9 << 16) | (12 << 8) | 100;
+pub const LIBAVFILTER_VERSION_INT: u32 = av_version_int(9, 12, 100);
 /// `LIBAVFORMAT_VERSION_INT`.
-pub const LIBAVFORMAT_VERSION_INT: u32 = (60 << 16) | (16 << 8) | 100;
+pub const LIBAVFORMAT_VERSION_INT: u32 = av_version_int(60, 16, 100);
 /// `LIBAVUTIL_VERSION_INT`.
-pub const LIBAVUTIL_VERSION_INT: u32 = (58 << 16) | (29 << 8) | 100;
+pub const LIBAVUTIL_VERSION_INT: u32 = av_version_int(58, 29, 100);
 /// `LIBSWRESAMPLE_VERSION_INT`.
-pub const LIBSWRESAMPLE_VERSION_INT: u32 = (4 << 16) | (12 << 8) | 100;
+pub const LIBSWRESAMPLE_VERSION_INT: u32 = av_version_int(4, 12, 100);
 /// `LIBSWSCALE_VERSION_INT`.
-pub const LIBSWSCALE_VERSION_INT: u32 = (7 << 16) | (5 << 8) | 100;
+pub const LIBSWSCALE_VERSION_INT: u32 = av_version_int(7, 5, 100);
 
 /// `const AVClass *`: what the log needs of the class of an object.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]
@@ -80,7 +85,7 @@ pub struct AvClass {
     pub has_item_name: bool,
 }
 
-/// `void *` to an object of FFmpeg that starts with an `AVClass *`, so that
+/// `void *` to an object of `FFmpeg` that starts with an `AVClass *`, so that
 /// it has `AVOption`s: the number of the object.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(aeneas), derive(Debug, PartialEq, Eq))]

@@ -104,7 +104,7 @@ pub trait Host {
     /// `global->log`.
     fn global_log(&mut self, global: MpvGlobal) -> MpLog;
     /// `mp_log_new(parent, parent, name)` of `common/msg.c`. For the root
-    /// log of FFmpeg the C passes a NULL `talloc_ctx`; only
+    /// log of `FFmpeg` the C passes a NULL `talloc_ctx`; only
     /// [`Host::talloc_free_log`] frees it.
     fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog;
     /// `mp_msg_test(log, lev)` of `common/msg.h`.

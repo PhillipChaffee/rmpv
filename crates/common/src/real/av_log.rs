@@ -1,4 +1,4 @@
-//! What `common/av_log.c` calls outside FFmpeg: its lock, the logger, the
+//! What `common/av_log.c` calls outside `FFmpeg`: its lock, the logger, the
 //! standard error stream and the end of the program.
 //!
 //! [`Outside`] stands for the logger and the process. The embedding program

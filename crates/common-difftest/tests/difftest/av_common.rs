@@ -31,7 +31,7 @@ use crate::chmap::chmap;
 use crate::codecs::{copy as copy_list, free as free_list};
 
 /// A script that lets a call fail now and then, and early ones more often.
-fn script(rng: &mut Rng) -> Script {
+const fn script(rng: &mut Rng) -> Script {
     let fail = match rng.below(4) {
         0 => 1 << rng.below(6),
         1 => rng.next_u64() & rng.next_u64() & rng.next_u64(),
@@ -100,7 +100,7 @@ fn codec_name(rng: &mut Rng) -> Vec<u8> {
 }
 
 /// A profile that a codec may have.
-fn profile(rng: &mut Rng) -> i32 {
+const fn profile(rng: &mut Rng) -> i32 {
     rng.pick(&[-99, -1, 0, 1, 2, 4, 20, 30, 50, 66, 77, 100, 578])
 }
 
@@ -326,7 +326,7 @@ fn port_strings(p: &MpCodecParams) -> [Option<Vec<u8>>; 5] {
     ]
 }
 
-/// Two equal contexts of FFmpeg, one for each side.
+/// Two equal contexts of `FFmpeg`, one for each side.
 struct Contexts {
     c: *mut c_void,
     r: *mut c_void,
@@ -431,7 +431,7 @@ fn mp_get_codec_timebase() {
 }
 
 /// `(struct mp_codec_params){0}`.
-fn codec_params_zero() -> MpCodecParams {
+const fn codec_params_zero() -> MpCodecParams {
     MpCodecParams {
         r#type: 0,
         codec: None,
@@ -503,7 +503,7 @@ fn timestamps() {
 }
 
 /// A packet with any fields. Nothing follows its pointers.
-fn packet(rng: &mut Rng) -> AvPacket {
+const fn packet(rng: &mut Rng) -> AvPacket {
     AvPacket {
         buf: rng.below(3) as u64 * 8,
         pts: rng.next_u64() as i64,

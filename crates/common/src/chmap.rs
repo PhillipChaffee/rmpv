@@ -1,6 +1,6 @@
 //! What `common/` calls of mpv's `audio/chmap.c` and
 //! `audio/chmap_avchannel.c`: from the channel map of a track to the layout
-//! of FFmpeg.
+//! of `FFmpeg`.
 
 use crate::avutil::{AvChannelLayout, av_channel_layout_from_mask, av_channel_layout_unspec};
 
@@ -65,7 +65,7 @@ fn speakers_increase(src: &MpChmap) -> bool {
     true
 }
 
-/// The second loop: whether each speaker has a bit in a mask of FFmpeg.
+/// The second loop: whether each speaker has a bit in a mask of `FFmpeg`.
 fn speakers_have_bits(src: &MpChmap) -> bool {
     let mut n = 0;
     while n < src.num as usize {
@@ -78,6 +78,10 @@ fn speakers_have_bits(src: &MpChmap) -> bool {
 }
 
 /// `mp_chmap_is_lavc`.
+///
+/// # Panics
+///
+/// Never: a valid map that is not unknown has a speaker. The C asserts it.
 #[must_use]
 pub fn mp_chmap_is_lavc(src: &MpChmap) -> bool {
     if !mp_chmap_is_valid(src) {

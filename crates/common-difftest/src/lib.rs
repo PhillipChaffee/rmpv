@@ -1,6 +1,6 @@
 //! Support for the differential tests of `rmpv-common` against mpv's C.
 //!
-//! `av` is FFmpeg for both sides, with a record of the calls into it, and
+//! `av` is `FFmpeg` for both sides, with a record of the calls into it, and
 //! `av_log` the logger and the process for `common/av_log.c`. `log`
 //! records what both sides log. `slots` passes `printf` arguments to
 //! a C variadic function. The declarations of the C are in the crate
@@ -17,7 +17,14 @@
 )]
 #![cfg(mpv_build)]
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the numbers fit: pointers, and lengths that the C keeps in an int"
+)]
 pub mod av;
+#[expect(clippy::cast_possible_truncation, reason = "the numbers are pointers")]
 pub mod av_log;
 #[expect(
     clippy::unwrap_used,

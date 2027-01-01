@@ -131,7 +131,7 @@ fn av_strerror() {
 }
 
 /// An `AVRational`: a usual time base, or any two numbers near an edge.
-pub(crate) fn rational(rng: &mut Rng) -> AvRational {
+pub(crate) const fn rational(rng: &mut Rng) -> AvRational {
     let usual = [
         (1, 1_000_000),
         (1, 1000),
@@ -175,7 +175,7 @@ pub(crate) fn seconds(rng: &mut Rng) -> u64 {
                 f64::MIN_POSITIVE,
             ])
             .to_bits(),
-        2 => ((rng.int() as f64) + 0.5).to_bits(),
+        2 => (f64::from(rng.int()) + 0.5).to_bits(),
         3 => ((rng.below(2_000_001) as f64 - 1e6) / rng.pick(&[1e6, 9e4, 25.0, 1e3])).to_bits(),
         _ => (rng.below(1 << 40) as f64 / 1e6).to_bits(),
     }
@@ -199,7 +199,7 @@ fn rationals() {
 /// A numerator or a denominator of `av_reduce`, above `INT64_MIN`.
 fn wide(rng: &mut Rng) -> i64 {
     match rng.below(5) {
-        0 => rng.int() as i64,
+        0 => i64::from(rng.int()),
         1 => rng.pick(&[
             1 << 61,
             1 << 62,
@@ -218,7 +218,7 @@ fn wide(rng: &mut Rng) -> i64 {
 fn av_reduce() {
     run("av_reduce", 13, 10 * N, |rng| {
         let (num, den) = (wide(rng), wide(rng));
-        let max = rng.pick(&[1, 2, 255, 1000, 1_000_000, i32::MAX as i64]);
+        let max = rng.pick(&[1, 2, 255, 1000, 1_000_000, 2_147_483_647]);
         let (mut c_num, mut c_den) = (0, 0);
         let want = c!(av_reduce(&raw mut c_num, &raw mut c_den, num, den, max));
         let (got, r) = port::av_reduce(num, den, max);
@@ -235,7 +235,7 @@ fn av_d2q() {
     run("av_d2q", 14, 10 * N, |rng| {
         let d = if rng.chance(3) {
             let den = (1 + rng.below(100_000)) as f64;
-            (rng.int() as f64 / den).to_bits()
+            (f64::from(rng.int()) / den).to_bits()
         } else {
             seconds(rng)
         };

@@ -145,8 +145,10 @@ fn double_and_integer() {
             if !x.is_nan() {
                 // By value: with mpv's -fno-signed-zeros, GCC's own code for
                 // floor makes 0.0 of -0.0.
-                let floor = f64::from_bits(port::double_floor(a));
-                assert_eq!(c!(dt_double_floor(x)), floor, "{a:#x}");
+                let want = c!(dt_double_floor(x));
+                let got = f64::from_bits(port::double_floor(a));
+                let zeros = want == 0.0 && got == 0.0;
+                assert!(zeros || want.to_bits() == got.to_bits(), "{a:#x}");
             }
             let v = match rng.below(4) {
                 0 => rng.pick(&[

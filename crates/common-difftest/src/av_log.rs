@@ -28,11 +28,13 @@ pub fn setup(locked: extern "C" fn() -> bool, level: c_int) {
 }
 
 /// Whether the lock of the C is held.
+#[must_use]
 pub extern "C" fn c_locked() -> bool {
     c!(dt_av_log_locked())
 }
 
 /// Whether the lock of the port is held.
+#[must_use]
 pub extern "C" fn port_locked() -> bool {
     av_log::is_locked()
 }
@@ -50,7 +52,7 @@ pub fn log_name(log: u64) -> Vec<u8> {
     copy_cstr(c!(dt_log_name(pointer(log))))
 }
 
-fn pointer(id: u64) -> *mut c_void {
+const fn pointer(id: u64) -> *mut c_void {
     with_exposed_provenance_mut(id as usize)
 }
 

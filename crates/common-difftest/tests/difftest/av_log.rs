@@ -36,7 +36,7 @@ fn av_log_level_to_mp_level() {
     });
 }
 
-/// Objects that FFmpeg may log for. Both sides only read them.
+/// Objects that `FFmpeg` may log for. Both sides only read them.
 struct Objects {
     codecs: Vec<*mut c_void>,
     formats: Vec<*mut c_void>,
@@ -103,7 +103,7 @@ fn global(ptr: *mut c_void) -> Option<MpvGlobal> {
     })
 }
 
-/// A message as FFmpeg sends it: `fmt` and its arguments.
+/// A message as `FFmpeg` sends it: `fmt` and its arguments.
 fn with_message(rng: &mut Rng, check: impl FnOnce(&[u8], &[CArg<'_>])) {
     let text = input::text(rng, 9);
     let int = CArg::Int(rng.int());
@@ -190,7 +190,7 @@ fn callbacks() {
             match rng.below(12) {
                 0 | 1 => {
                     let g = rng.pick(&globals);
-                    let number = global(g).unwrap();
+                    let number = global(g).expect("not NULL");
                     step(
                         level,
                         || c!(dt_init_libav(g)),
@@ -277,7 +277,7 @@ fn compare_parts(objects: &Objects, rng: &mut Rng, state: &AvLogState) {
 }
 
 /// The version of a library when the program runs.
-fn runtime_version(rng: &mut Rng, build: u32) -> u32 {
+const fn runtime_version(rng: &mut Rng, build: u32) -> u32 {
     match rng.below(40) {
         0 => build.wrapping_add(1 << 16),
         1 => build.wrapping_sub(1 << 16),

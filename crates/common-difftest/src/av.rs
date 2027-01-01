@@ -1,4 +1,4 @@
-//! FFmpeg for both sides of a test of `common/av_common.c`.
+//! `FFmpeg` for both sides of a test of `common/av_common.c`.
 //!
 //! [`install`] makes the libraries that `libmpv.a` is linked with what
 //! `rmpv_common::real::avlib` calls. [`recorded`] records the calls that
@@ -21,7 +21,7 @@ use rmpv_misc_difftest::{c, copy_cstr, copy_out};
 
 use crate::opt_cstr;
 
-/// Which calls into FFmpeg fail, and what `av_cpu_count` returns.
+/// Which calls into `FFmpeg` fail, and what `av_cpu_count` returns.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Script {
     /// Call `n` that can fail does so if bit `n` is set.
@@ -31,7 +31,7 @@ pub struct Script {
 }
 
 /// Runs `f`, which calls the C or the port, and returns its result with the
-/// calls into FFmpeg it made on this thread, one a line.
+/// calls into `FFmpeg` it made on this thread, one a line.
 pub fn recorded<T>(script: Script, f: impl FnOnce() -> T) -> (T, String) {
     install();
     c!(dt_av_record(script.fail, script.cpus));
@@ -316,16 +316,16 @@ fn from_c_descriptor(desc: *const ffi::AvCodecDescriptor) -> Option<AvCodecDescr
 }
 
 /// The pointer of a context.
-fn context(avctx: AvCodecContext) -> *mut c_void {
+const fn context(avctx: AvCodecContext) -> *mut c_void {
     with_exposed_provenance_mut(avctx.id as usize)
 }
 
 /// The pointer of an object with options.
-fn object(obj: AvObject) -> *mut c_void {
+const fn object(obj: AvObject) -> *mut c_void {
     with_exposed_provenance_mut(obj.id as usize)
 }
 
-/// The FFmpeg that `libmpv.a` is linked with. Every call goes through the
+/// The `FFmpeg` that `libmpv.a` is linked with. Every call goes through the
 /// recorder of `shim/av_shim.c`, as the C's calls do.
 struct Linked;
 

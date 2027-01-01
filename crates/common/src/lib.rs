@@ -9,9 +9,37 @@
 
 #![forbid(unsafe_code)]
 
+#[expect(
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::indexing_slicing,
+    clippy::manual_let_else,
+    clippy::missing_const_for_fn,
+    clippy::option_if_let_else,
+    clippy::question_mark,
+    clippy::ref_option,
+    clippy::single_match_else,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
 pub mod av_common;
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::indexing_slicing,
+    clippy::manual_let_else,
+    clippy::missing_const_for_fn,
+    clippy::option_if_let_else,
+    clippy::question_mark,
+    clippy::single_match_else,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
 pub mod av_log;
 #[expect(
+    clippy::bool_to_int_with_if,
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
     clippy::indexing_slicing,
@@ -24,6 +52,7 @@ pub mod av_log;
 )]
 pub mod avutil;
 #[expect(
+    clippy::bool_to_int_with_if,
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -33,6 +62,12 @@ pub mod avutil;
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod cdouble;
+#[expect(
+    clippy::cast_lossless,
+    clippy::indexing_slicing,
+    clippy::missing_const_for_fn,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
 pub mod chmap;
 #[expect(
     clippy::cast_possible_truncation,
@@ -64,6 +99,10 @@ pub mod codecs;
 )]
 pub mod common;
 pub mod demux;
+#[expect(
+    clippy::missing_const_for_fn,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
 pub mod ffmpeg;
 pub mod global;
 pub mod host;

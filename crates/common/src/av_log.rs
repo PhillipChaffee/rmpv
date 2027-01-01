@@ -1,4 +1,4 @@
-//! Port of mpv's `common/av_log.c`: the messages of FFmpeg go to the logger
+//! Port of mpv's `common/av_log.c`: the messages of `FFmpeg` go to the logger
 //! of mpv, and the versions of its libraries are checked.
 //!
 //! The C keeps its state in static variables behind `log_lock`. Here they
@@ -233,7 +233,7 @@ fn log_message<H: Host>(
     state.log_print_prefix = state.log_buffer[len - 1] == b'\n';
 }
 
-/// `mp_msg_av_log_callback`, which FFmpeg calls for every message on any of
+/// `mp_msg_av_log_callback`, which `FFmpeg` calls for every message on any of
 /// its threads. `vl` is the `va_list`.
 pub fn mp_msg_av_log_callback<H: Host>(
     h: &mut H,
@@ -376,7 +376,7 @@ fn check_library_version<H: Host>(h: &mut H, log: MpLog, v: i32, l: &Lib) -> boo
     true
 }
 
-/// The `mp_msg` for an FFmpeg that is not the one of the build.
+/// The `mp_msg` for an `FFmpeg` that is not the one of the build.
 fn print_runtime_ffmpeg<H: Host>(h: &mut H, log: MpLog, v: i32, runtime_version: &[u8]) {
     h.mp_msg(
         log,
