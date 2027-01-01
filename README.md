@@ -34,4 +34,5 @@ need Lean.
 
 MIT, see [LICENSE](LICENSE). The code translated from mpv keeps mpv's license,
 which is LGPL 2.1 or later for most of those files. That is the Rust in
-`crates/misc` and `crates/stream` and the Lean made from it under `pilot/`.
+`crates/misc`, `crates/stream` and `crates/common` and the Lean made from it
+under `pilot/`.

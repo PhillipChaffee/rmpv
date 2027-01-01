@@ -1,4 +1,4 @@
-.PHONY: setup fmt lint lint-rest test mpv mpv-build proofs cover difftest difftest-stream loom ci
+.PHONY: setup fmt lint lint-rest test mpv mpv-build proofs cover difftest difftest-stream difftest-common loom ci
 
 MPV := formal/.mpv
 # Only the top-level keys; later tables such as [libplacebo] have their own.
@@ -66,6 +66,10 @@ difftest: mpv-build
 difftest-stream: mpv-build
 	RMPV_REQUIRE_MPV_BUILD=1 timeout 3600 cargo test --release --locked -p rmpv-stream-difftest -- --show-output
 
+# The same for the port of mpv's common/ folder (crates/common).
+difftest-common: mpv-build
+	RMPV_REQUIRE_MPV_BUILD=1 timeout 3600 cargo test --release --locked -p rmpv-common-difftest -- --show-output
+
 # Run the threaded ports of misc/ under loom, which explores their thread
 # schedules (crates/misc/tests/loom.rs). Its own target directory keeps the
 # --cfg loom build from replacing the normal one.
@@ -73,4 +77,4 @@ loom:
 	RUSTFLAGS="--cfg loom" CARGO_TARGET_DIR=target/loom timeout 1800 \
 		cargo test --release --locked -p rmpv-misc --test loom -- --show-output
 
-ci: lint test proofs difftest difftest-stream loom
+ci: lint test proofs difftest difftest-stream difftest-common loom

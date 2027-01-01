@@ -1,0 +1,280 @@
+# rmpv-common
+
+A safe Rust port of mpv's `common/` folder at the commit pinned in
+`formal/mpv.lock.toml`. Ported so far: `codecs.c`, `tags.c` and `common.c`,
+40 of the folder's 197 functions. It has the two aims of `crates/misc`, in the
+same order: behave exactly like mpv's compiled C (`crates/common-difftest`
+checks this), and be Rust that Aeneas translates to Lean function by function
+(`pilot/common-lean`).
+
+If you are here to port the next file, read [Adding a file](#adding-a-file)
+and the row of your file in [What is left](#what-is-left).
+
+## Layout
+
+One module per C file with the same name, and one function per C function with
+mpv's name and parameter order. These modules have no C file in `common/`:
+
+| Module | Holds |
+| --- | --- |
+| `host` | The trait `Host`: one method for each call `common/` makes outside itself. |
+| `real` | `RealHost`, the `Host` the program runs, and the modules it calls. Left out of the translation: closures, `dyn` objects, locks, threads, floating point and system calls go here and nowhere else. `real::msg` stands in for `msg.c` and `real::avutil` is libavutil's `av_strerror`. |
+| `msg` | The `MSGL_*` levels and `MpLog`, the `struct mp_log *`: a number. |
+| `avutil` | What `common/` uses of libavutil that is plain computation: `av_gcd`, and `AVDictionary` as a list with `av_dict_get` and `av_dict_free`. |
+| `cdouble` | The operations of C on a `double`, in integer arithmetic. |
+| `clib` | `strnlen`, and `vsnprintf` into a caller's buffer. The rest of the C library is in `rmpv_misc::clib`, `rmpv_misc::ctype` and `rmpv_misc::cprintf`. |
+
+`misc/` calls `mp_log2`, `mp_round_next_power_of_2`, `mp_append_utf8_bstr` and
+`mp_parse_escape`, so `rmpv_misc::common` has them, and `common` passes them on.
+
+## The outside world: `Host`
+
+A call out of `common/` (to mpv's other folders, to FFmpeg's state, to the
+system) is a method of `host::Host`, named after the C function. A function
+that reaches one is generic over the host and takes it first:
+
+```rust
+pub fn mp_strerror_buf<H: Host>(h: &mut H, buf: &mut [u8], buf_size: usize, errnum: i32)
+```
+
+Aeneas turns the trait into a structure with a field per method, and the
+function into one that takes an instance, so the translation has no axiom for
+the world outside. The program passes `&mut real::RealHost`.
+
+A call from one file of `common/` to another is a plain call once both are
+ported. Until then the callee is a method of `Host`. `mp_msg` is meant to stay
+one: a theorem about a function that logs then says which messages it sends,
+and nothing about how `msg.c` prints them.
+
+`rmpv-common` does not depend on `rmpv-stream`, although `playlist.c` and
+`encode_lavc.c` call `stream/`. In C the two folders call each other, and
+`stream/` is the one that should use this crate; see
+[What stream can take from here](#what-stream-can-take-from-here).
+
+## How C maps to Rust
+
+The table of `crates/misc/README.md` holds here too. What is new:
+
+| C | Rust |
+| --- | --- |
+| `struct mp_log *log` | `log: MpLog`, a number. |
+| `mp_msg(log, lev, fmt, ...)`, `mp_err(log, ...)` and the other macros | `h.mp_msg(log, MSGL_ERR, fmt, &[CArg::Str(..), CArg::Int(..)])` |
+| `printf` into a buffer: `snprintf`, `mp_snprintf_cat`, `mp_tprintf` | `clib::vsnprintf(buf, size, fmt, args)`, `common::mp_snprintf_cat`, `common::mp_tprintf_buf` |
+| `double` | `u64`, its bits. `a + b` is `double_add(a, b)`, `a < b` is `double_lt(a, b)`, `(int64_t)a` is `double_to_i64(a)`; `==` is `rmpv_misc::clib::double_eq`. |
+| `-a` and `fabs(a)` | `double_neg`, `double_abs`. mpv is built with `-fno-signed-zeros`: look at what the compiler made of a test for the sign. |
+| `char *buf, size_t size` | `buf: &mut [u8], size: usize`, with room for `size` bytes. |
+| A `bstr *dst` that may end up as a view of another argument | `BstrDst`: NULL, the view, or a buffer. |
+| `char **list` ended by a NULL | `&[Vec<u8>]` without the NULL, and empty for NULL. |
+| A NULL `const char *` the C tests for | `Option<&[u8]>` |
+| A NULL `const char *` that only reaches `bstr0` | `&[u8]`, empty. |
+| `struct mp_tags *`, `struct mp_decoder_list *` | `MpTags`, `MpDecoderList` by value or by reference. `talloc_zero` of one is `mp_tags_new()`, `mp_decoder_list_new()`. |
+| A pointer to an `AVDictionaryEntry` | Its index. |
+| `mp_assert(x)` | `assert!(x)`. In Lean the function fails there. |
+| `a + b` on `int` where the C overflows, which C leaves undefined | Plain `a + b`. In Lean the function fails there. |
+
+Where the port does something that looks wrong, the C does it:
+
+- `mp_format_time_fmt` prints `-0.0` with `%f` as `0.000000`. The source says
+  `time < 0 ? -time : time`, which is `-0.0` by the C standard. GCC makes it
+  `fabs` because of `-fno-signed-zeros`.
+- `mp_format_double` with `trim` and a precision of 0 cuts the zeros of the
+  integer part: 100 becomes `1`.
+- `mp_append_escaped_string` returns a part of its input for a text without
+  escapes, although its comment promises a copy.
+- `mp_tags_remove_bstr` skips the pair after one it removed.
+- `mp_tags_filtered` cuts a key to 319 bytes.
+
+## Adding a file
+
+The steps for `common/foo.c`. Blocks marked per file keep the changes of two
+people apart: put yours under a comment line `// common/foo.c`, in the
+alphabetical order of the files.
+
+1. **Read the C and its model.** `formal/.mpv/common/foo.c` and `foo.h`.
+   Follow the source, not the comments, and the flags of the build
+   (`formal/.mpv-build/harness.rsp`).
+2. **Write `src/foo.rs`** and add `pub mod foo;` to `src/lib.rs`. Each function
+   has a doc comment that starts with the C's name and says where the port
+   differs. A `static` function is `pub` too, so that the tests reach it.
+   Structs are plain data under
+   `#[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]`.
+3. **Add to `host::Host`** a method for each call that leaves `common/`, and
+   write it in `src/real/`. Do this only for state, I/O, threads and FFmpeg
+   objects. Plain computation is ported, as `av_gcd` is.
+4. **Translate early**, when a few functions compile:
+   `pilot/common-lean/translate.sh`, then `lake build` there. Its output says
+   which function has no body. [What Aeneas takes](#what-aeneas-takes) has the
+   usual causes. If your file calls a module of `rmpv-misc` that is not in
+   `include` in that script, add it.
+5. **Test** in `crates/common-difftest`: declare the C in
+   `crates/mpv-sys/src/common.rs`, put `static` functions in
+   `shim/static_foo.c` and name it in `build.rs`, and write
+   `tests/difftest/foo.rs`. Then plant a bug per function in
+   `tools/mutate.py`. The README there has the details.
+6. **Update** the tables of this file and of the two READMEs named above, and
+   run `make lint`, `make test` and `make difftest-common`.
+
+If the C and the port differ, or the C and its Lean model, stop and write down
+the input and which side is wrong.
+
+### What Aeneas takes
+
+The lists in `crates/misc/README.md` and `crates/stream/README.md` hold. These
+came up here:
+
+- **No borrow of a borrow.** `&mut &[u8]` and `&[&[u8]]` do not translate.
+  Return the rest of a view, and take `&[Vec<u8>]`.
+- **A loop does not return a borrowed value.** Let it find an index or set a
+  flag, and make the value after it (`mp_tags_get_bstr`,
+  `mp_append_escaped_string_noalloc`).
+- **"Could not match the contexts"** is a `&mut` or a borrow that lives across
+  an `if`, a `||` or a `&&`. Move the condition or the branch to a helper
+  (`ends_inside`, `select_entry`, `copy_cut`). The body of an outer loop is a
+  helper in most cases.
+- **A parameter and a constant do not join**: `match codec { Some(c) => c,
+  None => b"unknown" }` needs a copy (`codec_or_unknown`).
+- **`let same = a == b` in a loop** becomes a proposition where Lean wants a
+  `Bool`. Make the comparison a function that returns `bool` (`same_byte`).
+- **No name of a module for a parameter or a local**: `tags` is `t` in
+  `tags.rs`. In Lean the variable hides the module.
+- **No model** for `mem::take`, `vec![..]`, `From`, `trailing_zeros`,
+  `wrapping_neg`, `Vec::remove` and `Vec::truncate`. Use `mem::replace` with
+  `Vec::new()`, `push`, `as`, `63 - (v & 0.wrapping_sub(v)).leading_zeros()`,
+  `0.wrapping_sub(x)` and a new list.
+- **`#[derive(Clone, Copy)]`** works on a struct of integers (`MpRect`). Other
+  derived traits stay behind `cfg_attr(not(aeneas), ..)`.
+
+## What is left
+
+All functions of the `.c` files of `common/`. `msg.h` has one more,
+`mp_msg_test`, which belongs to `msg.c`.
+
+| File | Functions | State |
+| --- | --- | --- |
+| `codecs.c` | 5 | Ported |
+| `tags.c` | 13 | Ported |
+| `common.c` | 22 | Ported |
+| `playlist.c` | 31 | Open |
+| `msg.c` | 45 | Open |
+| `stats.c` | 17 | Open |
+| `av_common.c` | 25 | Open |
+| `av_log.c` | 7 | Open |
+| `encode_lavc.c` | 22 | Open |
+| `recorder.c` | 10 | Open |
+| **Sum** | **197** | 40 ported |
+
+What each open file needs from outside, and the shape proposed for it. The
+proposals come from reading the C; no code stands behind them yet.
+
+| File | Needs from outside | Proposed shape |
+| --- | --- | --- |
+| `playlist.c` | `mp_file_url_to_filename` (`stream/`), `mp_normalize_path`, `mp_get_user_path`, `mp_path_strip_trailing_separator` (`options/`, `misc/`), `demux_open_url` and `demux_free`, `mp_cancel`, the log. Random numbers and string helpers are in `rmpv-misc`. No thread, no FFmpeg, no terminal. | `Playlist` owns its entries: `entries: Vec<PlaylistEntry>`. A `playlist_entry *` is the entry's `id` or its index, and `pl`, `pl_index` and `current` follow from that. A removed entry that is still `reserved` moves to a second list of `Playlist`, so that it can be read until `playlist_entry_unref`. `qsort` becomes a sort written out with the same comparison; find out first whether two entries can compare equal, where the order is glibc's. Opening a playlist file is one method of `Host` that returns the finished `Playlist`. |
+| `msg.c` | Two mutexes, a condition variable, atomics, the log file's thread, `FILE *` (terminal, log file, stats file), the terminal (`isatty`, size, `terminal_lock_output`, `terminal_in_background`), the clock, `mp_fopen`, `mp_get_user_path`, the options, the callbacks of the buffers. | The state the C puts under `root->lock` is one plain struct `MpLogRoot`, and each function takes `&mut MpLogRoot`. The Rust mutex around it, the thread and the files are in `real`, which takes the lock and calls the translated function. `Host` has `mutex_lock` and `mutex_unlock` calls where the C has them, so that the translation shows the order. Pure as they are: `match_mod`, `is_status_output`, `prepare_prefix`, `set_term_color`, `set_msg_color`, `pretty_print_module`, `append_terminal_line`, `mp_msg_sanitize`, `utf8_tail_start`, `mp_msg_find_level`, the arithmetic of the ring buffers. `Host::mp_msg` stays; `RealHost` then calls the port. Start with the pure ones. |
+| `stats.c` | A mutex, an atomic flag, the clock, the CPU time of a thread and its id, `qsort`, `format_file_size` (`options/`). `mpv_node` is in `rmpv_misc::node`. | `StatsBase` owns the contexts in a `Vec`, in the order of the C's list; a `stats_ctx *` is a number. An entry of the sorted list is the pair of a context's number and an index. Times are `i64`, values are the bits of a `double`, and `cdouble` has every operation it needs. Locks as in `msg.c`. |
+| `av_common.c` | FFmpeg's tables of codecs, formats, protocols and profiles, `AVCodecParameters`, `AVCodecContext`, `AVPacket`, `AVOption`, `av_cpu_count`. No lock, no thread. | The tables are methods of `Host` that return plain data (`AvCodec { id, type, name, long_name, is_decoder }`). The three structs are plain data with the fields the C reads and writes; what FFmpeg owns inside them is a number. `AVRational` with `av_q2d`, `av_inv_q`, `av_reduce` and `av_d2q` is computation: port it in `avutil`, with a difftest against libavutil. Timestamps use `cdouble`. |
+| `av_log.c` | A static mutex and static state, FFmpeg's log callback with a `va_list`, `AVClass` behind a `void *`, version numbers, `exit`, `stderr`. | The static state is one struct passed by the caller, the lock in `real`. The object behind `void *ptr` is plain data: the class name, its item name, and the codec's type. Formatting the message is the host's work, because FFmpeg makes the arguments. `check_library_versions` takes the two version lists from `Host`. |
+| `encode_lavc.c` | A mutex, `AVFormatContext`, `AVCodecContext`, `AVStream` and `AVIOContext`, the options of `struct mpv_global`, `stream/` (the two-pass log file), the clock, `mp_msg_force_stderr`. Uses `tags.c` and `av_common.c`. | Last, after `av_common.c`. FFmpeg's objects are numbers, each call on them a method of `Host` with its error code as the result. The list of muxer streams and their state is plain data. Floating point is `cdouble`; two values are `float`, so add the conversions. |
+| `recorder.c` | The muxer of libavformat, `demux_packet` and its pool (`demux/`), the log. Uses `av_common.c`. No lock, no thread. | `MpRecorder` owns its sinks, and a sink its queue of packets. A packet is plain data with a number for its buffers. The muxer is a number, as in `encode_lavc.c`; use the same methods of `Host`. Comparing and shifting timestamps is `cdouble`. |
+
+`playlist.c`, `msg.c`, `stats.c` and `av_common.c` do not wait for each other.
+`av_log.c`, `recorder.c` and `encode_lavc.c` should follow `av_common.c`.
+
+The functions:
+
+- `playlist.c`: `playlist_entry_new`, `playlist_entry_add_param`,
+  `playlist_entry_add_params`, `playlist_set_params`,
+  `playlist_update_indexes`, `playlist_insert_at`, `playlist_entry_unref`,
+  `playlist_remove`, `playlist_clear`, `playlist_clear_except_current`,
+  `playlist_move`, `playlist_append_file`, `playlist_populate_playlist_path`,
+  `playlist_shuffle`, `cmp_unshuffle`, `playlist_unshuffle`,
+  `playlist_get_first`, `playlist_get_last`, `playlist_get_next`,
+  `playlist_entry_get_rel`, `playlist_get_first_in_next_playlist`,
+  `playlist_get_first_in_same_playlist`, `playlist_set_stream_flags`,
+  `playlist_transfer_entries_to`, `playlist_transfer_entries`,
+  `playlist_append_entries`, `playlist_entry_to_index`,
+  `playlist_entry_count`, `playlist_entry_from_index`, `playlist_parse_file`,
+  `playlist_set_current`.
+- `msg.c`: `match_mod`, `update_loglevel`, `mp_msg_set_max_level`,
+  `mp_msg_level`, `term_msg_fileno`, `term_msg_fp`, `is_status_output`,
+  `prepare_prefix`, `msg_flush_status_line`, `mp_msg_flush_status_line`,
+  `mp_msg_set_term_title`, `mp_msg_has_status_line`, `set_term_color`,
+  `set_msg_color`, `pretty_print_module`, `test_terminal_level`,
+  `append_terminal_line`, `log_buffer_read`, `log_buffer_full`,
+  `write_msg_to_buffers`, `dump_stats`, `write_term_msg`, `mp_msg_sanitize`,
+  `utf8_tail_start`, `mp_msg_va`, `destroy_log`, `mp_log_new`, `mp_msg_init`,
+  `log_file_thread`, `wakeup_log_file`, `terminate_log_file_thread`,
+  `check_new_path`, `mp_msg_update_msglevels`, `mp_msg_force_stderr`,
+  `mp_msg_has_log_file`, `mp_msg_uninit`, `mp_msg_set_early_logging_raw`,
+  `mp_msg_set_early_logging`, `mp_msg_log_buffer_new`,
+  `mp_msg_log_buffer_resize`, `mp_msg_log_buffer_set_silent`,
+  `mp_msg_log_buffer_destroy`, `mp_msg_log_buffer_read`, `mp_msg`,
+  `mp_msg_find_level`.
+- `stats.c`: `stats_destroy`, `stats_global_init`, `add_stat`, `cmp_entry`,
+  `stats_global_query`, `stats_ctx_destroy`, `stats_ctx_create`, `find_entry`,
+  `static_value`, `stats_value`, `stats_size_value`, `stats_time_start`,
+  `stats_time_end`, `stats_event`, `register_thread`,
+  `stats_register_thread_cputime`, `stats_unregister_thread`.
+- `av_common.c`: `mp_to_av_stream_type`, `mp_codec_params_to_av`,
+  `mp_set_avctx_codec_headers`, `mp_get_codec_timebase`, `get_def_tb`,
+  `mp_pts_to_av`, `mp_pts_from_av`, `mp_set_av_packet`,
+  `mp_set_avcodec_threads`, `add_codecs`, `mp_add_lavc_decoders`,
+  `mp_add_lavc_encoders`, `mp_get_lavf_demuxers`, `mp_get_lavf_protocols`,
+  `mp_codec_to_av_codec_id`, `mp_codec_from_av_codec_id`,
+  `mp_codec_is_lossless`, `mp_set_avdict`, `mp_avdict_print_unset`,
+  `resolve_positional_arg`, `mp_set_avopts`, `mp_set_avopts_pos`,
+  `mp_free_av_packet`, `mp_codec_info_from_av`, `mp_codec_info_from_avcodecpar`.
+- `av_log.c`: `av_log_level_to_mp_level`, `get_av_log`, `avclass_item_name`,
+  `mp_msg_av_log_callback`, `init_libav`, `uninit_libav`,
+  `check_library_versions`.
+- `encode_lavc.c`: `encode_lavc_init`, `encode_lavc_set_metadata`,
+  `encode_lavc_free`, `maybe_init_muxer`, `find_mux_stream`,
+  `encode_lavc_expect_stream`, `encode_lavc_add_stream`,
+  `encode_lavc_add_packet`, `mp_encoder_get_mux_timebase_unlocked`,
+  `encode_lavc_discontinuity`, `encode_lavc_printoptions`,
+  `encode_lavc_showhelp`, `encode_lavc_getstatus`, `encode_lavc_didfail`,
+  `encoder_destroy`, `find_codec_for`, `encode_lavc_stream_type_ok`,
+  `mp_encoder_context_alloc`, `encoder_2pass_prepare`,
+  `mp_encoder_init_codec_and_muxer`, `mp_encoder_encode`,
+  `mp_encoder_update_log`.
+- `recorder.c`: `add_stream`, `mp_recorder_create`, `flush_packets`,
+  `mux_packet`, `mux_packets`, `check_restart`, `mp_recorder_destroy`,
+  `mp_recorder_mark_discontinuity`, `mp_recorder_get_sink`,
+  `mp_recorder_feed_packet`.
+
+## What stream can take from here
+
+`rmpv-stream` was ported first and has parts of `common/` of its own. It can
+depend on this crate later, once its translation and the proofs about it are
+made anew:
+
+| In `rmpv-stream` | Here |
+| --- | --- |
+| `tags`: `MpTags`, `mp_tags_new`, `mp_tags_set_bstr` | `tags`, whole. The struct and the two functions are the same. |
+| `av_common`: `AvDictionary`, `AvDictionaryEntry`, `av_dict_new` | `avutil`, with the same structs, and with `av_dict_get`. |
+| `av_common`: `av_dict_set`, `mp_set_avdict`, `mp_avdict_print_unset` | Not yet: they come with `av_common.c`. Move `av_dict_set` to `avutil`. |
+| `msg`: the `MSGL_*` levels | `msg`, the same. |
+| `msg`: `MpLog` with the name and the level of the log in it | `msg::MpLog` is a number. `stream/` reads the fields in its stand-in for `msg.c`, which the port of `msg.c` replaces. |
+
+## License
+
+LGPL 2.1 or later, as `Cargo.toml` says; the text is in `LICENSE`. This
+crate is a translation of mpv's files. Nine of the ten `.c` files carry the
+text "GNU Lesser General Public License ... either version 2.1 of the License,
+or (at your option) any later version". `stats.c` has no header, nor have
+`av_log.h`, `global.h`, `msg_control.h`, `recorder.h`, `stats.h` and `tags.h`.
+mpv's `Copyright` file says that files without one "are usually licensed as
+LGPLv2.1+", and lists none of `common/` among the files that are GPL only.
+
+## Lints
+
+As in `crates/misc`, whose README has the reasons: the modules that are
+translated to Lean name the lints they cannot meet in `src/lib.rs`, and
+`real`, which is not translated, meets them. These are expected here
+only:
+
+| Lint | Why a module expects it |
+| --- | --- |
+| `manual_map` | The suggested `Option::map` takes a closure; the plain `match` is what the probes of Aeneas covered. |
+| `redundant_guards` | The suggested slice pattern `View([])` is outside those probes; `is_empty` in a guard is inside them. |
+| `manual_is_multiple_of` | The suggested `is_multiple_of` is outside them too. |
+| `suboptimal_flops` | The lint reads `if v < 0 { -v } else { v }` on an `i64` as floating point. It is `llabs`. |
