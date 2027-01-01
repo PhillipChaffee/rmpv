@@ -15,7 +15,7 @@ use std::fmt;
 use std::fs::File;
 use std::io::{BufWriter, IsTerminal as _, Write};
 use std::os::unix::ffi::OsStrExt as _;
-use std::sync::{Arc, Mutex as StdMutex, MutexGuard as StdMutexGuard, PoisonError};
+use std::sync::{Arc, Mutex as StdMutex, MutexGuard as StdMutexGuard, PoisonError, Weak};
 
 #[cfg(loom)]
 use loom::sync::atomic::{AtomicI32, AtomicU64, Ordering};
@@ -188,8 +188,14 @@ impl Default for Outside {
 /// A callback that a client gave for its buffer.
 type Callback = Arc<dyn Fn() + Send + Sync>;
 
+/// Every root of the process. The number of a root is what
+/// [`LogHost::handle`] puts in a log's number.
+static ROOTS: Table<Weak<Shared>> = Table::new(1);
+
 /// What all threads that use one root share.
 struct Shared {
+    /// The number of this root in [`ROOTS`].
+    number: u64,
     outside: Outside,
     root: Lock<MpLogRoot>,
     log_file_lock: Lock<bool>,
@@ -206,6 +212,12 @@ struct Shared {
     /// that two threads may use at a time.
     log_file: AtomicU64,
     log_file_thread: StdMutex<Option<thread::JoinHandle<()>>>,
+}
+
+impl Drop for Shared {
+    fn drop(&mut self) {
+        ROOTS.remove(self.number);
+    }
 }
 
 /// One `struct mp_log_root`, as one thread sees it.
@@ -230,7 +242,8 @@ impl LogHost {
         let output_lock = Lock::new();
         output_lock.unlock(());
         Self {
-            shared: Arc::new(Shared {
+            shared: Arc::new_cyclic(|shared| Shared {
+                number: ROOTS.add(Weak::clone(shared)),
                 outside,
                 root: Lock::new(),
                 log_file_lock: Lock::new(),
@@ -269,6 +282,28 @@ impl LogHost {
         }
         self.shared.root.unlock(root);
         MpLog { id }
+    }
+
+    /// The number of `log` in the whole process, for the files that log
+    /// through [`crate::host::Host::mp_msg`]: the number of the root is in
+    /// the upper half. In C the pointer to the log leads to its root.
+    #[must_use]
+    pub fn handle(&self, log: MpLog) -> MpLog {
+        if log.id == 0 {
+            return MP_NULL_LOG;
+        }
+        MpLog {
+            id: (self.shared.number << 32) | log.id,
+        }
+    }
+
+    /// The root and the log that a [`LogHost::handle`] names, while the root
+    /// exists.
+    #[must_use]
+    pub fn of_handle(log: MpLog) -> Option<(Self, MpLog)> {
+        let shared = ROOTS.get(log.id >> 32)?.upgrade()?;
+        let id = log.id & u64::from(u32::MAX);
+        Some((Self { shared }, MpLog { id }))
     }
 
     /// The `wakeup_cb` and `wakeup_cb_ctx` of a client, for
