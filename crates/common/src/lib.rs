@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod av_common;
 #[expect(
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
@@ -31,6 +32,7 @@ pub mod avutil;
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod cdouble;
+pub mod chmap;
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -60,8 +62,12 @@ pub mod codecs;
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod common;
+pub mod demux;
+pub mod ffmpeg;
+pub mod global;
 pub mod host;
 pub mod msg;
+#[cfg(not(aeneas))]
 pub mod real;
 #[expect(
     clippy::cast_possible_truncation,

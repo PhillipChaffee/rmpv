@@ -13,12 +13,37 @@ include!("../misc-difftest/build_common.rs");
 fn main() {
     println!("cargo::rerun-if-changed=../misc-difftest/build_common.rs");
     build_shims(&[
+        "av_shim",
         "cdouble_shim",
         "common_shim",
         "msg_shim",
+        "static_av_common",
         "static_codecs",
         "static_common",
     ]);
     // Every call of mp_msg goes to __wrap_mp_msg in shim/msg_shim.c.
     println!("cargo::rustc-link-arg-tests=-Wl,--wrap=mp_msg");
+    // The calls into FFmpeg go to shim/av_shim.c.
+    for name in [
+        "av_codec_iterate",
+        "av_cpu_count",
+        "av_demuxer_iterate",
+        "av_get_profile_name",
+        "av_mallocz",
+        "av_opt_next",
+        "av_opt_set",
+        "av_packet_free",
+        "av_packet_unref",
+        "avcodec_descriptor_get",
+        "avcodec_descriptor_get_by_name",
+        "avcodec_find_decoder",
+        "avcodec_find_decoder_by_name",
+        "avcodec_parameters_alloc",
+        "avcodec_parameters_copy",
+        "avcodec_parameters_to_context",
+        "avcodec_profile_name",
+        "avio_enum_protocols",
+    ] {
+        println!("cargo::rustc-link-arg-tests=-Wl,--wrap={name}");
+    }
 }

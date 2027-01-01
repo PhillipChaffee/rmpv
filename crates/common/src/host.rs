@@ -11,6 +11,9 @@
 
 use rmpv_misc::cprintf::CArg;
 
+use crate::ffmpeg::{
+    AvCodec, AvCodecContext, AvCodecDescriptor, AvCodecParameters, AvObject, AvOption, AvPacket,
+};
 use crate::msg::MpLog;
 
 /// The world outside the ported files. Every method may change it.
@@ -22,4 +25,70 @@ pub trait Host {
     /// the C library for the text of an `errno`. `errbuf` has room for
     /// `errbuf_size` bytes.
     fn av_strerror(&mut self, errnum: i32, errbuf: &mut [u8], errbuf_size: usize) -> i32;
+
+    // common/av_common.c
+
+    /// `avcodec_parameters_alloc()`, `None` for NULL.
+    fn avcodec_parameters_alloc(&mut self) -> Option<AvCodecParameters>;
+    /// `avcodec_parameters_copy(dst, src)`.
+    fn avcodec_parameters_copy(
+        &mut self,
+        dst: &mut AvCodecParameters,
+        src: &AvCodecParameters,
+    ) -> i32;
+    /// `avcodec_parameters_to_context(codec, par)`.
+    fn avcodec_parameters_to_context(
+        &mut self,
+        codec: AvCodecContext,
+        par: &AvCodecParameters,
+    ) -> i32;
+    /// `av_mallocz(size)`: `size` zeros, or `None` for NULL.
+    fn av_mallocz(&mut self, size: usize) -> Option<Vec<u8>>;
+    /// `avctx->codec_type`.
+    fn avctx_codec_type(&mut self, avctx: AvCodecContext) -> i32;
+    /// `avctx->codec_type = codec_type`.
+    fn avctx_set_codec_type(&mut self, avctx: AvCodecContext, codec_type: i32);
+    /// `avctx->codec_id`.
+    fn avctx_codec_id(&mut self, avctx: AvCodecContext) -> i32;
+    /// `avctx->codec_id = codec_id`.
+    fn avctx_set_codec_id(&mut self, avctx: AvCodecContext, codec_id: i32);
+    /// `avctx->thread_count = thread_count`.
+    fn avctx_set_thread_count(&mut self, avctx: AvCodecContext, thread_count: i32);
+    /// `avctx->profile`.
+    fn avctx_profile(&mut self, avctx: AvCodecContext) -> i32;
+    /// `avctx->codec`, `None` for NULL.
+    fn avctx_codec(&mut self, avctx: AvCodecContext) -> Option<AvCodec>;
+    /// `avctx->codec_descriptor`, `None` for NULL.
+    fn avctx_codec_descriptor(&mut self, avctx: AvCodecContext) -> Option<AvCodecDescriptor>;
+    /// `av_packet_unref(pkt)`.
+    fn av_packet_unref(&mut self, pkt: &mut AvPacket);
+    /// `av_packet_free(&pkt)`, after which `pkt` is `None`.
+    fn av_packet_free(&mut self, pkt: &mut Option<AvPacket>);
+    /// `av_cpu_count()`.
+    fn av_cpu_count(&mut self) -> i32;
+    /// `av_codec_iterate(&opaque)`, where an `opaque` of 0 is NULL.
+    fn av_codec_iterate(&mut self, opaque: &mut u64) -> Option<AvCodec>;
+    /// `av_demuxer_iterate(&opaque)->name`, where an `opaque` of 0 is NULL,
+    /// and `None` where the call returns NULL.
+    fn av_demuxer_iterate(&mut self, opaque: &mut u64) -> Option<Vec<u8>>;
+    /// `avio_enum_protocols(&opaque, output)`, where an `opaque` of 0 is
+    /// NULL.
+    fn avio_enum_protocols(&mut self, opaque: &mut u64, output: i32) -> Option<Vec<u8>>;
+    /// `avcodec_descriptor_get(id)`.
+    fn avcodec_descriptor_get(&mut self, id: i32) -> Option<AvCodecDescriptor>;
+    /// `avcodec_descriptor_get_by_name(name)`.
+    fn avcodec_descriptor_get_by_name(&mut self, name: &[u8]) -> Option<AvCodecDescriptor>;
+    /// `avcodec_find_decoder(id)`.
+    fn avcodec_find_decoder(&mut self, id: i32) -> Option<AvCodec>;
+    /// `avcodec_find_decoder_by_name(name)`.
+    fn avcodec_find_decoder_by_name(&mut self, name: &[u8]) -> Option<AvCodec>;
+    /// `av_get_profile_name(codec, profile)`, `None` for NULL.
+    fn av_get_profile_name(&mut self, codec: &AvCodec, profile: i32) -> Option<Vec<u8>>;
+    /// `avcodec_profile_name(codec_id, profile)`, `None` for NULL.
+    fn avcodec_profile_name(&mut self, codec_id: i32, profile: i32) -> Option<Vec<u8>>;
+    /// `av_opt_next(obj, prev)`, where `prev` is the `ptr` of an option of
+    /// `obj`, or 0 for NULL.
+    fn av_opt_next(&mut self, obj: AvObject, prev: u64) -> Option<AvOption>;
+    /// `av_opt_set(obj, name, val, search_flags)`.
+    fn av_opt_set(&mut self, obj: AvObject, name: &[u8], val: &[u8], search_flags: i32) -> i32;
 }

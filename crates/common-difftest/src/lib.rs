@@ -1,6 +1,7 @@
 //! Support for the differential tests of `rmpv-common` against mpv's C.
 //!
-//! `log` records what both sides log. `slots` passes `printf` arguments to
+//! `av` is FFmpeg for both sides, with a record of the calls into it. `log`
+//! records what both sides log. `slots` passes `printf` arguments to
 //! a C variadic function. The declarations of the C are in the crate
 //! `rmpv-mpv-sys`, and the input generator is that of `rmpv-misc-difftest`.
 //!
@@ -15,6 +16,7 @@
 )]
 #![cfg(mpv_build)]
 
+pub mod av;
 #[expect(
     clippy::unwrap_used,
     clippy::panic,

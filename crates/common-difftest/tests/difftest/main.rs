@@ -14,6 +14,7 @@
 )]
 #![cfg(mpv_build)]
 
+mod av_common;
 #[expect(
     clippy::indexing_slicing,
     reason = "a test that meets a surprise should fail there"
@@ -32,6 +33,7 @@ mod avutil;
     reason = "the generated inputs wrap and lose digits on purpose"
 )]
 mod cdouble;
+mod chmap;
 #[expect(
     clippy::unwrap_used,
     reason = "a test that meets a surprise should fail there"
