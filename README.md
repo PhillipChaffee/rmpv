@@ -1,5 +1,7 @@
 # rmpv
 
+![coverage](https://coveralls.io/repos/github/PhillipChaffee/rmpv/badge.svg?branch=main)
+
 A from-scratch media player in Rust, specified against [mpv](https://mpv.io).
 
 Nothing plays yet. The repository currently holds the formal model of mpv and two
