@@ -134,7 +134,7 @@ fn double_signs_and_order() {
 #[test]
 fn double_and_integer() {
     run(
-        "double_to_i64, double_lrint, double_from_i64",
+        "double_to_i64, double_lrint, double_floor, double_from_i64",
         6,
         10 * N,
         |rng| {
@@ -142,6 +142,14 @@ fn double_and_integer() {
             let x = f64::from_bits(a);
             assert_eq!(c!(dt_double_to_i64(x)), port::double_to_i64(a), "{a:#x}");
             assert_eq!(c!(dt_double_lrint(x)), port::double_lrint(a), "{a:#x}");
+            if !x.is_nan() {
+                // By value: with mpv's -fno-signed-zeros, GCC's own code for
+                // floor makes 0.0 of -0.0.
+                let want = c!(dt_double_floor(x));
+                let got = f64::from_bits(port::double_floor(a));
+                let zeros = want == 0.0 && got == 0.0;
+                assert!(zeros || want.to_bits() == got.to_bits(), "{a:#x}");
+            }
             let v = match rng.below(4) {
                 0 => rng.pick(&[
                     i64::MIN,

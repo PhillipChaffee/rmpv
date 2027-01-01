@@ -53,6 +53,400 @@ pub struct AvDictionaryEntry {
     pub value: *const c_char,
 }
 
+/// `AVRational` of libavutil.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AvRational {
+    /// `num`.
+    pub num: c_int,
+    /// `den`.
+    pub den: c_int,
+}
+
+/// `AVChannelCustom` of libavutil.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct AvChannelCustom {
+    /// `id`.
+    pub id: c_int,
+    /// `name`.
+    pub name: [u8; 16],
+    /// `opaque`.
+    pub opaque: u64,
+}
+
+/// `AVChannelLayout` of libavutil.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct AvChannelLayout {
+    /// `order`.
+    pub order: c_int,
+    /// `nb_channels`.
+    pub nb_channels: c_int,
+    /// The bits of the union `u`.
+    pub u: u64,
+    /// `opaque`.
+    pub opaque: u64,
+}
+
+/// `AVPacketSideData` of libavcodec.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct AvPacketSideData {
+    /// `data`.
+    pub data: *const u8,
+    /// `size`.
+    pub size: usize,
+    /// `type`.
+    pub r#type: c_int,
+}
+
+/// `AVCodecParameters` of libavcodec 60.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "each field is the C field of the same name")]
+pub struct AvCodecParameters {
+    pub codec_type: c_int,
+    pub codec_id: c_int,
+    pub codec_tag: u32,
+    pub extradata: *const u8,
+    pub extradata_size: c_int,
+    pub format: c_int,
+    pub bit_rate: i64,
+    pub bits_per_coded_sample: c_int,
+    pub bits_per_raw_sample: c_int,
+    pub profile: c_int,
+    pub level: c_int,
+    pub width: c_int,
+    pub height: c_int,
+    pub sample_aspect_ratio: AvRational,
+    pub field_order: c_int,
+    pub color_range: c_int,
+    pub color_primaries: c_int,
+    pub color_trc: c_int,
+    pub color_space: c_int,
+    pub chroma_location: c_int,
+    pub video_delay: c_int,
+    pub channel_layout: u64,
+    pub channels: c_int,
+    pub sample_rate: c_int,
+    pub block_align: c_int,
+    pub frame_size: c_int,
+    pub initial_padding: c_int,
+    pub trailing_padding: c_int,
+    pub seek_preroll: c_int,
+    pub ch_layout: AvChannelLayout,
+    pub framerate: AvRational,
+    pub coded_side_data: *const AvPacketSideData,
+    pub nb_coded_side_data: c_int,
+}
+
+/// `AVPacket` of libavcodec 60, with its pointers as numbers.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(missing_docs, reason = "each field is the C field of the same name")]
+pub struct AvPacket {
+    pub buf: u64,
+    pub pts: i64,
+    pub dts: i64,
+    pub data: u64,
+    pub size: c_int,
+    pub stream_index: c_int,
+    pub flags: c_int,
+    pub side_data: u64,
+    pub side_data_elems: c_int,
+    pub duration: i64,
+    pub pos: i64,
+    pub opaque: u64,
+    pub opaque_ref: u64,
+    pub time_base: AvRational,
+}
+
+/// The first fields of `AVCodec` of libavcodec.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct AvCodec {
+    /// `name`.
+    pub name: *const c_char,
+    /// `long_name`.
+    pub long_name: *const c_char,
+    /// `type`.
+    pub r#type: c_int,
+    /// `id`.
+    pub id: c_int,
+}
+
+/// The first fields of `AVCodecDescriptor` of libavcodec.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct AvCodecDescriptor {
+    /// `id`.
+    pub id: c_int,
+    /// `type`.
+    pub r#type: c_int,
+    /// `name`.
+    pub name: *const c_char,
+    /// `long_name`.
+    pub long_name: *const c_char,
+    /// `props`.
+    pub props: c_int,
+}
+
+/// The first fields of `AVOption` of libavutil.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct AvOption {
+    /// `name`.
+    pub name: *const c_char,
+    /// `help`.
+    pub help: *const c_char,
+    /// `offset`.
+    pub offset: c_int,
+    /// `type`.
+    pub r#type: c_int,
+}
+
+/// `struct mp_chmap` of `audio/chmap.h`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct MpChmap {
+    /// `num`.
+    pub num: u8,
+    /// `speaker`.
+    pub speaker: [u8; 64],
+}
+
+/// `struct dt_codec_params` of `common-difftest/shim/av_shim.c`: the fields
+/// of `struct mp_codec_params` that `av_common.c` uses.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "each field is the C field of the same name")]
+pub struct DtCodecParams {
+    pub codec: *const c_char,
+    pub codec_desc: *const c_char,
+    pub codec_profile: *const c_char,
+    pub decoder: *const c_char,
+    pub decoder_desc: *const c_char,
+    pub extradata: *const u8,
+    pub lav_codecpar: *const AvCodecParameters,
+    pub fps: c_double,
+    pub r#type: c_int,
+    pub codec_tag: u32,
+    pub extradata_size: c_int,
+    pub native_tb_num: c_int,
+    pub native_tb_den: c_int,
+    pub samplerate: c_int,
+    pub block_align: c_int,
+    pub disp_w: c_int,
+    pub disp_h: c_int,
+    pub bits_per_coded_sample: c_int,
+    pub bitrate: c_int,
+    pub reliable_fps: bool,
+    pub channels: MpChmap,
+}
+
+/// `struct dt_demux_packet` of `common-difftest/shim/av_shim.c`: the fields
+/// of `struct demux_packet` that `av_common.c` uses.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "each field is the C field of the same name")]
+pub struct DtDemuxPacket {
+    pub pts: c_double,
+    pub dts: c_double,
+    pub duration: c_double,
+    pub buffer: u64,
+    pub len: usize,
+    pub avpacket: *const AvPacket,
+    pub keyframe: bool,
+}
+
+/// `struct dt_av_log_state` of `common-difftest/shim/static_av_log.c`: the
+/// static variables of `av_log.c`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+#[expect(missing_docs, reason = "each field is the C variable of the same name")]
+pub struct DtAvLogState {
+    pub log_mpv_instance: *mut c_void,
+    pub log_root: *const c_void,
+    pub log_decaudio: *const c_void,
+    pub log_decvideo: *const c_void,
+    pub log_demuxer: *const c_void,
+    pub buffer: *const u8,
+    pub buffer_len: usize,
+    pub log_print_prefix: bool,
+}
+
+#[expect(
+    missing_docs,
+    reason = "each declaration is the C function of the same name; the C source documents it"
+)]
+unsafe extern "C" {
+    // common/av_common.c
+    pub fn mp_to_av_stream_type(r#type: c_int) -> c_int;
+    pub fn mp_pts_to_av(mp_pts: c_double, tb: *const AvRational) -> i64;
+    pub fn mp_pts_from_av(av_pts: i64, tb: *const AvRational) -> c_double;
+    pub fn mp_set_avcodec_threads(l: *mut c_void, avctx: *mut c_void, threads: c_int);
+    pub fn mp_add_lavc_decoders(list: *mut MpDecoderList, r#type: c_int);
+    pub fn mp_add_lavc_encoders(list: *mut MpDecoderList);
+    pub fn mp_get_lavf_demuxers() -> *mut *mut c_char;
+    pub fn mp_get_lavf_protocols() -> *mut *mut c_char;
+    pub fn mp_codec_to_av_codec_id(codec: *const c_char) -> c_int;
+    pub fn mp_codec_from_av_codec_id(codec_id: c_int) -> *const c_char;
+    pub fn mp_codec_is_lossless(codec: *const c_char) -> bool;
+    pub fn mp_set_avdict(dict: *mut *mut c_void, kv: *const *const c_char);
+    pub fn mp_set_avopts(log: *mut c_void, avobj: *mut c_void, kv: *const *const c_char) -> c_int;
+    pub fn mp_set_avopts_pos(
+        log: *mut c_void,
+        avobj: *mut c_void,
+        posargs: *mut c_void,
+        kv: *const *const c_char,
+    ) -> c_int;
+    pub fn mp_free_av_packet(pkt: *mut *mut AvPacket);
+
+    // audio/chmap.c and audio/chmap_avchannel.c
+    pub fn mp_chmap_is_valid(src: *const MpChmap) -> bool;
+    pub fn mp_chmap_is_unknown(src: *const MpChmap) -> bool;
+    pub fn mp_chmap_is_lavc(src: *const MpChmap) -> bool;
+    pub fn mp_chmap_to_lavc_unchecked(src: *const MpChmap) -> u64;
+    pub fn mp_chmap_to_lavc(src: *const MpChmap) -> u64;
+    pub fn mp_chmap_to_av_layout(dst: *mut AvChannelLayout, src: *const MpChmap);
+
+    // libavutil, libavcodec and libavformat
+    pub fn av_reduce(
+        dst_num: *mut c_int,
+        dst_den: *mut c_int,
+        num: i64,
+        den: i64,
+        max: i64,
+    ) -> c_int;
+    pub fn av_d2q(d: c_double, max: c_int) -> AvRational;
+    pub fn av_channel_layout_from_mask(channel_layout: *mut AvChannelLayout, mask: u64) -> c_int;
+    pub fn avcodec_parameters_alloc() -> *mut AvCodecParameters;
+    pub fn avcodec_parameters_copy(
+        dst: *mut AvCodecParameters,
+        src: *const AvCodecParameters,
+    ) -> c_int;
+    pub fn avcodec_parameters_to_context(
+        codec: *mut c_void,
+        par: *const AvCodecParameters,
+    ) -> c_int;
+    pub fn av_mallocz(size: usize) -> *mut c_void;
+    pub fn av_packet_unref(pkt: *mut AvPacket);
+    pub fn av_packet_free(pkt: *mut *mut AvPacket);
+    pub fn av_cpu_count() -> c_int;
+    pub fn av_codec_iterate(opaque: *mut u64) -> *const AvCodec;
+    pub fn av_codec_is_decoder(codec: *const AvCodec) -> c_int;
+    pub fn av_demuxer_iterate(opaque: *mut u64) -> *const *const c_char;
+    pub fn avio_enum_protocols(opaque: *mut u64, output: c_int) -> *const c_char;
+    pub fn avcodec_descriptor_get(id: c_int) -> *const AvCodecDescriptor;
+    pub fn avcodec_descriptor_get_by_name(name: *const c_char) -> *const AvCodecDescriptor;
+    pub fn avcodec_find_decoder(id: c_int) -> *const AvCodec;
+    pub fn avcodec_find_encoder_by_name(name: *const c_char) -> *const AvCodec;
+    pub fn avcodec_find_decoder_by_name(name: *const c_char) -> *const AvCodec;
+    pub fn av_get_profile_name(codec: *const AvCodec, profile: c_int) -> *const c_char;
+    pub fn avcodec_profile_name(codec_id: c_int, profile: c_int) -> *const c_char;
+    pub fn av_opt_next(obj: *const c_void, prev: *const AvOption) -> *const AvOption;
+    pub fn av_opt_set(
+        obj: *mut c_void,
+        name: *const c_char,
+        val: *const c_char,
+        search_flags: c_int,
+    ) -> c_int;
+
+    // common-difftest/shim/av_shim.c
+    pub fn dt_av_record(fail: u64, cpus: c_int);
+    pub fn dt_av_recorded() -> *mut c_char;
+    pub fn dt_av_free(ptr: *mut c_void);
+    pub fn dt_av_parameters_free(par: *mut AvCodecParameters);
+    pub fn dt_av_parameters_clear(par: *mut AvCodecParameters);
+    pub fn dt_avctx_new(
+        codec: *const AvCodec,
+        profile: c_int,
+        codec_type: c_int,
+        codec_id: c_int,
+    ) -> *mut c_void;
+    pub fn dt_avctx_free(c: *mut c_void);
+    pub fn dt_avctx_codec_type(c: *mut c_void) -> c_int;
+    pub fn dt_avctx_set_codec_type(c: *mut c_void, v: c_int);
+    pub fn dt_avctx_codec_id(c: *mut c_void) -> c_int;
+    pub fn dt_avctx_set_codec_id(c: *mut c_void, v: c_int);
+    pub fn dt_avctx_thread_count(c: *mut c_void) -> c_int;
+    pub fn dt_avctx_set_thread_count(c: *mut c_void, v: c_int);
+    pub fn dt_avctx_profile(c: *mut c_void) -> c_int;
+    pub fn dt_avctx_codec(c: *mut c_void) -> *const AvCodec;
+    pub fn dt_avctx_codec_descriptor(c: *mut c_void) -> *const AvCodecDescriptor;
+    pub fn dt_avctx_show(c: *mut c_void) -> *mut c_char;
+    pub fn dt_mp_codec_params_to_av(c: *const DtCodecParams) -> *mut AvCodecParameters;
+    pub fn dt_mp_set_avctx_codec_headers(avctx: *mut c_void, c: *const DtCodecParams) -> c_int;
+    pub fn dt_mp_get_codec_timebase(c: *const DtCodecParams) -> AvRational;
+    pub fn dt_mp_codec_info_from_av(avctx: *const c_void, c: *mut DtCodecParams);
+    pub fn dt_mp_codec_info_from_avcodecpar(par: *const AvCodecParameters, c: *mut DtCodecParams);
+    pub fn dt_mp_set_av_packet(
+        dst: *mut AvPacket,
+        mpkt: *const DtDemuxPacket,
+        tb: *const AvRational,
+    );
+    pub fn dt_av_packet_new(pkt: *const AvPacket) -> *mut AvPacket;
+    pub fn dt_av_q2d(a: AvRational) -> c_double;
+    pub fn dt_av_inv_q(a: AvRational) -> AvRational;
+
+    // common-difftest/shim/static_av_common.c
+    pub fn dt_get_def_tb(tb: *const AvRational) -> AvRational;
+    pub fn dt_add_codecs(list: *mut MpDecoderList, r#type: c_int, decoders: bool);
+    pub fn dt_resolve_positional_arg(avobj: *mut c_void, name: *const c_char) -> *const c_char;
+
+    // FFmpeg and the logger, as common/av_log.c calls them
+    pub fn avcodec_version() -> u32;
+    pub fn avfilter_version() -> u32;
+    pub fn avformat_network_init() -> c_int;
+    pub fn avformat_version() -> u32;
+    pub fn avutil_version() -> u32;
+    pub fn av_version_info() -> *const c_char;
+    pub fn swresample_version() -> u32;
+    pub fn swscale_version() -> u32;
+    pub fn mp_log_new(
+        talloc_ctx: *mut c_void,
+        parent: *mut c_void,
+        name: *const c_char,
+    ) -> *mut c_void;
+    pub fn mp_msg_level(log: *mut c_void) -> c_int;
+
+    // common-difftest/shim/av_log_shim.c
+    pub fn dt_av_log_setup(locked: extern "C" fn() -> bool, level: c_int);
+    pub fn dt_log_name(log: *const c_void) -> *const c_char;
+    pub fn dt_log_new(ctx: *mut c_void, name: *const c_char) -> *mut c_void;
+    pub fn dt_global_new(log_name: *const c_char) -> *mut c_void;
+    pub fn dt_global_log(global: *mut c_void) -> *mut c_void;
+    pub fn dt_av_log_set_callback(mpv: bool);
+    pub fn dt_av_versions(version: *const u32, version_info: *const c_char);
+    pub fn dt_av_real_versions(version: *mut u32);
+    pub fn dt_av_stderr(text: *const c_char);
+    pub fn dt_av_exit(status: c_int);
+    pub fn dt_check_library_versions(log: *mut c_void, v: c_int);
+    pub fn dt_av_object(n: c_int) -> *mut c_void;
+    pub fn dt_avformat_new(demuxer: *const c_char) -> *mut c_void;
+    pub fn dt_avformat_free(s: *mut c_void);
+    pub fn dt_avformat_has_iformat(s: *mut c_void) -> bool;
+    pub fn dt_av_class(obj: *mut c_void, has_item_name: *mut bool) -> *const c_char;
+    pub fn dt_av_class_item_name(obj: *mut c_void) -> *const c_char;
+
+    // common-difftest/shim/static_av_log.c
+    pub fn dt_av_log_level_to_mp_level(av_level: c_int) -> c_int;
+    pub fn dt_get_av_log(ptr: *mut c_void) -> *const c_void;
+    pub fn dt_avclass_item_name(obj: *mut c_void) -> *const c_char;
+    pub fn dt_mp_msg_av_log_callback(
+        ptr: *mut c_void,
+        level: c_int,
+        fmt: *const c_char,
+        ints: *const c_long,
+        dbls: *const c_double,
+    );
+    pub fn dt_init_libav(global: *mut c_void);
+    pub fn dt_uninit_libav(global: *mut c_void);
+    pub fn dt_av_log_locked() -> bool;
+    pub fn dt_av_log_state(out: *mut DtAvLogState);
+}
+
 #[expect(
     missing_docs,
     reason = "each declaration is the C function of the same name; the C source documents it"
@@ -256,4 +650,5 @@ unsafe extern "C" {
     pub fn dt_double_from_i64(v: i64) -> c_double;
     pub fn dt_double_to_i64(a: c_double) -> i64;
     pub fn dt_double_lrint(a: c_double) -> i64;
+    pub fn dt_double_floor(a: c_double) -> c_double;
 }

@@ -44,8 +44,11 @@ it reaches, which is translated again into this file under its own name
 | `tags` | `mp_tags_set_str`, `mp_tags_set_bstr`, `mp_tags_remove_str`, `mp_tags_remove_bstr`, `mp_tags_get_str`, `mp_tags_get_bstr`, `mp_tags_clear`, `mp_tags_dup`, `mp_tags_replace`, `mp_tags_filtered`, `mp_tags_merge`, `mp_tags_copy_from_av_dictionary`, `mp_tags_move_from_av_dictionary` |
 | `common` | `mp_format_time_fmt`, `mp_format_time`, `mp_format_double`, `mp_rect_union`, `mp_rect_contains`, `mp_rect_intersection`, `mp_rect_equals`, `mp_rect_rotate`, `mp_rect_subtract`, `mp_snprintf_cat`, `mp_append_escaped_string_noalloc`, `mp_append_escaped_string`, `mp_strerror_buf`, `mp_tag_str_buf`, `mp_tprintf_buf`, `mp_dup_str_array`, `mp_lcm`, `mp_gcd` |
 | `msg` | All 45 of `msg.c`, and `mp_msg_test` of `msg.h`. Their parts are in `msg.control`, `msg.output`, `msg.rings` and `msg.terminal` in Lean. |
+| `av_common` | `mp_to_av_stream_type`, `mp_codec_params_to_av`, `mp_set_avctx_codec_headers`, `mp_get_codec_timebase`, `get_def_tb`, `mp_pts_to_av`, `mp_pts_from_av`, `mp_set_av_packet`, `mp_set_avcodec_threads`, `add_codecs`, `mp_add_lavc_decoders`, `mp_add_lavc_encoders`, `mp_get_lavf_demuxers`, `mp_get_lavf_protocols`, `mp_codec_to_av_codec_id`, `mp_codec_from_av_codec_id`, `mp_codec_is_lossless`, `mp_set_avdict`, `mp_avdict_print_unset`, `resolve_positional_arg`, `mp_set_avopts`, `mp_set_avopts_pos`, `mp_free_av_packet`, `mp_codec_info_from_av`, `mp_codec_info_from_avcodecpar` |
+| `av_log` | `av_log_level_to_mp_level`, `get_av_log`, `avclass_item_name`, `mp_msg_av_log_callback`, `init_libav`, `uninit_libav`, `check_library_versions` |
 | `rmpv_misc.common` | `mp_log2`, `mp_round_next_power_of_2`, `mp_append_utf8_bstr`, `mp_parse_escape` |
-| `avutil` | `av_gcd`, `av_dict_get`, `av_dict_free` |
+| `avutil` | `av_gcd`, `av_dict_get`, `av_dict_set`, `av_dict_free`, `av_q2d`, `av_inv_q`, `av_reduce`, `av_d2q`, `av_channel_layout_from_mask` |
+| `chmap` | `mp_chmap_is_valid`, `mp_chmap_is_unknown`, `mp_chmap_is_lavc`, `mp_chmap_to_lavc_unchecked`, `mp_chmap_to_lavc`, `mp_chmap_to_av_layout` |
 | `cdouble` | The operations on a `double`. |
 | `clib` | `strnlen`, `vsnprintf` |
 

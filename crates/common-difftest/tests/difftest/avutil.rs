@@ -5,10 +5,11 @@ use std::ffi::{c_char, c_int, c_void};
 use std::ptr::{null, null_mut};
 
 use rmpv_common::avutil::{
-    AV_DICT_IGNORE_SUFFIX, AV_DICT_MATCH_CASE, AvDictionary, AvDictionaryEntry, av_dict_get,
-    av_dict_new,
+    self as port, AV_DICT_IGNORE_SUFFIX, AV_DICT_MATCH_CASE, AvDictionary, AvDictionaryEntry,
+    AvRational, av_dict_get, av_dict_new,
 };
 use rmpv_common::real::avutil::av_strerror as port_av_strerror;
+use rmpv_common_difftest::av::{from_c_layout, from_c_rational, to_c_rational};
 use rmpv_common_difftest::{N, run, show};
 use rmpv_misc_difftest::ffi::{self, borrow};
 use rmpv_misc_difftest::input::{self, Rng, cstring};
@@ -126,5 +127,184 @@ fn av_strerror() {
         let got = port_av_strerror(e, &mut r_buf, size);
         assert_eq!(want, got, "{e} in {size}");
         assert_eq!(show(&c_buf), show(&r_buf), "{e} in {size}");
+    });
+}
+
+/// An `AVRational`: a usual time base, or any two numbers near an edge.
+pub(crate) const fn rational(rng: &mut Rng) -> AvRational {
+    let usual = [
+        (1, 1_000_000),
+        (1, 1000),
+        (1, 90_000),
+        (1, 999),
+        (1, 1001),
+        (1001, 24_000),
+        (1, 25),
+        (1, 1),
+        (i32::MAX, 1),
+        (1, i32::MAX),
+        (i32::MAX, i32::MAX - 1),
+        (0, 1),
+    ];
+    let (num, den) = match rng.below(4) {
+        0 => (rng.int(), rng.int()),
+        1 => (rng.next_u64() as i32, rng.next_u64() as i32),
+        2 => (1 + rng.below(4000) as i32, 1 + rng.below(100_000) as i32),
+        _ => rng.pick(&usual),
+    };
+    AvRational { num, den }
+}
+
+/// The bits of a time in seconds: usual ones, those halfway between two
+/// ticks of a time base, and any `double`.
+pub(crate) fn seconds(rng: &mut Rng) -> u64 {
+    match rng.below(5) {
+        0 => rng.next_u64(),
+        1 => rng
+            .pick(&[
+                0.0,
+                -0.0,
+                -9_223_372_036_854_775_808.0,
+                9_223_372_036_854_775_807.0,
+                -9_223_372_036_854_774_784.0,
+                9_223_372_036_854.775,
+                1e300,
+                f64::NAN,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::MIN_POSITIVE,
+            ])
+            .to_bits(),
+        2 => (f64::from(rng.int()) + 0.5).to_bits(),
+        3 => ((rng.below(2_000_001) as f64 - 1e6) / rng.pick(&[1e6, 9e4, 25.0, 1e3])).to_bits(),
+        _ => (rng.below(1 << 40) as f64 / 1e6).to_bits(),
+    }
+}
+
+#[test]
+fn rationals() {
+    run("av_q2d, av_inv_q", 12, N, |rng| {
+        let a = rational(rng);
+        let want = c!(dt_av_q2d(to_c_rational(a)));
+        let got = f64::from_bits(port::av_q2d(a));
+        assert!(
+            want.to_bits() == got.to_bits() || (want.is_nan() && got.is_nan()),
+            "{a:?}"
+        );
+        let want = from_c_rational(c!(dt_av_inv_q(to_c_rational(a))));
+        assert_eq!(want, port::av_inv_q(a));
+    });
+}
+
+/// A numerator or a denominator of `av_reduce`, above `INT64_MIN`.
+fn wide(rng: &mut Rng) -> i64 {
+    match rng.below(5) {
+        0 => i64::from(rng.int()),
+        1 => rng.pick(&[
+            1 << 61,
+            1 << 62,
+            i64::MAX,
+            -i64::MAX,
+            1 << 31,
+            (1 << 31) - 1,
+        ]),
+        2 => rng.next_u64() as i64 >> rng.below(63),
+        _ => 1 + rng.below(1_000_000) as i64,
+    }
+    .max(-i64::MAX)
+}
+
+#[test]
+fn av_reduce() {
+    run("av_reduce", 13, 10 * N, |rng| {
+        let (num, den) = (wide(rng), wide(rng));
+        let max = rng.pick(&[1, 2, 255, 1000, 1_000_000, 2_147_483_647]);
+        let (mut c_num, mut c_den) = (0, 0);
+        let want = c!(av_reduce(&raw mut c_num, &raw mut c_den, num, den, max));
+        let (got, r) = port::av_reduce(num, den, max);
+        assert_eq!(
+            (want, c_num, c_den),
+            (got, r.num, r.den),
+            "{num}/{den} in {max}"
+        );
+    });
+}
+
+#[test]
+fn av_d2q() {
+    run("av_d2q", 14, 10 * N, |rng| {
+        let d = if rng.chance(3) {
+            let den = (1 + rng.below(100_000)) as f64;
+            (f64::from(rng.int()) / den).to_bits()
+        } else {
+            seconds(rng)
+        };
+        let max = rng.pick(&[1, 2, 255, 1000, 1_000_000, i32::MAX]);
+        let want = from_c_rational(c!(av_d2q(f64::from_bits(d), max)));
+        assert_eq!(want, port::av_d2q(d, max), "{d:#x} in {max}");
+    });
+}
+
+#[test]
+fn av_dict_set() {
+    run("av_dict_set", 15, N, |rng| {
+        let count = rng.below(5);
+        let pairs: Vec<_> = (0..count)
+            .map(|_| (key(rng), input::text(rng, 4)))
+            .collect();
+        let (mut c_dict, mut r_dict) = dictionary(rng, &pairs);
+        let (k, v) = (key(rng), input::text(rng, 4));
+        let (c_k, c_v) = (cstring(&k), cstring(&v));
+        let ret = c!(av_dict_set(
+            &raw mut c_dict,
+            c_k.as_ptr().cast(),
+            c_v.as_ptr().cast(),
+            0
+        ));
+        assert!(ret >= 0, "av_dict_set: {ret}");
+        port::av_dict_set(&mut r_dict, &k, &v);
+        let mut c_entry = null();
+        for e in &r_dict.elems {
+            c_entry = c!(av_dict_get(
+                c_dict,
+                c"".as_ptr(),
+                c_entry,
+                AV_DICT_IGNORE_SUFFIX
+            ));
+            assert!(!c_entry.is_null(), "{k:?} in {pairs:?}");
+            let c_e = borrow::<ffi::AvDictionaryEntry>(c_entry.cast());
+            assert_eq!(copy_cstr(c_e.key), e.key, "{k:?} in {pairs:?}");
+            assert_eq!(copy_cstr(c_e.value), e.value, "{k:?} in {pairs:?}");
+        }
+        let end = c!(av_dict_get(
+            c_dict,
+            c"".as_ptr(),
+            c_entry,
+            AV_DICT_IGNORE_SUFFIX
+        ));
+        assert!(end.is_null(), "{k:?} in {pairs:?}");
+        c!(av_dict_free(&raw mut c_dict));
+    });
+}
+
+#[test]
+fn av_channel_layout_from_mask() {
+    run("av_channel_layout_from_mask", 16, N, |rng| {
+        let mask = match rng.below(3) {
+            0 => rng.pick(&[0, 1, 3, 1 << 63, u64::MAX]),
+            1 => rng.next_u64(),
+            _ => 1 << rng.below(64),
+        };
+        let mut c_layout = ffi::AvChannelLayout {
+            order: 0,
+            nb_channels: 7,
+            u: 0,
+            opaque: 0,
+        };
+        let mut r_layout = port::av_channel_layout_unspec(7);
+        let want = c!(av_channel_layout_from_mask(&raw mut c_layout, mask));
+        let got = port::av_channel_layout_from_mask(&mut r_layout, mask);
+        assert_eq!(want, got, "{mask:#x}");
+        assert_eq!(from_c_layout(&c_layout), r_layout, "{mask:#x}");
     });
 }

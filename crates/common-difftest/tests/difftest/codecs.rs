@@ -49,7 +49,7 @@ fn lists(rng: &mut Rng) -> (*mut ffi::MpDecoderList, MpDecoderList) {
 }
 
 /// A copy of the C's list.
-fn copy(list: *const ffi::MpDecoderList) -> Vec<MpDecoderEntry> {
+pub(crate) fn copy(list: *const ffi::MpDecoderList) -> Vec<MpDecoderEntry> {
     let list = borrow::<ffi::MpDecoderList>(list.cast());
     (0..list.num_entries as usize)
         .map(|n| {
@@ -63,7 +63,7 @@ fn copy(list: *const ffi::MpDecoderList) -> Vec<MpDecoderEntry> {
         .collect()
 }
 
-fn free(list: *mut ffi::MpDecoderList) {
+pub(crate) fn free(list: *mut ffi::MpDecoderList) {
     c!(ta_free(list.cast()));
 }
 

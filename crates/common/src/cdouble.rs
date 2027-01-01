@@ -282,3 +282,19 @@ pub fn double_lrint(a: u64) -> i64 {
     }
     with_sign(a, shift_round(mantissa(a) as u128, (-e) as u32) as u64)
 }
+
+/// `floor(a)`.
+#[must_use]
+pub fn double_floor(a: u64) -> u64 {
+    let e = exponent(a);
+    if e >= 0 || is_zero(a) {
+        return a;
+    }
+    let sign = a & SIGN_BIT;
+    let m = mantissa(a);
+    // Below 2^-10 in size, so the floor is 0 or -1.
+    let down = if e < -63 { 0 } else { m >> (-e) as u32 };
+    let fraction = e < -63 || down << (-e) as u32 != m;
+    let up = if sign != 0 && fraction { 1 } else { 0 };
+    pack(sign, (down + up) as u128, 0)
+}
