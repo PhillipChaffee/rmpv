@@ -8,7 +8,9 @@
 /pilot/misc-lean/.lake
 /pilot/misc-lean/out
 /pilot/scratch
+/pilot/common-lean/.lake
 /pilot/stream-lean/.lake
+/pilot/common-lean/out
 /pilot/stream-lean/out
 /pilot/stream-lean/probe/target
 /pilot/stream-lean/probe/Cargo.lock

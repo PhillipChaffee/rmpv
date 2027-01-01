@@ -1,0 +1,63 @@
+# The common port in Lean
+
+`crates/common` translated to Lean 4 by Charon and Aeneas, and a Lake project
+that type-checks the result. Nothing is proved here; this is the Rust half of
+the statements "this Rust function equals that C function".
+
+| Path | Contents |
+| --- | --- |
+| `translate.sh` | Runs Charon and Aeneas on the crate and writes the file below. |
+| `rename_enums.py` | Gives the enums of `rmpv-misc` a name of their own before Aeneas reads them; see below. |
+| `CommonRec/RmpvCommon.lean` | The translation with `-loops-to-rec`: a Rust loop is a recursive Lean function. |
+| `CommonChecks.lean` | Fails the build if the file declares an axiom, or if one of its declarations depends on one beyond `propext`, `Classical.choice` and `Quot.sound`. |
+
+The Lean file is generated. Do not edit it; change the crate and run
+`translate.sh`.
+
+## Running it
+
+The tools and versions are those of `pilot/misc-lean`; see its README.
+
+```bash
+pilot/common-lean/translate.sh           # about a minute
+cd pilot/common-lean && lake build       # seconds once Mathlib is built
+```
+
+Lake builds Mathlib into `.lake/packages` on the first run, which takes
+hours. On the machine of the pilot, link the packages of the Aeneas copy
+first: `mkdir .lake && ln -s /home/user/spike-aeneas/lean/.lake/packages
+.lake/packages`.
+
+`translate.sh` must print `aeneas exit code 0, error lines: 0`, and `lake
+build` must end without an error and without `declaration uses 'sorry'`.
+If a function did not translate, `out/rec/aeneas.log` names it and the line.
+
+## What has a body
+
+Every function of the crate outside `real`, and every function of `rmpv-misc`
+it reaches, which is translated again into this file under its own name
+(`rmpv_misc.bstr.bstr0`). That is, of `common/`:
+
+| Module | Functions |
+| --- | --- |
+| `codecs` | `mp_add_decoder`, `add_new`, `mp_select_decoders`, `mp_append_decoders`, `mp_print_decoders` |
+| `tags` | `mp_tags_set_str`, `mp_tags_set_bstr`, `mp_tags_remove_str`, `mp_tags_remove_bstr`, `mp_tags_get_str`, `mp_tags_get_bstr`, `mp_tags_clear`, `mp_tags_dup`, `mp_tags_replace`, `mp_tags_filtered`, `mp_tags_merge`, `mp_tags_copy_from_av_dictionary`, `mp_tags_move_from_av_dictionary` |
+| `common` | `mp_format_time_fmt`, `mp_format_time`, `mp_format_double`, `mp_rect_union`, `mp_rect_contains`, `mp_rect_intersection`, `mp_rect_equals`, `mp_rect_rotate`, `mp_rect_subtract`, `mp_snprintf_cat`, `mp_append_escaped_string_noalloc`, `mp_append_escaped_string`, `mp_strerror_buf`, `mp_tag_str_buf`, `mp_tprintf_buf`, `mp_dup_str_array`, `mp_lcm`, `mp_gcd` |
+| `rmpv_misc.common` | `mp_log2`, `mp_round_next_power_of_2`, `mp_append_utf8_bstr`, `mp_parse_escape` |
+| `avutil` | `av_gcd`, `av_dict_get`, `av_dict_free` |
+| `cdouble` | The operations on a `double`. |
+| `clib` | `strnlen`, `vsnprintf` |
+
+A function that reaches the world outside `common/` takes it as an instance of
+the structure `host.Host`.
+
+## The names of the enums
+
+Aeneas names the instance that reads an enum's discriminant after the last
+part of the type's name alone. The translations of `rmpv-misc` and
+`rmpv-stream` hold the same enums of `rmpv-misc` as this one, so two of the
+files could not be imported together. `rename_enums.py` sets, in Charon's
+output, the field that the attribute `charon::rename` sets: `CArg` is
+`CommonCArg` here. It does so for each enum of `rmpv-misc`, and does not touch
+the source of that crate. An enum of `rmpv-common` itself needs a last name
+that `rmpv-misc` and `rmpv-stream` do not use.
