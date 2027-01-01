@@ -625,7 +625,9 @@ fn log_buffer() {
                     c!(dt_mp_msg_log_buffer_set_silent(number, silent));
                     port::mp_msg_log_buffer_set_silent(&mut pair.w, buffer, silent);
                 }
-                10 => sequences::resize(&mut pair, buffer, 1 + rng.below(8) as i32),
+                10 => {
+                    sequences::resize(&mut pair, buffer, 1 + rng.below(8) as i32);
+                }
                 _ => {
                     pair.buffer_read(buffer);
                 }

@@ -43,12 +43,15 @@ fn resizes(pair: &mut Pair, buffer: MpLogBuffer, size: i32) -> bool {
     kept || b.capacity == size || (0..b.num_entries).all(|n| b.entries[n as usize].is_some())
 }
 
-/// `mp_msg_log_buffer_resize`, where the C reads no slot without an entry.
-pub(super) fn resize(pair: &mut Pair, buffer: MpLogBuffer, size: i32) {
-    if resizes(pair, buffer, size) {
+/// `mp_msg_log_buffer_resize`, where the C reads no slot without an entry:
+/// whether it was called.
+pub(super) fn resize(pair: &mut Pair, buffer: MpLogBuffer, size: i32) -> bool {
+    let called = resizes(pair, buffer, size);
+    if called {
         c!(dt_mp_msg_log_buffer_resize(buffer.id as c_int, size));
         port::mp_msg_log_buffer_resize(&mut pair.w, buffer, size);
     }
+    called
 }
 
 /// Whether `prepare_prefix` fails its assertion in this state: the last
@@ -198,8 +201,11 @@ fn buffers(pair: &mut Pair, rng: &mut Rng) -> &'static str {
             "mp_msg_log_buffer_destroy"
         }
         1 | 2 => {
-            resize(pair, buffer, 1 + rng.below(12) as i32);
-            "mp_msg_log_buffer_resize"
+            if resize(pair, buffer, 1 + rng.below(12) as i32) {
+                "mp_msg_log_buffer_resize"
+            } else {
+                "a resize that is skipped"
+            }
         }
         3 => {
             let silent = rng.chance(2);
