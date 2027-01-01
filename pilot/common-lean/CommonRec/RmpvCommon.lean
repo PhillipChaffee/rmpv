@@ -20,6 +20,30 @@ set_option maxRecDepth 100000
 
 namespace rmpv_common
 
+/-- [rmpv_misc::bstr::BSTR_DECODE_OUT_OF_RANGE]
+    Source: 'crates/misc/src/bstr.rs', lines 17:0-17:39
+    Name pattern: [rmpv_misc::bstr::BSTR_DECODE_OUT_OF_RANGE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::bstr::BSTR_DECODE_OUT_OF_RANGE"]
+def rmpv_misc.bstr.BSTR_DECODE_OUT_OF_RANGE : Std.I32 := (-1)#i32
+
+/-- [rmpv_misc::bstr::BSTR_DECODE_TRUNCATED_SEQUENCE]
+    Source: 'crates/misc/src/bstr.rs', lines 20:0-20:45
+    Name pattern: [rmpv_misc::bstr::BSTR_DECODE_TRUNCATED_SEQUENCE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::bstr::BSTR_DECODE_TRUNCATED_SEQUENCE"]
+def rmpv_misc.bstr.BSTR_DECODE_TRUNCATED_SEQUENCE : Std.I32 := (-2)#i32
+
+/-- [rmpv_misc::bstr::BSTR_DECODE_OVERLONG_ENCODING]
+    Source: 'crates/misc/src/bstr.rs', lines 23:0-23:44
+    Name pattern: [rmpv_misc::bstr::BSTR_DECODE_OVERLONG_ENCODING]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::bstr::BSTR_DECODE_OVERLONG_ENCODING"]
+def rmpv_misc.bstr.BSTR_DECODE_OVERLONG_ENCODING : Std.I32 := (-3)#i32
+
 /-- [rmpv_misc::clib::strndup]: loop 0:
     Source: 'crates/misc/src/clib.rs', lines 156:4-158:5
     Name pattern: [rmpv_misc::clib::strndup]
@@ -279,6 +303,54 @@ def rmpv_misc.bstr.bstrcasecmp
       then ok 1#i32
       else ok (-1)#i32
   else ok ret
+
+/-- [rmpv_misc::clib::memchr]: loop 0:
+    Source: 'crates/misc/src/clib.rs', lines 130:4-137:1
+    Name pattern: [rmpv_misc::clib::memchr]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::clib::memchr"]
+def rmpv_misc.clib.memchr_loop
+  (s : Slice Std.U8) (c : Std.U8) (n : Std.Usize) (i : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  if i < n
+  then
+    let i1 ← Slice.index_usize s i
+    if i1 = c
+    then ok (some i)
+    else let i2 ← i + 1#usize
+         rmpv_misc.clib.memchr_loop s c n i2
+  else ok none
+partial_fixpoint
+
+/-- [rmpv_misc::clib::memchr]:
+    Source: 'crates/misc/src/clib.rs', lines 128:0-128:57
+    Name pattern: [rmpv_misc::clib::memchr]
+    Visibility: public -/
+@[reducible, rust_fun "rmpv_misc::clib::memchr"]
+def rmpv_misc.clib.memchr
+  (s : Slice Std.U8) (c : Std.U8) (n : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  rmpv_misc.clib.memchr_loop s c n 0#usize
+
+/-- [rmpv_misc::bstr::bstrchr]:
+    Source: 'crates/misc/src/bstr.rs', lines 94:0-94:39
+    Name pattern: [rmpv_misc::bstr::bstrchr]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstrchr"]
+def rmpv_misc.bstr.bstrchr
+  (s : Slice Std.U8) (c : Std.I32) : Result Std.I32 := do
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok (-1)#i32
+  else
+    let i ← lift (IScalar.hcast .U8 c)
+    let i1 := Slice.len s
+    let o ← rmpv_misc.clib.memchr s i i1
+    match o with
+    | none => ok (-1)#i32
+    | some pos => ok (UScalar.hcast .I32 pos)
 
 /-- [rmpv_misc::bstr::bstr_startswith]:
     Source: 'crates/misc/src/bstr.rs', lines 663:0-663:55
@@ -802,6 +874,224 @@ def rmpv_misc.bstr.bstrtoll
   let i1 ← lift (UScalar.hcast .I32 r.consumed)
   let s3 ← rmpv_misc.bstr.bstr_cut s1 i1
   ok (r.value, s3)
+
+/-- [rmpv_misc::bstr::bstr_splitchar]:
+    Source: 'crates/misc/src/bstr.rs', lines 267:0-267:56
+    Name pattern: [rmpv_misc::bstr::bstr_splitchar]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_splitchar"]
+def rmpv_misc.bstr.bstr_splitchar
+  (s : Slice Std.U8) (c : Std.U8) :
+  Result ((Slice Std.U8) × (Slice Std.U8))
+  := do
+  let i ← lift (UScalar.hcast .I8 c)
+  let i1 ← lift (IScalar.cast .I32 i)
+  let pos ← rmpv_misc.bstr.bstrchr s i1
+  let pos1 ←
+    if pos < 0#i32
+    then let i2 := Slice.len s
+         ok (UScalar.hcast .I32 i2)
+    else ok pos
+  let i2 ← pos1 + 1#i32
+  let rest ← rmpv_misc.bstr.bstr_cut s i2
+  let s1 ← rmpv_misc.bstr.bstr_splice s 0#i32 i2
+  ok (s1, rest)
+
+/-- [rmpv_misc::bstr::bstr_getline]:
+    Source: 'crates/misc/src/bstr.rs', lines 280:0-280:47
+    Name pattern: [rmpv_misc::bstr::bstr_getline]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_getline"]
+def rmpv_misc.bstr.bstr_getline
+  (s : Slice Std.U8) : Result ((Slice Std.U8) × (Slice Std.U8)) := do
+  rmpv_misc.bstr.bstr_splitchar s 10#u8
+
+/-- [rmpv_misc::bstr::bstr_eatstart]:
+    Source: 'crates/misc/src/bstr.rs', lines 299:0-299:72
+    Name pattern: [rmpv_misc::bstr::bstr_eatstart]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_eatstart"]
+def rmpv_misc.bstr.bstr_eatstart
+  (s : Slice Std.U8) («prefix» : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  let b ← rmpv_misc.bstr.bstr_startswith s «prefix»
+  if b
+  then
+    let i := Slice.len «prefix»
+    let i1 ← lift (UScalar.hcast .I32 i)
+    let s1 ← rmpv_misc.bstr.bstr_cut s i1
+    ok (true, s1)
+  else ok (false, s)
+
+/-- [rmpv_misc::common::mp_log2]:
+    Source: 'crates/misc/src/common.rs', lines 7:0-7:29
+    Name pattern: [rmpv_misc::common::mp_log2]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::common::mp_log2"]
+def rmpv_misc.common.mp_log2 (v : Std.U32) : Result Std.U32 := do
+  if v = 0#u32
+  then ok 0#u32
+  else let i ← lift (core.num.U32.leading_zeros v)
+       31#u32 - i
+
+/-- [rmpv_misc::bstr::bstr_parse_utf8_code_length]:
+    Source: 'crates/misc/src/bstr.rs', lines 337:0-337:48
+    Name pattern: [rmpv_misc::bstr::bstr_parse_utf8_code_length]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_parse_utf8_code_length"]
+def rmpv_misc.bstr.bstr_parse_utf8_code_length
+  (b : Std.U8) : Result Std.I32 := do
+  if b < 128#u8
+  then ok 1#i32
+  else
+    let i ← lift (b ^^^ 255#u8)
+    let i1 ← lift (UScalar.cast .U32 i)
+    let i2 ← rmpv_misc.common.mp_log2 i1
+    let i3 ← lift (UScalar.hcast .I32 i2)
+    let bytes ← 7#i32 - i3
+    if bytes >= 2#i32
+    then if bytes <= 4#i32
+         then ok bytes
+         else ok (-1)#i32
+    else ok (-1)#i32
+
+/-- [rmpv_misc::bstr::check_decoded_utf8]:
+    Source: 'crates/misc/src/bstr.rs', lines 390:0-390:56
+    Name pattern: [rmpv_misc::bstr::check_decoded_utf8] -/
+@[rust_fun "rmpv_misc::bstr::check_decoded_utf8"]
+def rmpv_misc.bstr.check_decoded_utf8
+  (codepoint : Std.U32) (bytes : Std.I32) : Result Std.I32 := do
+  if codepoint > 1114111#u32
+  then ok rmpv_misc.bstr.BSTR_DECODE_OUT_OF_RANGE
+  else
+    if codepoint >= 55296#u32
+    then
+      if codepoint <= 57343#u32
+      then ok rmpv_misc.bstr.BSTR_DECODE_OUT_OF_RANGE
+      else
+        let min ←
+          if bytes = 2#i32
+          then ok 128#u32
+          else do
+               let i ← 5#i32 * bytes
+               let i1 ← i - 4#i32
+               1#u32 <<< i1
+        if codepoint < min
+        then ok rmpv_misc.bstr.BSTR_DECODE_OVERLONG_ENCODING
+        else ok (UScalar.hcast .I32 codepoint)
+    else
+      let min ←
+        if bytes = 2#i32
+        then ok 128#u32
+        else do
+             let i ← 5#i32 * bytes
+             let i1 ← i - 4#i32
+             1#u32 <<< i1
+      if codepoint < min
+      then ok rmpv_misc.bstr.BSTR_DECODE_OVERLONG_ENCODING
+      else ok (UScalar.hcast .I32 codepoint)
+
+/-- [rmpv_misc::bstr::decode_utf8_sequence]: loop 0:
+    Source: 'crates/misc/src/bstr.rs', lines 373:4-381:5
+    Name pattern: [rmpv_misc::bstr::decode_utf8_sequence] -/
+@[rust_loop, rust_fun "rmpv_misc::bstr::decode_utf8_sequence"]
+def rmpv_misc.bstr.decode_utf8_sequence_loop
+  (s : Slice Std.U8) (bytes : Std.I32) (codepoint : Std.U32) (pos : Std.Usize)
+  (n : Std.I32) (truncated : Bool) :
+  Result (Std.U32 × Std.Usize × Bool)
+  := do
+  if truncated
+  then ok (codepoint, pos, truncated)
+  else
+    if n < bytes
+    then
+      let i := Slice.len s
+      if pos = i
+      then
+        rmpv_misc.bstr.decode_utf8_sequence_loop s bytes codepoint pos n true
+      else
+        let i1 ← Slice.index_usize s pos
+        let i2 ← lift (UScalar.cast .U32 i1)
+        let i3 ← lift (i2 &&& 192#u32)
+        if i3 != 128#u32
+        then
+          rmpv_misc.bstr.decode_utf8_sequence_loop s bytes codepoint pos n true
+        else
+          let i4 ← codepoint <<< 6#i32
+          let i5 ← lift (UScalar.cast .U32 i1)
+          let i6 ← lift (~~~ 192#u32)
+          let i7 ← lift (i5 &&& i6)
+          let codepoint1 ← lift (i4 ||| i7)
+          let pos1 ← pos + 1#usize
+          let n1 ← n + 1#i32
+          rmpv_misc.bstr.decode_utf8_sequence_loop s bytes codepoint1 pos1 n1
+            truncated
+    else ok (codepoint, pos, truncated)
+partial_fixpoint
+
+/-- [rmpv_misc::bstr::decode_utf8_sequence]:
+    Source: 'crates/misc/src/bstr.rs', lines 364:0-364:61
+    Name pattern: [rmpv_misc::bstr::decode_utf8_sequence] -/
+@[rust_fun "rmpv_misc::bstr::decode_utf8_sequence"]
+def rmpv_misc.bstr.decode_utf8_sequence
+  (s : Slice Std.U8) (first : Std.U32) : Result (Std.I32 × Std.Usize) := do
+  let i ← lift (UScalar.cast .U8 first)
+  let bytes ← rmpv_misc.bstr.bstr_parse_utf8_code_length i
+  if bytes < 1#i32
+  then ok (rmpv_misc.bstr.BSTR_DECODE_OUT_OF_RANGE, 1#usize)
+  else
+    let i1 ← 127#u32 >>> bytes
+    let codepoint ← lift (first &&& i1)
+    let (codepoint1, pos, truncated) ←
+      rmpv_misc.bstr.decode_utf8_sequence_loop s bytes codepoint 1#usize 1#i32
+        false
+    if truncated
+    then ok (rmpv_misc.bstr.BSTR_DECODE_TRUNCATED_SEQUENCE, pos)
+    else
+      let i2 ← rmpv_misc.bstr.check_decoded_utf8 codepoint1 bytes
+      ok (i2, pos)
+
+/-- [rmpv_misc::bstr::bstr_decode_partial_utf8]:
+    Source: 'crates/misc/src/bstr.rs', lines 349:0-349:57
+    Name pattern: [rmpv_misc::bstr::bstr_decode_partial_utf8]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_decode_partial_utf8"]
+def rmpv_misc.bstr.bstr_decode_partial_utf8
+  (s : Slice Std.U8) : Result (Std.I32 × (Slice Std.U8)) := do
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok ((-1)#i32, s)
+  else
+    let i ← Slice.index_usize s 0#usize
+    let first ← lift (UScalar.cast .U32 i)
+    if first < 128#u32
+    then
+      let i1 ← lift (UScalar.hcast .I32 first)
+      let s1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) s
+          { start := 1#usize }
+      ok (i1, s1)
+    else
+      let (res, pos) ← rmpv_misc.bstr.decode_utf8_sequence s first
+      let s1 ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) s
+          { start := pos }
+      ok (res, s1)
+
+/-- [rmpv_misc::bstr::bstr_decode_utf8]:
+    Source: 'crates/misc/src/bstr.rs', lines 413:0-413:49
+    Name pattern: [rmpv_misc::bstr::bstr_decode_utf8]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_decode_utf8"]
+def rmpv_misc.bstr.bstr_decode_utf8
+  (s : Slice Std.U8) : Result (Std.I32 × (Slice Std.U8)) := do
+  let (res, next) ← rmpv_misc.bstr.bstr_decode_partial_utf8 s
+  if res >= 0#i32
+  then ok (res, next)
+  else ok (res, s)
 
 /-- [rmpv_misc::bstr::resize_append]:
     Source: 'crates/misc/src/bstr.rs', lines 506:0-506:35
@@ -4242,6 +4532,27 @@ def rmpv_misc.bstr.bstrcasecmp0
   let s ← rmpv_misc.bstr.bstr0 str2
   rmpv_misc.bstr.bstrcasecmp str1 s
 
+/-- [rmpv_misc::bstr::bstr_eatstart0]:
+    Source: 'crates/misc/src/bstr.rs', lines 728:0-728:73
+    Name pattern: [rmpv_misc::bstr::bstr_eatstart0]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::bstr::bstr_eatstart0"]
+def rmpv_misc.bstr.bstr_eatstart0
+  (s : Slice Std.U8) («prefix» : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  let s1 ← rmpv_misc.bstr.bstr0 «prefix»
+  rmpv_misc.bstr.bstr_eatstart s s1
+
+/-- [rmpv_misc::clib::strcasecmp]:
+    Source: 'crates/misc/src/clib.rs', lines 78:0-78:44
+    Name pattern: [rmpv_misc::clib::strcasecmp]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::clib::strcasecmp"]
+def rmpv_misc.clib.strcasecmp
+  (a : Slice Std.U8) (b : Slice Std.U8) : Result Std.I32 := do
+  rmpv_misc.clib.strncasecmp a b core.num.Usize.MAX
+
 /-- [rmpv_misc::clib::strncmp]: loop 0:
     Source: 'crates/misc/src/clib.rs', lines 86:4-98:1
     Name pattern: [rmpv_misc::clib::strncmp]
@@ -4323,16 +4634,984 @@ def rmpv_misc.clib.double_eq (a : Std.U64) (b : Std.U64) : Result Bool := do
         let i7 ← lift (i5 &&& i6)
         ok (i7 = 0#u64)
 
-/-- [rmpv_misc::common::mp_log2]:
-    Source: 'crates/misc/src/common.rs', lines 7:0-7:29
-    Name pattern: [rmpv_misc::common::mp_log2]
+/-- [rmpv_misc::codepoint_width::tables::S_STAGE3]
+    Source: 'crates/misc/src/codepoint_width_tables.rs', lines 304:0-304:38
+    Name pattern: [rmpv_misc::codepoint_width::tables::S_STAGE3] -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::codepoint_width::tables::S_STAGE3"]
+def rmpv_misc.codepoint_width.tables.S_STAGE3 : Array Std.U8 2114#usize :=
+  Array.make 2114#usize [
+    65#u8, 65#u8, 65#u8, 65#u8, 65#u8, 65#u8, 65#u8, 65#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 65#u8, 64#u8, 192#u8, 64#u8,
+    64#u8, 192#u8, 64#u8, 64#u8, 192#u8, 76#u8, 192#u8, 64#u8, 64#u8, 65#u8,
+    204#u8, 64#u8, 192#u8, 192#u8, 192#u8, 192#u8, 192#u8, 64#u8, 192#u8,
+    192#u8, 192#u8, 192#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 192#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 192#u8, 192#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 192#u8, 64#u8, 192#u8, 192#u8, 192#u8, 64#u8, 192#u8, 192#u8, 64#u8,
+    64#u8, 64#u8, 192#u8, 192#u8, 192#u8, 64#u8, 192#u8, 64#u8, 192#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 192#u8, 192#u8, 192#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 192#u8, 192#u8, 192#u8, 64#u8, 192#u8, 64#u8, 64#u8, 64#u8,
+    192#u8, 192#u8, 192#u8, 192#u8, 64#u8, 192#u8, 64#u8, 64#u8, 192#u8, 64#u8,
+    192#u8, 64#u8, 192#u8, 64#u8, 192#u8, 64#u8, 64#u8, 64#u8, 64#u8, 192#u8,
+    64#u8, 64#u8, 192#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    192#u8, 192#u8, 192#u8, 192#u8, 64#u8, 192#u8, 64#u8, 192#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 64#u8, 192#u8, 192#u8, 192#u8, 192#u8,
+    192#u8, 192#u8, 192#u8, 192#u8, 64#u8, 192#u8, 192#u8, 192#u8, 192#u8,
+    192#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    64#u8, 2#u8, 2#u8, 64#u8, 2#u8, 2#u8, 64#u8, 2#u8, 4#u8, 4#u8, 4#u8, 4#u8,
+    4#u8, 4#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 64#u8, 2#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 4#u8,
+    64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 2#u8, 64#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 4#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 64#u8, 64#u8, 2#u8, 2#u8, 64#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 64#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 4#u8, 4#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 4#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    75#u8, 75#u8, 75#u8, 75#u8, 75#u8, 75#u8, 75#u8, 75#u8, 2#u8, 66#u8, 2#u8,
+    64#u8, 66#u8, 66#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 66#u8,
+    66#u8, 66#u8, 66#u8, 10#u8, 66#u8, 66#u8, 64#u8, 64#u8, 2#u8, 2#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 2#u8, 66#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 75#u8,
+    64#u8, 75#u8, 75#u8, 75#u8, 75#u8, 75#u8, 75#u8, 64#u8, 75#u8, 64#u8,
+    64#u8, 64#u8, 75#u8, 75#u8, 64#u8, 64#u8, 2#u8, 64#u8, 66#u8, 66#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 66#u8, 64#u8, 64#u8, 66#u8, 66#u8, 10#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 75#u8, 75#u8, 64#u8, 75#u8, 75#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 2#u8, 64#u8, 2#u8, 2#u8, 66#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 2#u8, 64#u8, 66#u8, 66#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    2#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 2#u8, 64#u8,
+    64#u8, 75#u8, 64#u8, 75#u8, 75#u8, 64#u8, 75#u8, 75#u8, 75#u8, 66#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 64#u8, 2#u8, 66#u8, 64#u8, 66#u8, 66#u8, 10#u8,
+    64#u8, 64#u8, 75#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 75#u8, 75#u8,
+    64#u8, 64#u8, 2#u8, 64#u8, 66#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    2#u8, 2#u8, 66#u8, 64#u8, 75#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 2#u8, 66#u8,
+    66#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 64#u8, 66#u8, 66#u8, 66#u8, 2#u8,
+    64#u8, 64#u8, 2#u8, 66#u8, 66#u8, 66#u8, 2#u8, 64#u8, 64#u8, 64#u8, 75#u8,
+    75#u8, 64#u8, 64#u8, 2#u8, 64#u8, 2#u8, 2#u8, 66#u8, 66#u8, 66#u8, 66#u8,
+    64#u8, 2#u8, 2#u8, 64#u8, 2#u8, 2#u8, 2#u8, 10#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 2#u8, 2#u8, 64#u8, 75#u8, 75#u8, 75#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 2#u8, 64#u8, 66#u8, 2#u8, 66#u8, 66#u8, 66#u8, 66#u8, 66#u8,
+    64#u8, 2#u8, 66#u8, 64#u8, 66#u8, 66#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 66#u8, 66#u8, 64#u8, 2#u8, 2#u8, 66#u8, 66#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 75#u8, 75#u8, 75#u8, 2#u8, 2#u8, 64#u8, 66#u8, 66#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 64#u8, 66#u8, 66#u8, 64#u8, 66#u8, 66#u8, 66#u8, 10#u8,
+    68#u8, 64#u8, 64#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 2#u8,
+    2#u8, 2#u8, 64#u8, 2#u8, 64#u8, 66#u8, 66#u8, 66#u8, 66#u8, 66#u8, 66#u8,
+    66#u8, 66#u8, 64#u8, 64#u8, 66#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8,
+    64#u8, 66#u8, 2#u8, 2#u8, 2#u8, 2#u8, 66#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 64#u8, 2#u8, 2#u8, 66#u8, 66#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 2#u8, 2#u8, 64#u8, 64#u8, 2#u8, 64#u8, 66#u8, 2#u8, 2#u8, 64#u8,
+    133#u8, 133#u8, 133#u8, 133#u8, 133#u8, 133#u8, 133#u8, 133#u8, 70#u8,
+    70#u8, 70#u8, 70#u8, 70#u8, 70#u8, 70#u8, 70#u8, 71#u8, 71#u8, 71#u8,
+    71#u8, 71#u8, 71#u8, 71#u8, 71#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 66#u8,
+    64#u8, 64#u8, 2#u8, 2#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8,
+    66#u8, 2#u8, 66#u8, 66#u8, 66#u8, 66#u8, 66#u8, 66#u8, 2#u8, 66#u8, 2#u8,
+    2#u8, 2#u8, 66#u8, 66#u8, 66#u8, 66#u8, 2#u8, 66#u8, 66#u8, 66#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 2#u8, 66#u8, 66#u8, 66#u8, 66#u8, 66#u8,
+    2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 66#u8, 66#u8, 2#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 2#u8, 66#u8, 2#u8, 64#u8, 2#u8,
+    64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 66#u8, 66#u8, 66#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 66#u8, 2#u8, 2#u8, 2#u8,
+    66#u8, 2#u8, 66#u8, 66#u8, 66#u8, 64#u8, 66#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    66#u8, 66#u8, 2#u8, 2#u8, 66#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 2#u8, 66#u8, 2#u8, 2#u8, 66#u8, 66#u8, 66#u8, 2#u8,
+    66#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 66#u8, 66#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 2#u8, 64#u8, 64#u8, 66#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 13#u8,
+    2#u8, 2#u8, 192#u8, 64#u8, 64#u8, 192#u8, 192#u8, 192#u8, 192#u8, 64#u8,
+    64#u8, 192#u8, 192#u8, 64#u8, 64#u8, 65#u8, 65#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 64#u8, 192#u8, 64#u8, 192#u8, 192#u8, 64#u8, 192#u8, 64#u8, 64#u8,
+    64#u8, 192#u8, 76#u8, 64#u8, 192#u8, 64#u8, 76#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 65#u8, 2#u8, 2#u8,
+    64#u8, 64#u8, 64#u8, 192#u8, 64#u8, 192#u8, 64#u8, 64#u8, 192#u8, 204#u8,
+    64#u8, 64#u8, 64#u8, 192#u8, 64#u8, 192#u8, 192#u8, 192#u8, 192#u8, 204#u8,
+    204#u8, 204#u8, 204#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 76#u8,
+    76#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 192#u8, 64#u8, 192#u8, 64#u8,
+    64#u8, 64#u8, 192#u8, 64#u8, 64#u8, 192#u8, 64#u8, 64#u8, 64#u8, 192#u8,
+    64#u8, 64#u8, 192#u8, 192#u8, 192#u8, 192#u8, 192#u8, 64#u8, 192#u8, 64#u8,
+    64#u8, 64#u8, 192#u8, 64#u8, 64#u8, 64#u8, 192#u8, 192#u8, 64#u8, 64#u8,
+    192#u8, 192#u8, 192#u8, 192#u8, 64#u8, 64#u8, 140#u8, 140#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 76#u8, 128#u8, 128#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    76#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 76#u8, 64#u8,
+    140#u8, 140#u8, 140#u8, 140#u8, 76#u8, 76#u8, 76#u8, 140#u8, 76#u8, 76#u8,
+    140#u8, 64#u8, 64#u8, 64#u8, 64#u8, 76#u8, 76#u8, 76#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 192#u8, 192#u8, 204#u8, 192#u8, 192#u8, 192#u8,
+    192#u8, 192#u8, 76#u8, 76#u8, 64#u8, 64#u8, 64#u8, 64#u8, 192#u8, 192#u8,
+    64#u8, 64#u8, 204#u8, 192#u8, 64#u8, 64#u8, 64#u8, 64#u8, 192#u8, 192#u8,
+    64#u8, 64#u8, 192#u8, 64#u8, 64#u8, 192#u8, 192#u8, 64#u8, 64#u8, 64#u8,
+    76#u8, 76#u8, 140#u8, 140#u8, 64#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    204#u8, 192#u8, 76#u8, 204#u8, 76#u8, 76#u8, 76#u8, 76#u8, 204#u8, 204#u8,
+    76#u8, 76#u8, 76#u8, 64#u8, 140#u8, 140#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    204#u8, 76#u8, 204#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    76#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8,
+    76#u8, 76#u8, 76#u8, 76#u8, 204#u8, 204#u8, 76#u8, 204#u8, 204#u8, 204#u8,
+    76#u8, 204#u8, 204#u8, 76#u8, 204#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    76#u8, 64#u8, 64#u8, 128#u8, 128#u8, 128#u8, 128#u8, 128#u8, 128#u8, 76#u8,
+    76#u8, 76#u8, 140#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 204#u8,
+    204#u8, 76#u8, 76#u8, 140#u8, 140#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    140#u8, 140#u8, 204#u8, 204#u8, 204#u8, 204#u8, 204#u8, 204#u8, 140#u8,
+    204#u8, 204#u8, 204#u8, 204#u8, 204#u8, 204#u8, 204#u8, 204#u8, 140#u8,
+    140#u8, 204#u8, 140#u8, 204#u8, 204#u8, 140#u8, 204#u8, 204#u8, 140#u8,
+    204#u8, 204#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 140#u8, 64#u8, 64#u8,
+    76#u8, 76#u8, 76#u8, 64#u8, 76#u8, 64#u8, 76#u8, 64#u8, 140#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 76#u8, 64#u8, 64#u8, 76#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 140#u8, 64#u8, 140#u8, 64#u8, 64#u8, 64#u8,
+    140#u8, 140#u8, 140#u8, 64#u8, 140#u8, 64#u8, 64#u8, 64#u8, 76#u8, 76#u8,
+    76#u8, 76#u8, 76#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 140#u8, 140#u8,
+    140#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 140#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 76#u8, 76#u8, 76#u8, 64#u8, 64#u8, 64#u8,
+    140#u8, 140#u8, 64#u8, 64#u8, 64#u8, 64#u8, 140#u8, 192#u8, 192#u8, 128#u8,
+    128#u8, 128#u8, 128#u8, 128#u8, 128#u8, 128#u8, 128#u8, 64#u8, 128#u8,
+    128#u8, 128#u8, 128#u8, 128#u8, 64#u8, 64#u8, 64#u8, 64#u8, 128#u8, 128#u8,
+    128#u8, 128#u8, 128#u8, 128#u8, 64#u8, 64#u8, 128#u8, 128#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 130#u8, 130#u8, 140#u8, 128#u8, 128#u8, 128#u8, 128#u8, 128#u8,
+    128#u8, 128#u8, 140#u8, 128#u8, 64#u8, 128#u8, 128#u8, 128#u8, 128#u8,
+    128#u8, 128#u8, 128#u8, 64#u8, 2#u8, 2#u8, 128#u8, 128#u8, 128#u8, 128#u8,
+    128#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 128#u8, 128#u8, 128#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 128#u8, 140#u8, 128#u8, 128#u8,
+    128#u8, 128#u8, 128#u8, 128#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 64#u8,
+    64#u8, 2#u8, 64#u8, 64#u8, 64#u8, 2#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8,
+    2#u8, 2#u8, 66#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8,
+    66#u8, 66#u8, 66#u8, 2#u8, 2#u8, 64#u8, 64#u8, 133#u8, 133#u8, 133#u8,
+    133#u8, 133#u8, 64#u8, 64#u8, 64#u8, 2#u8, 66#u8, 66#u8, 2#u8, 2#u8, 66#u8,
+    66#u8, 2#u8, 2#u8, 66#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 66#u8, 2#u8, 2#u8, 66#u8, 66#u8,
+    2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 66#u8, 64#u8, 64#u8, 2#u8,
+    64#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 2#u8, 64#u8, 64#u8, 64#u8, 66#u8,
+    2#u8, 2#u8, 66#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 2#u8,
+    64#u8, 2#u8, 66#u8, 66#u8, 64#u8, 66#u8, 2#u8, 64#u8, 64#u8, 136#u8,
+    137#u8, 137#u8, 137#u8, 137#u8, 137#u8, 137#u8, 137#u8, 137#u8, 136#u8,
+    137#u8, 137#u8, 137#u8, 137#u8, 64#u8, 64#u8, 64#u8, 64#u8, 70#u8, 70#u8,
+    70#u8, 70#u8, 70#u8, 70#u8, 70#u8, 64#u8, 64#u8, 64#u8, 71#u8, 71#u8,
+    71#u8, 71#u8, 71#u8, 64#u8, 64#u8, 64#u8, 64#u8, 65#u8, 2#u8, 2#u8, 2#u8,
+    64#u8, 192#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 64#u8, 2#u8, 2#u8, 64#u8,
+    64#u8, 64#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    64#u8, 64#u8, 66#u8, 2#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8,
+    64#u8, 64#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 66#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 66#u8, 2#u8, 2#u8, 64#u8, 64#u8, 4#u8, 64#u8, 64#u8,
+    66#u8, 64#u8, 68#u8, 68#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 64#u8, 66#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 66#u8,
+    2#u8, 2#u8, 66#u8, 66#u8, 2#u8, 66#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8,
+    2#u8, 2#u8, 64#u8, 66#u8, 66#u8, 2#u8, 66#u8, 66#u8, 66#u8, 66#u8, 64#u8,
+    64#u8, 66#u8, 66#u8, 66#u8, 64#u8, 64#u8, 66#u8, 66#u8, 64#u8, 64#u8, 2#u8,
+    2#u8, 64#u8, 66#u8, 64#u8, 64#u8, 66#u8, 64#u8, 66#u8, 66#u8, 66#u8, 64#u8,
+    66#u8, 66#u8, 2#u8, 66#u8, 2#u8, 68#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 2#u8,
+    2#u8, 2#u8, 66#u8, 2#u8, 64#u8, 2#u8, 66#u8, 2#u8, 66#u8, 66#u8, 66#u8,
+    66#u8, 2#u8, 66#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8,
+    66#u8, 66#u8, 2#u8, 2#u8, 66#u8, 2#u8, 2#u8, 2#u8, 66#u8, 66#u8, 2#u8,
+    66#u8, 2#u8, 64#u8, 64#u8, 64#u8, 2#u8, 66#u8, 2#u8, 66#u8, 66#u8, 64#u8,
+    64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 66#u8, 2#u8, 66#u8, 66#u8, 66#u8, 66#u8,
+    66#u8, 66#u8, 64#u8, 66#u8, 64#u8, 64#u8, 2#u8, 2#u8, 66#u8, 2#u8, 68#u8,
+    66#u8, 68#u8, 66#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 66#u8,
+    66#u8, 66#u8, 66#u8, 2#u8, 64#u8, 64#u8, 64#u8, 66#u8, 64#u8, 64#u8, 64#u8,
+    2#u8, 66#u8, 68#u8, 2#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    68#u8, 68#u8, 68#u8, 68#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 64#u8,
+    66#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 66#u8, 2#u8, 2#u8, 66#u8, 2#u8,
+    2#u8, 64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 2#u8, 64#u8,
+    2#u8, 2#u8, 64#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 68#u8, 2#u8, 64#u8,
+    64#u8, 66#u8, 66#u8, 66#u8, 66#u8, 66#u8, 64#u8, 2#u8, 2#u8, 64#u8, 66#u8,
+    66#u8, 2#u8, 66#u8, 2#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8, 66#u8, 66#u8,
+    64#u8, 2#u8, 2#u8, 68#u8, 66#u8, 64#u8, 64#u8, 64#u8, 64#u8, 2#u8, 2#u8,
+    2#u8, 64#u8, 64#u8, 64#u8, 66#u8, 66#u8, 2#u8, 66#u8, 2#u8, 64#u8, 64#u8,
+    64#u8, 64#u8, 64#u8, 70#u8, 64#u8, 64#u8, 64#u8, 70#u8, 70#u8, 70#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 128#u8, 128#u8, 128#u8, 128#u8, 2#u8,
+    64#u8, 64#u8, 64#u8, 130#u8, 130#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8,
+    64#u8, 128#u8, 128#u8, 128#u8, 128#u8, 64#u8, 128#u8, 128#u8, 64#u8, 64#u8,
+    128#u8, 64#u8, 64#u8, 64#u8, 64#u8, 64#u8, 128#u8, 128#u8, 128#u8, 64#u8,
+    64#u8, 128#u8, 64#u8, 64#u8, 2#u8, 2#u8, 2#u8, 64#u8, 64#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 76#u8, 76#u8, 76#u8, 76#u8, 140#u8, 76#u8, 76#u8, 76#u8,
+    192#u8, 192#u8, 192#u8, 64#u8, 64#u8, 76#u8, 76#u8, 76#u8, 192#u8, 192#u8,
+    192#u8, 192#u8, 192#u8, 192#u8, 64#u8, 76#u8, 192#u8, 192#u8, 64#u8, 64#u8,
+    76#u8, 76#u8, 76#u8, 76#u8, 204#u8, 204#u8, 192#u8, 192#u8, 192#u8, 192#u8,
+    192#u8, 192#u8, 204#u8, 204#u8, 192#u8, 192#u8, 192#u8, 192#u8, 192#u8,
+    192#u8, 140#u8, 192#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8,
+    140#u8, 192#u8, 192#u8, 192#u8, 192#u8, 192#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    76#u8, 76#u8, 67#u8, 67#u8, 67#u8, 67#u8, 67#u8, 67#u8, 67#u8, 67#u8,
+    128#u8, 140#u8, 140#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 128#u8, 128#u8,
+    140#u8, 128#u8, 128#u8, 128#u8, 128#u8, 128#u8, 140#u8, 140#u8, 140#u8,
+    140#u8, 140#u8, 140#u8, 128#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    76#u8, 140#u8, 140#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    140#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8, 76#u8, 140#u8, 140#u8,
+    140#u8, 76#u8, 76#u8, 76#u8, 76#u8, 140#u8, 76#u8, 76#u8, 76#u8, 140#u8,
+    76#u8, 76#u8, 76#u8, 140#u8, 140#u8, 140#u8, 130#u8, 130#u8, 130#u8,
+    130#u8, 130#u8, 140#u8, 76#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8,
+    140#u8, 76#u8, 76#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8, 140#u8,
+    64#u8, 64#u8, 76#u8, 76#u8, 76#u8, 140#u8, 140#u8, 140#u8, 140#u8, 76#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8, 76#u8,
+    64#u8, 64#u8, 64#u8, 64#u8, 140#u8, 140#u8, 140#u8, 140#u8, 64#u8, 140#u8,
+    140#u8, 140#u8, 140#u8, 140#u8, 140#u8, 64#u8, 140#u8, 65#u8, 2#u8, 65#u8,
+    65#u8, 65#u8, 65#u8, 65#u8, 65#u8, 192#u8, 192#u8, 192#u8, 192#u8, 192#u8,
+    192#u8, 64#u8, 64#u8
+    ]
+
+/-- [rmpv_misc::codepoint_width::tables::S_STAGE2]
+    Source: 'crates/misc/src/codepoint_width_tables.rs', lines 141:0-141:39
+    Name pattern: [rmpv_misc::codepoint_width::tables::S_STAGE2] -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::codepoint_width::tables::S_STAGE2"]
+def rmpv_misc.codepoint_width.tables.S_STAGE2 : Array Std.U16 1916#usize :=
+  Array.make 1916#usize [
+    0#u16, 0#u16, 0#u16, 0#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 9#u16, 0#u16, 0#u16, 0#u16, 0#u16, 17#u16, 24#u16, 32#u16, 34#u16,
+    42#u16, 8#u16, 41#u16, 48#u16, 54#u16, 62#u16, 64#u16, 71#u16, 76#u16,
+    8#u16, 74#u16, 45#u16, 78#u16, 45#u16, 83#u16, 41#u16, 91#u16, 99#u16,
+    52#u16, 8#u16, 78#u16, 45#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 42#u16, 107#u16, 73#u16, 8#u16, 8#u16, 8#u16, 8#u16, 76#u16,
+    8#u16, 76#u16, 8#u16, 8#u16, 8#u16, 114#u16, 90#u16, 121#u16, 129#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 137#u16, 137#u16, 137#u16, 137#u16, 137#u16,
+    137#u16, 137#u16, 137#u16, 8#u16, 8#u16, 145#u16, 146#u16, 152#u16, 40#u16,
+    145#u16, 146#u16, 152#u16, 40#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 76#u16, 8#u16, 146#u16, 146#u16, 146#u16, 146#u16, 146#u16, 146#u16,
+    76#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 160#u16, 166#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 173#u16, 137#u16, 137#u16, 137#u16, 137#u16,
+    175#u16, 181#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 189#u16,
+    8#u16, 137#u16, 197#u16, 8#u16, 8#u16, 8#u16, 8#u16, 160#u16, 137#u16,
+    137#u16, 8#u16, 8#u16, 201#u16, 8#u16, 8#u16, 168#u16, 209#u16, 216#u16,
+    223#u16, 8#u16, 8#u16, 229#u16, 200#u16, 8#u16, 8#u16, 8#u16, 137#u16,
+    137#u16, 165#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 168#u16,
+    137#u16, 201#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 160#u16, 164#u16,
+    237#u16, 8#u16, 8#u16, 168#u16, 245#u16, 249#u16, 162#u16, 8#u16, 8#u16,
+    8#u16, 253#u16, 8#u16, 8#u16, 8#u16, 8#u16, 261#u16, 137#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 172#u16, 137#u16, 137#u16, 268#u16, 137#u16, 137#u16,
+    137#u16, 273#u16, 8#u16, 277#u16, 282#u16, 282#u16, 282#u16, 282#u16,
+    288#u16, 295#u16, 302#u16, 173#u16, 282#u16, 310#u16, 8#u16, 8#u16,
+    282#u16, 317#u16, 8#u16, 277#u16, 282#u16, 282#u16, 325#u16, 332#u16,
+    338#u16, 345#u16, 352#u16, 358#u16, 366#u16, 310#u16, 8#u16, 373#u16,
+    375#u16, 382#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 386#u16,
+    393#u16, 400#u16, 200#u16, 8#u16, 8#u16, 8#u16, 404#u16, 8#u16, 382#u16,
+    8#u16, 277#u16, 282#u16, 282#u16, 325#u16, 412#u16, 338#u16, 420#u16,
+    427#u16, 8#u16, 8#u16, 310#u16, 8#u16, 8#u16, 434#u16, 317#u16, 8#u16,
+    277#u16, 282#u16, 282#u16, 325#u16, 412#u16, 442#u16, 345#u16, 352#u16,
+    450#u16, 366#u16, 310#u16, 8#u16, 458#u16, 8#u16, 464#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 467#u16, 475#u16, 482#u16, 358#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 490#u16, 8#u16, 277#u16, 282#u16, 282#u16,
+    325#u16, 282#u16, 498#u16, 505#u16, 512#u16, 518#u16, 526#u16, 310#u16,
+    8#u16, 8#u16, 8#u16, 317#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    530#u16, 538#u16, 545#u16, 551#u16, 8#u16, 310#u16, 8#u16, 362#u16, 8#u16,
+    559#u16, 8#u16, 277#u16, 282#u16, 282#u16, 282#u16, 282#u16, 567#u16,
+    574#u16, 581#u16, 358#u16, 8#u16, 310#u16, 8#u16, 8#u16, 8#u16, 317#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 588#u16, 595#u16, 603#u16,
+    8#u16, 8#u16, 611#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 618#u16,
+    165#u16, 202#u16, 138#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    618#u16, 163#u16, 8#u16, 138#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    166#u16, 8#u16, 8#u16, 376#u16, 589#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 173#u16, 296#u16, 176#u16, 169#u16, 137#u16, 173#u16, 137#u16,
+    137#u16, 137#u16, 163#u16, 375#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 169#u16, 625#u16, 633#u16, 8#u16, 8#u16, 467#u16, 638#u16,
+    201#u16, 8#u16, 224#u16, 8#u16, 646#u16, 237#u16, 8#u16, 237#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 654#u16, 654#u16, 654#u16, 654#u16, 654#u16, 654#u16,
+    654#u16, 654#u16, 662#u16, 662#u16, 662#u16, 662#u16, 662#u16, 670#u16,
+    670#u16, 670#u16, 670#u16, 670#u16, 670#u16, 670#u16, 670#u16, 8#u16,
+    8#u16, 8#u16, 169#u16, 8#u16, 8#u16, 8#u16, 8#u16, 678#u16, 8#u16, 8#u16,
+    8#u16, 684#u16, 8#u16, 8#u16, 310#u16, 8#u16, 8#u16, 8#u16, 310#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 689#u16, 297#u16, 697#u16, 295#u16,
+    164#u16, 237#u16, 8#u16, 8#u16, 8#u16, 8#u16, 160#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 518#u16, 8#u16, 8#u16, 8#u16, 8#u16, 200#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 705#u16, 712#u16, 720#u16, 727#u16, 8#u16, 8#u16,
+    202#u16, 735#u16, 8#u16, 8#u16, 8#u16, 8#u16, 739#u16, 138#u16, 747#u16,
+    298#u16, 755#u16, 216#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    137#u16, 137#u16, 138#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    272#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 763#u16, 769#u16, 473#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 160#u16, 164#u16, 8#u16, 274#u16, 8#u16, 8#u16,
+    8#u16, 777#u16, 785#u16, 8#u16, 8#u16, 8#u16, 8#u16, 791#u16, 799#u16,
+    559#u16, 8#u16, 8#u16, 8#u16, 8#u16, 807#u16, 811#u16, 779#u16, 8#u16,
+    8#u16, 816#u16, 137#u16, 625#u16, 395#u16, 824#u16, 166#u16, 8#u16,
+    832#u16, 840#u16, 845#u16, 34#u16, 853#u16, 861#u16, 867#u16, 8#u16,
+    874#u16, 8#u16, 8#u16, 882#u16, 137#u16, 44#u16, 122#u16, 37#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 44#u16, 8#u16, 8#u16, 137#u16, 137#u16, 137#u16,
+    137#u16, 201#u16, 8#u16, 890#u16, 76#u16, 115#u16, 8#u16, 897#u16, 45#u16,
+    8#u16, 874#u16, 8#u16, 8#u16, 51#u16, 96#u16, 146#u16, 38#u16, 146#u16,
+    40#u16, 8#u16, 76#u16, 905#u16, 911#u16, 8#u16, 918#u16, 8#u16, 40#u16,
+    8#u16, 8#u16, 924#u16, 8#u16, 122#u16, 8#u16, 8#u16, 8#u16, 64#u16,
+    932#u16, 927#u16, 937#u16, 104#u16, 942#u16, 125#u16, 50#u16, 8#u16,
+    948#u16, 46#u16, 8#u16, 956#u16, 954#u16, 8#u16, 8#u16, 954#u16, 8#u16,
+    43#u16, 76#u16, 43#u16, 8#u16, 8#u16, 122#u16, 8#u16, 8#u16, 46#u16,
+    964#u16, 8#u16, 972#u16, 8#u16, 8#u16, 980#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 981#u16, 8#u16, 8#u16, 8#u16, 989#u16, 997#u16, 1005#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 146#u16, 146#u16, 146#u16, 146#u16, 146#u16,
+    146#u16, 146#u16, 146#u16, 1013#u16, 146#u16, 146#u16, 146#u16, 146#u16,
+    152#u16, 146#u16, 146#u16, 8#u16, 8#u16, 8#u16, 8#u16, 152#u16, 1019#u16,
+    1025#u16, 50#u16, 1031#u16, 1038#u16, 40#u16, 8#u16, 841#u16, 122#u16,
+    8#u16, 1046#u16, 1054#u16, 1061#u16, 1069#u16, 1075#u16, 1082#u16,
+    1082#u16, 1090#u16, 1082#u16, 1079#u16, 1090#u16, 1094#u16, 1082#u16,
+    1102#u16, 1105#u16, 1082#u16, 1083#u16, 1113#u16, 1119#u16, 1127#u16,
+    1131#u16, 1129#u16, 1139#u16, 1082#u16, 1143#u16, 1144#u16, 1150#u16,
+    1152#u16, 1157#u16, 1109#u16, 1154#u16, 1163#u16, 1169#u16, 1177#u16,
+    1139#u16, 1185#u16, 975#u16, 874#u16, 1193#u16, 916#u16, 43#u16, 1197#u16,
+    1205#u16, 1212#u16, 8#u16, 1220#u16, 8#u16, 78#u16, 146#u16, 8#u16, 8#u16,
+    1228#u16, 8#u16, 874#u16, 8#u16, 1193#u16, 1236#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 915#u16, 8#u16, 1244#u16, 8#u16, 8#u16, 1252#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 1256#u16, 40#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 202#u16, 166#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    202#u16, 1264#u16, 1264#u16, 1264#u16, 1270#u16, 1264#u16, 1264#u16,
+    1264#u16, 1264#u16, 1264#u16, 1264#u16, 1274#u16, 8#u16, 1264#u16,
+    1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16,
+    1282#u16, 8#u16, 8#u16, 8#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16,
+    1264#u16, 1290#u16, 1298#u16, 1301#u16, 1308#u16, 1264#u16, 1264#u16,
+    1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16, 1265#u16, 1316#u16,
+    1264#u16, 1264#u16, 1264#u16, 1264#u16, 1324#u16, 1264#u16, 1264#u16,
+    1264#u16, 1264#u16, 1264#u16, 1308#u16, 1264#u16, 1265#u16, 1264#u16,
+    1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16, 1282#u16, 1332#u16,
+    1264#u16, 1264#u16, 1264#u16, 1265#u16, 1264#u16, 1264#u16, 1264#u16,
+    1264#u16, 146#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16,
+    1264#u16, 1299#u16, 1339#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16,
+    1273#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16,
+    1265#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 202#u16,
+    816#u16, 1347#u16, 8#u16, 8#u16, 8#u16, 168#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 1353#u16, 463#u16, 8#u16, 8#u16, 1360#u16, 462#u16, 8#u16, 8#u16,
+    1367#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 807#u16, 603#u16, 1375#u16,
+    8#u16, 8#u16, 8#u16, 137#u16, 137#u16, 166#u16, 202#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 168#u16, 1347#u16, 8#u16, 8#u16, 202#u16, 137#u16, 559#u16,
+    8#u16, 654#u16, 654#u16, 654#u16, 1383#u16, 273#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 1388#u16, 1394#u16, 1401#u16, 8#u16, 8#u16, 8#u16, 237#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1408#u16, 1415#u16, 8#u16, 463#u16,
+    1422#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 462#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 1430#u16, 449#u16, 200#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 1438#u16, 1446#u16, 8#u16, 8#u16, 8#u16, 8#u16, 470#u16, 1454#u16,
+    8#u16, 8#u16, 1462#u16, 1463#u16, 1463#u16, 1467#u16, 1463#u16, 1463#u16,
+    1463#u16, 1462#u16, 1463#u16, 1463#u16, 1467#u16, 1463#u16, 1463#u16,
+    1463#u16, 1462#u16, 1463#u16, 1463#u16, 1472#u16, 8#u16, 662#u16, 662#u16,
+    1480#u16, 1487#u16, 670#u16, 670#u16, 670#u16, 670#u16, 670#u16, 1491#u16,
+    8#u16, 8#u16, 8#u16, 375#u16, 8#u16, 8#u16, 8#u16, 8#u16, 137#u16, 137#u16,
+    1264#u16, 1330#u16, 137#u16, 137#u16, 1264#u16, 1264#u16, 1269#u16,
+    1264#u16, 1265#u16, 1274#u16, 8#u16, 8#u16, 1264#u16, 1264#u16, 1264#u16,
+    1264#u16, 1331#u16, 8#u16, 8#u16, 8#u16, 467#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 1265#u16, 8#u16, 0#u16, 1499#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 237#u16, 8#u16, 8#u16, 8#u16, 8#u16, 201#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 168#u16, 165#u16, 1506#u16, 170#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 728#u16, 8#u16, 8#u16, 8#u16, 8#u16, 170#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 162#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 1513#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 170#u16,
+    1519#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1527#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 137#u16, 138#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 1535#u16, 202#u16, 274#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 1543#u16, 1550#u16, 464#u16, 231#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 165#u16, 8#u16, 8#u16, 8#u16, 202#u16, 622#u16, 163#u16,
+    8#u16, 551#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 463#u16, 8#u16, 274#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1540#u16, 296#u16, 1558#u16, 1565#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1573#u16, 1580#u16, 375#u16,
+    200#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 202#u16, 755#u16,
+    165#u16, 8#u16, 8#u16, 559#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    1588#u16, 1596#u16, 1600#u16, 358#u16, 8#u16, 1606#u16, 163#u16, 163#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 755#u16, 1613#u16,
+    1620#u16, 1628#u16, 8#u16, 1635#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 1370#u16, 137#u16, 1643#u16, 8#u16, 8#u16, 375#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 755#u16, 1651#u16, 1658#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 358#u16, 344#u16, 1666#u16, 201#u16,
+    8#u16, 8#u16, 640#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 755#u16,
+    1673#u16, 201#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    1681#u16, 1409#u16, 8#u16, 8#u16, 8#u16, 792#u16, 1689#u16, 164#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 1573#u16, 137#u16, 548#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 1697#u16, 1704#u16, 1712#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1542#u16, 1718#u16, 1726#u16, 8#u16,
+    8#u16, 8#u16, 173#u16, 165#u16, 8#u16, 8#u16, 8#u16, 8#u16, 160#u16,
+    1734#u16, 202#u16, 8#u16, 1408#u16, 727#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    1741#u16, 1747#u16, 296#u16, 166#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    358#u16, 138#u16, 1409#u16, 8#u16, 8#u16, 172#u16, 137#u16, 137#u16,
+    1755#u16, 1762#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1769#u16,
+    1776#u16, 1783#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    1791#u16, 1799#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1807#u16,
+    8#u16, 1815#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 591#u16, 1823#u16,
+    1831#u16, 8#u16, 8#u16, 464#u16, 8#u16, 8#u16, 8#u16, 8#u16, 167#u16,
+    137#u16, 1347#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 168#u16, 137#u16,
+    753#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 163#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 138#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1836#u16,
+    1843#u16, 8#u16, 8#u16, 202#u16, 602#u16, 603#u16, 603#u16, 603#u16,
+    603#u16, 603#u16, 202#u16, 165#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    1851#u16, 8#u16, 1859#u16, 8#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16,
+    1264#u16, 1264#u16, 1264#u16, 8#u16, 1264#u16, 1264#u16, 1282#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 1332#u16, 1264#u16, 1331#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 1268#u16, 1867#u16, 1264#u16, 1264#u16, 1264#u16,
+    1264#u16, 1321#u16, 8#u16, 1874#u16, 8#u16, 8#u16, 1882#u16, 8#u16,
+    1278#u16, 8#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16, 1264#u16,
+    1264#u16, 1264#u16, 1274#u16, 8#u16, 8#u16, 8#u16, 518#u16, 164#u16, 8#u16,
+    8#u16, 8#u16, 137#u16, 137#u16, 137#u16, 137#u16, 137#u16, 1347#u16,
+    137#u16, 137#u16, 138#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    468#u16, 1538#u16, 755#u16, 137#u16, 1890#u16, 164#u16, 8#u16, 8#u16,
+    8#u16, 1519#u16, 8#u16, 8#u16, 401#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 1264#u16, 1264#u16, 1265#u16, 8#u16, 1264#u16, 1264#u16,
+    1265#u16, 8#u16, 137#u16, 137#u16, 137#u16, 137#u16, 137#u16, 137#u16,
+    138#u16, 160#u16, 137#u16, 137#u16, 137#u16, 137#u16, 137#u16, 163#u16,
+    237#u16, 8#u16, 462#u16, 8#u16, 8#u16, 160#u16, 173#u16, 137#u16, 8#u16,
+    8#u16, 138#u16, 137#u16, 137#u16, 1892#u16, 179#u16, 165#u16, 8#u16, 8#u16,
+    202#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 375#u16, 8#u16, 8#u16,
+    8#u16, 8#u16, 8#u16, 170#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 168#u16,
+    8#u16, 8#u16, 138#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 170#u16, 165#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1900#u16, 1082#u16, 1082#u16,
+    1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16, 1083#u16,
+    1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16, 146#u16,
+    1908#u16, 146#u16, 146#u16, 146#u16, 1916#u16, 146#u16, 146#u16, 146#u16,
+    146#u16, 146#u16, 1924#u16, 1932#u16, 1934#u16, 146#u16, 1942#u16,
+    1949#u16, 1954#u16, 146#u16, 1957#u16, 1082#u16, 1082#u16, 1082#u16,
+    1082#u16, 1962#u16, 1968#u16, 1968#u16, 1968#u16, 1976#u16, 1082#u16,
+    1264#u16, 1984#u16, 1264#u16, 1299#u16, 1990#u16, 1995#u16, 1264#u16,
+    1998#u16, 2006#u16, 1082#u16, 1092#u16, 1082#u16, 1082#u16, 1082#u16,
+    1090#u16, 1090#u16, 1090#u16, 1090#u16, 2007#u16, 1085#u16, 2015#u16,
+    1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16,
+    2016#u16, 1090#u16, 1090#u16, 1094#u16, 1082#u16, 1090#u16, 1090#u16,
+    1090#u16, 1090#u16, 2022#u16, 1094#u16, 1082#u16, 1090#u16, 1090#u16,
+    2029#u16, 2037#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16,
+    1090#u16, 1090#u16, 1091#u16, 2045#u16, 1090#u16, 1090#u16, 1090#u16,
+    1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16, 2048#u16, 1090#u16,
+    1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16, 2055#u16,
+    913#u16, 2063#u16, 1090#u16, 1090#u16, 1090#u16, 1082#u16, 1082#u16,
+    1128#u16, 1082#u16, 1082#u16, 2001#u16, 1082#u16, 1900#u16, 1082#u16,
+    1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16, 1087#u16,
+    1090#u16, 1090#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1092#u16,
+    1900#u16, 2050#u16, 1086#u16, 1082#u16, 2003#u16, 1086#u16, 1093#u16,
+    8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 2071#u16, 1082#u16, 8#u16, 8#u16,
+    1244#u16, 1082#u16, 1090#u16, 1094#u16, 2007#u16, 1082#u16, 8#u16,
+    2071#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1082#u16, 8#u16,
+    2073#u16, 8#u16, 8#u16, 8#u16, 8#u16, 1082#u16, 8#u16, 8#u16, 8#u16,
+    913#u16, 1082#u16, 1082#u16, 8#u16, 2081#u16, 1090#u16, 1090#u16, 1090#u16,
+    1090#u16, 1090#u16, 2086#u16, 2090#u16, 1090#u16, 1090#u16, 1090#u16,
+    1090#u16, 1090#u16, 1090#u16, 1090#u16, 1082#u16, 1082#u16, 1082#u16,
+    1082#u16, 1082#u16, 1082#u16, 1090#u16, 1093#u16, 1090#u16, 1141#u16,
+    1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16, 1090#u16, 1091#u16,
+    1084#u16, 1090#u16, 2048#u16, 1090#u16, 2006#u16, 1090#u16, 2007#u16,
+    1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16, 1082#u16,
+    1113#u16, 2098#u16, 0#u16, 0#u16, 0#u16, 137#u16, 137#u16, 137#u16,
+    137#u16, 0#u16, 0#u16, 0#u16, 0#u16, 0#u16, 0#u16, 0#u16, 0#u16, 137#u16,
+    137#u16, 137#u16, 137#u16, 137#u16, 137#u16, 0#u16, 0#u16, 146#u16,
+    146#u16, 146#u16, 146#u16, 146#u16, 146#u16, 146#u16, 2106#u16
+    ]
+
+/-- [rmpv_misc::codepoint_width::tables::S_STAGE1]
+    Source: 'crates/misc/src/codepoint_width_tables.rs', lines 52:0-52:39
+    Name pattern: [rmpv_misc::codepoint_width::tables::S_STAGE1] -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::codepoint_width::tables::S_STAGE1"]
+def rmpv_misc.codepoint_width.tables.S_STAGE1 : Array Std.U16 1031#usize :=
+  Array.make 1031#usize [
+    0#u16, 4#u16, 12#u16, 20#u16, 28#u16, 36#u16, 42#u16, 49#u16, 42#u16,
+    55#u16, 42#u16, 63#u16, 71#u16, 73#u16, 79#u16, 87#u16, 95#u16, 101#u16,
+    109#u16, 42#u16, 42#u16, 42#u16, 115#u16, 123#u16, 131#u16, 138#u16,
+    42#u16, 145#u16, 152#u16, 159#u16, 163#u16, 170#u16, 178#u16, 184#u16,
+    190#u16, 197#u16, 205#u16, 213#u16, 221#u16, 229#u16, 237#u16, 245#u16,
+    253#u16, 261#u16, 269#u16, 277#u16, 285#u16, 293#u16, 301#u16, 309#u16,
+    317#u16, 325#u16, 333#u16, 341#u16, 349#u16, 356#u16, 363#u16, 371#u16,
+    373#u16, 381#u16, 386#u16, 394#u16, 402#u16, 410#u16, 413#u16, 421#u16,
+    429#u16, 42#u16, 437#u16, 441#u16, 445#u16, 450#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 458#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    464#u16, 471#u16, 478#u16, 486#u16, 493#u16, 42#u16, 501#u16, 42#u16,
+    507#u16, 42#u16, 42#u16, 42#u16, 515#u16, 521#u16, 529#u16, 536#u16,
+    544#u16, 552#u16, 560#u16, 566#u16, 573#u16, 42#u16, 42#u16, 580#u16,
+    42#u16, 42#u16, 42#u16, 71#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 588#u16, 596#u16, 604#u16, 610#u16, 618#u16,
+    626#u16, 634#u16, 642#u16, 650#u16, 658#u16, 666#u16, 42#u16, 674#u16,
+    42#u16, 681#u16, 688#u16, 42#u16, 696#u16, 700#u16, 708#u16, 42#u16,
+    42#u16, 716#u16, 724#u16, 732#u16, 740#u16, 748#u16, 756#u16, 764#u16,
+    772#u16, 780#u16, 42#u16, 42#u16, 42#u16, 42#u16, 788#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 796#u16, 802#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 806#u16, 42#u16, 813#u16, 42#u16, 67#u16, 42#u16,
+    42#u16, 821#u16, 825#u16, 833#u16, 833#u16, 833#u16, 839#u16, 845#u16,
+    853#u16, 859#u16, 833#u16, 867#u16, 833#u16, 874#u16, 878#u16, 884#u16,
+    891#u16, 897#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 904#u16, 912#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    915#u16, 923#u16, 383#u16, 42#u16, 42#u16, 42#u16, 42#u16, 931#u16, 42#u16,
+    939#u16, 947#u16, 955#u16, 963#u16, 971#u16, 979#u16, 984#u16, 992#u16,
+    1000#u16, 1008#u16, 42#u16, 42#u16, 42#u16, 1015#u16, 1023#u16, 1024#u16,
+    1025#u16, 1026#u16, 1027#u16, 1028#u16, 1029#u16, 1023#u16, 1024#u16,
+    1025#u16, 1026#u16, 1027#u16, 1028#u16, 1029#u16, 1023#u16, 1024#u16,
+    1025#u16, 1026#u16, 1027#u16, 1028#u16, 1029#u16, 1023#u16, 1024#u16,
+    1025#u16, 1026#u16, 1027#u16, 1028#u16, 1029#u16, 1023#u16, 1024#u16,
+    1025#u16, 1026#u16, 1027#u16, 1028#u16, 1029#u16, 1023#u16, 1024#u16,
+    1025#u16, 1026#u16, 1027#u16, 1028#u16, 1036#u16, 1044#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16,
+    700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16,
+    700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16,
+    700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16,
+    700#u16, 700#u16, 700#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 1052#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1060#u16, 1066#u16,
+    42#u16, 813#u16, 853#u16, 1074#u16, 1079#u16, 1083#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1091#u16, 42#u16, 42#u16, 42#u16,
+    1099#u16, 42#u16, 1104#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 1112#u16, 42#u16, 42#u16, 497#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1120#u16, 1125#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 1131#u16, 1137#u16, 42#u16, 167#u16, 1145#u16,
+    42#u16, 1153#u16, 1161#u16, 1169#u16, 1177#u16, 1185#u16, 1193#u16,
+    1201#u16, 1209#u16, 1212#u16, 1220#u16, 42#u16, 1225#u16, 1233#u16,
+    1241#u16, 1248#u16, 1256#u16, 1261#u16, 1269#u16, 1273#u16, 1281#u16,
+    42#u16, 42#u16, 1284#u16, 1292#u16, 1296#u16, 1304#u16, 1307#u16, 42#u16,
+    1314#u16, 42#u16, 42#u16, 42#u16, 1320#u16, 42#u16, 42#u16, 42#u16,
+    1328#u16, 1336#u16, 42#u16, 1342#u16, 1350#u16, 1358#u16, 1366#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 1370#u16, 42#u16, 1378#u16, 42#u16,
+    1385#u16, 1393#u16, 1400#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1403#u16,
+    1411#u16, 1419#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    529#u16, 1427#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1432#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1438#u16,
+    1445#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    1452#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1459#u16,
+    1466#u16, 1470#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 1478#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 1486#u16, 1494#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 1496#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    1504#u16, 1511#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 1517#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 1525#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 1533#u16, 1541#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 1545#u16, 1553#u16, 42#u16, 42#u16, 1561#u16, 42#u16,
+    42#u16, 833#u16, 1569#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 1577#u16, 1585#u16, 1593#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 1601#u16, 42#u16, 1608#u16, 42#u16, 1445#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 1611#u16, 1617#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 1617#u16, 42#u16, 42#u16, 42#u16, 1623#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1629#u16, 42#u16,
+    1637#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16, 42#u16,
+    1645#u16, 1646#u16, 1646#u16, 1653#u16, 1661#u16, 1667#u16, 1675#u16,
+    1681#u16, 1689#u16, 1697#u16, 1646#u16, 1646#u16, 1705#u16, 1712#u16,
+    1720#u16, 1727#u16, 1735#u16, 1743#u16, 1744#u16, 1745#u16, 1753#u16,
+    1761#u16, 1769#u16, 1774#u16, 1744#u16, 1782#u16, 1744#u16, 1790#u16,
+    42#u16, 1798#u16, 42#u16, 1806#u16, 1814#u16, 1821#u16, 1828#u16, 1646#u16,
+    1836#u16, 1844#u16, 1744#u16, 1744#u16, 1646#u16, 1852#u16, 1860#u16,
+    1868#u16, 42#u16, 42#u16, 42#u16, 42#u16, 1646#u16, 1646#u16, 1646#u16,
+    1646#u16, 1646#u16, 1646#u16, 1646#u16, 1646#u16, 1646#u16, 1646#u16,
+    1646#u16, 1646#u16, 1646#u16, 1646#u16, 1646#u16, 1876#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16,
+    833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 833#u16, 834#u16, 1884#u16,
+    71#u16, 1892#u16, 1892#u16, 71#u16, 71#u16, 71#u16, 1900#u16, 1892#u16,
+    1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16,
+    1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16,
+    1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16,
+    1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16, 1892#u16,
+    1892#u16, 1892#u16, 1892#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16,
+    700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16,
+    700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16,
+    700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16, 700#u16,
+    700#u16, 700#u16, 1908#u16
+    ]
+
+/-- [rmpv_misc::codepoint_width::tables::S_STAGE0]
+    Source: 'crates/misc/src/codepoint_width_tables.rs', lines 3:0-3:38
+    Name pattern: [rmpv_misc::codepoint_width::tables::S_STAGE0] -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::codepoint_width::tables::S_STAGE0"]
+def rmpv_misc.codepoint_width.tables.S_STAGE0 : Array Std.U16 544#usize :=
+  Array.make 544#usize [
+    0#u16, 32#u16, 64#u16, 96#u16, 128#u16, 159#u16, 191#u16, 202#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 216#u16, 248#u16, 266#u16, 270#u16, 267#u16,
+    264#u16, 275#u16, 307#u16, 339#u16, 339#u16, 339#u16, 367#u16, 399#u16,
+    423#u16, 455#u16, 487#u16, 307#u16, 307#u16, 517#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 545#u16, 566#u16, 202#u16, 202#u16, 598#u16,
+    630#u16, 307#u16, 307#u16, 307#u16, 651#u16, 683#u16, 697#u16, 307#u16,
+    716#u16, 746#u16, 770#u16, 802#u16, 831#u16, 863#u16, 895#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 927#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16,
+    202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 202#u16, 927#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 959#u16,
+    967#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16,
+    307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 307#u16, 339#u16,
+    339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16,
+    339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16,
+    339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16,
+    339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 999#u16, 339#u16,
+    339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16,
+    339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16,
+    339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16,
+    339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 339#u16, 999#u16
+    ]
+
+/-- [rmpv_misc::codepoint_width::ucd_lookup]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 15:0-15:33
+    Name pattern: [rmpv_misc::codepoint_width::ucd_lookup]
     Visibility: public -/
-@[rust_fun "rmpv_misc::common::mp_log2"]
-def rmpv_misc.common.mp_log2 (v : Std.U32) : Result Std.U32 := do
-  if v = 0#u32
-  then ok 0#u32
-  else let i ← lift (core.num.U32.leading_zeros v)
-       31#u32 - i
+@[rust_fun "rmpv_misc::codepoint_width::ucd_lookup"]
+def rmpv_misc.codepoint_width.ucd_lookup (cp : Std.U32) : Result Std.I32 := do
+  let i ← cp >>> 11#i32
+  let i1 ← lift (UScalar.cast .Usize i)
+  let s0 ← Array.index_usize rmpv_misc.codepoint_width.tables.S_STAGE0 i1
+  let i2 ← lift (UScalar.cast .U32 s0)
+  let i3 ← cp >>> 6#i32
+  let i4 ← lift (i3 &&& 31#u32)
+  let i5 ← i2 + i4
+  let i6 ← lift (UScalar.cast .Usize i5)
+  let s1 ← Array.index_usize rmpv_misc.codepoint_width.tables.S_STAGE1 i6
+  let i7 ← lift (UScalar.cast .U32 s1)
+  let i8 ← cp >>> 3#i32
+  let i9 ← lift (i8 &&& 7#u32)
+  let i10 ← i7 + i9
+  let i11 ← lift (UScalar.cast .Usize i10)
+  let s2 ← Array.index_usize rmpv_misc.codepoint_width.tables.S_STAGE2 i11
+  let i12 ← lift (UScalar.cast .U32 s2)
+  let i13 ← lift (cp &&& 7#u32)
+  let i14 ← i12 + i13
+  let i15 ← lift (UScalar.cast .Usize i14)
+  let s3 ← Array.index_usize rmpv_misc.codepoint_width.tables.S_STAGE3 i15
+  ok (UScalar.hcast .I32 s3)
+
+/-- [rmpv_misc::codepoint_width::tables::S_JOIN_RULES]
+    Source: 'crates/misc/src/codepoint_width_tables.rs', lines 440:0-440:46
+    Name pattern: [rmpv_misc::codepoint_width::tables::S_JOIN_RULES] -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::codepoint_width::tables::S_JOIN_RULES"]
+def rmpv_misc.codepoint_width.tables.S_JOIN_RULES
+  : Array (Array Std.U32 16#usize) 2#usize :=
+  Array.make 2#usize [
+    Array.make 16#usize [
+      63963087#u32, 268435455#u32, 63963087#u32, 63962959#u32, 12#u32,
+      62964687#u32, 63901647#u32, 63913935#u32, 63901647#u32, 63913935#u32,
+      51380175#u32, 63963087#u32, 63963087#u32, 13631439#u32, 0#u32, 0#u32
+      ],
+    Array.make 16#usize [
+      63963087#u32, 268435455#u32, 63963087#u32, 63963087#u32, 12#u32,
+      62964687#u32, 63901647#u32, 63913935#u32, 63901647#u32, 63913935#u32,
+      51380175#u32, 63963087#u32, 63963087#u32, 13631439#u32, 0#u32, 0#u32
+      ]
+    ]
+
+/-- [rmpv_misc::codepoint_width::ucd_grapheme_joins]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 25:0-25:67
+    Name pattern: [rmpv_misc::codepoint_width::ucd_grapheme_joins]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::codepoint_width::ucd_grapheme_joins"]
+def rmpv_misc.codepoint_width.ucd_grapheme_joins
+  (state : Std.I32) (lead : Std.I32) (trail : Std.I32) : Result Std.I32 := do
+  let l ← lift (lead &&& 15#i32)
+  let t ← lift (trail &&& 15#i32)
+  let i ← lift (IScalar.hcast .Usize state)
+  let i1 ← lift (IScalar.hcast .Usize l)
+  let a ← Array.index_usize rmpv_misc.codepoint_width.tables.S_JOIN_RULES i
+  let i2 ← Array.index_usize a i1
+  let i3 ← t * 2#i32
+  let i4 ← i2 >>> i3
+  let i5 ← lift (i4 &&& 3#u32)
+  ok (UScalar.hcast .I32 i5)
+
+/-- [rmpv_misc::codepoint_width::ucd_grapheme_done]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 33:0-33:44
+    Name pattern: [rmpv_misc::codepoint_width::ucd_grapheme_done]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::codepoint_width::ucd_grapheme_done"]
+def rmpv_misc.codepoint_width.ucd_grapheme_done
+  (state : Std.I32) : Result Bool := do
+  ok (state = 3#i32)
+
+/-- [rmpv_misc::codepoint_width::ucd_to_character_width]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 39:0-39:46
+    Name pattern: [rmpv_misc::codepoint_width::ucd_to_character_width]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::codepoint_width::ucd_to_character_width"]
+def rmpv_misc.codepoint_width.ucd_to_character_width
+  (val : Std.I32) : Result Std.I32 := do
+  val >>> 6#i32
+
+/-- [rmpv_misc::codepoint_width::is_valid_partial_sequence]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 45:0-45:52
+    Name pattern: [rmpv_misc::codepoint_width::is_valid_partial_sequence]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::codepoint_width::is_valid_partial_sequence"]
+def rmpv_misc.codepoint_width.is_valid_partial_sequence
+  (seq : Slice Std.U8) : Result Bool := do
+  let i := Slice.len seq
+  if i < 2#usize
+  then ok true
+  else
+    let i1 ← Slice.index_usize seq 0#usize
+    if i1 = 224#u8
+    then let i2 ← Slice.index_usize seq 1#usize
+         ok (i2 >= 160#u8)
+    else
+      if i1 = 237#u8
+      then let i2 ← Slice.index_usize seq 1#usize
+           ok (i2 <= 159#u8)
+      else
+        if i1 = 240#u8
+        then let i2 ← Slice.index_usize seq 1#usize
+             ok (i2 >= 144#u8)
+        else
+          if i1 = 244#u8
+          then let i2 ← Slice.index_usize seq 1#usize
+               ok (i2 <= 143#u8)
+          else ok true
+
+/-- [rmpv_misc::codepoint_width::skip_escape_parameters]: loop 0:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 66:4-68:5
+    Name pattern: [rmpv_misc::codepoint_width::skip_escape_parameters] -/
+@[rust_loop, rust_fun "rmpv_misc::codepoint_width::skip_escape_parameters"]
+def rmpv_misc.codepoint_width.skip_escape_parameters_loop
+  (s : Slice Std.U8) : Result (Slice Std.U8) := do
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok s
+  else
+    let i ← Slice.index_usize s 0#usize
+    if i >= 64#u8
+    then
+      if i <= 126#u8
+      then ok s
+      else
+        if i = 109#u8
+        then ok s
+        else
+          let s1 ← rmpv_misc.bstr.bstr_cut s 1#i32
+          rmpv_misc.codepoint_width.skip_escape_parameters_loop s1
+    else
+      if i = 109#u8
+      then ok s
+      else
+        let s1 ← rmpv_misc.bstr.bstr_cut s 1#i32
+        rmpv_misc.codepoint_width.skip_escape_parameters_loop s1
+partial_fixpoint
+
+/-- [rmpv_misc::codepoint_width::skip_escape_parameters]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 64:0-64:44
+    Name pattern: [rmpv_misc::codepoint_width::skip_escape_parameters] -/
+@[reducible, rust_fun "rmpv_misc::codepoint_width::skip_escape_parameters"]
+def rmpv_misc.codepoint_width.skip_escape_parameters
+  (s : Slice Std.U8) : Result (Slice Std.U8) := do
+  rmpv_misc.codepoint_width.skip_escape_parameters_loop s
+
+/-- [rmpv_misc::codepoint_width::cluster_width::AMBIGUOUS_WIDTH]
+    Source: 'crates/misc/src/codepoint_width.rs', lines 75:4-75:30
+    Name pattern: [rmpv_misc::codepoint_width::cluster_width::AMBIGUOUS_WIDTH] -/
+@[global_simps, irreducible, rust_const
+  "rmpv_misc::codepoint_width::cluster_width::AMBIGUOUS_WIDTH"]
+def rmpv_misc.codepoint_width.cluster_width.AMBIGUOUS_WIDTH : Std.I32 := 1#i32
+
+/-- [rmpv_misc::codepoint_width::cluster_width]: loop 0:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 80:4-111:5
+    Name pattern: [rmpv_misc::codepoint_width::cluster_width] -/
+@[rust_loop, rust_fun "rmpv_misc::codepoint_width::cluster_width"]
+def rmpv_misc.codepoint_width.cluster_width_loop
+  (cp : Std.I32) (s : Slice Std.U8) (current_width : Std.I32) (state : Std.I32)
+  :
+  Result (Std.I32 × (Slice Std.U8))
+  := do
+  let i ← lift (IScalar.hcast .U32 cp)
+  let lead ← rmpv_misc.codepoint_width.ucd_lookup i
+  let w ← rmpv_misc.codepoint_width.ucd_to_character_width lead
+  let w1 ←
+    if w = 3#i32
+    then ok rmpv_misc.codepoint_width.cluster_width.AMBIGUOUS_WIDTH
+    else ok w
+  let w2 ← if cp = 65039#i32
+             then ok 2#i32
+             else ok w1
+  let current_width1 ← current_width + w2
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok (current_width1, s)
+  else
+    let (next_cp, cluster_end) ← rmpv_misc.bstr.bstr_decode_utf8 s
+    if next_cp < 0#i32
+    then ok (current_width1, s)
+    else
+      let i1 ← lift (IScalar.hcast .U32 next_cp)
+      let trail ← rmpv_misc.codepoint_width.ucd_lookup i1
+      let state1 ←
+        rmpv_misc.codepoint_width.ucd_grapheme_joins state lead trail
+      let b1 ← rmpv_misc.codepoint_width.ucd_grapheme_done state1
+      if b1
+      then ok (current_width1, s)
+      else
+        rmpv_misc.codepoint_width.cluster_width_loop next_cp cluster_end
+          current_width1 state1
+partial_fixpoint
+
+/-- [rmpv_misc::codepoint_width::cluster_width]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 74:0-74:51
+    Name pattern: [rmpv_misc::codepoint_width::cluster_width] -/
+@[reducible, rust_fun "rmpv_misc::codepoint_width::cluster_width"]
+def rmpv_misc.codepoint_width.cluster_width
+  (cp : Std.I32) (s : Slice Std.U8) : Result (Std.I32 × (Slice Std.U8)) := do
+  rmpv_misc.codepoint_width.cluster_width_loop cp s 0#i32 0#i32
+
+/-- [rmpv_misc::codepoint_width::next_item_width]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 120:0-125:26
+    Name pattern: [rmpv_misc::codepoint_width::next_item_width] -/
+@[rust_fun "rmpv_misc::codepoint_width::next_item_width"]
+def rmpv_misc.codepoint_width.next_item_width
+  (s : Slice Std.U8) (total : Std.Usize) (width : Std.I32)
+  (prev_pos : Std.Usize) :
+  Result ((Std.I32 × (Slice Std.U8) × Bool) × Std.I32 × Std.Usize)
+  := do
+  let s1 ← lift (Array.to_slice (Array.make 2#usize [ 27#u8, 91#u8 ]))
+  let (escape, s2) ← rmpv_misc.bstr.bstr_eatstart0 s s1
+  if escape
+  then
+    let s3 ← rmpv_misc.codepoint_width.skip_escape_parameters s2
+    let s4 ← rmpv_misc.bstr.bstr_cut s3 1#i32
+    ok ((0#i32, s4, false), width, prev_pos)
+  else
+    let i := Slice.len s2
+    let prev_pos1 ← total - i
+    let (cp, s3) ← rmpv_misc.bstr.bstr_decode_partial_utf8 s2
+    if cp < 0#i32
+    then
+      let i1 := Slice.len s3
+      let i2 ← total - i1
+      let partial_len ← i2 - prev_pos1
+      let i3 ← lift (UScalar.hcast .I32 partial_len)
+      ok ((i3, s3, cp = rmpv_misc.bstr.BSTR_DECODE_TRUNCATED_SEQUENCE), width,
+        prev_pos1)
+    else
+      let i1 ← lift (UScalar.hcast .I32 13#u8)
+      if cp = i1
+      then ok ((0#i32, s3, false), 0#i32, prev_pos1)
+      else
+        let i2 ← lift (UScalar.hcast .I32 9#u8)
+        if cp = i2
+        then
+          let i3 ← width % 8#i32
+          let i4 ← 8#i32 - i3
+          ok ((i4, s3, false), width, prev_pos1)
+        else
+          if cp < 32#i32
+          then ok ((0#i32, s3, false), width, prev_pos1)
+          else
+            if cp <= 126#i32
+            then ok ((1#i32, s3, false), width, prev_pos1)
+            else
+              let (current_width, s4) ←
+                rmpv_misc.codepoint_width.cluster_width cp s3
+              if current_width > 2#i32
+              then ok ((2#i32, s4, false), width, prev_pos1)
+              else ok ((current_width, s4, false), width, prev_pos1)
+
+/-- [rmpv_misc::codepoint_width::term_disp_width]: loop 0:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 182:4-205:5
+    Name pattern: [rmpv_misc::codepoint_width::term_disp_width]
+    Visibility: public -/
+@[rust_loop, rust_fun "rmpv_misc::codepoint_width::term_disp_width"]
+def rmpv_misc.codepoint_width.term_disp_width_loop
+  (max_width : Std.I32) (total : Std.Usize) (orig : Slice Std.U8)
+  (s : Slice Std.U8) (cut_pos : Std.Usize) (width : Std.I32)
+  (prev_pos : Std.Usize) :
+  Result (Std.I32 × Std.Usize)
+  := do
+  let b ← core.slice.Slice.is_empty s
+  if b
+  then ok (width, cut_pos)
+  else
+    let ((item_width, rest, truncated), width1, prev_pos1) ←
+      rmpv_misc.codepoint_width.next_item_width s total width prev_pos
+    let (width2, current_width) ←
+      if truncated
+      then
+        do
+        let i := Slice.len rest
+        let i1 ← total - i
+        let «partial» ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) orig
+            { start := prev_pos1, «end» := i1 }
+        let b1 ←
+          rmpv_misc.codepoint_width.is_valid_partial_sequence «partial»
+        let i2 ← if b1
+                   then ok 1#i32
+                   else ok item_width
+        ok (width1, i2)
+      else ok (width1, item_width)
+    let i ← width2 + current_width
+    massert ((¬ (i > max_width)) || (prev_pos1 < total))
+    if i > max_width
+    then ok (width2, prev_pos1)
+    else
+      if i = max_width
+      then
+        let b1 ← core.slice.Slice.is_empty rest
+        if b1
+        then ok (i, cut_pos)
+        else
+          let i1 := Slice.len rest
+          let cut_pos1 ← total - i1
+          ok (i, cut_pos1)
+      else
+        rmpv_misc.codepoint_width.term_disp_width_loop max_width total orig
+          rest cut_pos i prev_pos1
+partial_fixpoint
+
+/-- [rmpv_misc::codepoint_width::term_disp_width]:
+    Source: 'crates/misc/src/codepoint_width.rs', lines 174:0-174:80
+    Name pattern: [rmpv_misc::codepoint_width::term_disp_width]
+    Visibility: public -/
+@[rust_fun "rmpv_misc::codepoint_width::term_disp_width"]
+def rmpv_misc.codepoint_width.term_disp_width
+  (s : Slice Std.U8) (max_width : Std.I32) (cut_pos : Std.Usize) :
+  Result (Std.I32 × Std.Usize)
+  := do
+  let total := Slice.len s
+  rmpv_misc.codepoint_width.term_disp_width_loop max_width total s s cut_pos
+    0#i32 0#usize
 
 /-- [rmpv_misc::common::mp_append_utf8_bstr]: loop 0:
     Source: 'crates/misc/src/common.rs', lines 41:8-45:9
@@ -5519,7 +6798,7 @@ def codecs.add_new
       codecs.mp_add_decoder «to» s s1 desc
 
 /-- [rmpv_common::msg::MpLog]
-    Source: 'crates/common/src/msg.rs', lines 35:0-38:1
+    Source: 'crates/common/src/msg/mod.rs', lines 61:0-65:1
     Visibility: public -/
 structure msg.MpLog where
   id : Std.U64
@@ -5548,7 +6827,7 @@ def codecs.codec_or_unknown
   | some c => alloc.slice.Slice.to_vec core.clone.CloneU8 c
 
 /-- [rmpv_common::msg::MSGL_WARN]
-    Source: 'crates/common/src/msg.rs', lines 12:0-12:29
+    Source: 'crates/common/src/msg/mod.rs', lines 39:0-39:29
     Visibility: public -/
 @[global_simps, irreducible] def msg.MSGL_WARN : Std.I32 := 2#i32
 
@@ -6644,71 +7923,3600 @@ def common.mp_lcm (x : Std.I32) (y : Std.I32) : Result Std.I32 := do
 def common.mp_gcd (x : Std.I64) (y : Std.I64) : Result Std.I64 := do
   avutil.av_gcd x y
 
-/-- [rmpv_common::msg::MSGL_FATAL]
-    Source: 'crates/common/src/msg.rs', lines 8:0-8:30
+/-- [rmpv_common::msg::MpLogFields]
+    Source: 'crates/common/src/msg/mod.rs', lines 155:0-169:1
     Visibility: public -/
-@[global_simps, irreducible] def msg.MSGL_FATAL : Std.I32 := 0#i32
+structure msg.MpLogFields where
+  has_root : Bool
+  «prefix» : Option (alloc.vec.Vec Std.U8)
+  verbose_prefix : alloc.vec.Vec Std.U8
+  max_level : Std.I32
+  terminal_level : Std.I32
+  «partial» : alloc.vec.Vec (alloc.vec.Vec Std.U8)
 
-/-- [rmpv_common::msg::MSGL_ERR]
-    Source: 'crates/common/src/msg.rs', lines 10:0-10:28
+/-- [rmpv_common::msg::WakeupCb]
+    Source: 'crates/common/src/msg/mod.rs', lines 101:0-108:1
     Visibility: public -/
-@[global_simps, irreducible] def msg.MSGL_ERR : Std.I32 := 1#i32
+@[discriminant isize]
+inductive msg.WakeupCb where
+| Unset : msg.WakeupCb
+| LogFile : msg.WakeupCb
+| Client : Std.U64 → msg.WakeupCb
 
-/-- [rmpv_common::msg::MSGL_INFO]
-    Source: 'crates/common/src/msg.rs', lines 14:0-14:29
+/-- [rmpv_common::msg::MpLogBuffer]
+    Source: 'crates/common/src/msg/mod.rs', lines 93:0-96:1
     Visibility: public -/
-@[global_simps, irreducible] def msg.MSGL_INFO : Std.I32 := 3#i32
+structure msg.MpLogBuffer where
+  id : Std.U64
 
-/-- [rmpv_common::msg::MSGL_STATUS]
-    Source: 'crates/common/src/msg.rs', lines 16:0-16:31
+/-- [rmpv_common::msg::MpLogBufferRef]
+    Source: 'crates/common/src/msg/mod.rs', lines 143:0-151:1
     Visibility: public -/
-@[global_simps, irreducible] def msg.MSGL_STATUS : Std.I32 := 4#i32
+structure msg.MpLogBufferRef where
+  buffer : msg.MpLogBuffer
+  level : Std.I32
+  wakeup_cb : msg.WakeupCb
 
-/-- [rmpv_common::msg::MSGL_V]
-    Source: 'crates/common/src/msg.rs', lines 18:0-18:26
+/-- [rmpv_common::msg::MpFile]
+    Source: 'crates/common/src/msg/mod.rs', lines 79:0-82:1
     Visibility: public -/
-@[global_simps, irreducible] def msg.MSGL_V : Std.I32 := 5#i32
+structure msg.MpFile where
+  id : Std.U64
 
-/-- [rmpv_common::msg::MSGL_DEBUG]
-    Source: 'crates/common/src/msg.rs', lines 20:0-20:30
+/-- [rmpv_common::msg::MpLogRoot]
+    Source: 'crates/common/src/msg/mod.rs', lines 174:0-223:1
     Visibility: public -/
-@[global_simps, irreducible] def msg.MSGL_DEBUG : Std.I32 := 6#i32
+structure msg.MpLogRoot where
+  logs : alloc.vec.Vec msg.MpLogFields
+  msg_levels : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  use_terminal : Bool
+  module : Bool
+  show_time : Bool
+  blank_lines : Std.I32
+  status_lines : Std.I32
+  color : Array Bool 3#usize
+  isatty : Array Bool 3#usize
+  verbose : Std.I32
+  really_quiet : Bool
+  force_stderr : Bool
+  buffers : alloc.vec.Vec msg.MpLogBufferRef
+  early_buffer : Option msg.MpLogBuffer
+  early_filebuffer : Option msg.MpLogBuffer
+  stats_file : msg.MpFile
+  buffer : alloc.vec.Vec Std.U8
+  term_msg : alloc.vec.Vec Std.U8
+  term_msg_tmp : alloc.vec.Vec Std.U8
+  status_line : alloc.vec.Vec Std.U8
+  status_log : msg.MpLog
+  term_status_msg : alloc.vec.Vec Std.U8
+  module_indent : Std.I32
 
-/-- [rmpv_common::msg::MSGL_TRACE]
-    Source: 'crates/common/src/msg.rs', lines 22:0-22:30
+/-- [rmpv_common::msg::MpLogBufferEntry]
+    Source: 'crates/common/src/msg/mod.rs', lines 112:0-119:1
     Visibility: public -/
-@[global_simps, irreducible] def msg.MSGL_TRACE : Std.I32 := 7#i32
+structure msg.MpLogBufferEntry where
+  «prefix» : alloc.vec.Vec Std.U8
+  level : Std.I32
+  text : alloc.vec.Vec Std.U8
+
+/-- [rmpv_common::msg::MpLogBufferState]
+    Source: 'crates/common/src/msg/mod.rs', lines 123:0-137:1
+    Visibility: public -/
+structure msg.MpLogBufferState where
+  entries : alloc.vec.Vec (Option msg.MpLogBufferEntry)
+  capacity : Std.I32
+  entry0 : Std.I32
+  num_entries : Std.I32
+  dropped : Std.U64
+  silent : Bool
+
+/-- Trait declaration: [rmpv_common::host::MsgHost]
+    Source: 'crates/common/src/host.rs', lines 38:0-153:1
+    Visibility: public -/
+structure host.MsgHost (Self : Type _) where
+  root_lock_init : Self → msg.MpLogRoot → Result Self
+  root_lock : Self → Result (msg.MpLogRoot × Self)
+  root_unlock : Self → msg.MpLogRoot → Result Self
+  root_take : Self → Result (msg.MpLogRoot × Self)
+  root_put : Self → msg.MpLogRoot → Result Self
+  root_lock_destroy : Self → msg.MpLogRoot → Result Self
+  log_file_lock_init : Self → Bool → Result Self
+  log_file_lock : Self → Result (Bool × Self)
+  log_file_unlock : Self → Bool → Result Self
+  set_log_file_thread_active : Self → Bool → Result Self
+  log_file_lock_destroy : Self → Result Self
+  log_file_wakeup_init : Self → Result Self
+  log_file_wakeup_wait : Self → Bool → Result (Bool × Self)
+  log_file_wakeup_broadcast : Self → Result Self
+  log_file_wakeup_destroy : Self → Result Self
+  buffer_new : Self → msg.MpLogBufferState → Result (msg.MpLogBuffer ×
+    Self)
+  buffer_lock : Self → msg.MpLogBuffer → Result (msg.MpLogBufferState ×
+    Self)
+  buffer_unlock : Self → msg.MpLogBuffer → msg.MpLogBufferState → Result
+    Self
+  buffer_take : Self → msg.MpLogBuffer → Result (msg.MpLogBufferState ×
+    Self)
+  buffer_free : Self → msg.MpLogBuffer → Result Self
+  root_reload_counter_init : Self → Std.U64 → Result Self
+  root_reload_counter_relaxed : Self → Result (Std.U64 × Self)
+  root_reload_counter : Self → Result (Std.U64 × Self)
+  root_reload_counter_add : Self → Std.U64 → Result Self
+  log_reload_counter_relaxed : Self → msg.MpLog → Result (Std.U64 × Self)
+  log_reload_counter_store : Self → msg.MpLog → Std.U64 → Result Self
+  log_level_relaxed : Self → msg.MpLog → Result (Std.I32 × Self)
+  log_level_store_relaxed : Self → msg.MpLog → Std.I32 → Result Self
+  log_file : Self → Result (msg.MpFile × Self)
+  set_log_file : Self → msg.MpFile → Result Self
+  log_file_thread_create : Self → msg.MpLogBuffer → msg.MpFile → Result
+    (Std.I32 × Self)
+  log_file_thread_join : Self → Result Self
+  mp_thread_set_name : Self → Slice Std.U8 → Result Self
+  wakeup_cb : Self → Std.U64 → Result Self
+  fopen : Self → Slice Std.U8 → Slice Std.U8 → Result (msg.MpFile ×
+    Self)
+  fclose : Self → msg.MpFile → Result Self
+  fprintf : Self → msg.MpFile → Slice Std.U8 → Slice
+    rmpv_misc.cprintf.CommonCArg → Result Self
+  fwrite : Self → Slice Std.U8 → msg.MpFile → Result Self
+  fflush : Self → msg.MpFile → Result Self
+  isatty : Self → Std.I32 → Result (Bool × Self)
+  terminal_in_background : Self → Result (Bool × Self)
+  terminal_get_size : Self → Result ((Std.I32 × Std.I32) × Self)
+  terminal_lock_output : Self → Result Self
+  terminal_unlock_output : Self → Result Self
+  mp_time_sec : Self → Result (Std.U64 × Self)
+  mp_time_ns : Self → Result (Std.I64 × Self)
+  mp_get_user_path : Self → Option (Slice Std.U8) → Result ((Option
+    (alloc.vec.Vec Std.U8)) × Self)
+
+/-- [rmpv_common::msg::control::FILE_BUF]
+    Source: 'crates/common/src/msg/control.rs', lines 19:0-19:26 -/
+@[global_simps, irreducible] def msg.control.FILE_BUF : Std.I32 := 100#i32
+
+/-- [rmpv_common::msg::control::EARLY_TERM_BUF]
+    Source: 'crates/common/src/msg/control.rs', lines 22:0-22:32 -/
+@[global_simps, irreducible]
+def msg.control.EARLY_TERM_BUF : Std.I32 := 100#i32
+
+/-- [rmpv_common::msg::control::EARLY_FILE_BUF]
+    Source: 'crates/common/src/msg/control.rs', lines 25:0-25:33 -/
+@[global_simps, irreducible]
+def msg.control.EARLY_FILE_BUF : Std.I32 := 5000#i32
+
+/-- [rmpv_common::msg::join_prefix]:
+    Source: 'crates/common/src/msg/mod.rs', lines 405:0-413:1 -/
+def msg.join_prefix
+  (parent : Option (alloc.vec.Vec Std.U8)) («name» : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s ←
+    match parent with
+    | none => ok (alloc.vec.Vec.new Std.U8)
+    | some p =>
+      do
+      let s1 := alloc.vec.Vec.deref p
+      let s2 ← rmpv_misc.bstr.bstr0 s1
+      let s3 ← rmpv_misc.bstr.bstr_xappend (alloc.vec.Vec.new Std.U8) s2
+      let s4 ← lift (Array.to_slice (Array.make 1#usize [ 47#u8 ]))
+      rmpv_misc.bstr.bstr_xappend s3 s4
+  let s1 ← rmpv_misc.bstr.bstr0 «name»
+  rmpv_misc.bstr.bstr_xappend s s1
+
+/-- [rmpv_common::msg::set_prefixes]:
+    Source: 'crates/common/src/msg/mod.rs', lines 440:0-459:1 -/
+def msg.set_prefixes
+  (log : msg.MpLogFields) (parent : msg.MpLogFields) («name» : Slice Std.U8)
+  :
+  Result msg.MpLogFields
+  := do
+  let s ← lift (Array.to_slice (Array.make 1#usize [ 33#u8 ]))
+  let (hidden, rest) ← rmpv_misc.bstr.bstr_eatstart0 «name» s
+  let (absolute, rest1) ←
+    if hidden
+    then ok (false, rest)
+    else
+      do
+      let s1 ← lift (Array.to_slice (Array.make 1#usize [ 47#u8 ]))
+      rmpv_misc.bstr.bstr_eatstart0 «name» s1
+  let (parent1, «prefix») ←
+    if absolute
+    then
+      do
+      let prefix1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 rest1
+      ok (parent, prefix1)
+    else
+      do
+      let prefix1 ← msg.join_prefix parent.prefix rest1
+      ok (parent, prefix1)
+  let log1 ←
+    if hidden
+    then ok log
+    else
+      do
+      let b ← alloc.vec.Vec.is_empty «prefix»
+      if b
+      then ok log
+      else ok { log with «prefix» := (some «prefix») }
+  let v ← msg.join_prefix parent1.prefix rest1
+  let b ← alloc.vec.Vec.is_empty v
+  if b
+  then
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8 ]))
+    let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+    ok { log1 with verbose_prefix := v1 }
+  else ok { log1 with verbose_prefix := v }
 
 /-- [rmpv_common::msg::MSGL_STATS]
-    Source: 'crates/common/src/msg.rs', lines 24:0-24:30
+    Source: 'crates/common/src/msg/mod.rs', lines 51:0-51:30
     Visibility: public -/
 @[global_simps, irreducible] def msg.MSGL_STATS : Std.I32 := 8#i32
 
 /-- [rmpv_common::msg::MSGL_MAX]
-    Source: 'crates/common/src/msg.rs', lines 26:0-26:37
+    Source: 'crates/common/src/msg/mod.rs', lines 53:0-53:37
     Visibility: public -/
 @[global_simps, irreducible] def msg.MSGL_MAX : Std.I32 := msg.MSGL_STATS
 
+/-- [rmpv_common::msg::no_partial]: loop 0:
+    Source: 'crates/common/src/msg/mod.rs', lines 397:4-400:5 -/
+@[rust_loop]
+def msg.no_partial_loop
+  («partial» : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (n : Std.I32) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let i ← msg.MSGL_MAX + 1#i32
+  if n < i
+  then
+    let partial1 ← alloc.vec.Vec.push «partial» (alloc.vec.Vec.new Std.U8)
+    let n1 ← n + 1#i32
+    msg.no_partial_loop partial1 n1
+  else ok «partial»
+partial_fixpoint
+
+/-- [rmpv_common::msg::no_partial]:
+    Source: 'crates/common/src/msg/mod.rs', lines 394:0-402:1 -/
+@[reducible]
+def msg.no_partial : Result (alloc.vec.Vec (alloc.vec.Vec Std.U8)) := do
+  msg.no_partial_loop (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) 0#i32
+
+/-- [rmpv_common::msg::null_log]:
+    Source: 'crates/common/src/msg/mod.rs', lines 382:0-391:1
+    Visibility: public -/
+def msg.null_log : Result msg.MpLogFields := do
+  ok
+    {
+      has_root := false,
+      «prefix» := none,
+      verbose_prefix := (alloc.vec.Vec.new Std.U8),
+      max_level := 0#i32,
+      terminal_level := 0#i32,
+      «partial» := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
+    }
+
+/-- [rmpv_common::msg::mp_log_new]:
+    Source: 'crates/common/src/msg/mod.rs', lines 418:0-437:1
+    Visibility: public -/
+def msg.mp_log_new
+  (parent : msg.MpLogFields) («name» : Option (Slice Std.U8)) :
+  Result msg.MpLogFields
+  := do
+  let log ← msg.null_log
+  if parent.has_root
+  then
+    let v ← msg.no_partial
+    match «name» with
+    | none =>
+      let o ←
+        match parent.prefix with
+        | none => ok none
+        | some p =>
+          do
+          let s := alloc.vec.Vec.deref p
+          let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+          ok (some v1)
+      let s := alloc.vec.Vec.deref parent.verbose_prefix
+      let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+      ok
+        {
+          log
+            with
+            has_root := true,
+            «prefix» := o,
+            verbose_prefix := v1,
+            max_level := msg.MSGL_MAX,
+            «partial» := v
+        }
+    | some name1 =>
+      let s ← rmpv_misc.bstr.bstr0 name1
+      msg.set_prefixes
+        {
+          log
+            with
+            has_root := true, max_level := msg.MSGL_MAX, «partial» := v
+        } parent s
+  else ok log
+
+/-- [rmpv_common::msg::MpLogOwner]
+    Source: 'crates/common/src/msg/mod.rs', lines 229:0-238:1
+    Visibility: public -/
+structure msg.MpLogOwner where
+  log : msg.MpLog
+  log_path : Option (alloc.vec.Vec Std.U8)
+  stats_path : Option (alloc.vec.Vec Std.U8)
+  log_file_buffer : Option msg.MpLogBuffer
+
+/-- [rmpv_common::msg::MP_GLOBAL_LOG]
+    Source: 'crates/common/src/msg/mod.rs', lines 71:0-71:49
+    Visibility: public -/
+@[global_simps, irreducible]
+def msg.MP_GLOBAL_LOG : msg.MpLog := { id := 1#u64 }
+
+/-- [rmpv_common::msg::NO_FILE]
+    Source: 'crates/common/src/msg/mod.rs', lines 85:0-85:45
+    Visibility: public -/
+@[global_simps, irreducible] def msg.NO_FILE : msg.MpFile := { id := 0#u64 }
+
+/-- [rmpv_common::msg::MP_NULL_LOG]
+    Source: 'crates/common/src/msg/mod.rs', lines 69:0-69:47
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MP_NULL_LOG : msg.MpLog := { id := 0#u64 }
+
+/-- [rmpv_common::msg::control::new_root]:
+    Source: 'crates/common/src/msg/control.rs', lines 48:0-74:1
+    Visibility: public -/
+def msg.control.new_root
+  (logs : alloc.vec.Vec msg.MpLogFields) : Result msg.MpLogRoot := do
+  let a := Array.repeat 3#usize false
+  let a1 := Array.repeat 3#usize false
+  ok
+    {
+      logs,
+      msg_levels := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      use_terminal := false,
+      module := false,
+      show_time := false,
+      blank_lines := 0#i32,
+      status_lines := 0#i32,
+      color := a,
+      isatty := a1,
+      verbose := 0#i32,
+      really_quiet := false,
+      force_stderr := false,
+      buffers := (alloc.vec.Vec.new msg.MpLogBufferRef),
+      early_buffer := none,
+      early_filebuffer := none,
+      stats_file := msg.NO_FILE,
+      buffer := (alloc.vec.Vec.new Std.U8),
+      term_msg := (alloc.vec.Vec.new Std.U8),
+      term_msg_tmp := (alloc.vec.Vec.new Std.U8),
+      status_line := (alloc.vec.Vec.new Std.U8),
+      status_log := msg.MP_NULL_LOG,
+      term_status_msg := (alloc.vec.Vec.new Std.U8),
+      module_indent := 0#i32
+    }
+
+/-- [rmpv_common::msg::control::mp_msg_init]:
+    Source: 'crates/common/src/msg/control.rs', lines 32:0-44:1
+    Visibility: public -/
+def msg.control.mp_msg_init
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (global : msg.MpLogOwner) :
+  Result (H × msg.MpLogOwner)
+  := do
+  massert (global.log.id = 0#u64)
+  let dummy ← msg.null_log
+  let logs ← alloc.vec.Vec.push (alloc.vec.Vec.new msg.MpLogFields) dummy
+  let s ← lift (Array.to_slice (Std.Array.empty Std.U8))
+  let mlf ← msg.mp_log_new { dummy with has_root := true } (some s)
+  let logs1 ← alloc.vec.Vec.push logs mlf
+  let h1 ← hostMsgHostInst.root_reload_counter_init h 1#u64
+  let mlr ← msg.control.new_root logs1
+  let h2 ← hostMsgHostInst.root_lock_init h1 mlr
+  let h3 ← hostMsgHostInst.log_file_lock_init h2 false
+  let h4 ← hostMsgHostInst.log_file_wakeup_init h3
+  ok (h4, { global with log := msg.MP_GLOBAL_LOG })
+
+/-- [rmpv_common::msg::control::new_owner]:
+    Source: 'crates/common/src/msg/control.rs', lines 78:0-85:1
+    Visibility: public -/
+def msg.control.new_owner : Result msg.MpLogOwner := do
+  ok
+    {
+      log := msg.MP_NULL_LOG,
+      log_path := none,
+      stats_path := none,
+      log_file_buffer := none
+    }
+
+/-- [rmpv_common::msg::mp_log_levels]:
+    Source: 'crates/common/src/msg/mod.rs', lines 473:0-486:1
+    Visibility: public -/
+def msg.mp_log_levels (n : Std.I32) : Result (alloc.vec.Vec Std.U8) := do
+  match n with
+  | 0#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 102#u8, 97#u8, 116#u8, 97#u8, 108#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 1#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 101#u8, 114#u8, 114#u8, 111#u8, 114#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 2#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 119#u8, 97#u8, 114#u8, 110#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 3#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 105#u8, 110#u8, 102#u8, 111#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 4#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 115#u8, 116#u8, 97#u8, 116#u8, 117#u8, 115#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 5#iscalar =>
+    let s ← lift (Array.to_slice (Array.make 1#usize [ 118#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 6#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 100#u8, 101#u8, 98#u8, 117#u8, 103#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 7#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 116#u8, 114#u8, 97#u8, 99#u8, 101#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 8#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 115#u8, 116#u8, 97#u8, 116#u8, 115#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | _ => fail panic
+
+/-- [rmpv_common::msg::control::print_entry]:
+    Source: 'crates/common/src/msg/control.rs', lines 88:0-99:1 -/
+def msg.control.print_entry
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (f : msg.MpFile)
+  (time : Std.U64) (e : msg.MpLogBufferEntry) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 18#usize [
+        91#u8, 37#u8, 56#u8, 46#u8, 51#u8, 102#u8, 93#u8, 91#u8, 37#u8, 99#u8,
+        93#u8, 91#u8, 37#u8, 115#u8, 93#u8, 32#u8, 37#u8, 115#u8
+        ]))
+  let v ← msg.mp_log_levels e.level
+  let i ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) v
+      0#usize
+  let i1 ← lift (UScalar.hcast .I32 i)
+  let s1 := alloc.vec.Vec.deref e.prefix
+  let s2 := alloc.vec.Vec.deref e.text
+  let s3 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [
+        rmpv_misc.cprintf.CommonCArg.Double time,
+        rmpv_misc.cprintf.CommonCArg.Int i1, rmpv_misc.cprintf.CommonCArg.Str
+        (some s1), rmpv_misc.cprintf.CommonCArg.Str (some s2)
+        ]))
+  hostMsgHostInst.fprintf h f s s3
+
+/-- [rmpv_common::msg::rings::written_slot]:
+    Source: 'crates/common/src/msg/rings.rs', lines 29:0-34:1 -/
+def msg.rings.written_slot
+  (slot : Option msg.MpLogBufferEntry) : Result msg.MpLogBufferEntry := do
+  match slot with
+  | none => fail panic
+  | some entry => ok entry
+
+/-- [rmpv_common::msg::rings::log_buffer_read]:
+    Source: 'crates/common/src/msg/rings.rs', lines 20:0-26:1
+    Visibility: public -/
+def msg.rings.log_buffer_read
+  (buffer : msg.MpLogBufferState) :
+  Result (msg.MpLogBufferEntry × msg.MpLogBufferState)
+  := do
+  massert (buffer.num_entries != 0#i32)
+  let i ← lift (IScalar.hcast .Usize buffer.entry0)
+  let (o, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      msg.MpLogBufferEntry)) buffer.entries i
+  let (res, o1) := core.mem.replace o none
+  let i1 ← buffer.entry0 + 1#i32
+  let i2 ← i1 % buffer.capacity
+  let i3 ← buffer.num_entries - 1#i32
+  let mlbe ← msg.rings.written_slot res
+  let v := index_mut_back o1
+  ok (mlbe, { buffer with entries := v, entry0 := i2, num_entries := i3 })
+
+/-- [rmpv_common::msg::appendf]:
+    Source: 'crates/common/src/msg/mod.rs', lines 266:0-268:1 -/
+def msg.appendf
+  (s : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8)
+  (args : Slice rmpv_misc.cprintf.CommonCArg) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let (_, s1) ← rmpv_misc.bstr.bstr_xappend_asprintf s fmt args
+  ok s1
+
+/-- [rmpv_common::msg::MSGL_FATAL]
+    Source: 'crates/common/src/msg/mod.rs', lines 35:0-35:30
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_FATAL : Std.I32 := 0#i32
+
+/-- [rmpv_common::msg::rings::read_state]:
+    Source: 'crates/common/src/msg/rings.rs', lines 310:0-329:1
+    Visibility: public -/
+def msg.rings.read_state
+  (buffer : msg.MpLogBufferState) :
+  Result ((Option msg.MpLogBufferEntry) × msg.MpLogBufferState)
+  := do
+  if buffer.silent
+  then ok (none, buffer)
+  else
+    if buffer.num_entries = 0#i32
+    then ok (none, buffer)
+    else
+      if buffer.dropped = 0#u64
+      then
+        let (mlbe, buffer1) ← msg.rings.log_buffer_read buffer
+        ok (some mlbe, buffer1)
+      else
+        let s ←
+          lift (Array.to_slice
+            (Array.make 50#usize [
+              108#u8, 111#u8, 103#u8, 32#u8, 109#u8, 101#u8, 115#u8, 115#u8,
+              97#u8, 103#u8, 101#u8, 32#u8, 98#u8, 117#u8, 102#u8, 102#u8,
+              101#u8, 114#u8, 32#u8, 111#u8, 118#u8, 101#u8, 114#u8, 102#u8,
+              108#u8, 111#u8, 119#u8, 58#u8, 32#u8, 37#u8, 108#u8, 100#u8,
+              32#u8, 109#u8, 101#u8, 115#u8, 115#u8, 97#u8, 103#u8, 101#u8,
+              115#u8, 32#u8, 115#u8, 107#u8, 105#u8, 112#u8, 112#u8, 101#u8,
+              100#u8, 10#u8
+              ]))
+        let i ← lift (UScalar.hcast .I64 buffer.dropped)
+        let s1 ←
+          lift (Array.to_slice
+            (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Long i ]))
+        let text ← msg.appendf (alloc.vec.Vec.new Std.U8) s s1
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 8#usize [
+              111#u8, 118#u8, 101#u8, 114#u8, 102#u8, 108#u8, 111#u8, 119#u8
+              ]))
+        let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+        ok (some { «prefix» := v, level := msg.MSGL_FATAL, text },
+          { buffer with dropped := 0#u64 })
+
+/-- [rmpv_common::msg::rings::mp_msg_log_buffer_read]:
+    Source: 'crates/common/src/msg/rings.rs', lines 299:0-307:1
+    Visibility: public -/
+def msg.rings.mp_msg_log_buffer_read
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (buffer : msg.MpLogBuffer) :
+  Result ((Option msg.MpLogBufferEntry) × H)
+  := do
+  let (state, h1) ← hostMsgHostInst.buffer_lock h buffer
+  let (res, state1) ← msg.rings.read_state state
+  let h2 ← hostMsgHostInst.buffer_unlock h1 buffer state1
+  ok (res, h2)
+
+/-- [rmpv_common::msg::control::log_file_thread]: loop 0:
+    Source: 'crates/common/src/msg/control.rs', lines 106:4-119:5
+    Visibility: public -/
+@[rust_loop]
+def msg.control.log_file_thread_loop
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (log_file_buffer : msg.MpLogBuffer) (log_file : msg.MpFile) (active : Bool) :
+  Result (H × Bool)
+  := do
+  if active
+  then
+    let (o, h1) ←
+      msg.rings.mp_msg_log_buffer_read hostMsgHostInst h log_file_buffer
+    match o with
+    | none =>
+      let (active1, h2) ← hostMsgHostInst.log_file_wakeup_wait h1 active
+      msg.control.log_file_thread_loop hostMsgHostInst h2 log_file_buffer
+        log_file active1
+    | some e =>
+      let h2 ← hostMsgHostInst.log_file_unlock h1 active
+      let (now, h3) ← hostMsgHostInst.mp_time_sec h2
+      let h4 ← msg.control.print_entry hostMsgHostInst h3 log_file now e
+      let h5 ← hostMsgHostInst.fflush h4 log_file
+      let (active1, h6) ← hostMsgHostInst.log_file_lock h5
+      let h7 ← hostMsgHostInst.log_file_wakeup_broadcast h6
+      msg.control.log_file_thread_loop hostMsgHostInst h7 log_file_buffer
+        log_file active1
+  else ok (h, active)
+partial_fixpoint
+
+/-- [rmpv_common::msg::control::log_file_thread]:
+    Source: 'crates/common/src/msg/control.rs', lines 103:0-121:1
+    Visibility: public -/
+def msg.control.log_file_thread
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (log_file_buffer : msg.MpLogBuffer) (log_file : msg.MpFile) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 108#u8, 111#u8, 103#u8 ]))
+  let h1 ← hostMsgHostInst.mp_thread_set_name h s
+  let (active, h2) ← hostMsgHostInst.log_file_lock h1
+  let (h3, active1) ←
+    msg.control.log_file_thread_loop hostMsgHostInst h2 log_file_buffer
+      log_file active
+  hostMsgHostInst.log_file_unlock h3 active1
+
+/-- [rmpv_common::msg::control::wakeup_log_file]:
+    Source: 'crates/common/src/msg/control.rs', lines 124:0-128:1
+    Visibility: public -/
+def msg.control.wakeup_log_file
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) : Result H := do
+  let (active, h1) ← hostMsgHostInst.log_file_lock h
+  let h2 ← hostMsgHostInst.log_file_wakeup_broadcast h1
+  hostMsgHostInst.log_file_unlock h2 active
+
+/-- [rmpv_common::msg::rings::remove_buffer]: loop 0:
+    Source: 'crates/common/src/msg/rings.rs', lines 265:4-270:5 -/
+@[rust_loop]
+def msg.rings.remove_buffer_loop
+  (buffers : Slice msg.MpLogBufferRef) («at» : Std.Usize)
+  (kept : alloc.vec.Vec msg.MpLogBufferRef) (n : Std.Usize) :
+  Result (alloc.vec.Vec msg.MpLogBufferRef)
+  := do
+  let i := Slice.len buffers
+  if n < i
+  then
+    let kept1 ←
+      if n != «at»
+      then
+        do
+        let mlbr ← Slice.index_usize buffers n
+        alloc.vec.Vec.push kept mlbr
+      else ok kept
+    let n1 ← n + 1#usize
+    msg.rings.remove_buffer_loop buffers «at» kept1 n1
+  else ok kept
+partial_fixpoint
+
+/-- [rmpv_common::msg::rings::remove_buffer]:
+    Source: 'crates/common/src/msg/rings.rs', lines 262:0-272:1 -/
+@[reducible]
+def msg.rings.remove_buffer
+  (buffers : Slice msg.MpLogBufferRef) («at» : Std.Usize) :
+  Result (alloc.vec.Vec msg.MpLogBufferRef)
+  := do
+  msg.rings.remove_buffer_loop buffers «at» (alloc.vec.Vec.new
+    msg.MpLogBufferRef) 0#usize
+
+/-- [rmpv_common::msg::rings::buffer_index]: loop 0:
+    Source: 'crates/common/src/msg/rings.rs', lines 152:4-154:5 -/
+@[rust_loop]
+def msg.rings.buffer_index_loop
+  (buffers : Slice msg.MpLogBufferRef) (buffer : msg.MpLogBuffer)
+  (n : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i := Slice.len buffers
+  if n < i
+  then
+    let mlbr ← Slice.index_usize buffers n
+    if mlbr.buffer.id != buffer.id
+    then let n1 ← n + 1#usize
+         msg.rings.buffer_index_loop buffers buffer n1
+    else ok n
+  else ok n
+partial_fixpoint
+
+/-- [rmpv_common::msg::rings::buffer_index]:
+    Source: 'crates/common/src/msg/rings.rs', lines 150:0-156:1 -/
+@[reducible]
+def msg.rings.buffer_index
+  (buffers : Slice msg.MpLogBufferRef) (buffer : msg.MpLogBuffer) :
+  Result Std.Usize
+  := do
+  msg.rings.buffer_index_loop buffers buffer 0#usize
+
+/-- [rmpv_common::msg::rings::mp_msg_log_buffer_destroy]: loop 0:
+    Source: 'crates/common/src/msg/rings.rs', lines 290:4-292:5
+    Visibility: public -/
+@[rust_loop]
+def msg.rings.mp_msg_log_buffer_destroy_loop
+  (state : msg.MpLogBufferState) : Result Unit := do
+  if state.num_entries != 0#i32
+  then
+    let (_, state1) ← msg.rings.log_buffer_read state
+    msg.rings.mp_msg_log_buffer_destroy_loop state1
+  else ok ()
+partial_fixpoint
+
+/-- [rmpv_common::msg::rings::mp_msg_log_buffer_destroy]:
+    Source: 'crates/common/src/msg/rings.rs', lines 280:0-296:1
+    Visibility: public -/
+def msg.rings.mp_msg_log_buffer_destroy
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (buffer : Option msg.MpLogBuffer) :
+  Result H
+  := do
+  match buffer with
+  | none => ok h
+  | some b =>
+    let (root, h1) ← hostMsgHostInst.root_lock h
+    let s := alloc.vec.Vec.deref root.buffers
+    let n ← msg.rings.buffer_index s b
+    let i := alloc.vec.Vec.len root.buffers
+    massert (n < i)
+    let s1 := alloc.vec.Vec.deref root.buffers
+    let v ← msg.rings.remove_buffer s1 n
+    let (state, h2) ← hostMsgHostInst.buffer_take h1 b
+    msg.rings.mp_msg_log_buffer_destroy_loop state
+    let h3 ← hostMsgHostInst.buffer_free h2 b
+    let h4 ← hostMsgHostInst.root_reload_counter_add h3 1#u64
+    hostMsgHostInst.root_unlock h4 { root with buffers := v }
+
+/-- [rmpv_common::msg::control::terminate_log_file_thread]:
+    Source: 'crates/common/src/msg/control.rs', lines 132:0-148:1
+    Visibility: public -/
+def msg.control.terminate_log_file_thread
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (global : msg.MpLogOwner) :
+  Result (H × msg.MpLogOwner)
+  := do
+  let (wait_terminate, h1) ← hostMsgHostInst.log_file_lock h
+  let h2 ←
+    if wait_terminate
+    then hostMsgHostInst.log_file_wakeup_broadcast h1
+    else ok h1
+  let h3 ← hostMsgHostInst.log_file_unlock h2 false
+  let h4 ←
+    if wait_terminate
+    then hostMsgHostInst.log_file_thread_join h3
+    else ok h3
+  let h5 ←
+    msg.rings.mp_msg_log_buffer_destroy hostMsgHostInst h4
+      global.log_file_buffer
+  let (log_file, h6) ← hostMsgHostInst.log_file h5
+  let h7 ←
+    if log_file.id != 0#u64
+    then hostMsgHostInst.fclose h6 log_file
+    else ok h6
+  let h8 ← hostMsgHostInst.set_log_file h7 msg.NO_FILE
+  ok (h8, { global with log_file_buffer := none })
+
+/-- [rmpv_common::msg::control::path_or_empty]:
+    Source: 'crates/common/src/msg/control.rs', lines 178:0-183:1 -/
+def msg.control.path_or_empty
+  (path : Option (alloc.vec.Vec Std.U8)) : Result (alloc.vec.Vec Std.U8) := do
+  match path with
+  | none => ok (alloc.vec.Vec.new Std.U8)
+  | some p =>
+    let s := alloc.vec.Vec.deref p
+    let s1 ← rmpv_misc.bstr.bstr0 s
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s1
+
+/-- [rmpv_common::msg::control::check_new_path]:
+    Source: 'crates/common/src/msg/control.rs', lines 151:0-167:1
+    Visibility: public -/
+def msg.control.check_new_path
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (opt : Option (Slice Std.U8)) (current_path : Option (alloc.vec.Vec Std.U8))
+  :
+  Result (Bool × H × (Option (alloc.vec.Vec Std.U8)))
+  := do
+  let (o, h1) ← hostMsgHostInst.mp_get_user_path h opt
+  let new_path ← msg.control.path_or_empty o
+  let old_path ← msg.control.path_or_empty current_path
+  let s := alloc.vec.Vec.deref old_path
+  let s1 := alloc.vec.Vec.deref new_path
+  let i ← rmpv_misc.clib.strcmp s s1
+  if i = 0#i32
+  then ok (false, h1, current_path)
+  else
+    let b ← alloc.vec.Vec.is_empty new_path
+    if b
+    then ok (true, h1, none)
+    else ok (true, h1, some new_path)
+
+/-- [rmpv_common::msg::control::view]:
+    Source: 'crates/common/src/msg/control.rs', lines 170:0-175:1 -/
+def msg.control.view
+  (s : Option (alloc.vec.Vec Std.U8)) : Result (Option (Slice Std.U8)) := do
+  match s with
+  | none => ok none
+  | some s1 =>
+    let s2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFullSlice Std.U8) s1
+        ()
+    ok (some s2)
+
+/-- [rmpv_common::msg::control::copy_msg_levels]: loop 0:
+    Source: 'crates/common/src/msg/control.rs', lines 189:4-192:5 -/
+@[rust_loop]
+def msg.control.copy_msg_levels_loop
+  (src : Slice (alloc.vec.Vec Std.U8))
+  (dst : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (n : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let i := Slice.len src
+  if n < i
+  then
+    let v ← Slice.index_usize src n
+    let s := alloc.vec.Vec.deref v
+    let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+    let dst1 ← alloc.vec.Vec.push dst v1
+    let n1 ← n + 1#usize
+    msg.control.copy_msg_levels_loop src dst1 n1
+  else ok dst
+partial_fixpoint
+
+/-- [rmpv_common::msg::control::copy_msg_levels]:
+    Source: 'crates/common/src/msg/control.rs', lines 186:0-194:1 -/
+@[reducible]
+def msg.control.copy_msg_levels
+  (src : Slice (alloc.vec.Vec Std.U8)) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  msg.control.copy_msg_levels_loop src (alloc.vec.Vec.new (alloc.vec.Vec
+    Std.U8)) 0#usize
+
+/-- [rmpv_common::msg::terminal::STDERR_FILENO]
+    Source: 'crates/common/src/msg/terminal.rs', lines 15:0-15:40 -/
+@[global_simps, irreducible] def msg.terminal.STDERR_FILENO : Std.I32 := 2#i32
+
+/-- [rmpv_common::msg::terminal::STDOUT_FILENO]
+    Source: 'crates/common/src/msg/terminal.rs', lines 13:0-13:40 -/
+@[global_simps, irreducible] def msg.terminal.STDOUT_FILENO : Std.I32 := 1#i32
+
+/-- [rmpv_common::msg::MsgOpts]
+    Source: 'crates/common/src/msg/mod.rs', lines 243:0-262:1
+    Visibility: public -/
+structure msg.MsgOpts where
+  verbose : Std.I32
+  msg_really_quiet : Bool
+  msg_module : Bool
+  use_terminal : Bool
+  msg_time : Bool
+  msg_color : Bool
+  msg_levels : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  log_file : Option (alloc.vec.Vec Std.U8)
+  dump_stats : Option (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_common::msg::output::append_format_error]:
+    Source: 'crates/common/src/msg/output.rs', lines 348:0-353:1 -/
+def msg.output.append_format_error
+  (buffer : alloc.vec.Vec Std.U8) (format : Slice Std.U8) (failed : Bool) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if failed
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 14#usize [
+          102#u8, 111#u8, 114#u8, 109#u8, 97#u8, 116#u8, 32#u8, 101#u8, 114#u8,
+          114#u8, 111#u8, 114#u8, 58#u8, 32#u8
+          ]))
+    let buffer1 ← rmpv_misc.bstr.bstr_xappend buffer s
+    let s1 ← rmpv_misc.bstr.bstr0 format
+    rmpv_misc.bstr.bstr_xappend buffer1 s1
+  else ok buffer
+
+/-- [rmpv_common::msg::output::append_args]:
+    Source: 'crates/common/src/msg/output.rs', lines 339:0-344:1 -/
+def msg.output.append_args
+  (buffer : alloc.vec.Vec Std.U8) (format : Slice Std.U8)
+  (args : Slice rmpv_misc.cprintf.CommonCArg) :
+  Result (Bool × (alloc.vec.Vec Std.U8))
+  := do
+  let (r, buffer1) ← rmpv_misc.bstr.bstr_xappend_vasprintf buffer format args
+  match r with
+  | core.result.Result.Ok _ => ok (false, buffer1)
+  | core.result.Result.Err _ => ok (true, buffer1)
+
+/-- [rmpv_common::msg::output::utf8_tail_start]: loop 0:
+    Source: 'crates/common/src/msg/output.rs', lines 269:4-277:1
+    Visibility: public -/
+@[rust_loop]
+def msg.output.utf8_tail_start_loop
+  (s : Slice Std.U8) (n : Std.Usize) : Result Std.Usize := do
+  if n <= 4#usize
+  then
+    let i := Slice.len s
+    if n <= i
+    then
+      let i1 := Slice.len s
+      let i2 ← i1 - n
+      let ch ← Slice.index_usize s i2
+      let i3 ← lift (ch &&& 192#u8)
+      if i3 != 128#u8
+      then
+        if ch >= 192#u8
+        then let i4 := Slice.len s
+             i4 - n
+        else ok (Slice.len s)
+      else let n1 ← n + 1#usize
+           msg.output.utf8_tail_start_loop s n1
+    else ok (Slice.len s)
+  else ok (Slice.len s)
+partial_fixpoint
+
+/-- [rmpv_common::msg::output::utf8_tail_start]:
+    Source: 'crates/common/src/msg/output.rs', lines 267:0-277:1
+    Visibility: public -/
+@[reducible]
+def msg.output.utf8_tail_start (s : Slice Std.U8) : Result Std.Usize := do
+  msg.output.utf8_tail_start_loop s 1#usize
+
+/-- [rmpv_common::msg::output::continued]: loop 0:
+    Source: 'crates/common/src/msg/output.rs', lines 256:4-263:1 -/
+@[rust_loop]
+def msg.output.continued_loop
+  (text : Slice Std.U8) (i : Std.Usize) (len : Std.Usize) (n : Std.Usize) :
+  Result Bool
+  := do
+  if n < len
+  then
+    let i1 ← i + n
+    let i2 ← Slice.index_usize text i1
+    let i3 ← lift (i2 &&& 192#u8)
+    if i3 != 128#u8
+    then ok false
+    else let n1 ← n + 1#usize
+         msg.output.continued_loop text i len n1
+  else ok true
+partial_fixpoint
+
+/-- [rmpv_common::msg::output::continued]:
+    Source: 'crates/common/src/msg/output.rs', lines 251:0-263:1 -/
+def msg.output.continued
+  (text : Slice Std.U8) (i : Std.Usize) (len : Std.Usize) : Result Bool := do
+  let i1 ← i + len
+  let i2 := Slice.len text
+  if i1 > i2
+  then ok false
+  else msg.output.continued_loop text i len 1#usize
+
+/-- [rmpv_common::msg::output::sanitize_char]:
+    Source: 'crates/common/src/msg/output.rs', lines 223:0-247:1 -/
+def msg.output.sanitize_char
+  (text : Slice Std.U8) (i : Std.Usize) :
+  Result (Std.Usize × (Slice Std.U8))
+  := do
+  let ch ← Slice.index_usize text i
+  let len ← rmpv_misc.bstr.bstr_parse_utf8_code_length ch
+  if len = 1#i32
+  then
+    if ch = 127#u8
+    then let text1 ← Slice.update text i 63#u8
+         ok (1#usize, text1)
+    else
+      if ch < 32#u8
+      then
+        if ch != 9#u8
+        then
+          if ch != 10#u8
+          then
+            if ch != 13#u8
+            then let text1 ← Slice.update text i 63#u8
+                 ok (1#usize, text1)
+            else ok (1#usize, text)
+          else ok (1#usize, text)
+        else ok (1#usize, text)
+      else ok (1#usize, text)
+  else
+    if ch = 194#u8
+    then
+      let i1 ← i + 1#usize
+      let i2 := Slice.len text
+      if i1 < i2
+      then
+        let i3 ← Slice.index_usize text i1
+        let i4 ← lift (i3 &&& 192#u8)
+        if i4 = 128#u8
+        then
+          let c1 ← Slice.index_usize text i1
+          if c1 <= 159#u8
+          then
+            if c1 != 145#u8
+            then
+              if c1 != 146#u8
+              then
+                let text1 ← Slice.update text i 63#u8
+                let text2 ← Slice.update text1 i1 63#u8
+                ok (2#usize, text2)
+              else ok (2#usize, text)
+            else ok (2#usize, text)
+          else ok (2#usize, text)
+        else
+          if len >= 2#i32
+          then
+            if ch >= 194#u8
+            then
+              let i5 ← lift (IScalar.hcast .Usize len)
+              let b ← msg.output.continued text i i5
+              if b
+              then let i6 ← lift (IScalar.hcast .Usize len)
+                   ok (i6, text)
+              else
+                if ch <= 159#u8
+                then
+                  let text1 ← Slice.update text i 63#u8
+                  ok (1#usize, text1)
+                else ok (1#usize, text)
+            else
+              if ch <= 159#u8
+              then let text1 ← Slice.update text i 63#u8
+                   ok (1#usize, text1)
+              else ok (1#usize, text)
+          else
+            if ch <= 159#u8
+            then let text1 ← Slice.update text i 63#u8
+                 ok (1#usize, text1)
+            else ok (1#usize, text)
+      else
+        if len >= 2#i32
+        then
+          if ch >= 194#u8
+          then
+            let i3 ← lift (IScalar.hcast .Usize len)
+            let b ← msg.output.continued text i i3
+            if b
+            then let i4 ← lift (IScalar.hcast .Usize len)
+                 ok (i4, text)
+            else
+              if ch <= 159#u8
+              then let text1 ← Slice.update text i 63#u8
+                   ok (1#usize, text1)
+              else ok (1#usize, text)
+          else
+            if ch <= 159#u8
+            then let text1 ← Slice.update text i 63#u8
+                 ok (1#usize, text1)
+            else ok (1#usize, text)
+        else
+          if ch <= 159#u8
+          then let text1 ← Slice.update text i 63#u8
+               ok (1#usize, text1)
+          else ok (1#usize, text)
+    else
+      if len >= 2#i32
+      then
+        if ch >= 194#u8
+        then
+          let i1 ← lift (IScalar.hcast .Usize len)
+          let b ← msg.output.continued text i i1
+          if b
+          then let i2 ← lift (IScalar.hcast .Usize len)
+               ok (i2, text)
+          else
+            if ch <= 159#u8
+            then let text1 ← Slice.update text i 63#u8
+                 ok (1#usize, text1)
+            else ok (1#usize, text)
+        else
+          if ch <= 159#u8
+          then let text1 ← Slice.update text i 63#u8
+               ok (1#usize, text1)
+          else ok (1#usize, text)
+      else
+        if ch <= 159#u8
+        then let text1 ← Slice.update text i 63#u8
+             ok (1#usize, text1)
+        else ok (1#usize, text)
+
+/-- [rmpv_common::msg::output::sgr_len]: loop 0:
+    Source: 'crates/common/src/msg/output.rs', lines 197:4-208:1 -/
+@[rust_loop]
+def msg.output.sgr_len_loop
+  (text : Slice Std.U8) (i : Std.Usize) (j : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i1 := Slice.len text
+  if j < i1
+  then
+    let c ← Slice.index_usize text j
+    if c = 109#u8
+    then let i2 ← j + 1#usize
+         i2 - i
+    else
+      if c >= 48#u8
+      then
+        if c <= 57#u8
+        then let j1 ← j + 1#usize
+             msg.output.sgr_len_loop text i j1
+        else
+          if c = 59#u8
+          then let j1 ← j + 1#usize
+               msg.output.sgr_len_loop text i j1
+          else
+            if c = 58#u8
+            then let j1 ← j + 1#usize
+                 msg.output.sgr_len_loop text i j1
+            else ok 0#usize
+      else
+        if c = 59#u8
+        then let j1 ← j + 1#usize
+             msg.output.sgr_len_loop text i j1
+        else
+          if c = 58#u8
+          then let j1 ← j + 1#usize
+               msg.output.sgr_len_loop text i j1
+          else ok 0#usize
+  else ok 0#usize
+partial_fixpoint
+
+/-- [rmpv_common::msg::output::sgr_len]:
+    Source: 'crates/common/src/msg/output.rs', lines 195:0-208:1 -/
+def msg.output.sgr_len
+  (text : Slice Std.U8) (i : Std.Usize) : Result Std.Usize := do
+  let j ← i + 2#usize
+  msg.output.sgr_len_loop text i j
+
+/-- [rmpv_common::msg::output::sanitize_escape]:
+    Source: 'crates/common/src/msg/output.rs', lines 212:0-219:1 -/
+def msg.output.sanitize_escape
+  (text : Slice Std.U8) (i : Std.Usize) :
+  Result (Std.Usize × (Slice Std.U8))
+  := do
+  let len ← msg.output.sgr_len text i
+  if len = 0#usize
+  then let text1 ← Slice.update text i 63#u8
+       ok (1#usize, text1)
+  else ok (len, text)
+
+/-- [rmpv_common::msg::output::starts_escape]:
+    Source: 'crates/common/src/msg/output.rs', lines 190:0-192:1 -/
+def msg.output.starts_escape
+  (text : Slice Std.U8) (i : Std.Usize) : Result Bool := do
+  let i1 ← Slice.index_usize text i
+  if i1 = 27#u8
+  then
+    let i2 ← i + 2#usize
+    let i3 := Slice.len text
+    if i2 < i3
+    then
+      let i4 ← i + 1#usize
+      let i5 ← Slice.index_usize text i4
+      ok (i5 = 91#u8)
+    else ok false
+  else ok false
+
+/-- [rmpv_common::msg::output::mp_msg_sanitize]: loop 0:
+    Source: 'crates/common/src/msg/output.rs', lines 179:4-186:5
+    Visibility: public -/
+@[rust_loop]
+def msg.output.mp_msg_sanitize_loop
+  (text : Slice Std.U8) (allow_sgr : Bool) (i : Std.Usize) :
+  Result (Slice Std.U8)
+  := do
+  let i1 := Slice.len text
+  if i < i1
+  then
+    let (text1, skip) ←
+      if allow_sgr
+      then
+        do
+        let b ← msg.output.starts_escape text i
+        if b
+        then
+          let (skip1, text2) ← msg.output.sanitize_escape text i
+          ok (text2, skip1)
+        else
+          let (skip1, text2) ← msg.output.sanitize_char text i
+          ok (text2, skip1)
+      else
+        do
+        let (skip1, text2) ← msg.output.sanitize_char text i
+        ok (text2, skip1)
+    let i2 ← i + skip
+    msg.output.mp_msg_sanitize_loop text1 allow_sgr i2
+  else ok text
+partial_fixpoint
+
+/-- [rmpv_common::msg::output::mp_msg_sanitize]:
+    Source: 'crates/common/src/msg/output.rs', lines 177:0-187:1
+    Visibility: public -/
+@[reducible]
+def msg.output.mp_msg_sanitize
+  (text : Slice Std.U8) (allow_sgr : Bool) : Result (Slice Std.U8) := do
+  msg.output.mp_msg_sanitize_loop text allow_sgr 0#usize
+
+/-- [rmpv_common::msg::output::format_msg]:
+    Source: 'crates/common/src/msg/output.rs', lines 319:0-335:1 -/
+def msg.output.format_msg
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (format : Slice Std.U8) (args : Slice rmpv_misc.cprintf.CommonCArg) :
+  Result ((alloc.vec.Vec Std.U8) × msg.MpLogRoot)
+  := do
+  let i ← lift (UScalar.cast .Usize log.id)
+  let (mlf, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      msg.MpLogFields) root.logs i
+  let i1 ← lift (IScalar.hcast .Usize lev)
+  let (v, index_mut_back1) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      (alloc.vec.Vec Std.U8)) mlf.partial i1
+  let (buffer, v1) := core.mem.replace v (alloc.vec.Vec.new Std.U8)
+  let s := alloc.vec.Vec.deref buffer
+  let sanitized ← msg.output.utf8_tail_start s
+  let (failed, buffer1) ← msg.output.append_args buffer format args
+  let buffer2 ← msg.output.append_format_error buffer1 format failed
+  let (s1, index_mut_back2) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexRangeFromUsizeSlice
+      Std.U8) buffer2 { start := sanitized }
+  let s2 ← msg.output.mp_msg_sanitize s1 true
+  let buffer3 := index_mut_back2 s2
+  let v2 := index_mut_back1 v1
+  let v3 := index_mut_back { mlf with «partial» := v2 }
+  ok (buffer3, { root with logs := v3 })
+
+/-- [rmpv_common::msg::MSGL_STATUS]
+    Source: 'crates/common/src/msg/mod.rs', lines 43:0-43:31
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_STATUS : Std.I32 := 4#i32
+
+/-- [rmpv_common::msg::terminal::test_terminal_level]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 263:0-271:1
+    Visibility: public -/
+def msg.terminal.test_terminal_level
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32) :
+  Result (Bool × H)
+  := do
+  let i ← lift (UScalar.cast .Usize log.id)
+  let mlf ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice msg.MpLogFields)
+      root.logs i
+  if lev > mlf.terminal_level
+  then ok (false, h)
+  else
+    if root.use_terminal
+    then
+      if lev != msg.MSGL_STATUS
+      then ok (true, h)
+      else
+        let (b, h1) ← hostMsgHostInst.terminal_in_background h
+        ok (¬ b, h1)
+    else ok (false, h)
+
+/-- [rmpv_common::msg::terminal::term_msg_fileno]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 24:0-30:1
+    Visibility: public -/
+def msg.terminal.term_msg_fileno
+  (root : msg.MpLogRoot) (_lev : Std.I32) : Result Std.I32 := do
+  if root.force_stderr
+  then ok msg.terminal.STDERR_FILENO
+  else ok msg.terminal.STDOUT_FILENO
+
+/-- [rmpv_common::msg::STDERR]
+    Source: 'crates/common/src/msg/mod.rs', lines 89:0-89:44
+    Visibility: public -/
+@[global_simps, irreducible] def msg.STDERR : msg.MpFile := { id := 2#u64 }
+
+/-- [rmpv_common::msg::STDOUT]
+    Source: 'crates/common/src/msg/mod.rs', lines 87:0-87:44
+    Visibility: public -/
+@[global_simps, irreducible] def msg.STDOUT : msg.MpFile := { id := 1#u64 }
+
+/-- [rmpv_common::msg::terminal::term_msg_fp]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 34:0-40:1
+    Visibility: public -/
+def msg.terminal.term_msg_fp
+  (root : msg.MpLogRoot) (lev : Std.I32) : Result msg.MpFile := do
+  let i ← msg.terminal.term_msg_fileno root lev
+  if i = msg.terminal.STDERR_FILENO
+  then ok msg.STDERR
+  else ok msg.STDOUT
+
+/-- [rmpv_common::msg::terminal::is_status_output]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 45:0-55:1
+    Visibility: public -/
+def msg.terminal.is_status_output
+  (root : msg.MpLogRoot) (lev : Std.I32) : Result Bool := do
+  if lev = msg.MSGL_STATUS
+  then ok true
+  else
+    let msg_out ← msg.terminal.term_msg_fileno root lev
+    let status_out ← msg.terminal.term_msg_fileno root msg.MSGL_STATUS
+    if msg_out != status_out
+    then
+      let i ← lift (IScalar.hcast .Usize msg_out)
+      let b ← Array.index_usize root.isatty i
+      let i1 ← lift (IScalar.hcast .Usize status_out)
+      let b1 ← Array.index_usize root.isatty i1
+      if b != b1
+      then ok false
+      else ok true
+    else ok true
+
+/-- [rmpv_common::msg::output::restores_status]:
+    Source: 'crates/common/src/msg/output.rs', lines 389:0-394:1 -/
+def msg.output.restores_status
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (lev : Std.I32) :
+  Result (Bool × H)
+  := do
+  if lev = msg.MSGL_STATUS
+  then ok (false, h)
+  else
+    let b ← alloc.vec.Vec.is_empty root.status_line
+    if b
+    then ok (false, h)
+    else
+      if root.status_log.id = 0#u64
+      then ok (false, h)
+      else
+        let b1 ← msg.terminal.is_status_output root lev
+        if b1
+        then
+          msg.terminal.test_terminal_level hostMsgHostInst h root
+            root.status_log msg.MSGL_STATUS
+        else ok (false, h)
+
+/-- [rmpv_common::msg::terminal::V_COLORS]
+    Source: 'crates/common/src/msg/terminal.rs', lines 216:0-216:54 -/
+@[global_simps, irreducible]
+def msg.terminal.V_COLORS : Array Std.I32 8#usize :=
+  Array.make 8#usize [
+    9#i32, 1#i32, 3#i32, (-1)#i32, (-1)#i32, 2#i32, 4#i32, 8#i32
+    ]
+
+/-- [rmpv_common::msg::terminal::set_term_color]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 195:0-213:1
+    Visibility: public -/
+def msg.terminal.set_term_color
+  (text : alloc.vec.Vec Std.U8) (c : Std.I32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if c = (-1)#i32
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 27#u8, 91#u8, 48#u8, 109#u8 ]))
+    rmpv_misc.bstr.bstr_xappend text s
+  else
+    let c1 ← if c = 0#i32
+               then c + 8#i32
+               else ok c
+    let c2 ← if c1 = 15#i32
+               then c1 - 8#i32
+               else ok c1
+    let intensity ← if c2 >= 8#i32
+                      then ok 9#i32
+                      else ok 3#i32
+    let s ←
+      lift (Array.to_slice
+        (Array.make 7#usize [
+          27#u8, 91#u8, 37#u8, 100#u8, 37#u8, 100#u8, 109#u8
+          ]))
+    let i ← lift (c2 &&& 7#i32)
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CommonCArg.Int intensity,
+          rmpv_misc.cprintf.CommonCArg.Int i
+          ]))
+    msg.appendf text s s1
+
+/-- [rmpv_common::msg::terminal::set_msg_color]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 219:0-221:1
+    Visibility: public -/
+def msg.terminal.set_msg_color
+  (text : alloc.vec.Vec Std.U8) (lev : Std.I32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (IScalar.hcast .Usize lev)
+  let i1 ← Array.index_usize msg.terminal.V_COLORS i
+  msg.terminal.set_term_color text i1
+
+/-- [rmpv_common::msg::max]:
+    Source: 'crates/common/src/msg/mod.rs', lines 271:0-273:1 -/
+def msg.max (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
+  if a > b
+  then ok a
+  else ok b
+
+/-- [rmpv_common::msg::terminal::clear_status_line]: loop 0:
+    Source: 'crates/common/src/msg/terminal.rs', lines 103:8-106:9 -/
+@[rust_loop]
+def msg.terminal.clear_status_line_loop
+  (i : Std.I32) (out : alloc.vec.Vec Std.U8) (i1 : Std.I32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if i1 < i
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 27#u8, 91#u8, 65#u8, 27#u8, 91#u8, 75#u8 ]))
+    let out1 ← rmpv_misc.bstr.bstr_xappend out s
+    let i2 ← i1 + 1#i32
+    msg.terminal.clear_status_line_loop i out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [rmpv_common::msg::terminal::clear_status_line]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 98:0-114:1 -/
+def msg.terminal.clear_status_line
+  (root : msg.MpLogRoot) (out : alloc.vec.Vec Std.U8) (new_lines : Std.I32) :
+  Result (Std.I32 × (alloc.vec.Vec Std.U8))
+  := do
+  if root.status_lines != 0#i32
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 27#u8, 91#u8, 49#u8, 75#u8, 13#u8 ]))
+    let out1 ← rmpv_misc.bstr.bstr_xappend out s
+    let out2 ←
+      msg.terminal.clear_status_line_loop root.status_lines out1 1#i32
+    massert (root.status_lines > 0#i32)
+    massert (root.blank_lines >= root.status_lines)
+    let line_skip ← root.blank_lines - root.status_lines
+    if new_lines != 0#i32
+    then
+      let i ← root.blank_lines - new_lines
+      let i1 ← msg.max 0#i32 i
+      let line_skip1 ← line_skip - i1
+      ok (line_skip1, out2)
+    else ok (line_skip, out2)
+  else
+    if new_lines != 0#i32
+    then
+      let i ← root.blank_lines - new_lines
+      let i1 ← msg.max 0#i32 i
+      let line_skip ← 0#i32 - i1
+      ok (line_skip, out)
+    else ok (0#i32, out)
+
+/-- [rmpv_common::msg::terminal::TERM_ESC_RESTORE_CURSOR]
+    Source: 'crates/common/src/msg/terminal.rs', lines 20:0-20:52 -/
+@[global_simps, irreducible]
+def msg.terminal.TERM_ESC_RESTORE_CURSOR : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 6#usize [ 27#u8, 91#u8, 63#u8, 50#u8, 53#u8, 104#u8 ])
+
+/-- [rmpv_common::msg::terminal::TERM_ESC_HIDE_CURSOR]
+    Source: 'crates/common/src/msg/terminal.rs', lines 17:0-17:49 -/
+@[global_simps, irreducible]
+def msg.terminal.TERM_ESC_HIDE_CURSOR : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 6#usize [ 27#u8, 91#u8, 63#u8, 50#u8, 53#u8, 108#u8 ])
+
+/-- [rmpv_common::msg::terminal::append_cursor_state]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 88:0-94:1 -/
+def msg.terminal.append_cursor_state
+  (root : msg.MpLogRoot) (out : alloc.vec.Vec Std.U8) (new_lines : Std.I32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if new_lines != 0#i32
+  then
+    if root.status_lines = 0#i32
+    then rmpv_misc.bstr.bstr_xappend out msg.terminal.TERM_ESC_HIDE_CURSOR
+    else
+      if new_lines = 0#i32
+      then
+        if root.status_lines != 0#i32
+        then
+          rmpv_misc.bstr.bstr_xappend out msg.terminal.TERM_ESC_RESTORE_CURSOR
+        else ok out
+      else ok out
+  else
+    if new_lines = 0#i32
+    then
+      if root.status_lines != 0#i32
+      then rmpv_misc.bstr.bstr_xappend out msg.terminal.TERM_ESC_RESTORE_CURSOR
+      else ok out
+    else ok out
+
+/-- [rmpv_common::msg::terminal::prepare_prefix]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 62:0-85:1
+    Visibility: public -/
+def msg.terminal.prepare_prefix
+  (root : msg.MpLogRoot) (out : alloc.vec.Vec Std.U8) (lev : Std.I32)
+  (term_lines : Std.I32) :
+  Result (msg.MpLogRoot × (alloc.vec.Vec Std.U8))
+  := do
+  let new_lines ← if lev = msg.MSGL_STATUS
+                    then ok term_lines
+                    else ok 0#i32
+  let b ← msg.terminal.is_status_output root lev
+  if b
+  then
+    let i ← msg.terminal.term_msg_fileno root lev
+    let i1 ← lift (IScalar.hcast .Usize i)
+    let b1 ← Array.index_usize root.isatty i1
+    if b1
+    then
+      let out1 ←
+        msg.terminal.append_cursor_state root (alloc.vec.Vec.new Std.U8)
+          new_lines
+      let (line_skip, out2) ←
+        msg.terminal.clear_status_line root out1 new_lines
+      let out3 ←
+        if line_skip > 0#i32
+        then
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 5#usize [ 27#u8, 91#u8, 37#u8, 100#u8, 65#u8 ]))
+          let s1 ←
+            lift (Array.to_slice
+              (Array.make 1#usize [
+                rmpv_misc.cprintf.CommonCArg.Int line_skip
+                ]))
+          msg.appendf out2 s s1
+        else
+          if line_skip < 0#i32
+          then
+            do
+            let s ←
+              lift (Array.to_slice
+                (Array.make 5#usize [ 27#u8, 91#u8, 37#u8, 100#u8, 66#u8 ]))
+            let i2 ← -. line_skip
+            let s1 ←
+              lift (Array.to_slice
+                (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Int i2 ]))
+            msg.appendf out2 s s1
+          else ok out2
+      let i2 ← root.blank_lines - term_lines
+      let i3 ← msg.max 0#i32 i2
+      let i4 ← i3 + new_lines
+      ok ({ root with blank_lines := i4, status_lines := new_lines }, out3)
+    else
+      if root.status_lines != 0#i32
+      then
+        let s ← lift (Array.to_slice (Array.make 1#usize [ 10#u8 ]))
+        let out1 ← rmpv_misc.bstr.bstr_xappend (alloc.vec.Vec.new Std.U8) s
+        ok ({ root with status_lines := new_lines }, out1)
+      else
+        ok ({ root with status_lines := new_lines }, alloc.vec.Vec.new Std.U8)
+  else ok (root, alloc.vec.Vec.new Std.U8)
+
+/-- [rmpv_common::msg::output::finish_term_msg]:
+    Source: 'crates/common/src/msg/output.rs', lines 158:0-174:1 -/
+def msg.output.finish_term_msg
+  (root : msg.MpLogRoot) (lev : Std.I32) (term_msg_lines : Std.I32)
+  (tmp : alloc.vec.Vec Std.U8) (out : alloc.vec.Vec Std.U8) :
+  Result (msg.MpLogRoot × (alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8))
+  := do
+  let b ← alloc.vec.Vec.is_empty tmp
+  if b
+  then
+    if lev != msg.MSGL_STATUS
+    then ok (root, tmp, out)
+    else
+      let (root1, out1) ←
+        msg.terminal.prepare_prefix root out lev term_msg_lines
+      let i ← msg.terminal.term_msg_fileno root1 lev
+      let i1 ← lift (IScalar.hcast .Usize i)
+      let b1 ← Array.index_usize root1.color i1
+      let (tmp1, out2) ←
+        if b1
+        then
+          if b
+          then ok (tmp, out1)
+          else
+            do
+            let out3 ← msg.terminal.set_msg_color out1 lev
+            let tmp2 ← msg.terminal.set_term_color tmp (-1)#i32
+            ok (tmp2, out3)
+        else ok (tmp, out1)
+      let s := alloc.vec.Vec.deref tmp1
+      let out3 ← rmpv_misc.bstr.bstr_xappend out2 s
+      ok (root1, tmp1, out3)
+  else
+    let (root1, out1) ←
+      msg.terminal.prepare_prefix root out lev term_msg_lines
+    let i ← msg.terminal.term_msg_fileno root1 lev
+    let i1 ← lift (IScalar.hcast .Usize i)
+    let b1 ← Array.index_usize root1.color i1
+    let (tmp1, out2) ←
+      if b1
+      then
+        if b
+        then ok (tmp, out1)
+        else
+          do
+          let out3 ← msg.terminal.set_msg_color out1 lev
+          let tmp2 ← msg.terminal.set_term_color tmp (-1)#i32
+          ok (tmp2, out3)
+      else ok (tmp, out1)
+    let s := alloc.vec.Vec.deref tmp1
+    let out3 ← rmpv_misc.bstr.bstr_xappend out2 s
+    ok (root1, tmp1, out3)
+
+/-- [rmpv_common::msg::terminal::escape_end]: loop 0:
+    Source: 'crates/common/src/msg/terminal.rs', lines 372:4-374:5 -/
+@[rust_loop]
+def msg.terminal.escape_end_loop
+  (s : Slice Std.U8) (n : Std.Usize) : Result Std.Usize := do
+  let i := Slice.len s
+  if n < i
+  then
+    let i1 ← Slice.index_usize s n
+    if i1 >= 64#u8
+    then
+      if i1 <= 126#u8
+      then ok n
+      else
+        if i1 = 109#u8
+        then ok n
+        else let n1 ← n + 1#usize
+             msg.terminal.escape_end_loop s n1
+    else
+      if i1 = 109#u8
+      then ok n
+      else let n1 ← n + 1#usize
+           msg.terminal.escape_end_loop s n1
+  else ok n
+partial_fixpoint
+
+/-- [rmpv_common::msg::terminal::escape_end]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 370:0-376:1 -/
+@[reducible]
+def msg.terminal.escape_end (s : Slice Std.U8) : Result Std.Usize := do
+  msg.terminal.escape_end_loop s 0#usize
+
+/-- [rmpv_common::msg::terminal::append_escape]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 356:0-367:1 -/
+def msg.terminal.append_escape
+  (term_msg : alloc.vec.Vec Std.U8) (rem : Slice Std.U8) :
+  Result ((Slice Std.U8) × (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice (Array.make 2#usize [ 27#u8, 91#u8 ]))
+  let (escape, rest) ← rmpv_misc.bstr.bstr_eatstart0 rem s
+  if escape
+  then
+    let s1 ← lift (Array.to_slice (Array.make 2#usize [ 27#u8, 91#u8 ]))
+    let term_msg1 ← rmpv_misc.bstr.bstr_xappend term_msg s1
+    let «end» ← msg.terminal.escape_end rest
+    let s2 ←
+      core.slice.index.Slice.index
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8) rest { «end» }
+    let term_msg2 ← rmpv_misc.bstr.bstr_xappend term_msg1 s2
+    let rest1 ←
+      core.slice.index.Slice.index
+        (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) rest
+        { start := «end» }
+    let s3 ← rmpv_misc.bstr.bstr_splice rest1 0#i32 1#i32
+    let term_msg3 ← rmpv_misc.bstr.bstr_xappend term_msg2 s3
+    ok (rest1, term_msg3)
+  else ok (rem, term_msg)
+
+/-- [rmpv_common::msg::terminal::append_controls]: loop 0:
+    Source: 'crates/common/src/msg/terminal.rs', lines 343:4-351:5 -/
+@[rust_loop]
+def msg.terminal.append_controls_loop
+  (term_msg : alloc.vec.Vec Std.U8) (rem : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let b ← core.slice.Slice.is_empty rem
+  if b
+  then ok term_msg
+  else
+    let s ← lift (Array.to_slice (Array.make 1#usize [ 10#u8 ]))
+    let (newline, rest) ← rmpv_misc.bstr.bstr_eatstart0 rem s
+    if newline
+    then
+      let s1 ← lift (Array.to_slice (Array.make 1#usize [ 10#u8 ]))
+      let term_msg1 ← rmpv_misc.bstr.bstr_xappend term_msg s1
+      msg.terminal.append_controls_loop term_msg1 rest
+    else
+      let (s1, term_msg1) ← msg.terminal.append_escape term_msg rem
+      let rem1 ← rmpv_misc.bstr.bstr_cut s1 1#i32
+      msg.terminal.append_controls_loop term_msg1 rem1
+partial_fixpoint
+
+/-- [rmpv_common::msg::terminal::append_controls]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 341:0-352:1 -/
+@[reducible]
+def msg.terminal.append_controls
+  (term_msg : alloc.vec.Vec Std.U8) (rem : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  msg.terminal.append_controls_loop term_msg rem
+
+/-- [rmpv_common::msg::terminal::cut_terminal_line]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 321:0-337:1 -/
+def msg.terminal.cut_terminal_line
+  (term_msg : alloc.vec.Vec Std.U8) (start : Std.Usize) (term_w : Std.I32) :
+  Result (Std.I32 × (alloc.vec.Vec Std.U8))
+  := do
+  let s := alloc.vec.Vec.deref term_msg
+  let i ← lift (UScalar.hcast .I32 start)
+  let i1 := alloc.vec.Vec.len term_msg
+  let i2 ← lift (UScalar.hcast .I32 i1)
+  let s1 ← rmpv_misc.bstr.bstr_splice s i i2
+  let i3 ← term_w - 2#i32
+  let (width, cut_pos) ←
+    rmpv_misc.codepoint_width.term_disp_width s1 i3 core.num.Usize.MAX
+  if cut_pos = core.num.Usize.MAX
+  then ok (width, term_msg)
+  else
+    let new_len ← start + cut_pos
+    let s2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFromUsizeSlice
+        Std.U8) term_msg { start := new_len }
+    let rem ← alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+    let s3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)
+        term_msg { «end» := new_len }
+    let term_msg1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s3
+    let a := Array.repeat 2#usize 46#u8
+    let s4 ← lift (Array.to_slice a)
+    let term_msg2 ← rmpv_misc.bstr.bstr_xappend term_msg1 s4
+    let s5 := alloc.vec.Vec.deref rem
+    let term_msg3 ← msg.terminal.append_controls term_msg2 s5
+    let width1 ← width + 2#i32
+    ok (width1, term_msg3)
+
+/-- [rmpv_common::msg::MSGL_V]
+    Source: 'crates/common/src/msg/mod.rs', lines 45:0-45:26
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_V : Std.I32 := 5#i32
+
+/-- [rmpv_common::msg::terminal::line_prefix]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 275:0-284:1 -/
+def msg.terminal.line_prefix
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let i ← lift (UScalar.cast .Usize log.id)
+  let fields ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice msg.MpLogFields)
+      root.logs i
+  if lev >= msg.MSGL_V
+  then
+    let s := alloc.vec.Vec.deref fields.verbose_prefix
+    let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+    ok (some v)
+  else
+    if root.verbose != 0#i32
+    then
+      let s := alloc.vec.Vec.deref fields.verbose_prefix
+      let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+      ok (some v)
+    else
+      if root.module
+      then
+        let s := alloc.vec.Vec.deref fields.verbose_prefix
+        let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+        ok (some v)
+      else
+        match fields.prefix with
+        | none => ok none
+        | some p =>
+          let s := alloc.vec.Vec.deref p
+          let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+          ok (some v)
+
+/-- [rmpv_common::msg::terminal::module_color]: loop 0:
+    Source: 'crates/common/src/msg/terminal.rs', lines 255:4-258:5 -/
+@[rust_loop]
+def msg.terminal.module_color_loop
+  («prefix» : Slice Std.U8) (prefix_len : Std.Usize) (m : Std.U32)
+  (i : Std.Usize) :
+  Result Std.U32
+  := do
+  if i < prefix_len
+  then
+    let i1 ← lift (core.num.U32.wrapping_mul m 33#u32)
+    let i2 ← Slice.index_usize «prefix» i
+    let i3 ← lift (UScalar.hcast .I8 i2)
+    let i4 ← lift (IScalar.hcast .U32 i3)
+    let m1 ← lift (core.num.U32.wrapping_add i1 i4)
+    let i5 ← i + 1#usize
+    msg.terminal.module_color_loop «prefix» prefix_len m1 i5
+  else ok m
+partial_fixpoint
+
+/-- [rmpv_common::msg::terminal::module_color]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 252:0-260:1 -/
+def msg.terminal.module_color
+  («prefix» : Slice Std.U8) (prefix_len : Std.Usize) : Result Std.I32 := do
+  let m ← msg.terminal.module_color_loop «prefix» prefix_len 0#u32 0#usize
+  let i ← lift (core.num.U32.wrapping_add m 1#u32)
+  let i1 ← i % 15#u32
+  let i2 ← i1 + 1#u32
+  ok (UScalar.hcast .I32 i2)
+
+/-- [rmpv_common::msg::terminal::pretty_print_module]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 224:0-248:1
+    Visibility: public -/
+def msg.terminal.pretty_print_module
+  (root : msg.MpLogRoot) (text : alloc.vec.Vec Std.U8)
+  («prefix» : Slice Std.U8) (lev : Std.I32) :
+  Result (msg.MpLogRoot × (alloc.vec.Vec Std.U8))
+  := do
+  let prefix_len ← rmpv_misc.clib.strlen «prefix»
+  let i ← lift (IScalar.hcast .Usize root.module_indent)
+  let indent ←
+    if i > prefix_len
+    then ok (IScalar.hcast .Usize root.module_indent)
+    else ok prefix_len
+  let i1 ←
+    if indent < 10#usize
+    then ok 10#i32
+    else ok (UScalar.hcast .I32 indent)
+  let i2 ← msg.terminal.term_msg_fileno { root with module_indent := i1 } lev
+  let i3 ← lift (IScalar.hcast .Usize i2)
+  let color ← Array.index_usize root.color i3
+  let text1 ←
+    if color
+    then
+      do
+      let i4 ← msg.terminal.module_color «prefix» prefix_len
+      msg.terminal.set_term_color text i4
+    else ok text
+  let s ← lift (Array.to_slice (Array.make 3#usize [ 37#u8, 42#u8, 115#u8 ]))
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 2#usize [
+        rmpv_misc.cprintf.CommonCArg.Int i1, rmpv_misc.cprintf.CommonCArg.Str
+        (some «prefix»)
+        ]))
+  let text2 ← msg.appendf text1 s s1
+  let text3 ←
+    if color
+    then msg.terminal.set_term_color text2 (-1)#i32
+    else ok text2
+  let s2 ← lift (Array.to_slice (Array.make 2#usize [ 58#u8, 32#u8 ]))
+  let text4 ← rmpv_misc.bstr.bstr_xappend text3 s2
+  if color
+  then
+    let text5 ← msg.terminal.set_msg_color text4 lev
+    ok ({ root with module_indent := i1 }, text5)
+  else ok ({ root with module_indent := i1 }, text4)
+
+/-- [rmpv_common::msg::terminal::append_terminal_line]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 288:0-317:1
+    Visibility: public -/
+def msg.terminal.append_terminal_line
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (text : Slice Std.U8) (term_msg : alloc.vec.Vec Std.U8) (term_w : Std.I32) :
+  Result (Std.I32 × H × msg.MpLogRoot × (alloc.vec.Vec Std.U8))
+  := do
+  let start := alloc.vec.Vec.len term_msg
+  let (h1, term_msg1) ←
+    if root.show_time
+    then
+      do
+      let (now, h2) ← hostMsgHostInst.mp_time_sec h
+      let s ←
+        lift (Array.to_slice
+          (Array.make 9#usize [
+            91#u8, 37#u8, 49#u8, 48#u8, 46#u8, 54#u8, 102#u8, 93#u8, 32#u8
+            ]))
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Double now ]))
+      let term_msg2 ← msg.appendf term_msg s s1
+      ok (h2, term_msg2)
+    else ok (h, term_msg)
+  let «prefix» ← msg.terminal.line_prefix root log lev
+  let (root1, term_msg2) ←
+    match «prefix» with
+    | none => ok (root, term_msg1)
+    | some p =>
+      if root.module
+      then
+        let s := alloc.vec.Vec.deref p
+        msg.terminal.pretty_print_module root term_msg1 s lev
+      else
+        do
+        let s ←
+          lift (Array.to_slice
+            (Array.make 5#usize [ 91#u8, 37#u8, 115#u8, 93#u8, 32#u8 ]))
+        let s1 := alloc.vec.Vec.deref p
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str (some s1) ]))
+        let term_msg3 ← msg.appendf term_msg1 s s2
+        ok (root, term_msg3)
+  let term_msg3 ← rmpv_misc.bstr.bstr_xappend term_msg2 text
+  let (width, term_msg4) ←
+    msg.terminal.cut_terminal_line term_msg3 start term_w
+  let i ← msg.terminal.term_msg_fileno root1 lev
+  let i1 ← lift (IScalar.hcast .Usize i)
+  let b ← Array.index_usize root1.isatty i1
+  if b
+  then ok (width, h1, root1, term_msg4)
+  else ok (0#i32, h1, root1, term_msg4)
+
+/-- [rmpv_common::msg::output::clip_width]:
+    Source: 'crates/common/src/msg/output.rs', lines 49:0-55:1 -/
+def msg.output.clip_width
+  (clip : Bool) (term_w : Std.I32) : Result Std.I32 := do
+  if clip
+  then if term_w != 0#i32
+       then ok term_w
+       else ok core.num.I32.MAX
+  else ok core.num.I32.MAX
+
+/-- [rmpv_common::msg::output::TermLine]
+    Source: 'crates/common/src/msg/output.rs', lines 43:0-46:1 -/
+structure msg.output.TermLine where
+  print_term : Bool
+  term_w : Std.I32
+
+/-- [rmpv_common::msg::output::lines_of]:
+    Source: 'crates/common/src/msg/output.rs', lines 38:0-40:1 -/
+def msg.output.lines_of
+  (line_w : Std.I32) (term_w : Std.I32) : Result Std.I32 := do
+  let i ← line_w + term_w
+  let i1 ← i - 1#i32
+  i1 / term_w
+
+/-- [rmpv_common::msg::output::TERM_MSG_0]
+    Source: 'crates/common/src/msg/output.rs', lines 18:0-18:40 -/
+@[global_simps, irreducible]
+def msg.output.TERM_MSG_0 : Slice Std.U8 :=
+  Array.to_slice (Array.make 4#usize [ 194#u8, 146#u8, 116#u8, 48#u8 ])
+
+/-- [rmpv_common::msg::output::write_status_rest]:
+    Source: 'crates/common/src/msg/output.rs', lines 85:0-103:1 -/
+def msg.output.write_status_rest
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (rest : Slice Std.U8)
+  (term : msg.output.TermLine) (term_msg_tmp : alloc.vec.Vec Std.U8) :
+  Result (Std.I32 × H × msg.MpLogRoot × (alloc.vec.Vec Std.U8))
+  := do
+  let (clip, rest1) ←
+    rmpv_misc.bstr.bstr_eatstart0 rest msg.output.TERM_MSG_0
+  let b ← core.slice.Slice.is_empty rest1
+  if b
+  then
+    if term.term_w != 0#i32
+    then
+      let i ← msg.output.lines_of 0#i32 term.term_w
+      ok (i, h, root, term_msg_tmp)
+    else
+      if b
+      then ok (0#i32, h, root, term_msg_tmp)
+      else ok (1#i32, h, root, term_msg_tmp)
+  else
+    if term.print_term
+    then
+      let width ← msg.output.clip_width clip term.term_w
+      let (line_w, h1, root1, term_msg_tmp1) ←
+        msg.terminal.append_terminal_line hostMsgHostInst h root log
+          msg.MSGL_STATUS rest1 term_msg_tmp width
+      if term.term_w != 0#i32
+      then
+        let i ← msg.output.lines_of line_w term.term_w
+        ok (i, h1, root1, term_msg_tmp1)
+      else
+        if b
+        then ok (0#i32, h1, root1, term_msg_tmp1)
+        else ok (1#i32, h1, root1, term_msg_tmp1)
+    else
+      if term.term_w != 0#i32
+      then
+        let i ← msg.output.lines_of 0#i32 term.term_w
+        ok (i, h, root, term_msg_tmp)
+      else
+        if b
+        then ok (0#i32, h, root, term_msg_tmp)
+        else ok (1#i32, h, root, term_msg_tmp)
+
+/-- [rmpv_common::msg::rings::call_wakeup_cb]:
+    Source: 'crates/common/src/msg/rings.rs', lines 130:0-136:1 -/
+def msg.rings.call_wakeup_cb
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (cb : msg.WakeupCb) :
+  Result H
+  := do
+  match cb with
+  | msg.WakeupCb.Unset => ok h
+  | msg.WakeupCb.LogFile => msg.control.wakeup_log_file hostMsgHostInst h
+  | msg.WakeupCb.Client id => hostMsgHostInst.wakeup_cb h id
+
+/-- [rmpv_common::msg::rings::push_entry]:
+    Source: 'crates/common/src/msg/rings.rs', lines 114:0-127:1 -/
+def msg.rings.push_entry
+  (buffer : msg.MpLogBufferState) («prefix» : Slice Std.U8) (lev : Std.I32)
+  (text : Slice Std.U8) :
+  Result msg.MpLogBufferState
+  := do
+  let (v, i, i1, i2, i3, b) ←
+    if buffer.num_entries = buffer.capacity
+    then
+      do
+      let (_, buffer1) ← msg.rings.log_buffer_read buffer
+      let i4 ← buffer1.dropped + 1#u64
+      ok (buffer1.entries, buffer1.capacity, buffer1.entry0,
+        buffer1.num_entries, i4, buffer1.silent)
+    else
+      ok (buffer.entries, buffer.capacity, buffer.entry0, buffer.num_entries,
+        buffer.dropped, buffer.silent)
+  let s ← rmpv_misc.bstr.bstr0 «prefix»
+  let v1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  let v2 ← rmpv_misc.bstr.bstrdup0 text
+  let i4 ← i1 + i2
+  let pos ← i4 % i
+  let i5 ← lift (IScalar.hcast .Usize pos)
+  let (_, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+      msg.MpLogBufferEntry)) v i5
+  let i6 ← i2 + 1#i32
+  let v3 :=
+    index_mut_back (some { «prefix» := v1, level := lev, text := v2 })
+  ok
+    {
+      entries := v3,
+      capacity := i,
+      entry0 := i1,
+      num_entries := i6,
+      dropped := i3,
+      silent := b
+    }
+
+/-- [rmpv_common::msg::rings::log_buffer_full]:
+    Source: 'crates/common/src/msg/rings.rs', lines 37:0-42:1
+    Visibility: public -/
+def msg.rings.log_buffer_full
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (buffer : msg.MpLogBuffer) :
+  Result (Bool × H)
+  := do
+  let (state, h1) ← hostMsgHostInst.buffer_lock h buffer
+  let h2 ← hostMsgHostInst.buffer_unlock h1 buffer state
+  ok (state.num_entries = state.capacity, h2)
+
+/-- [rmpv_common::msg::MP_LOG_BUFFER_MSGL_LOGFILE]
+    Source: 'crates/common/src/msg/mod.rs', lines 75:0-75:57
+    Visibility: public -/
+@[global_simps, irreducible]
+def msg.MP_LOG_BUFFER_MSGL_LOGFILE : Result Std.I32 := msg.MSGL_MAX + 2#i32
+
+/-- [rmpv_common::msg::rings::wait_for_room]: loop 0:
+    Source: 'crates/common/src/msg/rings.rs', lines 105:4-107:5 -/
+@[rust_loop]
+def msg.rings.wait_for_room_loop
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (mlb : msg.MpLogBuffer) (active : Bool) :
+  Result (H × Bool)
+  := do
+  if active
+  then
+    let (b, h1) ← msg.rings.log_buffer_full hostMsgHostInst h mlb
+    if b
+    then
+      let (active1, h2) ← hostMsgHostInst.log_file_wakeup_wait h1 active
+      msg.rings.wait_for_room_loop hostMsgHostInst h2 mlb active1
+    else ok (h1, active)
+  else ok (h, active)
+partial_fixpoint
+
+/-- [rmpv_common::msg::rings::wait_for_room]:
+    Source: 'crates/common/src/msg/rings.rs', lines 95:0-110:1 -/
+def msg.rings.wait_for_room
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (buffer : msg.MpLogBufferRef) (state : msg.MpLogBufferState) :
+  Result (msg.MpLogBufferState × H)
+  := do
+  let i ← msg.MP_LOG_BUFFER_MSGL_LOGFILE
+  if buffer.level != i
+  then ok (state, h)
+  else
+    if state.num_entries != state.capacity
+    then ok (state, h)
+    else
+      let h1 ← hostMsgHostInst.buffer_unlock h buffer.buffer state
+      let (active, h2) ← hostMsgHostInst.log_file_lock h1
+      let (h3, active1) ←
+        msg.rings.wait_for_room_loop hostMsgHostInst h2 buffer.buffer active
+      let h4 ← hostMsgHostInst.log_file_unlock h3 active1
+      hostMsgHostInst.buffer_lock h4 buffer.buffer
+
+/-- [rmpv_common::msg::MP_LOG_BUFFER_MSGL_TERM]
+    Source: 'crates/common/src/msg/mod.rs', lines 73:0-73:54
+    Visibility: public -/
+@[global_simps, irreducible]
+def msg.MP_LOG_BUFFER_MSGL_TERM : Result Std.I32 := msg.MSGL_MAX + 1#i32
+
+/-- [rmpv_common::msg::MSGL_DEBUG]
+    Source: 'crates/common/src/msg/mod.rs', lines 47:0-47:30
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_DEBUG : Std.I32 := 6#i32
+
+/-- [rmpv_common::msg::rings::buffer_level]:
+    Source: 'crates/common/src/msg/rings.rs', lines 45:0-53:1 -/
+def msg.rings.buffer_level
+  (level : Std.I32) (terminal_level : Std.I32) : Result Std.I32 := do
+  let i ← msg.MP_LOG_BUFFER_MSGL_TERM
+  if level = i
+  then ok terminal_level
+  else
+    let i1 ← msg.MP_LOG_BUFFER_MSGL_LOGFILE
+    if level = i1
+    then msg.max terminal_level msg.MSGL_DEBUG
+    else ok level
+
+/-- [rmpv_common::msg::rings::write_msg_to_buffer]:
+    Source: 'crates/common/src/msg/rings.rs', lines 72:0-90:1 -/
+def msg.rings.write_msg_to_buffer
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (buffer : msg.MpLogBufferRef) (log : msg.MpLogFields) (lev : Std.I32)
+  (text : Slice Std.U8) :
+  Result H
+  := do
+  let (state, h1) ← hostMsgHostInst.buffer_lock h buffer.buffer
+  let i ← msg.rings.buffer_level buffer.level log.terminal_level
+  let (h2, state1, wakeup) ←
+    if lev <= i
+    then
+      if lev != msg.MSGL_STATUS
+      then
+        do
+        let (state2, h3) ←
+          msg.rings.wait_for_room hostMsgHostInst h1 buffer state
+        let s := alloc.vec.Vec.deref log.verbose_prefix
+        let state3 ← msg.rings.push_entry state2 s lev text
+        ok (h3, state3, ¬ state3.silent)
+      else ok (h1, state, false)
+    else ok (h1, state, false)
+  let h3 ← hostMsgHostInst.buffer_unlock h2 buffer.buffer state1
+  if wakeup
+  then msg.rings.call_wakeup_cb hostMsgHostInst h3 buffer.wakeup_cb
+  else ok h3
+
+/-- [rmpv_common::msg::rings::write_msg_to_buffers]: loop 0:
+    Source: 'crates/common/src/msg/rings.rs', lines 64:4-68:5
+    Visibility: public -/
+@[rust_loop]
+def msg.rings.write_msg_to_buffers_loop
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (text : Slice Std.U8) (n : Std.Usize) :
+  Result H
+  := do
+  let i := alloc.vec.Vec.len root.buffers
+  if n < i
+  then
+    let i1 ← lift (UScalar.cast .Usize log.id)
+    let fields ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        msg.MpLogFields) root.logs i1
+    let mlbr ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        msg.MpLogBufferRef) root.buffers n
+    let h1 ←
+      msg.rings.write_msg_to_buffer hostMsgHostInst h mlbr fields lev text
+    let n1 ← n + 1#usize
+    msg.rings.write_msg_to_buffers_loop hostMsgHostInst h1 root log lev text n1
+  else ok h
+partial_fixpoint
+
+/-- [rmpv_common::msg::rings::write_msg_to_buffers]:
+    Source: 'crates/common/src/msg/rings.rs', lines 56:0-69:1
+    Visibility: public -/
+@[reducible]
+def msg.rings.write_msg_to_buffers
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (text : Slice Std.U8) :
+  Result H
+  := do
+  msg.rings.write_msg_to_buffers_loop hostMsgHostInst h root log lev text
+    0#usize
+
+/-- [rmpv_common::msg::output::write_line]:
+    Source: 'crates/common/src/msg/output.rs', lines 59:0-81:1 -/
+def msg.output.write_line
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (line : Slice Std.U8) (term : msg.output.TermLine)
+  (term_msg_tmp : alloc.vec.Vec Std.U8) :
+  Result (Std.I32 × H × msg.MpLogRoot × (alloc.vec.Vec Std.U8))
+  := do
+  let (clip, line1) ←
+    rmpv_misc.bstr.bstr_eatstart0 line msg.output.TERM_MSG_0
+  if term.print_term
+  then
+    let width ← msg.output.clip_width clip term.term_w
+    let (line_w, h1, root1, term_msg_tmp1) ←
+      msg.terminal.append_terminal_line hostMsgHostInst h root log lev line1
+        term_msg_tmp width
+    if line_w = 0#i32
+    then
+      let h2 ←
+        msg.rings.write_msg_to_buffers hostMsgHostInst h1 root1 log lev line1
+      ok (1#i32, h2, root1, term_msg_tmp1)
+    else
+      if term.term_w = 0#i32
+      then
+        let h2 ←
+          msg.rings.write_msg_to_buffers hostMsgHostInst h1 root1 log lev line1
+        ok (1#i32, h2, root1, term_msg_tmp1)
+      else
+        let lines ← msg.output.lines_of line_w term.term_w
+        let h2 ←
+          msg.rings.write_msg_to_buffers hostMsgHostInst h1 root1 log lev line1
+        ok (lines, h2, root1, term_msg_tmp1)
+  else
+    let h1 ←
+      msg.rings.write_msg_to_buffers hostMsgHostInst h root log lev line1
+    ok (0#i32, h1, root, term_msg_tmp)
+
+/-- [rmpv_common::msg::output::write_term_msg]: loop 0:
+    Source: 'crates/common/src/msg/output.rs', lines 134:4-143:5
+    Visibility: public -/
+@[rust_loop]
+def msg.output.write_term_msg_loop
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (text : Slice Std.U8) (b : Bool) (i : Std.I32) (tmp : alloc.vec.Vec Std.U8)
+  (term_msg_lines : Std.I32) (pos : Std.Usize) («partial» : Bool) :
+  Result (H × msg.MpLogRoot × (alloc.vec.Vec Std.U8) × Std.I32 × Std.Usize)
+  := do
+  if «partial»
+  then ok (h, root, tmp, term_msg_lines, pos)
+  else
+    let i1 := Slice.len text
+    if pos < i1
+    then
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) text
+          { start := pos }
+      let (line, rest) ← rmpv_misc.bstr.bstr_getline s
+      let i2 := Slice.len line
+      let i3 ← i2 - 1#usize
+      let i4 ← Slice.index_usize line i3
+      if i4 = 10#u8
+      then
+        let (i5, h1, root1, tmp1) ←
+          msg.output.write_line hostMsgHostInst h root log lev line
+            { print_term := b, term_w := i } tmp
+        let term_msg_lines1 ← term_msg_lines + i5
+        let i6 := Slice.len line
+        let pos1 ← pos + i6
+        msg.output.write_term_msg_loop hostMsgHostInst h1 root1 log lev text b
+          i tmp1 term_msg_lines1 pos1 «partial»
+      else
+        let b1 ← core.slice.Slice.is_empty rest
+        massert b1
+        msg.output.write_term_msg_loop hostMsgHostInst h root log lev text b i
+          tmp term_msg_lines pos true
+    else ok (h, root, tmp, term_msg_lines, pos)
+partial_fixpoint
+
+/-- [rmpv_common::msg::output::write_term_msg]:
+    Source: 'crates/common/src/msg/output.rs', lines 112:0-154:1
+    Visibility: public -/
+def msg.output.write_term_msg
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (text : Slice Std.U8) (out : alloc.vec.Vec Std.U8) :
+  Result (H × msg.MpLogRoot × (alloc.vec.Vec Std.U8))
+  := do
+  let i ← msg.terminal.term_msg_fileno root lev
+  let fileno ← lift (IScalar.hcast .Usize i)
+  let (b, h1) ←
+    msg.terminal.test_terminal_level hostMsgHostInst h root log lev
+  let (h2, root1, i1) ←
+    if b
+    then
+      do
+      let b1 ← Array.index_usize root.isatty fileno
+      let (t, i2) ←
+        if b1
+        then
+          do
+          let ((term_w, _), h3) ← hostMsgHostInst.terminal_get_size h1
+          ok (h3, term_w)
+        else ok (h1, 0#i32)
+      ok (t, root, i2)
+    else ok (h1, root, 0#i32)
+  let (h3, root2, tmp, term_msg_lines, pos) ←
+    msg.output.write_term_msg_loop hostMsgHostInst h2 root1 log lev text b i1
+      (alloc.vec.Vec.new Std.U8) 0#i32 0#usize false
+  let rest ←
+    core.slice.index.Slice.index
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) text
+      { start := pos }
+  let (h4, root3, tmp1, term_msg_lines1) ←
+    if lev = msg.MSGL_STATUS
+    then
+      do
+      let (i2, h5, root4, tmp2) ←
+        msg.output.write_status_rest hostMsgHostInst h3 root2 log rest
+          { print_term := b, term_w := i1 } tmp
+      let term_msg_lines2 ← term_msg_lines + i2
+      ok (h5, root4, tmp2, term_msg_lines2)
+    else
+      do
+      let i2 ← lift (UScalar.cast .Usize log.id)
+      let (mlf, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          msg.MpLogFields) root2.logs i2
+      let i3 ← lift (IScalar.hcast .Usize lev)
+      let (v, index_mut_back1) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          (alloc.vec.Vec Std.U8)) mlf.partial i3
+      let v1 ← rmpv_misc.bstr.bstr_xappend v rest
+      let v2 := index_mut_back1 v1
+      let v3 := index_mut_back { mlf with «partial» := v2 }
+      ok (h3, { root2 with logs := v3 }, tmp, term_msg_lines)
+  if b
+  then
+    let (root4, tmp2, out1) ←
+      msg.output.finish_term_msg root3 lev term_msg_lines1 tmp1
+        (alloc.vec.Vec.new Std.U8)
+    ok (h4, { root4 with term_msg_tmp := tmp2 }, out1)
+  else ok (h4, { root3 with term_msg_tmp := tmp1 }, alloc.vec.Vec.new Std.U8)
+
+/-- [rmpv_common::msg::output::write_msg]:
+    Source: 'crates/common/src/msg/output.rs', lines 357:0-386:1 -/
+def msg.output.write_msg
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (text : Slice Std.U8) :
+  Result (H × msg.MpLogRoot)
+  := do
+  let (h1, root1, term_msg) ←
+    msg.output.write_term_msg hostMsgHostInst h root log lev text
+      (alloc.vec.Vec.new Std.U8)
+  let stream ← msg.terminal.term_msg_fp root1 lev
+  let b ← alloc.vec.Vec.is_empty term_msg
+  if b
+  then ok (h1, { root1 with term_msg })
+  else
+    let (b1, h2) ← msg.output.restores_status hostMsgHostInst h1 root1 lev
+    let (h3, root2, term_status_msg) ←
+      if b1
+      then
+        do
+        let (status_line, v) :=
+          core.mem.replace root1.status_line (alloc.vec.Vec.new Std.U8)
+        let s := alloc.vec.Vec.deref status_line
+        let (h4, root3, term_status_msg1) ←
+          msg.output.write_term_msg hostMsgHostInst h2
+            { root1 with status_line := v } root1.status_log msg.MSGL_STATUS s
+            (alloc.vec.Vec.new Std.U8)
+        ok (h4, { root3 with status_line }, term_status_msg1)
+      else ok (h2, root1, alloc.vec.Vec.new Std.U8)
+    let h4 ← hostMsgHostInst.terminal_lock_output h3
+    let s := alloc.vec.Vec.deref term_msg
+    let h5 ← hostMsgHostInst.fwrite h4 s stream
+    let b2 ← alloc.vec.Vec.is_empty term_status_msg
+    let h6 ←
+      if b2
+      then ok h5
+      else
+        let s1 := alloc.vec.Vec.deref term_status_msg
+        hostMsgHostInst.fwrite h5 s1 stream
+    let h7 ← hostMsgHostInst.fflush h6 stream
+    let h8 ← hostMsgHostInst.terminal_unlock_output h7
+    ok (h8, { root2 with term_msg, term_status_msg })
+
+/-- [rmpv_common::msg::output::keep_status]:
+    Source: 'crates/common/src/msg/output.rs', lines 300:0-303:1 -/
+def msg.output.keep_status
+  (root : msg.MpLogRoot) (log : msg.MpLog) (text : Slice Std.U8) :
+  Result msg.MpLogRoot
+  := do
+  let v ← alloc.slice.Slice.to_vec core.clone.CloneU8 text
+  ok { root with status_line := v, status_log := log }
+
+/-- [rmpv_common::msg::output::dump_stats]:
+    Source: 'crates/common/src/msg/output.rs', lines 21:0-34:1
+    Visibility: public -/
+def msg.output.dump_stats
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (lev : Std.I32) (text : Slice Std.U8) :
+  Result H
+  := do
+  if lev = msg.MSGL_STATS
+  then
+    if root.stats_file.id != 0#u64
+    then
+      let (now, h1) ← hostMsgHostInst.mp_time_ns h
+      let s ←
+        lift (Array.to_slice
+          (Array.make 9#usize [
+            37#u8, 108#u8, 100#u8, 32#u8, 37#u8, 46#u8, 42#u8, 115#u8, 10#u8
+            ]))
+      let i := Slice.len text
+      let i1 ← lift (UScalar.hcast .I32 i)
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 3#usize [
+            rmpv_misc.cprintf.CommonCArg.Long now,
+            rmpv_misc.cprintf.CommonCArg.Int i1,
+            rmpv_misc.cprintf.CommonCArg.Str (some text)
+            ]))
+      hostMsgHostInst.fprintf h1 root.stats_file s s1
+    else ok h
+  else ok h
+
+/-- [rmpv_common::msg::output::put_msg]:
+    Source: 'crates/common/src/msg/output.rs', lines 306:0-315:1 -/
+def msg.output.put_msg
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (log : msg.MpLog) (lev : Std.I32)
+  (text : Slice Std.U8) :
+  Result (H × msg.MpLogRoot)
+  := do
+  let root1 ←
+    if lev = msg.MSGL_STATUS
+    then msg.output.keep_status root log text
+    else ok root
+  if lev = msg.MSGL_STATS
+  then
+    let h1 ← msg.output.dump_stats hostMsgHostInst h root1 lev text
+    ok (h1, root1)
+  else
+    if lev != msg.MSGL_STATUS
+    then msg.output.write_msg hostMsgHostInst h root1 log lev text
+    else
+      let (b, h1) ←
+        msg.terminal.test_terminal_level hostMsgHostInst h root1 log lev
+      if b
+      then msg.output.write_msg hostMsgHostInst h1 root1 log lev text
+      else ok (h1, root1)
+
+/-- [rmpv_common::msg::buffers_level]: loop 0:
+    Source: 'crates/common/src/msg/mod.rs', lines 307:4-316:5 -/
+@[rust_loop]
+def msg.buffers_level_loop
+  (buffers : Slice msg.MpLogBufferRef) (level : Std.I32) (n : Std.Usize) :
+  Result Std.I32
+  := do
+  let i := Slice.len buffers
+  if n < i
+  then
+    let mlbr ← Slice.index_usize buffers n
+    let i1 ← msg.MP_LOG_BUFFER_MSGL_LOGFILE
+    let buffer_level ←
+      if mlbr.level = i1
+      then ok msg.MSGL_DEBUG
+      else ok mlbr.level
+    let i2 ← msg.MP_LOG_BUFFER_MSGL_TERM
+    let level1 ←
+      if buffer_level != i2
+      then msg.max level buffer_level
+      else ok level
+    let n1 ← n + 1#usize
+    msg.buffers_level_loop buffers level1 n1
+  else ok level
+partial_fixpoint
+
+/-- [rmpv_common::msg::buffers_level]:
+    Source: 'crates/common/src/msg/mod.rs', lines 304:0-318:1 -/
+@[reducible]
+def msg.buffers_level
+  (buffers : Slice msg.MpLogBufferRef) (level : Std.I32) : Result Std.I32 := do
+  msg.buffers_level_loop buffers level 0#usize
+
+/-- [rmpv_common::msg::mp_msg_find_level]: loop 0:
+    Source: 'crates/common/src/msg/mod.rs', lines 495:4-502:1
+    Visibility: public -/
+@[rust_loop]
+def msg.mp_msg_find_level_loop
+  (s : Slice Std.U8) (n : Std.I32) : Result Std.I32 := do
+  let i ← msg.MSGL_MAX + 1#i32
+  if n < i
+  then
+    let v ← msg.mp_log_levels n
+    let s1 := alloc.vec.Vec.deref v
+    let i1 ← rmpv_misc.clib.strcasecmp s s1
+    if i1 = 0#i32
+    then ok n
+    else let n1 ← n + 1#i32
+         msg.mp_msg_find_level_loop s n1
+  else ok (-1)#i32
+partial_fixpoint
+
+/-- [rmpv_common::msg::mp_msg_find_level]:
+    Source: 'crates/common/src/msg/mod.rs', lines 493:0-502:1
+    Visibility: public -/
+@[reducible]
+def msg.mp_msg_find_level (s : Slice Std.U8) : Result Std.I32 := do
+  msg.mp_msg_find_level_loop s 0#i32
+
+/-- [rmpv_common::msg::match_mod]:
+    Source: 'crates/common/src/msg/mod.rs', lines 277:0-287:1
+    Visibility: public -/
+def msg.match_mod
+  («name» : Slice Std.U8) (module : Slice Std.U8) : Result Bool := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 97#u8, 108#u8, 108#u8 ]))
+  let i ← rmpv_misc.clib.strcmp module s
+  if i = 0#i32
+  then ok true
+  else
+    let s1 ← rmpv_misc.bstr.bstr0 «name»
+    let (found, rest) ← rmpv_misc.bstr.bstr_eatstart0 s1 module
+    if found
+    then
+      let s2 ← lift (Array.to_slice (Array.make 1#usize [ 47#u8 ]))
+      let (slash, rest1) ← rmpv_misc.bstr.bstr_eatstart0 rest s2
+      if slash
+      then ok true
+      else core.slice.Slice.is_empty rest1
+    else ok false
+
+/-- [rmpv_common::msg::configured_level]: loop 0:
+    Source: 'crates/common/src/msg/mod.rs', lines 294:4-299:5 -/
+@[rust_loop]
+def msg.configured_level_loop
+  (msg_levels : Slice (alloc.vec.Vec Std.U8)) («name» : Slice Std.U8)
+  (level : Std.I32) (n : Std.Usize) :
+  Result Std.I32
+  := do
+  let i := Slice.len msg_levels
+  if n < i
+  then
+    let v ← Slice.index_usize msg_levels n
+    let s := alloc.vec.Vec.deref v
+    let b ← msg.match_mod «name» s
+    let level1 ←
+      if b
+      then
+        do
+        let i1 ← n + 1#usize
+        let v1 ← Slice.index_usize msg_levels i1
+        let s1 := alloc.vec.Vec.deref v1
+        msg.mp_msg_find_level s1
+      else ok level
+    let n1 ← n + 2#usize
+    msg.configured_level_loop msg_levels «name» level1 n1
+  else ok level
+partial_fixpoint
+
+/-- [rmpv_common::msg::configured_level]:
+    Source: 'crates/common/src/msg/mod.rs', lines 291:0-301:1 -/
+@[reducible]
+def msg.configured_level
+  (msg_levels : Slice (alloc.vec.Vec Std.U8)) («name» : Slice Std.U8)
+  (level : Std.I32) :
+  Result Std.I32
+  := do
+  msg.configured_level_loop msg_levels «name» level 0#usize
+
+/-- [rmpv_common::msg::update_loglevel]:
+    Source: 'crates/common/src/msg/mod.rs', lines 321:0-345:1
+    Visibility: public -/
+def msg.update_loglevel
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (log : msg.MpLog) :
+  Result H
+  := do
+  let (root, h1) ← hostMsgHostInst.root_lock h
+  let i ← lift (UScalar.cast .Usize log.id)
+  let level ← msg.MSGL_STATUS + root.verbose
+  let level1 ← if root.really_quiet
+                 then ok (-1)#i32
+                 else ok level
+  let s := alloc.vec.Vec.deref root.msg_levels
+  let mlf ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice msg.MpLogFields)
+      root.logs i
+  let s1 := alloc.vec.Vec.deref mlf.verbose_prefix
+  let level2 ← msg.configured_level s s1 level1
+  let (mlf1, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      msg.MpLogFields) root.logs i
+  let s2 := alloc.vec.Vec.deref root.buffers
+  let level3 ← msg.buffers_level s2 level2
+  let (mf, h2) ← hostMsgHostInst.log_file h1
+  let (v, level4) ←
+    if mf.id != 0#u64
+    then
+      do
+      let level5 ← msg.max level3 msg.MSGL_DEBUG
+      let v1 := index_mut_back { mlf1 with terminal_level := level2 }
+      ok (v1, level5)
+    else
+      let v1 := index_mut_back { mlf1 with terminal_level := level2 }
+      ok (v1, level3)
+  let level5 ←
+    if root.stats_file.id != 0#u64
+    then msg.max level4 msg.MSGL_STATS
+    else ok level4
+  let mlf2 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice msg.MpLogFields)
+      v i
+  let level6 ←
+    if level5 > mlf2.max_level
+    then ok mlf2.max_level
+    else ok level5
+  let h3 ← hostMsgHostInst.log_level_store_relaxed h2 log level6
+  let (counter, h4) ← hostMsgHostInst.root_reload_counter h3
+  let h5 ← hostMsgHostInst.log_reload_counter_store h4 log counter
+  hostMsgHostInst.root_unlock h5 { root with logs := v }
+
+/-- [rmpv_common::msg::mp_msg_level]:
+    Source: 'crates/common/src/msg/mod.rs', lines 360:0-368:1
+    Visibility: public -/
+def msg.mp_msg_level
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (log : msg.MpLog) :
+  Result (Std.I32 × H)
+  := do
+  if log.id = 0#u64
+  then ok ((-1)#i32, h)
+  else
+    let (i, h1) ← hostMsgHostInst.log_reload_counter_relaxed h log
+    let (i1, h2) ← hostMsgHostInst.root_reload_counter_relaxed h1
+    let h3 ←
+      if i != i1
+      then msg.update_loglevel hostMsgHostInst h2 log
+      else ok h2
+    hostMsgHostInst.log_level_relaxed h3 log
+
+/-- [rmpv_common::msg::mp_msg_test]:
+    Source: 'crates/common/src/msg/mod.rs', lines 371:0-373:1
+    Visibility: public -/
+def msg.mp_msg_test
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (log : msg.MpLog)
+  (lev : Std.I32) :
+  Result (Bool × H)
+  := do
+  let (i, h1) ← msg.mp_msg_level hostMsgHostInst h log
+  ok (lev <= i, h1)
+
+/-- [rmpv_common::msg::output::mp_msg_va]:
+    Source: 'crates/common/src/msg/output.rs', lines 288:0-297:1
+    Visibility: public -/
+def msg.output.mp_msg_va
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (log : msg.MpLog)
+  (lev : Std.I32) (format : Slice Std.U8)
+  (args : Slice rmpv_misc.cprintf.CommonCArg) :
+  Result H
+  := do
+  let (b, h1) ← msg.mp_msg_test hostMsgHostInst h log lev
+  if b
+  then
+    let (root, h2) ← hostMsgHostInst.root_lock h1
+    let (text, root1) ← msg.output.format_msg root log lev format args
+    let s := alloc.vec.Vec.deref text
+    let (h3, root2) ← msg.output.put_msg hostMsgHostInst h2 root1 log lev s
+    hostMsgHostInst.root_unlock h3 { root2 with buffer := text }
+  else ok h1
+
+/-- [rmpv_common::msg::mp_msg]:
+    Source: 'crates/common/src/msg/mod.rs', lines 462:0-464:1
+    Visibility: public -/
+def msg.mp_msg
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (log : msg.MpLog)
+  (lev : Std.I32) (format : Slice Std.U8)
+  (args : Slice rmpv_misc.cprintf.CommonCArg) :
+  Result H
+  := do
+  msg.output.mp_msg_va hostMsgHostInst h log lev format args
+
+/-- [rmpv_common::msg::MSGL_ERR]
+    Source: 'crates/common/src/msg/mod.rs', lines 37:0-37:28
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_ERR : Std.I32 := 1#i32
+
+/-- [rmpv_common::msg::control::open_stats_file]:
+    Source: 'crates/common/src/msg/control.rs', lines 317:0-323:1 -/
+def msg.control.open_stats_file
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (path : Slice Std.U8) :
+  Result (Bool × H × msg.MpLogRoot)
+  := do
+  let b ← core.slice.Slice.is_empty path
+  if b
+  then ok (false, h, root)
+  else
+    let s ← lift (Array.to_slice (Array.make 2#usize [ 119#u8, 98#u8 ]))
+    let (mf, h1) ← hostMsgHostInst.fopen h path s
+    ok (mf.id = 0#u64, h1, { root with stats_file := mf })
+
+/-- [rmpv_common::msg::control::change_stats_file]:
+    Source: 'crates/common/src/msg/control.rs', lines 296:0-314:1 -/
+def msg.control.change_stats_file
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (global : msg.MpLogOwner) :
+  Result H
+  := do
+  let path ← msg.control.path_or_empty global.stats_path
+  let (root, h1) ← hostMsgHostInst.root_lock h
+  let h2 ←
+    if root.stats_file.id != 0#u64
+    then hostMsgHostInst.fclose h1 root.stats_file
+    else ok h1
+  let s := alloc.vec.Vec.deref path
+  let (open_error, h3, root1) ←
+    msg.control.open_stats_file hostMsgHostInst h2
+      { root with stats_file := msg.NO_FILE } s
+  let h4 ← hostMsgHostInst.root_unlock h3 root1
+  if open_error
+  then
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 31#usize [
+          70#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 32#u8, 116#u8, 111#u8,
+          32#u8, 111#u8, 112#u8, 101#u8, 110#u8, 32#u8, 115#u8, 116#u8, 97#u8,
+          116#u8, 115#u8, 32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 32#u8, 39#u8,
+          37#u8, 115#u8, 39#u8, 10#u8
+          ]))
+    let s2 := alloc.vec.Vec.deref path
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str (some s2) ]))
+    msg.mp_msg hostMsgHostInst h4 global.log msg.MSGL_ERR s1 s3
+  else ok h4
+
+/-- [rmpv_common::msg::rings::empty_slots]: loop 0:
+    Source: 'crates/common/src/msg/rings.rs', lines 142:4-145:5 -/
+@[rust_loop]
+def msg.rings.empty_slots_loop
+  (size : Std.I32) (entries : alloc.vec.Vec (Option msg.MpLogBufferEntry))
+  (n : Std.I32) :
+  Result (alloc.vec.Vec (Option msg.MpLogBufferEntry))
+  := do
+  if n < size
+  then
+    let entries1 ← alloc.vec.Vec.push entries none
+    let n1 ← n + 1#i32
+    msg.rings.empty_slots_loop size entries1 n1
+  else ok entries
+partial_fixpoint
+
+/-- [rmpv_common::msg::rings::empty_slots]:
+    Source: 'crates/common/src/msg/rings.rs', lines 139:0-147:1 -/
+@[reducible]
+def msg.rings.empty_slots
+  (size : Std.I32) : Result (alloc.vec.Vec (Option msg.MpLogBufferEntry)) := do
+  msg.rings.empty_slots_loop size (alloc.vec.Vec.new (Option
+    msg.MpLogBufferEntry)) 0#i32
+
+/-- [rmpv_common::msg::rings::rebuild_ring]: loop 0:
+    Source: 'crates/common/src/msg/rings.rs', lines 237:4-248:5 -/
+@[rust_loop]
+def msg.rings.rebuild_ring_loop
+  (v : alloc.vec.Vec (Option msg.MpLogBufferEntry)) (i : Std.I32)
+  (i1 : Std.I32) (i2 : Std.U64) (size : Std.I32)
+  (entries : alloc.vec.Vec (Option msg.MpLogBufferEntry))
+  (num_entries : Std.I32) (i3 : Std.I32) :
+  Result (Std.U64 × (alloc.vec.Vec (Option msg.MpLogBufferEntry)) × Std.I32)
+  := do
+  if i3 >= 0#i32
+  then
+    let i4 ← i + i3
+    let entry ← i4 % i1
+    let i5 ← lift (IScalar.hcast .Usize entry)
+    let (o, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+        msg.MpLogBufferEntry)) v i5
+    let (res, o1) := core.mem.replace o none
+    let res1 ← msg.rings.written_slot res
+    let (v1, i6, entries1, num_entries1) ←
+      if num_entries < size
+      then
+        do
+        let i7 ← lift (IScalar.hcast .Usize num_entries)
+        let (_, index_mut_back1) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+            (Option msg.MpLogBufferEntry)) entries i7
+        let num_entries2 ← num_entries + 1#i32
+        let entries2 := index_mut_back1 (some res1)
+        let v2 := index_mut_back o1
+        ok (v2, i2, entries2, num_entries2)
+      else
+        do
+        let i7 ← i2 + 1#u64
+        let v2 := index_mut_back o1
+        ok (v2, i7, entries, num_entries)
+    let i7 ← i3 - 1#i32
+    msg.rings.rebuild_ring_loop v1 i i1 i6 size entries1 num_entries1 i7
+  else ok (i2, entries, num_entries)
+partial_fixpoint
+
+/-- [rmpv_common::msg::rings::rebuild_ring]:
+    Source: 'crates/common/src/msg/rings.rs', lines 233:0-252:1 -/
+def msg.rings.rebuild_ring
+  (buffer : msg.MpLogBufferState) (size : Std.I32) :
+  Result msg.MpLogBufferState
+  := do
+  let entries ← msg.rings.empty_slots size
+  let i ← buffer.num_entries - 1#i32
+  let (i1, entries1, num_entries) ←
+    msg.rings.rebuild_ring_loop buffer.entries buffer.entry0 buffer.num_entries
+      buffer.dropped size entries 0#i32 i
+  ok
+    {
+      buffer
+        with
+        entries := entries1, entry0 := 0#i32, num_entries, dropped := i1
+    }
+
+/-- [rmpv_common::msg::rings::resize_state]: loop 0:
+    Source: 'crates/common/src/msg/rings.rs', lines 222:8-225:9
+    Visibility: public -/
+@[rust_loop]
+def msg.rings.resize_state_loop
+  (v : alloc.vec.Vec (Option msg.MpLogBufferEntry)) (size : Std.I32)
+  (n : Std.I32) :
+  Result (alloc.vec.Vec (Option msg.MpLogBufferEntry))
+  := do
+  if n < size
+  then
+    let v1 ← alloc.vec.Vec.push v none
+    let n1 ← n + 1#i32
+    msg.rings.resize_state_loop v1 size n1
+  else ok v
+partial_fixpoint
+
+/-- [rmpv_common::msg::rings::resize_state]:
+    Source: 'crates/common/src/msg/rings.rs', lines 219:0-230:1
+    Visibility: public -/
+def msg.rings.resize_state
+  (buffer : msg.MpLogBufferState) (size : Std.I32) :
+  Result msg.MpLogBufferState
+  := do
+  if buffer.capacity < size
+  then
+    let i ← buffer.entry0 + buffer.num_entries
+    if i <= buffer.capacity
+    then
+      let v ← msg.rings.resize_state_loop buffer.entries size buffer.capacity
+      ok { buffer with entries := v, capacity := size }
+    else
+      if buffer.capacity != size
+      then
+        let buffer1 ← msg.rings.rebuild_ring buffer size
+        ok { buffer1 with capacity := size }
+      else ok { buffer with capacity := size }
+  else
+    if buffer.capacity != size
+    then
+      let buffer1 ← msg.rings.rebuild_ring buffer size
+      ok { buffer1 with capacity := size }
+    else ok { buffer with capacity := size }
+
+/-- [rmpv_common::msg::rings::mp_msg_log_buffer_resize]:
+    Source: 'crates/common/src/msg/rings.rs', lines 211:0-216:1
+    Visibility: public -/
+def msg.rings.mp_msg_log_buffer_resize
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (buffer : msg.MpLogBuffer) (size : Std.I32) :
+  Result H
+  := do
+  let (state, h1) ← hostMsgHostInst.buffer_lock h buffer
+  massert (size > 0#i32)
+  let state1 ← msg.rings.resize_state state size
+  hostMsgHostInst.buffer_unlock h1 buffer state1
+
+/-- [rmpv_common::msg::rings::mp_msg_log_buffer_new]:
+    Source: 'crates/common/src/msg/rings.rs', lines 163:0-197:1
+    Visibility: public -/
+def msg.rings.mp_msg_log_buffer_new
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (size : Std.I32)
+  (level : Std.I32) (wakeup_cb : msg.WakeupCb) :
+  Result (msg.MpLogBuffer × H)
+  := do
+  let (root, h1) ← hostMsgHostInst.root_lock h
+  let i ← msg.MP_LOG_BUFFER_MSGL_TERM
+  massert ((level = i) || (size > 0#i32))
+  if level = i
+  then
+    match root.early_buffer with
+    | none =>
+      massert (size > 0#i32)
+      let v ← msg.rings.empty_slots size
+      let (buffer, h2) ←
+        hostMsgHostInst.buffer_new h1
+          {
+            entries := v,
+            capacity := size,
+            entry0 := 0#i32,
+            num_entries := 0#i32,
+            dropped := 0#u64,
+            silent := false
+          }
+      let v1 ←
+        alloc.vec.Vec.push root.buffers ({ buffer, level, wakeup_cb } :
+          msg.MpLogBufferRef)
+      let h3 ← hostMsgHostInst.root_reload_counter_add h2 1#u64
+      let h4 ← hostMsgHostInst.root_unlock h3 { root with buffers := v1 }
+      ok (buffer, h4)
+    | some buffer =>
+      let h2 ←
+        msg.rings.mp_msg_log_buffer_resize hostMsgHostInst h1 buffer size
+      let s := alloc.vec.Vec.deref root.buffers
+      let n ← msg.rings.buffer_index s buffer
+      let (mlbr, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          msg.MpLogBufferRef) root.buffers n
+      let v := index_mut_back { mlbr with wakeup_cb }
+      let h3 ←
+        hostMsgHostInst.root_unlock h2
+          { root with buffers := v, early_buffer := none }
+      ok (buffer, h3)
+  else
+    let v ← msg.rings.empty_slots size
+    let (buffer, h2) ←
+      hostMsgHostInst.buffer_new h1
+        {
+          entries := v,
+          capacity := size,
+          entry0 := 0#i32,
+          num_entries := 0#i32,
+          dropped := 0#u64,
+          silent := false
+        }
+    let v1 ←
+      alloc.vec.Vec.push root.buffers ({ buffer, level, wakeup_cb } :
+        msg.MpLogBufferRef)
+    let h3 ← hostMsgHostInst.root_reload_counter_add h2 1#u64
+    let h4 ← hostMsgHostInst.root_unlock h3 { root with buffers := v1 }
+    ok (buffer, h4)
+
+/-- [rmpv_common::msg::control::flush_early_filebuffer]: loop 0:
+    Source: 'crates/common/src/msg/control.rs', lines 282:8-290:9 -/
+@[rust_loop]
+def msg.control.flush_early_filebuffer_loop
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (log_file : msg.MpFile) (buffer : msg.MpLogBuffer) (more : Bool) :
+  Result H
+  := do
+  if more
+  then
+    let (o, h1) ← msg.rings.mp_msg_log_buffer_read hostMsgHostInst h buffer
+    match o with
+    | none =>
+      msg.control.flush_early_filebuffer_loop hostMsgHostInst h1 log_file
+        buffer false
+    | some e =>
+      let h2 ← msg.control.print_entry hostMsgHostInst h1 log_file 0#u64 e
+      msg.control.flush_early_filebuffer_loop hostMsgHostInst h2 log_file
+        buffer true
+  else ok h
+partial_fixpoint
+
+/-- [rmpv_common::msg::control::flush_early_filebuffer]:
+    Source: 'crates/common/src/msg/control.rs', lines 275:0-293:1 -/
+def msg.control.flush_early_filebuffer
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (log_file : msg.MpFile) :
+  Result H
+  := do
+  let (root, h1) ← hostMsgHostInst.root_lock h
+  let h2 ←
+    hostMsgHostInst.root_unlock h1 { root with early_filebuffer := none }
+  match root.early_filebuffer with
+  | none => ok h2
+  | some buffer =>
+    let h3 ←
+      msg.control.flush_early_filebuffer_loop hostMsgHostInst h2 log_file
+        buffer true
+    msg.rings.mp_msg_log_buffer_destroy hostMsgHostInst h3
+      root.early_filebuffer
+
+/-- [rmpv_common::msg::control::change_log_file]:
+    Source: 'crates/common/src/msg/control.rs', lines 241:0-267:1 -/
+def msg.control.change_log_file
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (global : msg.MpLogOwner) :
+  Result (H × msg.MpLogOwner)
+  := do
+  let (h1, global1) ←
+    msg.control.terminate_log_file_thread hostMsgHostInst h global
+  match global1.log_path with
+  | none => ok (h1, global1)
+  | some p =>
+    let s := alloc.vec.Vec.deref p
+    let path ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+    let s1 := alloc.vec.Vec.deref path
+    let s2 ← lift (Array.to_slice (Array.make 2#usize [ 119#u8, 98#u8 ]))
+    let (log_file, h2) ← hostMsgHostInst.fopen h1 s1 s2
+    let h3 ← hostMsgHostInst.set_log_file h2 log_file
+    if log_file.id = 0#u64
+    then
+      let s3 ←
+        lift (Array.to_slice
+          (Array.make 29#usize [
+            70#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 32#u8, 116#u8,
+            111#u8, 32#u8, 111#u8, 112#u8, 101#u8, 110#u8, 32#u8, 108#u8,
+            111#u8, 103#u8, 32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 32#u8,
+            39#u8, 37#u8, 115#u8, 39#u8, 10#u8
+            ]))
+      let s4 := alloc.vec.Vec.deref path
+      let s5 ←
+        lift (Array.to_slice
+          (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str (some s4) ]))
+      let h4 ← msg.mp_msg hostMsgHostInst h3 global1.log msg.MSGL_ERR s3 s5
+      ok (h4, global1)
+    else
+      let h4 ← msg.control.flush_early_filebuffer hostMsgHostInst h3 log_file
+      let i ← msg.MP_LOG_BUFFER_MSGL_LOGFILE
+      let (buffer, h5) ←
+        msg.rings.mp_msg_log_buffer_new hostMsgHostInst h4 msg.control.FILE_BUF
+          i msg.WakeupCb.LogFile
+      let h6 ← hostMsgHostInst.set_log_file_thread_active h5 true
+      let (i1, h7) ←
+        hostMsgHostInst.log_file_thread_create h6 buffer log_file
+      if i1 != 0#i32
+      then
+        let h8 ← hostMsgHostInst.set_log_file_thread_active h7 false
+        msg.control.terminate_log_file_thread hostMsgHostInst h8
+          { global1 with log_file_buffer := (some buffer) }
+      else ok (h7, { global1 with log_file_buffer := (some buffer) })
+
+/-- [rmpv_common::msg::control::update_isatty]:
+    Source: 'crates/common/src/msg/control.rs', lines 234:0-238:1 -/
+def msg.control.update_isatty
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (fd : Std.I32) (msg_color : Bool) :
+  Result (H × msg.MpLogRoot)
+  := do
+  let (tty, h1) ← hostMsgHostInst.isatty h fd
+  let i ← lift (IScalar.hcast .Usize fd)
+  let a ← Array.update root.isatty i tty
+  let tty1 ← if msg_color
+               then ok tty
+               else ok false
+  let i1 ← lift (IScalar.hcast .Usize fd)
+  let a1 ← Array.update root.color i1 tty1
+  ok (h1, { root with color := a1, isatty := a })
+
+/-- [rmpv_common::msg::control::new_stats_path]:
+    Source: 'crates/common/src/msg/control.rs', lines 229:0-231:1 -/
+def msg.control.new_stats_path
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (global : msg.MpLogOwner) (opts : msg.MsgOpts) :
+  Result (Bool × H × msg.MpLogOwner)
+  := do
+  let o ← msg.control.view opts.dump_stats
+  let (b, h1, o1) ←
+    msg.control.check_new_path hostMsgHostInst h o global.stats_path
+  ok (b, h1, { global with stats_path := o1 })
+
+/-- [rmpv_common::msg::control::new_log_path]:
+    Source: 'crates/common/src/msg/control.rs', lines 224:0-226:1 -/
+def msg.control.new_log_path
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (global : msg.MpLogOwner) (opts : msg.MsgOpts) :
+  Result (Bool × H × msg.MpLogOwner)
+  := do
+  let o ← msg.control.view opts.log_file
+  let (b, h1, o1) ←
+    msg.control.check_new_path hostMsgHostInst h o global.log_path
+  ok (b, h1, { global with log_path := o1 })
+
+/-- [rmpv_common::msg::control::mp_msg_update_msglevels]:
+    Source: 'crates/common/src/msg/control.rs', lines 197:0-221:1
+    Visibility: public -/
+def msg.control.mp_msg_update_msglevels
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (global : msg.MpLogOwner) (opts : msg.MsgOpts) :
+  Result (H × msg.MpLogOwner)
+  := do
+  let (root, h1) ← hostMsgHostInst.root_lock h
+  let i ← if opts.msg_really_quiet
+            then ok 0#i32
+            else ok root.status_lines
+  let (h2, root1) ←
+    if opts.use_terminal
+    then
+      do
+      let (h3, root2) ←
+        msg.control.update_isatty hostMsgHostInst h1
+          {
+            root
+              with
+              use_terminal := opts.use_terminal,
+              module := opts.msg_module,
+              show_time := opts.msg_time,
+              status_lines := i,
+              verbose := opts.verbose,
+              really_quiet := opts.msg_really_quiet
+          } msg.terminal.STDOUT_FILENO opts.msg_color
+      msg.control.update_isatty hostMsgHostInst h3 root2
+        msg.terminal.STDERR_FILENO opts.msg_color
+    else
+      ok (h1,
+        {
+          root
+            with
+            use_terminal := opts.use_terminal,
+            module := opts.msg_module,
+            show_time := opts.msg_time,
+            status_lines := i,
+            verbose := opts.verbose,
+            really_quiet := opts.msg_really_quiet
+        })
+  let s := alloc.vec.Vec.deref opts.msg_levels
+  let v ← msg.control.copy_msg_levels s
+  let h3 ← hostMsgHostInst.root_reload_counter_add h2 1#u64
+  let h4 ← hostMsgHostInst.root_unlock h3 { root1 with msg_levels := v }
+  let (b, h5, global1) ←
+    msg.control.new_log_path hostMsgHostInst h4 global opts
+  let (h6, global2) ←
+    if b
+    then msg.control.change_log_file hostMsgHostInst h5 global1
+    else ok (h5, global1)
+  let (b1, h7, global3) ←
+    msg.control.new_stats_path hostMsgHostInst h6 global2 opts
+  if b1
+  then
+    let h8 ← msg.control.change_stats_file hostMsgHostInst h7 global3
+    ok (h8, global3)
+  else ok (h7, global3)
+
+/-- [rmpv_common::msg::control::mp_msg_force_stderr]:
+    Source: 'crates/common/src/msg/control.rs', lines 326:0-330:1
+    Visibility: public -/
+def msg.control.mp_msg_force_stderr
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (force_stderr : Bool)
+  :
+  Result H
+  := do
+  let (root, h1) ← hostMsgHostInst.root_lock h
+  hostMsgHostInst.root_unlock h1 { root with force_stderr }
+
+/-- [rmpv_common::msg::control::mp_msg_has_log_file]:
+    Source: 'crates/common/src/msg/control.rs', lines 333:0-335:1
+    Visibility: public -/
+def msg.control.mp_msg_has_log_file
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) :
+  Result (Bool × H)
+  := do
+  let (mf, h1) ← hostMsgHostInst.log_file h
+  ok (mf.id != 0#u64, h1)
+
+/-- [rmpv_common::msg::terminal::print_restore_cursor]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 118:0-120:1 -/
+def msg.terminal.print_restore_cursor
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (file : msg.MpFile) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 27#u8, 91#u8, 63#u8, 50#u8, 53#u8, 104#u8 ]))
+  let s1 ←
+    lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CommonCArg))
+  hostMsgHostInst.fprintf h file s s1
+
+/-- [rmpv_common::msg::terminal::leave_status_line]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 124:0-133:1 -/
+def msg.terminal.leave_status_line
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (fp : msg.MpFile) :
+  Result (H × msg.MpLogRoot)
+  := do
+  let h1 ← hostMsgHostInst.terminal_lock_output h
+  let i ← msg.terminal.term_msg_fileno root msg.MSGL_STATUS
+  let i1 ← lift (IScalar.hcast .Usize i)
+  let b ← Array.index_usize root.isatty i1
+  let h2 ←
+    if b
+    then msg.terminal.print_restore_cursor hostMsgHostInst h1 fp
+    else ok h1
+  let s ← lift (Array.to_slice (Array.make 1#usize [ 10#u8 ]))
+  let s1 ←
+    lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CommonCArg))
+  let h3 ← hostMsgHostInst.fprintf h2 fp s s1
+  let h4 ← hostMsgHostInst.terminal_unlock_output h3
+  ok (h4, { root with blank_lines := 0#i32, status_lines := 0#i32 })
+
+/-- [rmpv_common::msg::terminal::msg_flush_status_line]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 136:0-156:1
+    Visibility: public -/
+def msg.terminal.msg_flush_status_line
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (root : msg.MpLogRoot) (clear : Bool) :
+  Result (H × msg.MpLogRoot)
+  := do
+  let (h1, root1) ←
+    if root.status_lines != 0#i32
+    then
+      do
+      let fp ← msg.terminal.term_msg_fp root msg.MSGL_STATUS
+      if clear
+      then
+        let (root2, term_msg) ←
+          msg.terminal.prepare_prefix root (alloc.vec.Vec.new Std.U8)
+            msg.MSGL_STATUS 0#i32
+        let b ← alloc.vec.Vec.is_empty term_msg
+        let t ←
+          if b
+          then ok h
+          else
+            do
+            let h2 ← hostMsgHostInst.terminal_lock_output h
+            let s ←
+              lift (Array.to_slice
+                (Array.make 4#usize [ 37#u8, 46#u8, 42#u8, 115#u8 ]))
+            let i := alloc.vec.Vec.len term_msg
+            let i1 ← lift (UScalar.hcast .I32 i)
+            let s1 := alloc.vec.Vec.deref term_msg
+            let s2 ←
+              lift (Array.to_slice
+                (Array.make 2#usize [
+                  rmpv_misc.cprintf.CommonCArg.Int i1,
+                  rmpv_misc.cprintf.CommonCArg.Str (some s1)
+                  ]))
+            let h3 ← hostMsgHostInst.fprintf h2 fp s s2
+            hostMsgHostInst.terminal_unlock_output h3
+        ok (t, root2)
+      else msg.terminal.leave_status_line hostMsgHostInst h root fp
+    else ok (h, root)
+  ok (h1, { root1 with status_line := (alloc.vec.Vec.new Std.U8) })
+
+/-- [rmpv_common::msg::terminal::mp_msg_flush_status_line]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 159:0-166:1
+    Visibility: public -/
+def msg.terminal.mp_msg_flush_status_line
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (log : msg.MpLog)
+  (clear : Bool) :
+  Result H
+  := do
+  if log.id = 0#u64
+  then ok h
+  else
+    let (root, h1) ← hostMsgHostInst.root_lock h
+    let (h2, root1) ←
+      msg.terminal.msg_flush_status_line hostMsgHostInst h1 root clear
+    hostMsgHostInst.root_unlock h2 root1
+
+/-- [rmpv_common::msg::control::mp_msg_uninit]:
+    Source: 'crates/common/src/msg/control.rs', lines 345:0-370:1
+    Visibility: public -/
+def msg.control.mp_msg_uninit
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (global : msg.MpLogOwner) :
+  Result (H × msg.MpLogOwner)
+  := do
+  let h1 ←
+    msg.terminal.mp_msg_flush_status_line hostMsgHostInst h global.log true
+  let (root, h2) ← hostMsgHostInst.root_take h1
+  let h3 ←
+    if root.really_quiet
+    then
+      do
+      let i ← msg.terminal.term_msg_fileno root msg.MSGL_STATUS
+      let i1 ← lift (IScalar.hcast .Usize i)
+      let b ← Array.index_usize root.isatty i1
+      if b
+      then
+        let h4 ← hostMsgHostInst.terminal_lock_output h2
+        let mf ← msg.terminal.term_msg_fp root msg.MSGL_STATUS
+        let h5 ← msg.terminal.print_restore_cursor hostMsgHostInst h4 mf
+        hostMsgHostInst.terminal_unlock_output h5
+      else ok h2
+    else ok h2
+  let h4 ← hostMsgHostInst.root_put h3 root
+  let (h5, global1) ←
+    msg.control.terminate_log_file_thread hostMsgHostInst h4 global
+  let h6 ←
+    msg.rings.mp_msg_log_buffer_destroy hostMsgHostInst h5 root.early_buffer
+  let h7 ←
+    msg.rings.mp_msg_log_buffer_destroy hostMsgHostInst h6
+      root.early_filebuffer
+  let (root1, h8) ← hostMsgHostInst.root_take h7
+  let b ← alloc.vec.Vec.is_empty root1.buffers
+  massert b
+  let h9 ←
+    if root1.stats_file.id != 0#u64
+    then hostMsgHostInst.fclose h8 root1.stats_file
+    else ok h8
+  let h10 ← hostMsgHostInst.root_lock_destroy h9 root1
+  let h11 ← hostMsgHostInst.log_file_lock_destroy h10
+  let h12 ← hostMsgHostInst.log_file_wakeup_destroy h11
+  ok (h12,
+    { global1 with log := msg.MP_NULL_LOG, log_path := none, stats_path := none
+    })
+
+/-- [rmpv_common::msg::control::EarlyBuffer]
+    Source: 'crates/common/src/msg/control.rs', lines 376:0-381:1
+    Visibility: public -/
+@[discriminant isize]
+inductive msg.control.EarlyBuffer where
+| Term : msg.control.EarlyBuffer
+| File : msg.control.EarlyBuffer
+
+/-- [rmpv_common::msg::control::{impl core::clone::Clone for rmpv_common::msg::control::EarlyBuffer}::clone]:
+    Source: 'crates/common/src/msg/control.rs', lines 374:9-374:14
+    Visibility: public -/
+def msg.control.EarlyBuffer.Insts.CoreCloneClone.clone
+  (self : msg.control.EarlyBuffer) : Result msg.control.EarlyBuffer := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::msg::control::{impl core::clone::Clone for rmpv_common::msg::control::EarlyBuffer}]
+    Source: 'crates/common/src/msg/control.rs', lines 374:9-374:14 -/
+@[reducible]
+def msg.control.EarlyBuffer.Insts.CoreCloneClone : core.clone.Clone
+  msg.control.EarlyBuffer := {
+  clone := msg.control.EarlyBuffer.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::msg::control::{impl core::marker::Copy for rmpv_common::msg::control::EarlyBuffer}]
+    Source: 'crates/common/src/msg/control.rs', lines 374:16-374:20 -/
+@[reducible]
+def msg.control.EarlyBuffer.Insts.CoreMarkerCopy : core.marker.Copy
+  msg.control.EarlyBuffer := {
+  cloneInst := msg.control.EarlyBuffer.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::msg::control::early_get]:
+    Source: 'crates/common/src/msg/control.rs', lines 384:0-389:1 -/
+def msg.control.early_get
+  (root : msg.MpLogRoot) (which : msg.control.EarlyBuffer) :
+  Result (Option msg.MpLogBuffer)
+  := do
+  match which with
+  | msg.control.EarlyBuffer.Term => ok root.early_buffer
+  | msg.control.EarlyBuffer.File => ok root.early_filebuffer
+
+/-- [rmpv_common::msg::control::early_set]:
+    Source: 'crates/common/src/msg/control.rs', lines 392:0-397:1 -/
+def msg.control.early_set
+  (root : msg.MpLogRoot) (which : msg.control.EarlyBuffer)
+  (buffer : Option msg.MpLogBuffer) :
+  Result msg.MpLogRoot
+  := do
+  match which with
+  | msg.control.EarlyBuffer.Term => ok { root with early_buffer := buffer }
+  | msg.control.EarlyBuffer.File => ok { root with early_filebuffer := buffer }
+
+/-- [rmpv_common::msg::control::mp_msg_set_early_logging_raw]:
+    Source: 'crates/common/src/msg/control.rs', lines 404:0-429:1
+    Visibility: public -/
+def msg.control.mp_msg_set_early_logging_raw
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (enable : Bool)
+  (root_logbuf : msg.control.EarlyBuffer) (size : Std.I32) (level : Std.I32) :
+  Result H
+  := do
+  let (root, h1) ← hostMsgHostInst.root_lock h
+  let old ← msg.control.early_get root root_logbuf
+  let b := core.option.Option.is_some old
+  if enable = b
+  then hostMsgHostInst.root_unlock h1 root
+  else
+    if enable
+    then
+      let h2 ← hostMsgHostInst.root_unlock h1 root
+      let (buf, h3) ←
+        msg.rings.mp_msg_log_buffer_new hostMsgHostInst h2 size level
+          msg.WakeupCb.Unset
+      let (root1, h4) ← hostMsgHostInst.root_lock h3
+      let o ← msg.control.early_get root1 root_logbuf
+      let b1 := core.option.Option.is_none o
+      massert b1
+      let root2 ← msg.control.early_set root1 root_logbuf (some buf)
+      hostMsgHostInst.root_unlock h4 root2
+    else
+      let root1 ← msg.control.early_set root root_logbuf none
+      let h2 ← hostMsgHostInst.root_unlock h1 root1
+      msg.rings.mp_msg_log_buffer_destroy hostMsgHostInst h2 old
+
+/-- [rmpv_common::msg::control::mp_msg_set_early_logging]:
+    Source: 'crates/common/src/msg/control.rs', lines 432:0-447:1
+    Visibility: public -/
+def msg.control.mp_msg_set_early_logging
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (enable : Bool) :
+  Result H
+  := do
+  let i ← msg.MP_LOG_BUFFER_MSGL_TERM
+  let h1 ←
+    msg.control.mp_msg_set_early_logging_raw hostMsgHostInst h enable
+      msg.control.EarlyBuffer.Term msg.control.EARLY_TERM_BUF i
+  let i1 ← msg.MP_LOG_BUFFER_MSGL_LOGFILE
+  msg.control.mp_msg_set_early_logging_raw hostMsgHostInst h1 enable
+    msg.control.EarlyBuffer.File msg.control.EARLY_FILE_BUF i1
+
+/-- [rmpv_common::msg::MSGL_INFO]
+    Source: 'crates/common/src/msg/mod.rs', lines 41:0-41:29
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_INFO : Std.I32 := 3#i32
+
+/-- [rmpv_common::msg::MSGL_TRACE]
+    Source: 'crates/common/src/msg/mod.rs', lines 49:0-49:30
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_TRACE : Std.I32 := 7#i32
+
 /-- [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpLog}::clone]:
-    Source: 'crates/common/src/msg.rs', lines 33:9-33:14
+    Source: 'crates/common/src/msg/mod.rs', lines 59:9-59:14
     Visibility: public -/
 def msg.MpLog.Insts.CoreCloneClone.clone
   (self : msg.MpLog) : Result msg.MpLog := do
   ok self
 
 /-- Trait implementation: [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpLog}]
-    Source: 'crates/common/src/msg.rs', lines 33:9-33:14 -/
+    Source: 'crates/common/src/msg/mod.rs', lines 59:9-59:14 -/
 @[reducible]
 def msg.MpLog.Insts.CoreCloneClone : core.clone.Clone msg.MpLog := {
   clone := msg.MpLog.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [rmpv_common::msg::{impl core::marker::Copy for rmpv_common::msg::MpLog}]
-    Source: 'crates/common/src/msg.rs', lines 33:16-33:20 -/
+    Source: 'crates/common/src/msg/mod.rs', lines 59:16-59:20 -/
 @[reducible]
 def msg.MpLog.Insts.CoreMarkerCopy : core.marker.Copy msg.MpLog := {
   cloneInst := msg.MpLog.Insts.CoreCloneClone
 }
+
+/-- [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpFile}::clone]:
+    Source: 'crates/common/src/msg/mod.rs', lines 77:9-77:14
+    Visibility: public -/
+def msg.MpFile.Insts.CoreCloneClone.clone
+  (self : msg.MpFile) : Result msg.MpFile := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpFile}]
+    Source: 'crates/common/src/msg/mod.rs', lines 77:9-77:14 -/
+@[reducible]
+def msg.MpFile.Insts.CoreCloneClone : core.clone.Clone msg.MpFile := {
+  clone := msg.MpFile.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::msg::{impl core::marker::Copy for rmpv_common::msg::MpFile}]
+    Source: 'crates/common/src/msg/mod.rs', lines 77:16-77:20 -/
+@[reducible]
+def msg.MpFile.Insts.CoreMarkerCopy : core.marker.Copy msg.MpFile := {
+  cloneInst := msg.MpFile.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpLogBuffer}::clone]:
+    Source: 'crates/common/src/msg/mod.rs', lines 91:9-91:14
+    Visibility: public -/
+def msg.MpLogBuffer.Insts.CoreCloneClone.clone
+  (self : msg.MpLogBuffer) : Result msg.MpLogBuffer := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpLogBuffer}]
+    Source: 'crates/common/src/msg/mod.rs', lines 91:9-91:14 -/
+@[reducible]
+def msg.MpLogBuffer.Insts.CoreCloneClone : core.clone.Clone msg.MpLogBuffer
+  := {
+  clone := msg.MpLogBuffer.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::msg::{impl core::marker::Copy for rmpv_common::msg::MpLogBuffer}]
+    Source: 'crates/common/src/msg/mod.rs', lines 91:16-91:20 -/
+@[reducible]
+def msg.MpLogBuffer.Insts.CoreMarkerCopy : core.marker.Copy msg.MpLogBuffer
+  := {
+  cloneInst := msg.MpLogBuffer.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::WakeupCb}::clone]:
+    Source: 'crates/common/src/msg/mod.rs', lines 99:9-99:14
+    Visibility: public -/
+def msg.WakeupCb.Insts.CoreCloneClone.clone
+  (self : msg.WakeupCb) : Result msg.WakeupCb := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::WakeupCb}]
+    Source: 'crates/common/src/msg/mod.rs', lines 99:9-99:14 -/
+@[reducible]
+def msg.WakeupCb.Insts.CoreCloneClone : core.clone.Clone msg.WakeupCb := {
+  clone := msg.WakeupCb.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::msg::{impl core::marker::Copy for rmpv_common::msg::WakeupCb}]
+    Source: 'crates/common/src/msg/mod.rs', lines 99:16-99:20 -/
+@[reducible]
+def msg.WakeupCb.Insts.CoreMarkerCopy : core.marker.Copy msg.WakeupCb := {
+  cloneInst := msg.WakeupCb.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpLogBufferRef}::clone]:
+    Source: 'crates/common/src/msg/mod.rs', lines 141:9-141:14
+    Visibility: public -/
+def msg.MpLogBufferRef.Insts.CoreCloneClone.clone
+  (self : msg.MpLogBufferRef) : Result msg.MpLogBufferRef := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpLogBufferRef}]
+    Source: 'crates/common/src/msg/mod.rs', lines 141:9-141:14 -/
+@[reducible]
+def msg.MpLogBufferRef.Insts.CoreCloneClone : core.clone.Clone
+  msg.MpLogBufferRef := {
+  clone := msg.MpLogBufferRef.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::msg::{impl core::marker::Copy for rmpv_common::msg::MpLogBufferRef}]
+    Source: 'crates/common/src/msg/mod.rs', lines 141:16-141:20 -/
+@[reducible]
+def msg.MpLogBufferRef.Insts.CoreMarkerCopy : core.marker.Copy
+  msg.MpLogBufferRef := {
+  cloneInst := msg.MpLogBufferRef.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::msg::mp_msg_set_max_level]:
+    Source: 'crates/common/src/msg/mod.rs', lines 348:0-357:1
+    Visibility: public -/
+def msg.mp_msg_set_max_level
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (log : msg.MpLog)
+  (lev : Std.I32) :
+  Result H
+  := do
+  if log.id = 0#u64
+  then ok h
+  else
+    let (root, h1) ← hostMsgHostInst.root_lock h
+    let low ← if lev < (-1)#i32
+                then ok (-1)#i32
+                else ok lev
+    let low1 ← if low > msg.MSGL_MAX
+                 then ok msg.MSGL_MAX
+                 else ok low
+    let i ← lift (UScalar.cast .Usize log.id)
+    let (mlf, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        msg.MpLogFields) root.logs i
+    let v := index_mut_back { mlf with max_level := low1 }
+    let h2 ← hostMsgHostInst.root_unlock h1 { root with logs := v }
+    msg.update_loglevel hostMsgHostInst h2 log
+
+/-- [rmpv_common::msg::destroy_log]:
+    Source: 'crates/common/src/msg/mod.rs', lines 376:0-378:1
+    Visibility: public -/
+def msg.destroy_log (log : msg.MpLogFields) : Result msg.MpLogFields := do
+  ok { log with «partial» := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)) }
+
+/-- [rmpv_common::msg::MP_MPV_LOG_LEVELS]
+    Source: 'crates/common/src/msg/mod.rs', lines 490:0-490:75
+    Visibility: public -/
+@[global_simps, irreducible]
+def msg.MP_MPV_LOG_LEVELS : Array Std.I32 9#usize :=
+  Array.make 9#usize [
+    10#i32, 20#i32, 30#i32, 40#i32, 0#i32, 50#i32, 60#i32, 70#i32, 0#i32
+    ]
+
+/-- [rmpv_common::msg::rings::mp_msg_log_buffer_set_silent]:
+    Source: 'crates/common/src/msg/rings.rs', lines 255:0-259:1
+    Visibility: public -/
+def msg.rings.mp_msg_log_buffer_set_silent
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H)
+  (buffer : msg.MpLogBuffer) (silent : Bool) :
+  Result H
+  := do
+  let (state, h1) ← hostMsgHostInst.buffer_lock h buffer
+  hostMsgHostInst.buffer_unlock h1 buffer { state with silent }
+
+/-- [rmpv_common::msg::terminal::mp_msg_set_term_title]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 169:0-184:1
+    Visibility: public -/
+def msg.terminal.mp_msg_set_term_title
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) (log : msg.MpLog)
+  (title : Option (Slice Std.U8)) :
+  Result H
+  := do
+  if log.id = 0#u64
+  then ok h
+  else
+    match title with
+    | none => ok h
+    | some _ =>
+      let (root, h1) ← hostMsgHostInst.root_lock h
+      let h2 ← hostMsgHostInst.terminal_lock_output h1
+      let mf ← msg.terminal.term_msg_fp root msg.MSGL_STATUS
+      let s ←
+        lift (Array.to_slice
+          (Array.make 7#usize [
+            27#u8, 93#u8, 48#u8, 59#u8, 37#u8, 115#u8, 7#u8
+            ]))
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str title ]))
+      let h3 ← hostMsgHostInst.fprintf h2 mf s s1
+      let h4 ← hostMsgHostInst.terminal_unlock_output h3
+      hostMsgHostInst.root_unlock h4 root
+
+/-- [rmpv_common::msg::terminal::mp_msg_has_status_line]:
+    Source: 'crates/common/src/msg/terminal.rs', lines 187:0-192:1
+    Visibility: public -/
+def msg.terminal.mp_msg_has_status_line
+  {H : Type _} (hostMsgHostInst : host.MsgHost H) (h : H) :
+  Result (Bool × H)
+  := do
+  let (root, h1) ← hostMsgHostInst.root_lock h
+  let h2 ← hostMsgHostInst.root_unlock h1 root
+  ok (root.status_lines > 0#i32, h2)
 
 /-- [rmpv_common::tags::MpTags]
     Source: 'crates/common/src/tags.rs', lines 19:0-24:1

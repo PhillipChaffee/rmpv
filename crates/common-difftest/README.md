@@ -26,6 +26,16 @@ shims.
   the level and the formatted text while a test records, and passes the call
   on to mpv otherwise. `log::c_messages` and `log::port_messages` return what
   each side logged. No core of mpv is needed, and the log may be any number.
+- **Locks, threads and files of the logger.** `shim/static_msg.c` compiles
+  `msg.c` with functions of its own in place of the calls to pthread, stdio,
+  the terminal, the clock and the path options. Each writes a line to a trace.
+  The tests' implementation of `MsgHost` (`tests/difftest/msg/world.rs`) writes
+  the same lines for the port. After every call the tests compare the two
+  traces, which have each lock, unlock, wait and broadcast in order with what
+  was written in between, and then the whole state. Nothing blocks: a wait
+  does what the test says another thread does meanwhile. Both sides check that
+  no lock is taken twice. What needs two real threads is in
+  `tests/difftest/msg/files.rs` and in `crates/common/tests/loom.rs`.
 - **Views.** Where the C returns a part of its input, the test compares where
   the part starts and ends, not only its bytes.
 - `cdouble` is compared with the C's operations on a `double`, compiled with
@@ -38,6 +48,7 @@ Each line `difftest <function>: <n> inputs agree` names the C function.
 | --- | --- |
 | `tests/difftest/codecs.rs` | `codecs.c`, with the messages of `mp_select_decoders` and `mp_print_decoders`. |
 | `tests/difftest/tags.rs` | `tags.c`, on tags whose keys may repeat, and keys around the 320 bytes of the buffer in `mp_tags_filtered`. |
+| `tests/difftest/msg/` | `msg.c`: each static function, 20000 random sequences of up to 39 calls on a whole logger, a full log file buffer, and a run with real threads and files. |
 | `tests/difftest/common.rs` | `common.c`, with times around whole and half milliseconds. |
 | `tests/difftest/cdouble.rs` | Each operation on a `double`: subnormals, overflow, NaNs, and sums and products halfway between two values. |
 | `tests/difftest/avutil.rs` | `av_dict_get` and `av_strerror`. `av_gcd` runs under `mp_gcd`. |
@@ -64,7 +75,7 @@ For `common/foo.c`:
 named with it to fail:
 
 ```bash
-crates/common-difftest/tools/mutate.py            # 67 of 67 planted bugs caught
+crates/common-difftest/tools/mutate.py            # 125 of 125 planted bugs caught
 crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
 ```
 
@@ -79,6 +90,11 @@ crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
 - Where `printf` fails, glibc may have written a part of the text. The port
   leaves the buffer as it was. No format of mpv fails unless its text is longer
   than `INT_MAX`.
+- `mp_msg_log_buffer_resize` is not called on a ring where the C reads a slot
+  without an entry, and a sequence on the logger ends before a call on which
+  the C fails the assertion of `prepare_prefix`.
+- `mp_msg` is not called with a negative level, with which the C writes outside
+  `partial`.
 - Which of two NaNs an operation returns is the compiler's choice, so the
   tests then only ask for a NaN.
 

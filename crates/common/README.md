@@ -1,8 +1,8 @@
 # rmpv-common
 
 A safe Rust port of mpv's `common/` folder at the commit pinned in
-`formal/mpv.lock.toml`. Ported so far: `codecs.c`, `tags.c` and `common.c`,
-40 of the folder's 197 functions. It has the two aims of `crates/misc`, in the
+`formal/mpv.lock.toml`. Ported so far: `codecs.c`, `tags.c`, `common.c` and
+`msg.c`, 85 of the folder's 197 functions. It has the two aims of `crates/misc`, in the
 same order: behave exactly like mpv's compiled C (`crates/common-difftest`
 checks this), and be Rust that Aeneas translates to Lean function by function
 (`pilot/common-lean`).
@@ -12,14 +12,14 @@ and the row of your file in [What is left](#what-is-left).
 
 ## Layout
 
-One module per C file with the same name, and one function per C function with
+One module per C file with the same name (`msg` has four parts, because the
+file is long), and one function per C function with
 mpv's name and parameter order. These modules have no C file in `common/`:
 
 | Module | Holds |
 | --- | --- |
-| `host` | The trait `Host`: one method for each call `common/` makes outside itself. |
-| `real` | `RealHost`, the `Host` the program runs, and the modules it calls. Left out of the translation: closures, `dyn` objects, locks, threads, floating point and system calls go here and nowhere else. `real::msg` stands in for `msg.c` and `real::avutil` is libavutil's `av_strerror`. |
-| `msg` | The `MSGL_*` levels and `MpLog`, the `struct mp_log *`: a number. |
+| `host` | The trait `Host`: one method for each call `common/` makes outside itself. And `MsgHost`, the same for the logger alone. |
+| `real` | `RealHost`, the `Host` the program runs, and the modules it calls. Left out of the translation: closures, `dyn` objects, locks, threads, floating point and system calls go here and nowhere else. `real::logger` has the locks, the thread and the files of the logger, `real::msg` is `mp_msg` for the files that send messages, and `real::avutil` is libavutil's `av_strerror`. |
 | `avutil` | What `common/` uses of libavutil that is plain computation: `av_gcd`, and `AVDictionary` as a list with `av_dict_get` and `av_dict_free`. |
 | `cdouble` | The operations of C on a `double`, in integer arithmetic. |
 | `clib` | `strnlen`, and `vsnprintf` into a caller's buffer. The rest of the C library is in `rmpv_misc::clib`, `rmpv_misc::ctype` and `rmpv_misc::cprintf`. |
@@ -84,6 +84,72 @@ Where the port does something that looks wrong, the C does it:
 - `mp_tags_remove_bstr` skips the pair after one it removed.
 - `mp_tags_filtered` cuts a key to 319 bytes.
 
+## msg.c
+
+The logger is shared by all threads of mpv. Its state is reached through two
+kinds of lock, and the port makes that visible in the types.
+
+**A lock hands over what it guards.** `h.root_lock()` returns the `MpLogRoot`,
+and `h.root_unlock(root)` takes it back. A function that the C calls with the
+lock held takes `root: &mut MpLogRoot`. So no function can read the state
+without the lock, and the calls of `MsgHost` are the calls of the C, in the
+C's order. Between an unlock and the next lock another thread may have changed
+the state: a theorem about the port gets a new value there and knows nothing
+of it but what it assumes of the instance.
+
+| `struct mp_log_root` in C | Here |
+| --- | --- |
+| The fields under `lock`, and each log's `partial`, `max_level` and `terminal_level` | `MpLogRoot` |
+| `log_file_thread_active`, under `log_file_lock` | The `bool` that `log_file_lock` returns. |
+| `log_file_wakeup`, a condition variable | `log_file_wakeup_wait` and `log_file_wakeup_broadcast` |
+| The ring of a buffer, under its own `lock` | `MpLogBufferState`, from `buffer_lock` |
+| `level` and `wakeup_cb` of a buffer | `MpLogBufferRef`, in the root's list |
+| `log_path`, `stats_path` and `log_file_buffer`, which only the thread of `mp_msg_init` uses | `MpLogOwner` |
+| The atomic fields, and `log_file` | A method of `MsgHost` for each load and store |
+| `struct mp_log *`, `struct mp_log_buffer *`, `FILE *` | `MpLog`, `MpLogBuffer`, `MpFile`: numbers. |
+
+`MsgHost` is not a part of `Host`, because an instance of it is one
+`struct mp_log_root`. `real::logger::LogHost` is the real one. A clone of it is
+the same root for another thread. `LogHost::handle` makes the number under
+which other files know a log, and `RealHost::mp_msg` finds the root by it.
+
+Differences to the C:
+
+- The logs are in a table of the root, so `LogHost::mp_log_new` takes the lock
+  of the root, and a log lives as long as its root.
+- `LogHost` keeps `root->log_file` in an atomic. In C it is a plain field that
+  `update_loglevel` reads on any thread while the owner's thread changes it,
+  which is a data race. For the same reason it sets `log_file_thread_active`
+  with the lock.
+- `osdep/terminal.c` and `options/path.c` are not ported. `LogHost` takes
+  three functions of them as `Outside`, with a stand-in for each.
+- Where the C reads a slot of a ring that holds no entry, the port panics.
+
+Where the port does something that looks wrong, the C does it:
+
+- `mp_msg_log_buffer_resize` turns the order of the entries around when the
+  ring is full and has wrapped, or gets smaller: the newest comes first. A
+  client sees this if mpv logged more than 100 messages before the client
+  asked for `terminal-default`.
+- The same function looks for the entries in the slots from 0 on. In a ring
+  that starts later and is not full, those slots hold pointers to entries that
+  are already freed. mpv never resizes such a ring: only the early buffer is
+  resized, and nobody reads it before.
+- `mp_msg_level` reads the log's counter and then its level, both with relaxed
+  loads. A thread may see the new counter and the old level, and then drop a
+  message or let one pass. The loads of x86-64 do not show this; those of ARM
+  may. `tests/loom.rs` has a schedule for it (`stale_level`).
+- The messages that are in the log file's buffer when its thread ends are
+  lost, up to 100 of them.
+- `is_status_output` is always true, because `term_msg_fileno` does not look
+  at the level.
+- `prepare_prefix` fails its assertion if the status line went to an output
+  that is no terminal, and the output is a terminal at the next message. The
+  difference can come from `mp_msg_force_stderr` while a status line stands.
+
+`make loom` runs the port with its real locks under the schedules that loom
+finds (`tests/loom.rs`).
+
 ## Adding a file
 
 The steps for `common/foo.c`. Blocks marked per file keep the changes of two
@@ -142,6 +208,10 @@ came up here:
   `wrapping_neg`, `Vec::pop`, `Vec::remove` and `Vec::truncate`. Use `mem::replace` with
   `Vec::new()`, `push`, `as`, `63 - (v & 0.wrapping_sub(v)).leading_zeros()`,
   `0.wrapping_sub(x)` and a new list.
+- **"Nested borrows"** is also a constant or `&[]` as an argument of a call
+  inside an `if`. Move the branch to a helper (`print_restore_cursor`).
+- **No model for `Result::is_err`**: it becomes an axiom, which
+  `CommonChecks.lean` reports. Use a `match` (`append_args`).
 - **`#[derive(Clone, Copy)]`** works on a struct of integers (`MpRect`). Other
   derived traits stay behind `cfg_attr(not(aeneas), ..)`.
 
@@ -157,13 +227,13 @@ mpv-cover -- diff common` lists them. It also finds one in `msg.h`,
 | `tags.c` | 13 | Ported |
 | `common.c` | 22 | Ported |
 | `playlist.c` | 31 | Open |
-| `msg.c` | 45 | Open |
+| `msg.c` | 45 | Ported |
 | `stats.c` | 17 | Open |
 | `av_common.c` | 25 | Open |
 | `av_log.c` | 7 | Open |
 | `encode_lavc.c` | 22 | Open |
 | `recorder.c` | 10 | Open |
-| **Sum** | **197** | 40 ported |
+| **Sum** | **197** | 85 ported |
 
 What each open file needs from outside, and the shape proposed for it. The
 proposals come from reading the C; no code stands behind them yet.
@@ -171,14 +241,13 @@ proposals come from reading the C; no code stands behind them yet.
 | File | Needs from outside | Proposed shape |
 | --- | --- | --- |
 | `playlist.c` | `mp_file_url_to_filename` (`stream/`), `mp_get_user_path` (`options/`), `demux_open_url` and `demux_free`, `mp_cancel`, the log. `mp_normalize_path` is in `rmpv_misc::path_utils`, but takes the `Host` of that crate. Random numbers and string helpers are in `rmpv-misc`. No thread, no FFmpeg, no terminal. | `Playlist` owns its entries: `entries: Vec<PlaylistEntry>`. A `playlist_entry *` is the entry's `id` or its index, and `pl`, `pl_index` and `current` follow from that. A removed entry that is still `reserved` moves to a second list of `Playlist`, so that it can be read until `playlist_entry_unref`. `mp_normalize_path` is a method of `Host` whose real side calls `rmpv-misc`. Opening a playlist file is one method too, and returns the finished `Playlist`. `cmp_unshuffle` is not an order when only some entries have an `original_index`, so `playlist_unshuffle` then depends on how glibc's `qsort` works: port that sort. `formal/fidelity/targets/playlist` has a harness and a script generator to take ideas from. |
-| `msg.c` | Two mutexes, a condition variable, atomics, the log file's thread, `FILE *` (terminal, log file, stats file), the terminal (`isatty`, size, `terminal_lock_output`, `terminal_in_background`), the clock, `mp_fopen`, `mp_get_user_path`, the options, the callbacks of the buffers. | The state the C puts under `root->lock` is one plain struct `MpLogRoot`, and each function takes `&mut MpLogRoot`. The Rust mutex around it, the thread and the files are in `real`, which takes the lock and calls the translated function. `Host` has `mutex_lock` and `mutex_unlock` calls where the C has them, so that the translation shows the order. Pure as they are: `match_mod`, `is_status_output`, `prepare_prefix`, `set_term_color`, `set_msg_color`, `pretty_print_module`, `append_terminal_line`, `mp_msg_sanitize`, `utf8_tail_start`, `mp_msg_find_level`, the arithmetic of the ring buffers. `Host::mp_msg` stays; `RealHost` then calls the port. Start with the pure ones. |
 | `stats.c` | A mutex, an atomic flag, the clock, the CPU time of a thread and its id, `qsort` (two entries can have the same name), `format_file_size` (`options/`). `mpv_node` is in `rmpv_misc::node`. | `StatsBase` owns the contexts in a `Vec`, in the order of the C's list; a `stats_ctx *` is a number. An entry of the sorted list is the pair of a context's number and an index. Times are `i64`, values are the bits of a `double`, and `cdouble` has every operation it needs. Locks as in `msg.c`. |
 | `av_common.c` | FFmpeg's tables of codecs, formats, protocols and profiles, `AVCodecParameters`, `AVCodecContext`, `AVPacket`, `AVOption`, `av_cpu_count`. No lock, no thread. | The tables are methods of `Host` that return plain data (`AvCodec { id, type, name, long_name, is_decoder }`). The three structs are plain data with the fields the C reads and writes; what FFmpeg owns inside them is a number. `AVRational` with `av_q2d`, `av_inv_q`, `av_reduce` and `av_d2q` is computation: port it in `avutil`, with a difftest against libavutil. Timestamps use `cdouble`. |
 | `av_log.c` | A static mutex and static state, FFmpeg's log callback with a `va_list`, `AVClass` behind a `void *`, version numbers, `exit`, `stderr`. | The static state is one struct passed by the caller, the lock in `real`. The object behind `void *ptr` is plain data: the class name, its item name, and the codec's type. Formatting the message is the host's work, because FFmpeg makes the arguments. `check_library_versions` takes the two version lists from `Host`. |
 | `encode_lavc.c` | A mutex, `AVFormatContext`, `AVCodecContext`, `AVStream` and `AVIOContext`, the options of `struct mpv_global`, `stream/` (the two-pass log file), the clock, `mp_msg_force_stderr`. Uses `tags.c` and `av_common.c`. | Last, after `av_common.c`. FFmpeg's objects are numbers, each call on them a method of `Host` with its error code as the result. The list of muxer streams and their state is plain data. Floating point is `cdouble`; `encode_lavc_getstatus` computes in `float`, so add those operations. |
 | `recorder.c` | The muxer of libavformat, `demux_packet` and its pool (`demux/`), the log. Uses `av_common.c`. No lock, no thread. | `MpRecorder` owns its sinks, and a sink its queue of packets. A packet is plain data with a number for its buffers. The muxer is a number, as in `encode_lavc.c`; use the same methods of `Host`. Comparing and shifting timestamps is `cdouble`. |
 
-`playlist.c`, `msg.c`, `stats.c` and `av_common.c` do not wait for each other.
+`playlist.c`, `stats.c` and `av_common.c` do not wait for each other.
 `av_log.c`, `recorder.c` and `encode_lavc.c` should follow `av_common.c`.
 
 The functions:
@@ -196,21 +265,6 @@ The functions:
   `playlist_append_entries`, `playlist_entry_to_index`,
   `playlist_entry_count`, `playlist_entry_from_index`, `playlist_parse_file`,
   `playlist_set_current`.
-- `msg.c`: `match_mod`, `update_loglevel`, `mp_msg_set_max_level`,
-  `mp_msg_level`, `term_msg_fileno`, `term_msg_fp`, `is_status_output`,
-  `prepare_prefix`, `msg_flush_status_line`, `mp_msg_flush_status_line`,
-  `mp_msg_set_term_title`, `mp_msg_has_status_line`, `set_term_color`,
-  `set_msg_color`, `pretty_print_module`, `test_terminal_level`,
-  `append_terminal_line`, `log_buffer_read`, `log_buffer_full`,
-  `write_msg_to_buffers`, `dump_stats`, `write_term_msg`, `mp_msg_sanitize`,
-  `utf8_tail_start`, `mp_msg_va`, `destroy_log`, `mp_log_new`, `mp_msg_init`,
-  `log_file_thread`, `wakeup_log_file`, `terminate_log_file_thread`,
-  `check_new_path`, `mp_msg_update_msglevels`, `mp_msg_force_stderr`,
-  `mp_msg_has_log_file`, `mp_msg_uninit`, `mp_msg_set_early_logging_raw`,
-  `mp_msg_set_early_logging`, `mp_msg_log_buffer_new`,
-  `mp_msg_log_buffer_resize`, `mp_msg_log_buffer_set_silent`,
-  `mp_msg_log_buffer_destroy`, `mp_msg_log_buffer_read`, `mp_msg`,
-  `mp_msg_find_level`.
 - `stats.c`: `stats_destroy`, `stats_global_init`, `add_stat`, `cmp_entry`,
   `stats_global_query`, `stats_ctx_destroy`, `stats_ctx_create`, `find_entry`,
   `static_value`, `stats_value`, `stats_size_value`, `stats_time_start`,
@@ -273,7 +327,7 @@ fails.
 
 ## Lints
 
-As in `crates/misc`, whose README has the reasons: the modules that are
+As in `crates/misc` and `crates/stream`, whose READMEs have the reasons: the modules that are
 translated to Lean name the lints they cannot meet in `src/lib.rs`, and
 `real`, which is not translated, meets them. These are expected here
 only:
@@ -281,6 +335,10 @@ only:
 | Lint | Why a module expects it |
 | --- | --- |
 | `manual_map` | The suggested `Option::map` takes a closure; the plain `match` is what the probes of Aeneas covered. |
+| `collapsible_if` | The suggested `if let` with a second condition is outside those probes; two `if` are inside them. |
+| `implicit_clone` | The suggested `clone` of a `Vec` has no body in Lean; `to_vec` has. |
+| `mem_replace_option_with_none` | The suggested `Option::take` is outside the probes. |
+| `redundant_pattern_matching` | The suggested `is_err` is an axiom in Lean. |
 | `redundant_guards` | The suggested slice pattern `View([])` is outside those probes; `is_empty` in a guard is inside them. |
 | `manual_is_multiple_of` | The suggested `is_multiple_of` is outside them too. |
 | `suboptimal_flops` | The lint reads `if v < 0 { -v } else { v }` on an `i64` as floating point. It is `llabs`. |

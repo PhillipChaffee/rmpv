@@ -37,7 +37,8 @@ elab "#common_axioms" : command => do
 The file declares no axiom, and no declaration of it depends on one beyond
 the three of Lean's logic: every function of the port, and every function
 of `rmpv-misc` it calls, has a body. A function that reaches the world
-outside `common/` takes it as an instance of the structure `host.Host`.
+outside `common/` takes it as an instance of the structure `host.Host`, and
+the logger as one of `host.MsgHost`.
 A change that brings an axiom back fails here and names it.
 -/
 

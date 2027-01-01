@@ -17,5 +17,11 @@ publish.workspace = true
 [dependencies]
 rmpv-misc = { version = "0.1.0", path = "../misc" }
 
+# loom replaces the locks, atomics and the thread of src/real/logger.rs when
+# the crate is built with `--cfg loom`, for the schedule exploration in
+# tests/loom.rs (`make loom`). Normal builds do not compile it.
+[target.'cfg(loom)'.dependencies]
+loom = "0.7.3"
+
 [lints]
 workspace = true
