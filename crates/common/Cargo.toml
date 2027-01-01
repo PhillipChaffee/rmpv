@@ -1,0 +1,21 @@
+[package]
+name = "rmpv-common"
+description = "Safe Rust port of mpv's common/ folder, written to mirror the C function by function"
+keywords = ["mpv", "port"]
+categories = ["multimedia"]
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# Not the workspace's MIT: this is a translation of mpv files whose headers
+# say "GNU Lesser General Public License ... version 2.1 ... or (at your
+# option) any later version". README.md, "License".
+license = "LGPL-2.1-or-later"
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rmpv-misc = { version = "0.1.0", path = "../misc" }
+
+[lints]
+workspace = true
