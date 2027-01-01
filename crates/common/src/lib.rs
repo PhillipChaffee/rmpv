@@ -22,6 +22,16 @@
 )]
 pub mod avutil;
 #[expect(
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::manual_is_multiple_of,
+    clippy::missing_const_for_fn,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod cdouble;
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::indexing_slicing,
@@ -38,6 +48,18 @@ pub mod clib;
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod codecs;
+#[expect(
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::indexing_slicing,
+    clippy::many_single_char_names,
+    clippy::missing_const_for_fn,
+    clippy::option_if_let_else,
+    clippy::redundant_guards,
+    reason = "README.md, \"Lints\", gives the reason for each"
+)]
+pub mod common;
 pub mod host;
 pub mod msg;
 pub mod real;
