@@ -31,13 +31,17 @@ shims.
 - **The calls of `playlist_parse_file`** outside `common/` go to
   `shim/playlist_shim.c`, also with `--wrap`. A test scripts what
   `demux_open_url` finds. Each call is recorded among the messages, so their
-  order is compared too. `ScriptHost` in `playlist.rs` does the same for the
-  port.
+  order is compared too. `host::ScriptHost` does the same for the port.
+- **The lock, the clocks and the thread of `stats.c`** go to
+  `shim/stats_shim.c` in the same way, down to `pthread_mutex_lock`,
+  `pthread_self`, `pthread_getcpuclockid` and `clock_gettime` of the C library.
+  A test scripts the answers of the clocks, failures included, and compares how
+  many of them each side took.
 - **Objects that point to each other** (`playlist.c`) have a number on both
   sides. After each call both sides write down the state of every object, freed
   ones included, and the two texts are compared.
-- **Where the C dies.** `playlist_asserts` runs the C in a forked process, and
-  the port must panic where that process ends by a signal and nowhere else.
+- **Where the C dies.** `playlist_asserts` and `stats_asserts` run the C in a
+  forked process, and the port must panic where that process ends by a signal and nowhere else.
 - `cdouble` is compared with the C's operations on a `double`, compiled with
   mpv's flags (`shim/cdouble_shim.c`), and `avutil` with the libavutil that
   the build links with.
@@ -50,6 +54,7 @@ Each line `difftest <function>: <n> inputs agree` names the C function.
 | `tests/difftest/tags.rs` | `tags.c`, on tags whose keys may repeat, and keys around the 320 bytes of the buffer in `mp_tags_filtered`. |
 | `tests/difftest/common.rs` | `common.c`, with times around whole and half milliseconds. |
 | `tests/difftest/playlist.rs` | `playlist.c`, on two lists with runs of entries of one path, and entries that only partly have an `original_index`; `mp_file_url_to_filename`. |
+| `tests/difftest/stats.rs` | `stats.c`, on contexts whose entries have any state and partly the same full name, one call at a time and in sequences; `format_file_size`. Also the lock and the thread clock of `RealHost`, the clock against the C's. |
 | `tests/difftest/clib.rs` | `qsort` of the C library against `clib::qsort`: the result and the pairs it compares, in their order, with comparison functions that contradict themselves. |
 | `tests/difftest/cdouble.rs` | Each operation on a `double`: subnormals, overflow, NaNs, and sums and products halfway between two values. |
 | `tests/difftest/avutil.rs` | `av_dict_get` and `av_strerror`. `av_gcd` runs under `mp_gcd`. |
@@ -76,7 +81,7 @@ For `common/foo.c`:
 named with it to fail:
 
 ```bash
-crates/common-difftest/tools/mutate.py            # 67 of 67 planted bugs caught
+crates/common-difftest/tools/mutate.py            # 152 of 152 planted bugs caught
 crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
 ```
 
