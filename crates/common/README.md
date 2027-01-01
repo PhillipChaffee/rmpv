@@ -267,6 +267,10 @@ or (at your option) any later version". `stats.c` has no header, nor have
 mpv's `Copyright` file says that files without one "are usually licensed as
 LGPLv2.1+", and lists none of `common/` among the files that are GPL only.
 
+full-lint allows permissive licenses only. `deny.toml` at the root is its file
+with an exception for this crate by name, so a dependency under the LGPL still
+fails.
+
 ## Lints
 
 As in `crates/misc`, whose README has the reasons: the modules that are
