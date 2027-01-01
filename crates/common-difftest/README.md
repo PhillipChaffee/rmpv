@@ -75,7 +75,7 @@ For `common/foo.c`:
 named with it to fail:
 
 ```bash
-crates/common-difftest/tools/mutate.py            # 67 of 67 planted bugs caught
+crates/common-difftest/tools/mutate.py            # 125 of 125 planted bugs caught
 crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
 ```
 

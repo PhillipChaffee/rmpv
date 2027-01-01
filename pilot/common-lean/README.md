@@ -43,7 +43,7 @@ it reaches, which is translated again into this file under its own name
 | `codecs` | `mp_add_decoder`, `add_new`, `mp_select_decoders`, `mp_append_decoders`, `mp_print_decoders` |
 | `tags` | `mp_tags_set_str`, `mp_tags_set_bstr`, `mp_tags_remove_str`, `mp_tags_remove_bstr`, `mp_tags_get_str`, `mp_tags_get_bstr`, `mp_tags_clear`, `mp_tags_dup`, `mp_tags_replace`, `mp_tags_filtered`, `mp_tags_merge`, `mp_tags_copy_from_av_dictionary`, `mp_tags_move_from_av_dictionary` |
 | `common` | `mp_format_time_fmt`, `mp_format_time`, `mp_format_double`, `mp_rect_union`, `mp_rect_contains`, `mp_rect_intersection`, `mp_rect_equals`, `mp_rect_rotate`, `mp_rect_subtract`, `mp_snprintf_cat`, `mp_append_escaped_string_noalloc`, `mp_append_escaped_string`, `mp_strerror_buf`, `mp_tag_str_buf`, `mp_tprintf_buf`, `mp_dup_str_array`, `mp_lcm`, `mp_gcd` |
-| `msg` | All 45 of `msg.c`. Their parts are in `msg.control`, `msg.output`, `msg.rings` and `msg.terminal` in Lean. |
+| `msg` | All 45 of `msg.c`, and `mp_msg_test` of `msg.h`. Their parts are in `msg.control`, `msg.output`, `msg.rings` and `msg.terminal` in Lean. |
 | `rmpv_misc.common` | `mp_log2`, `mp_round_next_power_of_2`, `mp_append_utf8_bstr`, `mp_parse_escape` |
 | `avutil` | `av_gcd`, `av_dict_get`, `av_dict_free` |
 | `cdouble` | The operations on a `double`. |
