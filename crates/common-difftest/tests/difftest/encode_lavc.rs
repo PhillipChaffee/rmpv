@@ -65,9 +65,13 @@ fn string(rng: &mut Rng, of: &[Option<&str>]) -> Option<Vec<u8>> {
 /// Options that reach an encoder in most cases.
 fn options(rng: &mut Rng) -> EncodeOpts {
     let mut opts = any_options(rng);
-    // x264, which some formats have for video, keeps the log of its first
-    // pass in a file of its own in the current folder.
-    if opts.vopts.iter().any(|opt| opt.starts_with(b"+pass")) && opts.vcodec.is_none() {
+    // Matroska and MP4 have x264 for video. It does not encode the same frames
+    // to the same bytes each time, and keeps the log of its first pass in a
+    // file of its own in the current folder.
+    let ends_with = |end: &[u8]| opts.file.as_ref().is_some_and(|file| file.ends_with(end));
+    let x264 =
+        opts.format.as_deref() == Some(b"matroska") || ends_with(b"mkv") || ends_with(b"mp4");
+    if opts.vcodec.is_none() && x264 {
         opts.vcodec = Some(b"mpeg4".to_vec());
     }
     opts
@@ -347,6 +351,7 @@ impl<'a> Session<'a> {
     }
 
     fn init_encoder(&mut self, n: usize, fail: u64) {
+        fill_empty_logs(self.sides);
         let ready = self.same(
             fail,
             |_, e| c!(mp_encoder_init_codec_and_muxer(e[n].c)),
@@ -639,6 +644,21 @@ fn same_files(sides: &[Side; 2]) -> usize {
     c.len()
 }
 
+/// Writes a text to each log of a first pass that is empty. An encoder leaves
+/// one until it has a packet, and where a second encoder of the session reads
+/// it, libavcodec reads past the end of the text.
+fn fill_empty_logs(sides: &[Side; 2]) {
+    for side in sides {
+        for file in fs::read_dir(side.dir()).unwrap() {
+            let path = file.unwrap().path();
+            let is_log = path.to_string_lossy().ends_with("-pass1.log");
+            if is_log && fs::metadata(&path).unwrap().len() == 0 {
+                fs::write(&path, "no log").unwrap();
+            }
+        }
+    }
+}
+
 /// Writes a file in the place of the log of a first pass for both sides.
 fn write_pass1_log(rng: &mut Rng, sides: &[Side; 2], opts: &EncodeOpts) {
     let Some(file) = opts
@@ -648,7 +668,7 @@ fn write_pass1_log(rng: &mut Rng, sides: &[Side; 2], opts: &EncodeOpts) {
     else {
         return;
     };
-    // Not an empty one: there libavcodec reads past the end of the text.
+    // Not an empty one, see `fill_empty_logs`.
     let text = rng.pick(&[
         &b"no log"[..],
         b"in:0 out:0 type:1 q:236 itex:0 ptex:0 mv:0 misc:0 fcode:1 bcode:1 mc-var:0 var:0 \
@@ -715,6 +735,7 @@ fn encode_lavc() {
         succeeded += usize::from(session.free(fail));
         files += same_files(&sides);
     });
+    assert!(!seen.iter().any(|line| line.contains("[libx264]")));
     assert!(succeeded > FILES / 10, "{succeeded}");
     assert!(files > FILES / 4, "{files}");
     for message in MESSAGES {

@@ -142,9 +142,9 @@ crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
   the C would free a log twice. `mp_codec_info_from_av` gets a context with a
   codec and a descriptor, which the C reads without a test.
 - Some encoders and muxers of FFmpeg are left out, each with its reason at the
-  test: one aborts on timestamps far apart, one is not deterministic, one gives
-  empty packets for ever once it is flushed, and one writes its log to the
-  current folder. No test gives a frame to an encoder of subtitles, where
+  test: the muxer of NUT aborts on timestamps far apart, libx264 and dca do not
+  encode the same frames to the same bytes each time, and vorbis can give empty
+  packets for ever once it is flushed. No test gives a frame to an encoder of subtitles, where
   libavcodec crashes, or an empty log to the second pass, which libavcodec reads
   past its end.
 - FFmpeg is the version the build links with. Its tables are compared whole,
