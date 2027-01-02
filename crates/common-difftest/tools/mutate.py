@@ -461,7 +461,7 @@ MUTATIONS = [
     ("encode_lavc/mod.rs", "    } else if !double_eq(p.audioseconds, 0) {", "    } else if p.audioseconds != 0 {", "encode_lavc::encode_lavc_getstatus"),
     ("encode_lavc/mod.rs", "        buf[bufsize as usize - 1] = 0;", "", "encode_lavc::encode_lavc_getstatus"),
     ("encode_lavc/mod.rs", "    if pb.id == 0 {\n        return 0;\n    }", "", "encode_lavc::encode_lavc_getstatus"),
-    ("encode_lavc/mod.rs", "double_div(double_div(double_from_i64(size), MEGA), f)", "double_div(double_from_i64(size), MEGA)", "encode_lavc::encode_lavc_getstatus"),
+    ("encode_lavc/mod.rs", "double_div(double_div(double_from_i64(size), MIB), f)", "double_div(double_from_i64(size), MIB)", "encode_lavc::encode_lavc_getstatus"),
     ("encode_lavc/mod.rs", "        None => return -1,", "        None => return 0,", "encode_lavc::no_context"),
     ("encode_lavc/mod.rs", "        None => return false,\n    };\n    let p = h.encode_lock(ctx.lock);\n    let fail = p.failed;", "        None => return true,\n    };\n    let p = h.encode_lock(ctx.lock);\n    let fail = p.failed;", "encode_lavc::no_context"),
     ("encode_lavc/mod.rs", "    let fail = p.failed;", "    let fail = !p.header_written;", "encode_lavc::encode_lavc"),
