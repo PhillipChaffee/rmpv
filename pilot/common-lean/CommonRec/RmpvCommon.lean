@@ -6988,16 +6988,12 @@ def rmpv_misc.random.mp_rand_in_range32
   ok (i3, s2)
 
 /-- [rmpv_common::av_common::FLAC_STREAMINFO_SIZE]
-    Source: 'crates/common/src/av_common.rs', lines 28:0-28:37 -/
+    Source: 'crates/common/src/av_common.rs', lines 29:0-29:37 -/
 @[global_simps, irreducible]
 def av_common.FLAC_STREAMINFO_SIZE : Std.I32 := 34#i32
 
-/-- [rmpv_common::av_common::INT_MAX]
-    Source: 'crates/common/src/av_common.rs', lines 30:0-30:33 -/
-@[global_simps, irreducible] def av_common.INT_MAX : Std.I64 := 2147483647#i64
-
 /-- [rmpv_common::av_common::MILLI]
-    Source: 'crates/common/src/av_common.rs', lines 32:0-32:41 -/
+    Source: 'crates/common/src/av_common.rs', lines 31:0-31:41 -/
 @[global_simps, irreducible]
 def av_common.MILLI : Std.U64 := 4562254508917369340#u64
 
@@ -7024,7 +7020,7 @@ def ffmpeg.AVMEDIA_TYPE_SUBTITLE : Std.I32 := 3#i32
 def ffmpeg.AVMEDIA_TYPE_UNKNOWN : Std.I32 := (-1)#i32
 
 /-- [rmpv_common::av_common::mp_to_av_stream_type]:
-    Source: 'crates/common/src/av_common.rs', lines 36:0-43:1
+    Source: 'crates/common/src/av_common.rs', lines 35:0-42:1
     Visibility: public -/
 def av_common.mp_to_av_stream_type (type : Std.I32) : Result Std.I32 := do
   match type with
@@ -7034,13 +7030,13 @@ def av_common.mp_to_av_stream_type (type : Std.I32) : Result Std.I32 := do
   | _ => ok ffmpeg.AVMEDIA_TYPE_UNKNOWN
 
 /-- [rmpv_common::stats::MpThreadId]
-    Source: 'crates/common/src/stats.rs', lines 58:0-61:1
+    Source: 'crates/common/src/stats.rs', lines 56:0-59:1
     Visibility: public -/
 structure stats.MpThreadId where
   id : Std.U64
 
 /-- [rmpv_common::stats::MpMutex]
-    Source: 'crates/common/src/stats.rs', lines 50:0-53:1
+    Source: 'crates/common/src/stats.rs', lines 48:0-51:1
     Visibility: public -/
 structure stats.MpMutex where
   id : Std.U64
@@ -7136,14 +7132,14 @@ structure global.MpvGlobal where
   id : Std.U64
 
 /-- [rmpv_common::avutil::AvRational]
-    Source: 'crates/common/src/avutil.rs', lines 163:0-168:1
+    Source: 'crates/common/src/avutil.rs', lines 165:0-170:1
     Visibility: public -/
 structure avutil.AvRational where
   num : Std.I32
   den : Std.I32
 
 /-- [rmpv_common::ffmpeg::AvPacket]
-    Source: 'crates/common/src/ffmpeg.rs', lines 274:0-303:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 391:0-420:1
     Visibility: public -/
 structure ffmpeg.AvPacket where
   buf : Std.U64
@@ -7162,14 +7158,14 @@ structure ffmpeg.AvPacket where
   time_base : avutil.AvRational
 
 /-- [rmpv_common::ffmpeg::AvPacketSideData]
-    Source: 'crates/common/src/ffmpeg.rs', lines 152:0-157:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 269:0-274:1
     Visibility: public -/
 structure ffmpeg.AvPacketSideData where
   data : alloc.vec.Vec Std.U8
   type : Std.I32
 
 /-- [rmpv_common::avutil::AvChannelCustom]
-    Source: 'crates/common/src/avutil.rs', lines 305:0-312:1
+    Source: 'crates/common/src/avutil.rs', lines 383:0-390:1
     Visibility: public -/
 structure avutil.AvChannelCustom where
   id : Std.I32
@@ -7177,7 +7173,7 @@ structure avutil.AvChannelCustom where
   «opaque» : Std.U64
 
 /-- [rmpv_common::avutil::AvChannelLayout]
-    Source: 'crates/common/src/avutil.rs', lines 317:0-328:1
+    Source: 'crates/common/src/avutil.rs', lines 395:0-406:1
     Visibility: public -/
 structure avutil.AvChannelLayout where
   order : Std.I32
@@ -7187,7 +7183,7 @@ structure avutil.AvChannelLayout where
   «opaque» : Std.U64
 
 /-- [rmpv_common::ffmpeg::AvCodecParameters]
-    Source: 'crates/common/src/ffmpeg.rs', lines 162:0-227:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 279:0-344:1
     Visibility: public -/
 structure ffmpeg.AvCodecParameters where
   codec_type : Std.I32
@@ -7224,16 +7220,19 @@ structure ffmpeg.AvCodecParameters where
   coded_side_data : alloc.vec.Vec ffmpeg.AvPacketSideData
 
 /-- [rmpv_common::ffmpeg::AvOption]
-    Source: 'crates/common/src/ffmpeg.rs', lines 139:0-148:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 250:0-265:1
     Visibility: public -/
 structure ffmpeg.AvOption where
   ptr : Std.U64
   «name» : alloc.vec.Vec Std.U8
+  help : Option (alloc.vec.Vec Std.U8)
   offset : Std.I32
   type : Std.I32
+  flags : Std.I32
+  unit : Option (alloc.vec.Vec Std.U8)
 
 /-- [rmpv_common::ffmpeg::AvCodecDescriptor]
-    Source: 'crates/common/src/ffmpeg.rs', lines 126:0-135:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 237:0-246:1
     Visibility: public -/
 structure ffmpeg.AvCodecDescriptor where
   id : Std.I32
@@ -7241,8 +7240,14 @@ structure ffmpeg.AvCodecDescriptor where
   long_name : Option (alloc.vec.Vec Std.U8)
   props : Std.I32
 
+/-- [rmpv_common::ffmpeg::AvObject]
+    Source: 'crates/common/src/ffmpeg.rs', lines 142:0-145:1
+    Visibility: public -/
+structure ffmpeg.AvObject where
+  id : Std.U64
+
 /-- [rmpv_common::ffmpeg::AvCodec]
-    Source: 'crates/common/src/ffmpeg.rs', lines 108:0-122:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 213:0-233:1
     Visibility: public -/
 structure ffmpeg.AvCodec where
   ptr : Std.U64
@@ -7251,25 +7256,151 @@ structure ffmpeg.AvCodec where
   type : Std.I32
   id : Std.I32
   is_decoder : Bool
+  is_encoder : Bool
+  capabilities : Std.I32
+  priv_class : Option ffmpeg.AvObject
+
+/-- [rmpv_common::ffmpeg::AvFrame]
+    Source: 'crates/common/src/ffmpeg.rs', lines 204:0-209:1
+    Visibility: public -/
+structure ffmpeg.AvFrame where
+  ptr : Std.U64
+  pts : Std.I64
+
+/-- [rmpv_common::ffmpeg::AvOutputFormat]
+    Source: 'crates/common/src/ffmpeg.rs', lines 183:0-198:1
+    Visibility: public -/
+structure ffmpeg.AvOutputFormat where
+  ptr : Std.U64
+  «name» : alloc.vec.Vec Std.U8
+  long_name : Option (alloc.vec.Vec Std.U8)
+  flags : Std.I32
+  codec_tag : Std.U64
+  priv_class : Option ffmpeg.AvObject
+
+/-- [rmpv_common::ffmpeg::AvIoContext]
+    Source: 'crates/common/src/ffmpeg.rs', lines 176:0-179:1
+    Visibility: public -/
+structure ffmpeg.AvIoContext where
+  id : Std.U64
+
+/-- [rmpv_common::ffmpeg::AvStream]
+    Source: 'crates/common/src/ffmpeg.rs', lines 168:0-171:1
+    Visibility: public -/
+structure ffmpeg.AvStream where
+  id : Std.U64
+
+/-- [rmpv_common::ffmpeg::AvFormatContext]
+    Source: 'crates/common/src/ffmpeg.rs', lines 160:0-163:1
+    Visibility: public -/
+structure ffmpeg.AvFormatContext where
+  id : Std.U64
 
 /-- [rmpv_common::ffmpeg::AvCodecContext]
-    Source: 'crates/common/src/ffmpeg.rs', lines 101:0-104:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 151:0-154:1
     Visibility: public -/
 structure ffmpeg.AvCodecContext where
   id : Std.U64
 
-/-- [rmpv_common::ffmpeg::AvObject]
-    Source: 'crates/common/src/ffmpeg.rs', lines 92:0-95:1
-    Visibility: public -/
-structure ffmpeg.AvObject where
-  id : Std.U64
-
 /-- [rmpv_common::ffmpeg::AvClass]
-    Source: 'crates/common/src/ffmpeg.rs', lines 81:0-86:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 131:0-136:1
     Visibility: public -/
 structure ffmpeg.AvClass where
   class_name : alloc.vec.Vec Std.U8
   has_item_name : Bool
+
+/-- [rmpv_common::tags::MpTags]
+    Source: 'crates/common/src/tags.rs', lines 19:0-24:1
+    Visibility: public -/
+structure tags.MpTags where
+  keys : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  values : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_common::encode_lavc::MuxStream]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 164:0-175:1
+    Visibility: public -/
+structure encode_lavc.MuxStream where
+  index : Std.I32
+  «name» : alloc.vec.Vec Std.U8
+  codec_type : Std.I32
+  encoder_timebase : avutil.AvRational
+  st : ffmpeg.AvStream
+
+/-- [rmpv_common::encode_lavc::EncodePriv]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 132:0-157:1
+    Visibility: public -/
+structure encode_lavc.EncodePriv where
+  failed : Bool
+  metadata : Option tags.MpTags
+  muxer : ffmpeg.AvFormatContext
+  header_written : Bool
+  streams : alloc.vec.Vec encode_lavc.MuxStream
+  t0 : Std.U64
+  abytes : Std.I64
+  vbytes : Std.I64
+  frames : Std.U32
+  audioseconds : Std.U64
+  next_in_pts : Std.U64
+  discontinuity_pts_offset : Std.U64
+
+/-- [rmpv_common::encode_lavc::Stream]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 108:0-111:1
+    Visibility: public -/
+structure encode_lavc.Stream where
+  id : Std.U64
+
+/-- [rmpv_common::encode_lavc::EncodeLock]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 99:0-102:1
+    Visibility: public -/
+structure encode_lavc.EncodeLock where
+  id : Std.U64
+
+/-- [rmpv_common::encode_lavc::EncodeOpts]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 53:0-76:1
+    Visibility: public -/
+structure encode_lavc.EncodeOpts where
+  file : Option (alloc.vec.Vec Std.U8)
+  format : Option (alloc.vec.Vec Std.U8)
+  fopts : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  vcodec : Option (alloc.vec.Vec Std.U8)
+  vopts : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  acodec : Option (alloc.vec.Vec Std.U8)
+  aopts : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  rawts : Bool
+  copy_metadata : Bool
+  set_metadata : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+  remove_metadata : alloc.vec.Vec (alloc.vec.Vec Std.U8)
+
+/-- [rmpv_common::demux::DemuxPacketPool]
+    Source: 'crates/common/src/demux.rs', lines 85:0-88:1
+    Visibility: public -/
+structure demux.DemuxPacketPool where
+  id : Std.U64
+
+/-- [rmpv_common::demux::DemuxPacket]
+    Source: 'crates/common/src/demux.rs', lines 65:0-80:1
+    Visibility: public -/
+structure demux.DemuxPacket where
+  pts : Std.U64
+  dts : Std.U64
+  duration : Std.U64
+  buffer : Std.U64
+  len : Std.Usize
+  keyframe : Bool
+  avpacket : Option ffmpeg.AvPacket
+
+/-- [rmpv_common::avutil::AvDictionaryEntry]
+    Source: 'crates/common/src/avutil.rs', lines 20:0-25:1
+    Visibility: public -/
+structure avutil.AvDictionaryEntry where
+  key : alloc.vec.Vec Std.U8
+  value : alloc.vec.Vec Std.U8
+
+/-- [rmpv_common::avutil::AvDictionary]
+    Source: 'crates/common/src/avutil.rs', lines 29:0-32:1
+    Visibility: public -/
+structure avutil.AvDictionary where
+  elems : alloc.vec.Vec avutil.AvDictionaryEntry
 
 /-- [rmpv_common::av_log::AvLogState]
     Source: 'crates/common/src/av_log.rs', lines 24:0-39:1
@@ -7284,7 +7415,7 @@ structure av_log.AvLogState where
   log_buffer : alloc.vec.Vec Std.U8
 
 /-- Trait declaration: [rmpv_common::host::Host]
-    Source: 'crates/common/src/host.rs', lines 25:0-186:1
+    Source: 'crates/common/src/host.rs', lines 28:0-355:1
     Visibility: public -/
 structure host.Host (Self : Type _) where
   mp_msg : Self → msg.MpLog → Std.I32 → Slice Std.U8 → Slice
@@ -7295,6 +7426,36 @@ structure host.Host (Self : Type _) where
   mp_log_new : Self → msg.MpLog → Slice Std.U8 → Result (msg.MpLog ×
     Self)
   talloc_free_log : Self → msg.MpLog → Result Self
+  avformat_alloc_context : Self → Result (ffmpeg.AvFormatContext × Self)
+  avformat_free_context : Self → ffmpeg.AvFormatContext → Result Self
+  av_guess_format : Self → Option (Slice Std.U8) → Slice Std.U8 → Result
+    ((Option ffmpeg.AvOutputFormat) × Self)
+  avformat_oformat : Self → ffmpeg.AvFormatContext → Result ((Option
+    ffmpeg.AvOutputFormat) × Self)
+  avformat_set_oformat : Self → ffmpeg.AvFormatContext →
+    ffmpeg.AvOutputFormat → Result Self
+  avformat_pb : Self → ffmpeg.AvFormatContext → Result (ffmpeg.AvIoContext
+    × Self)
+  avformat_set_metadata : Self → ffmpeg.AvFormatContext → Slice Std.U8 →
+    Slice Std.U8 → Result Self
+  avio_closep : Self → ffmpeg.AvFormatContext → Result (Std.I32 × Self)
+  avformat_new_stream : Self → ffmpeg.AvFormatContext → Result
+    (ffmpeg.AvStream × Self)
+  av_stream_index : Self → ffmpeg.AvStream → Result (Std.I32 × Self)
+  av_stream_time_base : Self → ffmpeg.AvStream → Result (avutil.AvRational
+    × Self)
+  av_stream_set_time_base : Self → ffmpeg.AvStream → avutil.AvRational →
+    Result Self
+  av_stream_codecpar_copy : Self → ffmpeg.AvStream →
+    ffmpeg.AvCodecParameters → Result (Std.I32 × Self)
+  avformat_write_header : Self → ffmpeg.AvFormatContext → Option
+    avutil.AvDictionary → Result (Std.I32 × Self × (Option
+    avutil.AvDictionary))
+  av_write_trailer : Self → ffmpeg.AvFormatContext → Result (Std.I32 ×
+    Self)
+  av_interleaved_write_frame : Self → ffmpeg.AvFormatContext →
+    ffmpeg.AvPacket → Result (Std.I32 × Self × ffmpeg.AvPacket)
+  av_packet_alloc : Self → Result ((Option ffmpeg.AvPacket) × Self)
   avcodec_parameters_alloc : Self → Result ((Option ffmpeg.AvCodecParameters)
     × Self)
   avcodec_parameters_copy : Self → ffmpeg.AvCodecParameters →
@@ -7365,6 +7526,77 @@ structure host.Host (Self : Type _) where
   swresample_version : Self → Result (Std.U32 × Self)
   swscale_version : Self → Result (Std.U32 × Self)
   av_version_info : Self → Result ((alloc.vec.Vec Std.U8) × Self)
+  encode_lock_init : Self → encode_lavc.EncodePriv → Result
+    (encode_lavc.EncodeLock × Self)
+  encode_lock : Self → encode_lavc.EncodeLock → Result
+    (encode_lavc.EncodePriv × Self)
+  encode_unlock : Self → encode_lavc.EncodeLock → encode_lavc.EncodePriv
+    → Result Self
+  encode_take : Self → encode_lavc.EncodeLock → Result
+    (encode_lavc.EncodePriv × Self)
+  encode_put : Self → encode_lavc.EncodeLock → encode_lavc.EncodePriv →
+    Result Self
+  encode_lock_destroy : Self → encode_lavc.EncodeLock →
+    encode_lavc.EncodePriv → Result Self
+  mp_get_encode_opts : Self → global.MpvGlobal → Result
+    (encode_lavc.EncodeOpts × Self)
+  mp_msg_force_stderr : Self → global.MpvGlobal → Bool → Result Self
+  mp_time_sec : Self → Result (Std.U64 × Self)
+  stream_create : Self → Slice Std.U8 → Std.I32 → global.MpvGlobal →
+    Result (encode_lavc.Stream × Self)
+  stream_read_complete : Self → encode_lavc.Stream → Std.I32 → Result
+    ((Option (alloc.vec.Vec Std.U8)) × Self)
+  free_stream : Self → encode_lavc.Stream → Result Self
+  open_output_stream : Self → Slice Std.U8 → global.MpvGlobal → Result
+    (encode_lavc.Stream × Self)
+  stream_write_buffer : Self → encode_lavc.Stream → Slice Std.U8 → Result
+    (Std.I32 × Self)
+  av_strdup : Self → Slice Std.U8 → Result ((Option (alloc.vec.Vec Std.U8))
+    × Self)
+  avformat_url : Self → ffmpeg.AvFormatContext → Result ((alloc.vec.Vec
+    Std.U8) × Self)
+  avformat_set_url : Self → ffmpeg.AvFormatContext → alloc.vec.Vec Std.U8
+    → Result Self
+  avformat_stream : Self → ffmpeg.AvFormatContext → Std.I32 → Result
+    (ffmpeg.AvStream × Self)
+  avio_open : Self → ffmpeg.AvFormatContext → Slice Std.U8 → Std.I32 →
+    Result (Std.I32 × Self)
+  avio_size : Self → ffmpeg.AvIoContext → Result (Std.I64 × Self)
+  av_stream_codec_type : Self → ffmpeg.AvStream → Result (Std.I32 × Self)
+  av_stream_set_sample_aspect_ratio : Self → ffmpeg.AvStream →
+    avutil.AvRational → Result Self
+  av_muxer_iterate : Self → Std.U64 → Result ((Option
+    ffmpeg.AvOutputFormat) × Self × Std.U64)
+  av_guess_codec : Self → ffmpeg.AvOutputFormat → Slice Std.U8 → Std.I32
+    → Result (Std.I32 × Self)
+  avcodec_find_encoder : Self → Std.I32 → Result ((Option ffmpeg.AvCodec)
+    × Self)
+  avcodec_find_encoder_by_name : Self → Slice Std.U8 → Result ((Option
+    ffmpeg.AvCodec) × Self)
+  avcodec_alloc_context3 : Self → Option ffmpeg.AvCodec → Result
+    (ffmpeg.AvCodecContext × Self)
+  avcodec_free_context : Self → ffmpeg.AvCodecContext → Result Self
+  av_free_avctx : Self → ffmpeg.AvCodecContext → Result Self
+  avcodec_is_open : Self → ffmpeg.AvCodecContext → Result (Bool × Self)
+  avcodec_open2 : Self → ffmpeg.AvCodecContext → ffmpeg.AvCodec → Result
+    (Std.I32 × Self)
+  avcodec_parameters_from_context : Self → ffmpeg.AvCodecParameters →
+    ffmpeg.AvCodecContext → Result (Std.I32 × Self ×
+    ffmpeg.AvCodecParameters)
+  avcodec_send_frame : Self → ffmpeg.AvCodecContext → Option ffmpeg.AvFrame
+    → Result (Std.I32 × Self)
+  avcodec_receive_packet : Self → ffmpeg.AvCodecContext → ffmpeg.AvPacket
+    → Result (Std.I32 × Self × ffmpeg.AvPacket)
+  avctx_flags : Self → ffmpeg.AvCodecContext → Result (Std.I32 × Self)
+  avctx_set_flags : Self → ffmpeg.AvCodecContext → Std.I32 → Result Self
+  avctx_set_stats_in : Self → ffmpeg.AvCodecContext → alloc.vec.Vec Std.U8
+    → Result Self
+  avctx_stats_out : Self → ffmpeg.AvCodecContext → Result ((Option
+    (alloc.vec.Vec Std.U8)) × Self)
+  avctx_set_strict_std_compliance : Self → ffmpeg.AvCodecContext → Std.I32
+    → Result Self
+  avctx_time_base : Self → ffmpeg.AvCodecContext → Result
+    (avutil.AvRational × Self)
   mp_get_user_path : Self → global.MpvGlobal → Slice Std.U8 → Result
     ((alloc.vec.Vec Std.U8) × Self)
   demux_open_url : Self → playlist.Playlists → Slice Std.U8 →
@@ -7372,6 +7604,22 @@ structure host.Host (Self : Type _) where
     ((Option playlist.Demuxer) × Self × playlist.Playlists)
   demux_free : Self → playlist.Playlists → playlist.Demuxer → Result
     (Self × playlist.Playlists)
+  demux_packet_pool_get : Self → global.MpvGlobal → Result
+    (demux.DemuxPacketPool × Self)
+  demux_copy_packet : Self → demux.DemuxPacketPool → demux.DemuxPacket →
+    Result ((Option demux.DemuxPacket) × Self)
+  talloc_free_packet : Self → demux.DemuxPacket → Result Self
+  avio_open2 : Self → ffmpeg.AvFormatContext → Slice Std.U8 → Std.I32 →
+    Result (Std.I32 × Self)
+  av_codec_get_id : Self → Std.U64 → Std.U32 → Result (Std.I32 × Self)
+  av_stream_set_codec_type : Self → ffmpeg.AvStream → Std.I32 → Result
+    Self
+  av_stream_set_extradata : Self → ffmpeg.AvStream → alloc.vec.Vec Std.U8
+    → Std.I32 → Result Self
+  av_stream_set_metadata : Self → ffmpeg.AvStream → Slice Std.U8 → Option
+    (Slice Std.U8) → Result Self
+  av_packet_clone : Self → ffmpeg.AvPacket → Result ((Option
+    ffmpeg.AvPacket) × Self)
   mp_mutex_init : Self → Result (stats.MpMutex × Self)
   mp_mutex_destroy : Self → stats.MpMutex → Result Self
   mp_mutex_lock : Self → stats.MpMutex → Result Self
@@ -7389,7 +7637,7 @@ structure chmap.MpChmap where
   speaker : Array Std.U8 64#usize
 
 /-- [rmpv_common::demux::MpCodecParams]
-    Source: 'crates/common/src/demux.rs', lines 18:0-59:1
+    Source: 'crates/common/src/demux.rs', lines 19:0-60:1
     Visibility: public -/
 structure demux.MpCodecParams where
   type : Std.I32
@@ -7412,6 +7660,19 @@ structure demux.MpCodecParams where
   disp_h : Std.I32
   bits_per_coded_sample : Std.I32
   bitrate : Std.I32
+
+/-- [rmpv_common::clib::opt_bytes]:
+    Source: 'crates/common/src/clib.rs', lines 14:0-19:1
+    Visibility: public -/
+def clib.opt_bytes
+  (s : Option (alloc.vec.Vec Std.U8)) : Result (Option (Slice Std.U8)) := do
+  match s with
+  | none => ok none
+  | some s1 =>
+    let s2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFullSlice Std.U8) s1
+        ()
+    ok (some s2)
 
 /-- [rmpv_common::chmap::MP_SPEAKER_ID_COUNT]
     Source: 'crates/common/src/chmap.rs', lines 12:0-12:35 -/
@@ -7599,7 +7860,7 @@ def chmap.mp_chmap_to_lavc (src : chmap.MpChmap) : Result Std.U64 := do
   else ok 0#u64
 
 /-- [rmpv_common::avutil::av_popcount64]: loop 0:
-    Source: 'crates/common/src/avutil.rs', lines 346:4-351:5 -/
+    Source: 'crates/common/src/avutil.rs', lines 424:4-429:5 -/
 @[rust_loop]
 def avutil.av_popcount64_loop
   (x : Std.U64) (count : Std.I32) (n : Std.I32) : Result Std.I32 := do
@@ -7616,19 +7877,19 @@ def avutil.av_popcount64_loop
 partial_fixpoint
 
 /-- [rmpv_common::avutil::av_popcount64]:
-    Source: 'crates/common/src/avutil.rs', lines 343:0-353:1 -/
+    Source: 'crates/common/src/avutil.rs', lines 421:0-431:1 -/
 @[reducible]
 def avutil.av_popcount64 (x : Std.U64) : Result Std.I32 := do
   avutil.av_popcount64_loop x 0#i32 0#i32
 
 /-- [rmpv_common::avutil::AV_CHANNEL_ORDER_NATIVE]
-    Source: 'crates/common/src/avutil.rs', lines 298:0-298:43
+    Source: 'crates/common/src/avutil.rs', lines 376:0-376:43
     Visibility: public -/
 @[global_simps, irreducible]
 def avutil.AV_CHANNEL_ORDER_NATIVE : Std.I32 := 1#i32
 
 /-- [rmpv_common::avutil::av_channel_layout_from_mask]:
-    Source: 'crates/common/src/avutil.rs', lines 357:0-365:1
+    Source: 'crates/common/src/avutil.rs', lines 435:0-443:1
     Visibility: public -/
 def avutil.av_channel_layout_from_mask
   (channel_layout : avutil.AvChannelLayout) (mask : Std.U64) :
@@ -7646,13 +7907,13 @@ def avutil.av_channel_layout_from_mask
       })
 
 /-- [rmpv_common::avutil::AV_CHANNEL_ORDER_UNSPEC]
-    Source: 'crates/common/src/avutil.rs', lines 296:0-296:43
+    Source: 'crates/common/src/avutil.rs', lines 374:0-374:43
     Visibility: public -/
 @[global_simps, irreducible]
 def avutil.AV_CHANNEL_ORDER_UNSPEC : Std.I32 := 0#i32
 
 /-- [rmpv_common::avutil::av_channel_layout_unspec]:
-    Source: 'crates/common/src/avutil.rs', lines 332:0-340:1
+    Source: 'crates/common/src/avutil.rs', lines 410:0-418:1
     Visibility: public -/
 def avutil.av_channel_layout_unspec
   (nb_channels : Std.I32) : Result avutil.AvChannelLayout := do
@@ -7681,12 +7942,12 @@ def chmap.mp_chmap_to_av_layout
     ok dst1
 
 /-- [rmpv_common::ffmpeg::AV_CODEC_ID_NONE]
-    Source: 'crates/common/src/ffmpeg.rs', lines 22:0-22:36
+    Source: 'crates/common/src/ffmpeg.rs', lines 24:0-24:36
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_CODEC_ID_NONE : Std.I32 := 0#i32
 
 /-- [rmpv_common::av_common::mp_codec_to_av_codec_id]:
-    Source: 'crates/common/src/av_common.rs', lines 383:0-396:1
+    Source: 'crates/common/src/av_common.rs', lines 374:0-387:1
     Visibility: public -/
 def av_common.mp_codec_to_av_codec_id
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -7709,31 +7970,19 @@ def av_common.mp_codec_to_av_codec_id
       | some avcodec => ok (avcodec.id, h2)
     else ok (id, h1)
 
-/-- [rmpv_common::av_common::opt_bytes]:
-    Source: 'crates/common/src/av_common.rs', lines 108:0-113:1 -/
-def av_common.opt_bytes
-  (s : Option (alloc.vec.Vec Std.U8)) : Result (Option (Slice Std.U8)) := do
-  match s with
-  | none => ok none
-  | some s1 =>
-    let s2 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeFullSlice Std.U8) s1
-        ()
-    ok (some s2)
-
 /-- [rmpv_common::ffmpeg::AV_INPUT_BUFFER_PADDING_SIZE]
-    Source: 'crates/common/src/ffmpeg.rs', lines 28:0-28:49
+    Source: 'crates/common/src/ffmpeg.rs', lines 46:0-46:49
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.AV_INPUT_BUFFER_PADDING_SIZE : Std.I32 := 64#i32
 
 /-- [rmpv_common::ffmpeg::AV_CODEC_ID_FLAC]
-    Source: 'crates/common/src/ffmpeg.rs', lines 24:0-24:42
+    Source: 'crates/common/src/ffmpeg.rs', lines 26:0-26:42
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_CODEC_ID_FLAC : Std.I32 := 86028#i32
 
 /-- [rmpv_common::av_common::is_flac_header]:
-    Source: 'crates/common/src/av_common.rs', lines 103:0-105:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 102:0-104:1 -/
 def av_common.is_flac_header (extradata : Slice Std.U8) : Result Bool := do
   let i := Slice.len extradata
   if i >= 8#usize
@@ -7746,7 +7995,7 @@ def av_common.is_flac_header (extradata : Slice Std.U8) : Result Bool := do
   else ok false
 
 /-- [rmpv_common::av_common::set_extradata]: loop 0:
-    Source: 'crates/common/src/av_common.rs', lines 93:4-96:5 -/
+    Source: 'crates/common/src/av_common.rs', lines 92:4-95:5 -/
 @[rust_loop]
 def av_common.set_extradata_loop
   (extradata : Slice Std.U8) («from» : Std.Usize) (size : Std.I32)
@@ -7768,7 +8017,7 @@ def av_common.set_extradata_loop
 partial_fixpoint
 
 /-- [rmpv_common::av_common::set_extradata]:
-    Source: 'crates/common/src/av_common.rs', lines 78:0-100:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 77:0-99:1 -/
 def av_common.set_extradata
   {H : Type _} (hostHostInst : host.Host H) (h : H)
   (avp : ffmpeg.AvCodecParameters) (extradata : Slice Std.U8) :
@@ -7802,7 +8051,7 @@ def av_common.set_extradata
     ok (true, h1, { avp with extradata := buf1, extradata_size := size1 })
 
 /-- [rmpv_common::av_common::mp_codec_params_to_av]:
-    Source: 'crates/common/src/av_common.rs', lines 48:0-74:1
+    Source: 'crates/common/src/av_common.rs', lines 47:0-73:1
     Visibility: public -/
 def av_common.mp_codec_params_to_av
   {H : Type _} (hostHostInst : host.Host H) (h : H) (c : demux.MpCodecParams) :
@@ -7815,7 +8064,7 @@ def av_common.mp_codec_params_to_av
     match c.lav_codecpar with
     | none =>
       let i ← av_common.mp_to_av_stream_type c.type
-      let o1 ← av_common.opt_bytes c.codec
+      let o1 ← clib.opt_bytes c.codec
       let (i1, h2) ← av_common.mp_codec_to_av_codec_id hostHostInst h1 o1
       let b ← alloc.vec.Vec.is_empty c.extradata
       if b
@@ -7870,7 +8119,7 @@ def av_common.mp_codec_params_to_av
       else ok (some avp1, h2)
 
 /-- [rmpv_common::av_common::mp_set_avctx_codec_headers]:
-    Source: 'crates/common/src/av_common.rs', lines 116:0-139:1
+    Source: 'crates/common/src/av_common.rs', lines 107:0-130:1
     Visibility: public -/
 def av_common.mp_set_avctx_codec_headers
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -7900,26 +8149,31 @@ def av_common.mp_set_avctx_codec_headers
     else ok (r, h7)
 
 /-- [rmpv_common::av_common::below_one]:
-    Source: 'crates/common/src/av_common.rs', lines 142:0-144:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 133:0-135:1 -/
 def av_common.below_one (tb : avutil.AvRational) : Result Bool := do
   if tb.num < 1#i32
   then ok true
   else ok (tb.den < 1#i32)
 
 /-- [rmpv_common::ffmpeg::AV_TIME_BASE_Q]
-    Source: 'crates/common/src/ffmpeg.rs', lines 34:0-37:2
+    Source: 'crates/common/src/ffmpeg.rs', lines 52:0-55:2
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.AV_TIME_BASE_Q : avutil.AvRational :=
   { num := 1#i32, den := 1000000#i32 }
 
+/-- [rmpv_common::clib::INT_MAX]
+    Source: 'crates/common/src/clib.rs', lines 10:0-10:37
+    Visibility: public -/
+@[global_simps, irreducible] def clib.INT_MAX : Std.I64 := 2147483647#i64
+
 /-- [rmpv_common::cdouble::SIGN_BIT]
-    Source: 'crates/common/src/cdouble.rs', lines 14:0-14:30 -/
+    Source: 'crates/common/src/cdouble.rs', lines 15:0-15:30 -/
 @[global_simps, irreducible]
 def cdouble.SIGN_BIT : Result Std.U64 := 1#u64 <<< 63#i32
 
 /-- [rmpv_common::cdouble::is_zero]:
-    Source: 'crates/common/src/cdouble.rs', lines 32:0-34:1 -/
+    Source: 'crates/common/src/cdouble.rs', lines 37:0-39:1 -/
 def cdouble.is_zero (a : Std.U64) : Result Bool := do
   let i ← cdouble.SIGN_BIT
   let i1 ← lift (~~~ i)
@@ -7927,12 +8181,12 @@ def cdouble.is_zero (a : Std.U64) : Result Bool := do
   ok (i2 = 0#u64)
 
 /-- [rmpv_common::cdouble::INF_BITS]
-    Source: 'crates/common/src/cdouble.rs', lines 15:0-15:44 -/
+    Source: 'crates/common/src/cdouble.rs', lines 16:0-16:44 -/
 @[global_simps, irreducible]
 def cdouble.INF_BITS : Std.U64 := 9218868437227405312#u64
 
 /-- [rmpv_common::cdouble::double_is_nan]:
-    Source: 'crates/common/src/cdouble.rs', lines 22:0-24:1
+    Source: 'crates/common/src/cdouble.rs', lines 27:0-29:1
     Visibility: public -/
 def cdouble.double_is_nan (a : Std.U64) : Result Bool := do
   let i ← cdouble.SIGN_BIT
@@ -7941,7 +8195,7 @@ def cdouble.double_is_nan (a : Std.U64) : Result Bool := do
   ok (i2 > cdouble.INF_BITS)
 
 /-- [rmpv_common::cdouble::double_lt]:
-    Source: 'crates/common/src/cdouble.rs', lines 112:0-125:1
+    Source: 'crates/common/src/cdouble.rs', lines 117:0-130:1
     Visibility: public -/
 def cdouble.double_lt (a : Std.U64) (b : Std.U64) : Result Bool := do
   let b1 ← cdouble.double_is_nan a
@@ -7978,7 +8232,7 @@ def cdouble.double_lt (a : Std.U64) (b : Std.U64) : Result Bool := do
              else ok (a < b)
 
 /-- [rmpv_common::cdouble::shift_round]:
-    Source: 'crates/common/src/cdouble.rs', lines 54:0-63:1 -/
+    Source: 'crates/common/src/cdouble.rs', lines 59:0-68:1 -/
 def cdouble.shift_round (m : Std.U128) (s : Std.U32) : Result Std.U128 := do
   let down ← m >>> s
   let i ← down <<< s
@@ -7997,7 +8251,7 @@ def cdouble.shift_round (m : Std.U128) (s : Std.U32) : Result Std.U128 := do
     else ok down
 
 /-- [rmpv_common::cdouble::pack]:
-    Source: 'crates/common/src/cdouble.rs', lines 70:0-96:1 -/
+    Source: 'crates/common/src/cdouble.rs', lines 75:0-101:1 -/
 def cdouble.pack
   (sign : Std.U64) (m : Std.U128) (e : Std.I32) : Result Std.U64 := do
   if m = 0#u128
@@ -8037,7 +8291,7 @@ def cdouble.pack
         ok (sign ||| i8)
 
 /-- [rmpv_common::cdouble::exponent]:
-    Source: 'crates/common/src/cdouble.rs', lines 47:0-50:1 -/
+    Source: 'crates/common/src/cdouble.rs', lines 52:0-55:1 -/
 def cdouble.exponent (a : Std.U64) : Result Std.I32 := do
   let i ← lift (a &&& cdouble.INF_BITS)
   let i1 ← i >>> 52#i32
@@ -8047,12 +8301,12 @@ def cdouble.exponent (a : Std.U64) : Result Std.I32 := do
   else field - 1075#i32
 
 /-- [rmpv_common::cdouble::IMPLICIT_BIT]
-    Source: 'crates/common/src/cdouble.rs', lines 18:0-18:34 -/
+    Source: 'crates/common/src/cdouble.rs', lines 19:0-19:34 -/
 @[global_simps, irreducible]
 def cdouble.IMPLICIT_BIT : Result Std.U64 := 1#u64 <<< 52#i32
 
 /-- [rmpv_common::cdouble::mantissa]:
-    Source: 'crates/common/src/cdouble.rs', lines 37:0-44:1 -/
+    Source: 'crates/common/src/cdouble.rs', lines 42:0-49:1 -/
 def cdouble.mantissa (a : Std.U64) : Result Std.U64 := do
   let i ← cdouble.IMPLICIT_BIT
   let i1 ← i - 1#u64
@@ -8063,7 +8317,7 @@ def cdouble.mantissa (a : Std.U64) : Result Std.U64 := do
   else ok (fraction ||| i)
 
 /-- [rmpv_common::cdouble::double_floor]:
-    Source: 'crates/common/src/cdouble.rs', lines 288:0-300:1
+    Source: 'crates/common/src/cdouble.rs', lines 293:0-305:1
     Visibility: public -/
 def cdouble.double_floor (a : Std.U64) : Result Std.U64 := do
   let e ← cdouble.exponent a
@@ -8105,7 +8359,7 @@ def cdouble.double_floor (a : Std.U64) : Result Std.U64 := do
       cdouble.pack sign i2 0#i32
 
 /-- [rmpv_common::cdouble::with_sign]:
-    Source: 'crates/common/src/cdouble.rs', lines 247:0-253:1 -/
+    Source: 'crates/common/src/cdouble.rs', lines 252:0-258:1 -/
 def cdouble.with_sign (a : Std.U64) (v : Std.U64) : Result Std.I64 := do
   let i ← cdouble.SIGN_BIT
   let i1 ← lift (a &&& i)
@@ -8115,7 +8369,7 @@ def cdouble.with_sign (a : Std.U64) (v : Std.U64) : Result Std.I64 := do
   else ok (UScalar.hcast .I64 v)
 
 /-- [rmpv_common::cdouble::double_to_i64]:
-    Source: 'crates/common/src/cdouble.rs', lines 258:0-270:1
+    Source: 'crates/common/src/cdouble.rs', lines 263:0-275:1
     Visibility: public -/
 def cdouble.double_to_i64 (a : Std.U64) : Result Std.I64 := do
   let e ← cdouble.exponent a
@@ -8139,7 +8393,7 @@ def cdouble.double_to_i64 (a : Std.U64) : Result Std.I64 := do
         cdouble.with_sign a i3
 
 /-- [rmpv_common::cdouble::double_from_i64]:
-    Source: 'crates/common/src/cdouble.rs', lines 241:0-244:1
+    Source: 'crates/common/src/cdouble.rs', lines 246:0-249:1
     Visibility: public -/
 def cdouble.double_from_i64 (v : Std.I64) : Result Std.U64 := do
   let sign ← if v < 0#i64
@@ -8150,7 +8404,7 @@ def cdouble.double_from_i64 (v : Std.I64) : Result Std.U64 := do
   cdouble.pack sign i1 0#i32
 
 /-- [rmpv_common::cdouble::is_inf]:
-    Source: 'crates/common/src/cdouble.rs', lines 27:0-29:1 -/
+    Source: 'crates/common/src/cdouble.rs', lines 32:0-34:1 -/
 def cdouble.is_inf (a : Std.U64) : Result Bool := do
   let i ← cdouble.SIGN_BIT
   let i1 ← lift (~~~ i)
@@ -8158,17 +8412,17 @@ def cdouble.is_inf (a : Std.U64) : Result Bool := do
   ok (i2 = cdouble.INF_BITS)
 
 /-- [rmpv_common::cdouble::DEFAULT_NAN]
-    Source: 'crates/common/src/cdouble.rs', lines 17:0-17:47 -/
+    Source: 'crates/common/src/cdouble.rs', lines 18:0-18:47 -/
 @[global_simps, irreducible]
 def cdouble.DEFAULT_NAN : Std.U64 := 18444492273895866368#u64
 
 /-- [rmpv_common::cdouble::QUIET_BIT]
-    Source: 'crates/common/src/cdouble.rs', lines 16:0-16:31 -/
+    Source: 'crates/common/src/cdouble.rs', lines 17:0-17:31 -/
 @[global_simps, irreducible]
 def cdouble.QUIET_BIT : Result Std.U64 := 1#u64 <<< 51#i32
 
 /-- [rmpv_common::cdouble::double_mul]:
-    Source: 'crates/common/src/cdouble.rs', lines 188:0-204:1
+    Source: 'crates/common/src/cdouble.rs', lines 193:0-209:1
     Visibility: public -/
 def cdouble.double_mul (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   let b1 ← cdouble.double_is_nan a
@@ -8219,7 +8473,7 @@ def cdouble.double_mul (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
           cdouble.pack sign m i8
 
 /-- [rmpv_common::cdouble::add_ordered]:
-    Source: 'crates/common/src/cdouble.rs', lines 153:0-175:1 -/
+    Source: 'crates/common/src/cdouble.rs', lines 158:0-180:1 -/
 def cdouble.add_ordered (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   let i ← cdouble.SIGN_BIT
   let sign_a ← lift (a &&& i)
@@ -8250,7 +8504,7 @@ def cdouble.add_ordered (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
              cdouble.pack sign_b i7 i2
 
 /-- [rmpv_common::cdouble::double_add]:
-    Source: 'crates/common/src/cdouble.rs', lines 129:0-150:1
+    Source: 'crates/common/src/cdouble.rs', lines 134:0-155:1
     Visibility: public -/
 def cdouble.double_add (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   let b1 ← cdouble.double_is_nan a
@@ -8284,7 +8538,7 @@ def cdouble.double_add (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
           else cdouble.add_ordered b a
 
 /-- [rmpv_common::cdouble::double_abs]:
-    Source: 'crates/common/src/cdouble.rs', lines 106:0-108:1
+    Source: 'crates/common/src/cdouble.rs', lines 111:0-113:1
     Visibility: public -/
 def cdouble.double_abs (a : Std.U64) : Result Std.U64 := do
   let i ← cdouble.SIGN_BIT
@@ -8361,14 +8615,14 @@ def avutil.semiconvergent
   else ok a1
 
 /-- [rmpv_common::avutil::llabs]:
-    Source: 'crates/common/src/avutil.rs', lines 131:0-133:1 -/
+    Source: 'crates/common/src/avutil.rs', lines 133:0-135:1 -/
 def avutil.llabs (v : Std.I64) : Result Std.I64 := do
   if v < 0#i64
   then -. v
   else ok v
 
 /-- [rmpv_common::avutil::ctz]:
-    Source: 'crates/common/src/avutil.rs', lines 126:0-128:1 -/
+    Source: 'crates/common/src/avutil.rs', lines 128:0-130:1 -/
 def avutil.ctz (v : Std.U64) : Result Std.U32 := do
   let i ← lift (core.num.U64.wrapping_sub 0#u64 v)
   let i1 ← lift (v &&& i)
@@ -8376,7 +8630,7 @@ def avutil.ctz (v : Std.U64) : Result Std.U32 := do
   63#u32 - i2
 
 /-- [rmpv_common::avutil::av_gcd]: loop 0:
-    Source: 'crates/common/src/avutil.rs', lines 150:4-156:5
+    Source: 'crates/common/src/avutil.rs', lines 152:4-158:5
     Visibility: public -/
 @[rust_loop]
 def avutil.av_gcd_loop (u : Std.I64) (v : Std.I64) : Result Std.I64 := do
@@ -8394,7 +8648,7 @@ def avutil.av_gcd_loop (u : Std.I64) (v : Std.I64) : Result Std.I64 := do
 partial_fixpoint
 
 /-- [rmpv_common::avutil::av_gcd]:
-    Source: 'crates/common/src/avutil.rs', lines 138:0-158:1
+    Source: 'crates/common/src/avutil.rs', lines 140:0-160:1
     Visibility: public -/
 def avutil.av_gcd (a : Std.I64) (b : Std.I64) : Result Std.I64 := do
   if a = 0#i64
@@ -8504,10 +8758,6 @@ def avutil.av_reduce
 @[global_simps, irreducible]
 def avutil.HALF : Std.U64 := 4602678819172646912#u64
 
-/-- [rmpv_common::avutil::INT_MAX]
-    Source: 'crates/common/src/avutil.rs', lines 171:0-171:33 -/
-@[global_simps, irreducible] def avutil.INT_MAX : Std.I64 := 2147483647#i64
-
 /-- [rmpv_common::avutil::av_d2q]:
     Source: 'crates/common/src/avutil.rs', lines 275:0-293:1
     Visibility: public -/
@@ -8517,7 +8767,7 @@ def avutil.av_d2q
   if b
   then ok { num := 0#i32, den := 0#i32 }
   else
-    let i ← avutil.INT_MAX + 3#i64
+    let i ← clib.INT_MAX + 3#i64
     let i1 ← cdouble.double_from_i64 i
     let i2 ← cdouble.double_abs d
     let b1 ← cdouble.double_lt i1 i2
@@ -8554,9 +8804,9 @@ def avutil.av_d2q
         if max > 0#i32
         then
           let i9 ← lift (IScalar.cast .I64 max)
-          if i9 < avutil.INT_MAX
+          if i9 < clib.INT_MAX
           then
-            let (_, exact) ← avutil.av_reduce num den avutil.INT_MAX
+            let (_, exact) ← avutil.av_reduce num den clib.INT_MAX
             ok exact
           else ok a
         else ok a
@@ -8569,7 +8819,7 @@ def avutil.av_inv_q (q : avutil.AvRational) : Result avutil.AvRational := do
   ok { num := q.den, den := q.num }
 
 /-- [rmpv_common::cdouble::double_div]:
-    Source: 'crates/common/src/cdouble.rs', lines 208:0-237:1
+    Source: 'crates/common/src/cdouble.rs', lines 213:0-242:1
     Visibility: public -/
 def cdouble.double_div (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   let b1 ← cdouble.double_is_nan a
@@ -8769,7 +9019,7 @@ def avutil.av_q2d (a : avutil.AvRational) : Result Std.U64 := do
   cdouble.double_div i1 i3
 
 /-- [rmpv_common::av_common::mp_get_codec_timebase]:
-    Source: 'crates/common/src/av_common.rs', lines 148:0-174:1
+    Source: 'crates/common/src/av_common.rs', lines 139:0-165:1
     Visibility: public -/
 def av_common.mp_get_codec_timebase
   (c : demux.MpCodecParams) : Result avutil.AvRational := do
@@ -8810,14 +9060,14 @@ def av_common.mp_get_codec_timebase
       den * i4
     else ok den
   let i1 ← lift (IScalar.cast .I64 tb.num)
-  let (_, reduced) ← avutil.av_reduce i1 den1 av_common.INT_MAX
+  let (_, reduced) ← avutil.av_reduce i1 den1 clib.INT_MAX
   let b2 ← av_common.below_one reduced
   if b2
   then ok ffmpeg.AV_TIME_BASE_Q
   else ok reduced
 
 /-- [rmpv_common::av_common::get_def_tb]:
-    Source: 'crates/common/src/av_common.rs', lines 178:0-189:1
+    Source: 'crates/common/src/av_common.rs', lines 169:0-180:1
     Visibility: public -/
 def av_common.get_def_tb
   (tb : Option avutil.AvRational) : Result avutil.AvRational := do
@@ -8831,19 +9081,19 @@ def av_common.get_def_tb
     else ok ffmpeg.AV_TIME_BASE_Q
 
 /-- [rmpv_common::ffmpeg::AV_NOPTS_VALUE]
-    Source: 'crates/common/src/ffmpeg.rs', lines 30:0-30:41
+    Source: 'crates/common/src/ffmpeg.rs', lines 48:0-48:41
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.AV_NOPTS_VALUE : Std.I64 := core.num.I64.MIN
 
 /-- [rmpv_common::common::MP_NOPTS_VALUE]
-    Source: 'crates/common/src/common.rs', lines 24:0-24:54
+    Source: 'crates/common/src/common.rs', lines 25:0-25:54
     Visibility: public -/
 @[global_simps, irreducible]
 def common.MP_NOPTS_VALUE : Std.U64 := 14114281232179134464#u64
 
 /-- [rmpv_common::cdouble::double_lrint]:
-    Source: 'crates/common/src/cdouble.rs', lines 275:0-284:1
+    Source: 'crates/common/src/cdouble.rs', lines 280:0-289:1
     Visibility: public -/
 def cdouble.double_lrint (a : Std.U64) : Result Std.I64 := do
   let e ← cdouble.exponent a
@@ -8862,7 +9112,7 @@ def cdouble.double_lrint (a : Std.U64) : Result Std.I64 := do
       cdouble.with_sign a i5
 
 /-- [rmpv_common::av_common::mp_pts_to_av]:
-    Source: 'crates/common/src/av_common.rs', lines 196:0-203:1
+    Source: 'crates/common/src/av_common.rs', lines 187:0-194:1
     Visibility: public -/
 def av_common.mp_pts_to_av
   (mp_pts : Std.U64) (tb : Option avutil.AvRational) : Result Std.I64 := do
@@ -8876,7 +9126,7 @@ def av_common.mp_pts_to_av
     cdouble.double_lrint i1
 
 /-- [rmpv_common::av_common::mp_pts_from_av]:
-    Source: 'crates/common/src/av_common.rs', lines 207:0-214:1
+    Source: 'crates/common/src/av_common.rs', lines 198:0-205:1
     Visibility: public -/
 def av_common.mp_pts_from_av
   (av_pts : Std.I64) (tb : Option avutil.AvRational) : Result Std.U64 := do
@@ -8888,25 +9138,13 @@ def av_common.mp_pts_from_av
     let i1 ← avutil.av_q2d b
     cdouble.double_mul i i1
 
-/-- [rmpv_common::demux::DemuxPacket]
-    Source: 'crates/common/src/demux.rs', lines 64:0-79:1
-    Visibility: public -/
-structure demux.DemuxPacket where
-  pts : Std.U64
-  dts : Std.U64
-  duration : Std.U64
-  buffer : Std.U64
-  len : Std.Usize
-  keyframe : Bool
-  avpacket : Option ffmpeg.AvPacket
-
 /-- [rmpv_common::ffmpeg::AV_PKT_FLAG_KEY]
-    Source: 'crates/common/src/ffmpeg.rs', lines 32:0-32:35
+    Source: 'crates/common/src/ffmpeg.rs', lines 50:0-50:35
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_PKT_FLAG_KEY : Std.I32 := 1#i32
 
 /-- [rmpv_common::av_common::fill_av_packet]:
-    Source: 'crates/common/src/av_common.rs', lines 241:0-263:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 232:0-254:1 -/
 def av_common.fill_av_packet
   (dst : ffmpeg.AvPacket) (mpkt : demux.DemuxPacket)
   (tb : Option avutil.AvRational) :
@@ -8960,7 +9198,7 @@ def av_common.fill_av_packet
     }
 
 /-- [rmpv_common::av_common::mp_set_av_packet]:
-    Source: 'crates/common/src/av_common.rs', lines 219:0-238:1
+    Source: 'crates/common/src/av_common.rs', lines 210:0-229:1
     Visibility: public -/
 def av_common.mp_set_av_packet
   {H : Type _} (hostHostInst : host.Host H) (h : H) (dst : ffmpeg.AvPacket)
@@ -8984,7 +9222,7 @@ def av_common.mp_set_av_packet
 @[global_simps, irreducible] def msg.MSGL_V : Std.I32 := 5#i32
 
 /-- [rmpv_common::av_common::detected_threads]:
-    Source: 'crates/common/src/av_common.rs', lines 303:0-311:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 294:0-302:1 -/
 def av_common.detected_threads
   {H : Type _} (hostHostInst : host.Host H) (h : H) (l : msg.MpLog)
   (threads : Std.I32) :
@@ -9012,7 +9250,7 @@ def av_common.detected_threads
 @[global_simps, irreducible] def msg.MSGL_WARN : Std.I32 := 2#i32
 
 /-- [rmpv_common::av_common::warn_no_cpu_count]:
-    Source: 'crates/common/src/av_common.rs', lines 293:0-300:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 284:0-291:1 -/
 def av_common.warn_no_cpu_count
   {H : Type _} (hostHostInst : host.Host H) (h : H) (l : msg.MpLog) :
   Result H
@@ -9033,7 +9271,7 @@ def av_common.warn_no_cpu_count
   hostHostInst.mp_msg h l msg.MSGL_WARN s s1
 
 /-- [rmpv_common::av_common::detect_threads]:
-    Source: 'crates/common/src/av_common.rs', lines 281:0-290:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 272:0-281:1 -/
 def av_common.detect_threads
   {H : Type _} (hostHostInst : host.Host H) (h : H) (l : msg.MpLog) :
   Result (Std.I32 × H)
@@ -9055,7 +9293,7 @@ def av_common.detect_threads
   else ok (threads, h2)
 
 /-- [rmpv_common::av_common::mp_set_avcodec_threads]:
-    Source: 'crates/common/src/av_common.rs', lines 266:0-278:1
+    Source: 'crates/common/src/av_common.rs', lines 257:0-269:1
     Visibility: public -/
 def av_common.mp_set_avcodec_threads
   {H : Type _} (hostHostInst : host.Host H) (h : H) (l : msg.MpLog)
@@ -9123,7 +9361,7 @@ def codecs.mp_add_decoder
   ok { entries := v2 }
 
 /-- [rmpv_common::av_common::mp_codec_from_av_codec_id]:
-    Source: 'crates/common/src/av_common.rs', lines 399:0-409:1
+    Source: 'crates/common/src/av_common.rs', lines 390:0-400:1
     Visibility: public -/
 def av_common.mp_codec_from_av_codec_id
   {H : Type _} (hostHostInst : host.Host H) (h : H) (codec_id : Std.I32) :
@@ -9146,7 +9384,7 @@ def av_common.mp_codec_from_av_codec_id
     | some _ => ok (desc.name, h1)
 
 /-- [rmpv_common::av_common::add_codec]:
-    Source: 'crates/common/src/av_common.rs', lines 336:0-342:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 327:0-333:1 -/
 def av_common.add_codec
   {H : Type _} (hostHostInst : host.Host H) (h : H)
   (list : codecs.MpDecoderList) (cur : ffmpeg.AvCodec) :
@@ -9161,12 +9399,12 @@ def av_common.add_codec
   | some name1 =>
     let s := alloc.vec.Vec.deref name1
     let s1 := alloc.vec.Vec.deref cur.name
-    let o ← av_common.opt_bytes cur.long_name
+    let o ← clib.opt_bytes cur.long_name
     let list1 ← codecs.mp_add_decoder list s s1 o
     ok (h1, list1)
 
 /-- [rmpv_common::av_common::wanted]:
-    Source: 'crates/common/src/av_common.rs', lines 331:0-333:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 322:0-324:1 -/
 def av_common.wanted
   (cur : ffmpeg.AvCodec) (type : Std.I32) (decoders : Bool) : Result Bool := do
   if cur.is_decoder = decoders
@@ -9177,7 +9415,7 @@ def av_common.wanted
   else ok false
 
 /-- [rmpv_common::av_common::add_codecs]: loop 0:
-    Source: 'crates/common/src/av_common.rs', lines 323:4-327:5
+    Source: 'crates/common/src/av_common.rs', lines 314:4-318:5
     Visibility: public -/
 @[rust_loop]
 def av_common.add_codecs_loop
@@ -9198,7 +9436,7 @@ def av_common.add_codecs_loop
 partial_fixpoint
 
 /-- [rmpv_common::av_common::add_codecs]:
-    Source: 'crates/common/src/av_common.rs', lines 321:0-328:1
+    Source: 'crates/common/src/av_common.rs', lines 312:0-319:1
     Visibility: public -/
 @[reducible]
 def av_common.add_codecs
@@ -9209,7 +9447,7 @@ def av_common.add_codecs
   av_common.add_codecs_loop hostHostInst 0#u64 h list type decoders
 
 /-- [rmpv_common::av_common::mp_add_lavc_decoders]:
-    Source: 'crates/common/src/av_common.rs', lines 349:0-351:1
+    Source: 'crates/common/src/av_common.rs', lines 340:0-342:1
     Visibility: public -/
 def av_common.mp_add_lavc_decoders
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -9219,7 +9457,7 @@ def av_common.mp_add_lavc_decoders
   av_common.add_codecs hostHostInst h list type true
 
 /-- [rmpv_common::av_common::mp_add_lavc_encoders]:
-    Source: 'crates/common/src/av_common.rs', lines 358:0-360:1
+    Source: 'crates/common/src/av_common.rs', lines 349:0-351:1
     Visibility: public -/
 def av_common.mp_add_lavc_encoders
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -9229,7 +9467,7 @@ def av_common.mp_add_lavc_encoders
   av_common.add_codecs hostHostInst h list ffmpeg.AVMEDIA_TYPE_UNKNOWN false
 
 /-- [rmpv_common::av_common::mp_get_lavf_demuxers]: loop 0:
-    Source: 'crates/common/src/av_common.rs', lines 366:4-368:5
+    Source: 'crates/common/src/av_common.rs', lines 357:4-359:5
     Visibility: public -/
 @[rust_loop]
 def av_common.mp_get_lavf_demuxers_loop
@@ -9246,7 +9484,7 @@ def av_common.mp_get_lavf_demuxers_loop
 partial_fixpoint
 
 /-- [rmpv_common::av_common::mp_get_lavf_demuxers]:
-    Source: 'crates/common/src/av_common.rs', lines 363:0-370:1
+    Source: 'crates/common/src/av_common.rs', lines 354:0-361:1
     Visibility: public -/
 @[reducible]
 def av_common.mp_get_lavf_demuxers
@@ -9257,7 +9495,7 @@ def av_common.mp_get_lavf_demuxers
     (alloc.vec.Vec Std.U8))
 
 /-- [rmpv_common::av_common::mp_get_lavf_protocols]: loop 0:
-    Source: 'crates/common/src/av_common.rs', lines 376:4-378:5
+    Source: 'crates/common/src/av_common.rs', lines 367:4-369:5
     Visibility: public -/
 @[rust_loop]
 def av_common.mp_get_lavf_protocols_loop
@@ -9274,7 +9512,7 @@ def av_common.mp_get_lavf_protocols_loop
 partial_fixpoint
 
 /-- [rmpv_common::av_common::mp_get_lavf_protocols]:
-    Source: 'crates/common/src/av_common.rs', lines 373:0-380:1
+    Source: 'crates/common/src/av_common.rs', lines 364:0-371:1
     Visibility: public -/
 @[reducible]
 def av_common.mp_get_lavf_protocols
@@ -9285,13 +9523,13 @@ def av_common.mp_get_lavf_protocols
     (alloc.vec.Vec Std.U8)) 0#u64
 
 /-- [rmpv_common::ffmpeg::AV_CODEC_PROP_LOSSLESS]
-    Source: 'crates/common/src/ffmpeg.rs', lines 26:0-26:42
+    Source: 'crates/common/src/ffmpeg.rs', lines 28:0-28:42
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.AV_CODEC_PROP_LOSSLESS : Std.I32 := 4#i32
 
 /-- [rmpv_common::av_common::mp_codec_is_lossless]:
-    Source: 'crates/common/src/av_common.rs', lines 412:0-418:1
+    Source: 'crates/common/src/av_common.rs', lines 403:0-409:1
     Visibility: public -/
 def av_common.mp_codec_is_lossless
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -9306,15 +9544,8 @@ def av_common.mp_codec_is_lossless
     let i ← lift (desc.props &&& ffmpeg.AV_CODEC_PROP_LOSSLESS)
     ok (i != 0#i32, h2)
 
-/-- [rmpv_common::avutil::AvDictionaryEntry]
-    Source: 'crates/common/src/avutil.rs', lines 18:0-23:1
-    Visibility: public -/
-structure avutil.AvDictionaryEntry where
-  key : alloc.vec.Vec Std.U8
-  value : alloc.vec.Vec Std.U8
-
 /-- [rmpv_common::avutil::without_entry]: loop 0:
-    Source: 'crates/common/src/avutil.rs', lines 109:4-116:5 -/
+    Source: 'crates/common/src/avutil.rs', lines 111:4-118:5 -/
 @[rust_loop]
 def avutil.without_entry_loop
   (elems : Slice avutil.AvDictionaryEntry) (found : Std.Usize)
@@ -9339,7 +9570,7 @@ def avutil.without_entry_loop
 partial_fixpoint
 
 /-- [rmpv_common::avutil::without_entry]:
-    Source: 'crates/common/src/avutil.rs', lines 105:0-118:1 -/
+    Source: 'crates/common/src/avutil.rs', lines 107:0-120:1 -/
 def avutil.without_entry
   (elems : Slice avutil.AvDictionaryEntry) (found : Std.Usize) :
   Result (alloc.vec.Vec avutil.AvDictionaryEntry)
@@ -9349,14 +9580,8 @@ def avutil.without_entry
   avutil.without_entry_loop elems found last (alloc.vec.Vec.new
     avutil.AvDictionaryEntry) 0#usize
 
-/-- [rmpv_common::avutil::AvDictionary]
-    Source: 'crates/common/src/avutil.rs', lines 27:0-30:1
-    Visibility: public -/
-structure avutil.AvDictionary where
-  elems : alloc.vec.Vec avutil.AvDictionaryEntry
-
 /-- [rmpv_common::avutil::av_dict_set]: loop 0:
-    Source: 'crates/common/src/avutil.rs', lines 88:4-93:5
+    Source: 'crates/common/src/avutil.rs', lines 90:4-95:5
     Visibility: public -/
 @[rust_loop]
 def avutil.av_dict_set_loop
@@ -9385,7 +9610,7 @@ def avutil.av_dict_set_loop
 partial_fixpoint
 
 /-- [rmpv_common::avutil::av_dict_set]:
-    Source: 'crates/common/src/avutil.rs', lines 85:0-101:1
+    Source: 'crates/common/src/avutil.rs', lines 87:0-103:1
     Visibility: public -/
 def avutil.av_dict_set
   (m : avutil.AvDictionary) (key : Slice Std.U8) (value : Slice Std.U8) :
@@ -9407,7 +9632,7 @@ def avutil.av_dict_set
   ok { elems := v3 }
 
 /-- [rmpv_common::av_common::mp_set_avdict]: loop 0:
-    Source: 'crates/common/src/av_common.rs', lines 424:4-427:5
+    Source: 'crates/common/src/av_common.rs', lines 415:4-418:5
     Visibility: public -/
 @[rust_loop]
 def av_common.mp_set_avdict_loop
@@ -9432,7 +9657,7 @@ def av_common.mp_set_avdict_loop
 partial_fixpoint
 
 /-- [rmpv_common::av_common::mp_set_avdict]:
-    Source: 'crates/common/src/av_common.rs', lines 422:0-428:1
+    Source: 'crates/common/src/av_common.rs', lines 413:0-419:1
     Visibility: public -/
 @[reducible]
 def av_common.mp_set_avdict
@@ -9442,7 +9667,7 @@ def av_common.mp_set_avdict
   av_common.mp_set_avdict_loop dict kv 0#usize
 
 /-- [rmpv_common::avutil::same_byte]:
-    Source: 'crates/common/src/avutil.rs', lines 44:0-49:1 -/
+    Source: 'crates/common/src/avutil.rs', lines 46:0-51:1 -/
 def avutil.same_byte
   (s : Std.U8) (key : Std.U8) (match_case : Bool) : Result Bool := do
   if match_case
@@ -9453,18 +9678,18 @@ def avutil.same_byte
     ok (i = i1)
 
 /-- [rmpv_common::avutil::AV_DICT_IGNORE_SUFFIX]
-    Source: 'crates/common/src/avutil.rs', lines 35:0-35:41
+    Source: 'crates/common/src/avutil.rs', lines 37:0-37:41
     Visibility: public -/
 @[global_simps, irreducible]
 def avutil.AV_DICT_IGNORE_SUFFIX : Std.I32 := 2#i32
 
 /-- [rmpv_common::avutil::AV_DICT_MATCH_CASE]
-    Source: 'crates/common/src/avutil.rs', lines 33:0-33:38
+    Source: 'crates/common/src/avutil.rs', lines 35:0-35:38
     Visibility: public -/
 @[global_simps, irreducible] def avutil.AV_DICT_MATCH_CASE : Std.I32 := 1#i32
 
 /-- [rmpv_common::avutil::key_matches]: loop 0:
-    Source: 'crates/common/src/avutil.rs', lines 56:4-58:5 -/
+    Source: 'crates/common/src/avutil.rs', lines 58:4-60:5 -/
 @[rust_loop]
 def avutil.key_matches_loop
   (s : Slice Std.U8) (key : Slice Std.U8) (match_case : Bool) (j : Std.Usize) :
@@ -9483,7 +9708,7 @@ def avutil.key_matches_loop
 partial_fixpoint
 
 /-- [rmpv_common::avutil::key_matches]:
-    Source: 'crates/common/src/avutil.rs', lines 53:0-60:1 -/
+    Source: 'crates/common/src/avutil.rs', lines 55:0-62:1 -/
 def avutil.key_matches
   (s : Slice Std.U8) (key : Slice Std.U8) (flags : Std.I32) : Result Bool := do
   let i ← lift (flags &&& avutil.AV_DICT_MATCH_CASE)
@@ -9500,7 +9725,7 @@ def avutil.key_matches
   else ok false
 
 /-- [rmpv_common::avutil::av_dict_get]: loop 0:
-    Source: 'crates/common/src/avutil.rs', lines 71:4-78:1
+    Source: 'crates/common/src/avutil.rs', lines 73:4-80:1
     Visibility: public -/
 @[rust_loop]
 def avutil.av_dict_get_loop
@@ -9524,7 +9749,7 @@ def avutil.av_dict_get_loop
 partial_fixpoint
 
 /-- [rmpv_common::avutil::av_dict_get]:
-    Source: 'crates/common/src/avutil.rs', lines 66:0-78:1
+    Source: 'crates/common/src/avutil.rs', lines 68:0-80:1
     Visibility: public -/
 def avutil.av_dict_get
   (m : avutil.AvDictionary) (key : Slice Std.U8) (prev : Option Std.Usize)
@@ -9537,7 +9762,7 @@ def avutil.av_dict_get
   avutil.av_dict_get_loop m key flags i
 
 /-- [rmpv_common::av_common::mp_avdict_print_unset]: loop 0:
-    Source: 'crates/common/src/av_common.rs', lines 433:4-444:5
+    Source: 'crates/common/src/av_common.rs', lines 424:4-435:5
     Visibility: public -/
 @[rust_loop]
 def av_common.mp_avdict_print_unset_loop
@@ -9574,7 +9799,7 @@ def av_common.mp_avdict_print_unset_loop
 partial_fixpoint
 
 /-- [rmpv_common::av_common::mp_avdict_print_unset]:
-    Source: 'crates/common/src/av_common.rs', lines 431:0-445:1
+    Source: 'crates/common/src/av_common.rs', lines 422:0-436:1
     Visibility: public -/
 def av_common.mp_avdict_print_unset
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
@@ -9586,12 +9811,12 @@ def av_common.mp_avdict_print_unset
   av_common.mp_avdict_print_unset_loop hostHostInst t h log msgl dict
 
 /-- [rmpv_common::ffmpeg::AV_OPT_TYPE_CONST]
-    Source: 'crates/common/src/ffmpeg.rs', lines 39:0-39:38
+    Source: 'crates/common/src/ffmpeg.rs', lines 73:0-73:38
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_CONST : Std.I32 := 10#i32
 
 /-- [rmpv_common::av_common::nth_option]: loop 0:
-    Source: 'crates/common/src/av_common.rs', lines 478:4-489:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 469:4-480:1 -/
 @[rust_loop]
 def av_common.nth_option_loop
   {H : Type _} (hostHostInst : host.Host H) (opt : Option ffmpeg.AvOption)
@@ -9615,7 +9840,7 @@ def av_common.nth_option_loop
 partial_fixpoint
 
 /-- [rmpv_common::av_common::nth_option]:
-    Source: 'crates/common/src/av_common.rs', lines 474:0-489:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 465:0-480:1 -/
 def av_common.nth_option
   {H : Type _} (hostHostInst : host.Host H) (h : H) (avobj : ffmpeg.AvObject)
   (pos : Std.I32) :
@@ -9625,7 +9850,7 @@ def av_common.nth_option
   av_common.nth_option_loop hostHostInst opt h1 avobj pos (-1)#i32
 
 /-- [rmpv_common::av_common::resolve_positional_arg]:
-    Source: 'crates/common/src/av_common.rs', lines 451:0-470:1
+    Source: 'crates/common/src/av_common.rs', lines 442:0-461:1
     Visibility: public -/
 def av_common.resolve_positional_arg
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -9674,19 +9899,19 @@ def av_common.resolve_positional_arg
 @[global_simps, irreducible] def msg.MSGL_ERR : Std.I32 := 1#i32
 
 /-- [rmpv_common::ffmpeg::AVERROR_OPTION_NOT_FOUND]
-    Source: 'crates/common/src/ffmpeg.rs', lines 43:0-43:55
+    Source: 'crates/common/src/ffmpeg.rs', lines 93:0-93:55
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.AVERROR_OPTION_NOT_FOUND : Std.I32 := (-1414549496)#i32
 
 /-- [rmpv_common::ffmpeg::AV_OPT_SEARCH_CHILDREN]
-    Source: 'crates/common/src/ffmpeg.rs', lines 41:0-41:42
+    Source: 'crates/common/src/ffmpeg.rs', lines 75:0-75:42
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.AV_OPT_SEARCH_CHILDREN : Std.I32 := 1#i32
 
 /-- [rmpv_common::av_common::set_avopt]:
-    Source: 'crates/common/src/av_common.rs', lines 519:0-546:1 -/
+    Source: 'crates/common/src/av_common.rs', lines 510:0-537:1 -/
 def av_common.set_avopt
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
   (avobj : ffmpeg.AvObject) (k : Slice Std.U8) (v : Slice Std.U8) :
@@ -9737,7 +9962,7 @@ def av_common.set_avopt
     else ok (true, h1)
 
 /-- [rmpv_common::av_common::mp_set_avopts_pos]: loop 0:
-    Source: 'crates/common/src/av_common.rs', lines 507:4-513:5
+    Source: 'crates/common/src/av_common.rs', lines 498:4-504:5
     Visibility: public -/
 @[rust_loop]
 def av_common.mp_set_avopts_pos_loop
@@ -9769,7 +9994,7 @@ def av_common.mp_set_avopts_pos_loop
 partial_fixpoint
 
 /-- [rmpv_common::av_common::mp_set_avopts_pos]:
-    Source: 'crates/common/src/av_common.rs', lines 498:0-515:1
+    Source: 'crates/common/src/av_common.rs', lines 489:0-506:1
     Visibility: public -/
 @[reducible]
 def av_common.mp_set_avopts_pos
@@ -9782,7 +10007,7 @@ def av_common.mp_set_avopts_pos
     0#usize
 
 /-- [rmpv_common::av_common::mp_set_avopts]:
-    Source: 'crates/common/src/av_common.rs', lines 492:0-494:1
+    Source: 'crates/common/src/av_common.rs', lines 483:0-485:1
     Visibility: public -/
 def av_common.mp_set_avopts
   {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
@@ -9792,7 +10017,7 @@ def av_common.mp_set_avopts
   av_common.mp_set_avopts_pos hostHostInst h log avobj (some avobj) kv
 
 /-- [rmpv_common::av_common::mp_free_av_packet]:
-    Source: 'crates/common/src/av_common.rs', lines 549:0-556:1
+    Source: 'crates/common/src/av_common.rs', lines 540:0-547:1
     Visibility: public -/
 def av_common.mp_free_av_packet
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -9808,7 +10033,7 @@ def av_common.mp_free_av_packet
   hostHostInst.av_packet_free h pkt1
 
 /-- [rmpv_common::av_common::mp_codec_info_from_av]:
-    Source: 'crates/common/src/av_common.rs', lines 564:0-583:1
+    Source: 'crates/common/src/av_common.rs', lines 555:0-574:1
     Visibility: public -/
 def av_common.mp_codec_info_from_av
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -9858,7 +10083,7 @@ def av_common.mp_codec_info_from_av
       })
 
 /-- [rmpv_common::av_common::mp_codec_info_from_avcodecpar]:
-    Source: 'crates/common/src/av_common.rs', lines 587:0-606:1
+    Source: 'crates/common/src/av_common.rs', lines 578:0-597:1
     Visibility: public -/
 def av_common.mp_codec_info_from_avcodecpar
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -9940,27 +10165,27 @@ def av_log.av_log_state_new : Result av_log.AvLogState := do
 @[global_simps, irreducible] def msg.MSGL_FATAL : Std.I32 := 0#i32
 
 /-- [rmpv_common::ffmpeg::AV_LOG_VERBOSE]
-    Source: 'crates/common/src/ffmpeg.rs', lines 54:0-54:35
+    Source: 'crates/common/src/ffmpeg.rs', lines 104:0-104:35
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_LOG_VERBOSE : Std.I32 := 40#i32
 
 /-- [rmpv_common::ffmpeg::AV_LOG_INFO]
-    Source: 'crates/common/src/ffmpeg.rs', lines 52:0-52:32
+    Source: 'crates/common/src/ffmpeg.rs', lines 102:0-102:32
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_LOG_INFO : Std.I32 := 32#i32
 
 /-- [rmpv_common::ffmpeg::AV_LOG_WARNING]
-    Source: 'crates/common/src/ffmpeg.rs', lines 50:0-50:35
+    Source: 'crates/common/src/ffmpeg.rs', lines 100:0-100:35
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_LOG_WARNING : Std.I32 := 24#i32
 
 /-- [rmpv_common::ffmpeg::AV_LOG_ERROR]
-    Source: 'crates/common/src/ffmpeg.rs', lines 48:0-48:33
+    Source: 'crates/common/src/ffmpeg.rs', lines 98:0-98:33
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_LOG_ERROR : Std.I32 := 16#i32
 
 /-- [rmpv_common::ffmpeg::AV_LOG_FATAL]
-    Source: 'crates/common/src/ffmpeg.rs', lines 46:0-46:32
+    Source: 'crates/common/src/ffmpeg.rs', lines 96:0-96:32
     Visibility: public -/
 @[global_simps, irreducible] def ffmpeg.AV_LOG_FATAL : Std.I32 := 8#i32
 
@@ -10474,7 +10699,7 @@ def av_log.print_runtime_ffmpeg
   hostHostInst.mp_msg h log v s s1
 
 /-- [rmpv_common::ffmpeg::FFMPEG_VERSION]
-    Source: 'crates/common/src/ffmpeg.rs', lines 65:0-65:52
+    Source: 'crates/common/src/ffmpeg.rs', lines 115:0-115:52
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.FFMPEG_VERSION : Slice Std.U8 :=
@@ -10570,7 +10795,7 @@ def av_log.check_libs
   av_log.check_libs_loop hostHostInst h log v libs 0#usize
 
 /-- [rmpv_common::ffmpeg::av_version_int]:
-    Source: 'crates/common/src/ffmpeg.rs', lines 60:0-62:1 -/
+    Source: 'crates/common/src/ffmpeg.rs', lines 110:0-112:1 -/
 def ffmpeg.av_version_int
   (a : Std.U32) (b : Std.U32) (c : Std.U32) : Result Std.U32 := do
   let i ← a <<< 16#i32
@@ -10579,42 +10804,42 @@ def ffmpeg.av_version_int
   ok (i2 ||| c)
 
 /-- [rmpv_common::ffmpeg::LIBSWSCALE_VERSION_INT]
-    Source: 'crates/common/src/ffmpeg.rs', lines 77:0-77:66
+    Source: 'crates/common/src/ffmpeg.rs', lines 127:0-127:66
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.LIBSWSCALE_VERSION_INT : Result Std.U32 :=
   ffmpeg.av_version_int 7#u32 5#u32 100#u32
 
 /-- [rmpv_common::ffmpeg::LIBSWRESAMPLE_VERSION_INT]
-    Source: 'crates/common/src/ffmpeg.rs', lines 75:0-75:70
+    Source: 'crates/common/src/ffmpeg.rs', lines 125:0-125:70
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.LIBSWRESAMPLE_VERSION_INT : Result Std.U32 :=
   ffmpeg.av_version_int 4#u32 12#u32 100#u32
 
 /-- [rmpv_common::ffmpeg::LIBAVUTIL_VERSION_INT]
-    Source: 'crates/common/src/ffmpeg.rs', lines 73:0-73:67
+    Source: 'crates/common/src/ffmpeg.rs', lines 123:0-123:67
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.LIBAVUTIL_VERSION_INT : Result Std.U32 :=
   ffmpeg.av_version_int 58#u32 29#u32 100#u32
 
 /-- [rmpv_common::ffmpeg::LIBAVFORMAT_VERSION_INT]
-    Source: 'crates/common/src/ffmpeg.rs', lines 71:0-71:69
+    Source: 'crates/common/src/ffmpeg.rs', lines 121:0-121:69
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.LIBAVFORMAT_VERSION_INT : Result Std.U32 :=
   ffmpeg.av_version_int 60#u32 16#u32 100#u32
 
 /-- [rmpv_common::ffmpeg::LIBAVFILTER_VERSION_INT]
-    Source: 'crates/common/src/ffmpeg.rs', lines 69:0-69:68
+    Source: 'crates/common/src/ffmpeg.rs', lines 119:0-119:68
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.LIBAVFILTER_VERSION_INT : Result Std.U32 :=
   ffmpeg.av_version_int 9#u32 12#u32 100#u32
 
 /-- [rmpv_common::ffmpeg::LIBAVCODEC_VERSION_INT]
-    Source: 'crates/common/src/ffmpeg.rs', lines 67:0-67:68
+    Source: 'crates/common/src/ffmpeg.rs', lines 117:0-117:68
     Visibility: public -/
 @[global_simps, irreducible]
 def ffmpeg.LIBAVCODEC_VERSION_INT : Result Std.U32 :=
@@ -10700,27 +10925,27 @@ def av_log.check_library_versions
   else hostHostInst.exit h9 1#i32
 
 /-- [rmpv_common::avutil::av_dict_new]:
-    Source: 'crates/common/src/avutil.rs', lines 39:0-41:1
+    Source: 'crates/common/src/avutil.rs', lines 41:0-43:1
     Visibility: public -/
 def avutil.av_dict_new : Result avutil.AvDictionary := do
   ok { elems := (alloc.vec.Vec.new avutil.AvDictionaryEntry) }
 
 /-- [rmpv_common::avutil::av_dict_free]:
-    Source: 'crates/common/src/avutil.rs', lines 121:0-123:1
+    Source: 'crates/common/src/avutil.rs', lines 123:0-125:1
     Visibility: public -/
 def avutil.av_dict_free
   (m : avutil.AvDictionary) : Result avutil.AvDictionary := do
   ok { elems := (alloc.vec.Vec.new avutil.AvDictionaryEntry) }
 
 /-- [rmpv_common::avutil::{impl core::clone::Clone for rmpv_common::avutil::AvRational}::clone]:
-    Source: 'crates/common/src/avutil.rs', lines 161:9-161:14
+    Source: 'crates/common/src/avutil.rs', lines 163:9-163:14
     Visibility: public -/
 def avutil.AvRational.Insts.CoreCloneClone.clone
   (self : avutil.AvRational) : Result avutil.AvRational := do
   ok self
 
 /-- Trait implementation: [rmpv_common::avutil::{impl core::clone::Clone for rmpv_common::avutil::AvRational}]
-    Source: 'crates/common/src/avutil.rs', lines 161:9-161:14 -/
+    Source: 'crates/common/src/avutil.rs', lines 163:9-163:14 -/
 @[reducible]
 def avutil.AvRational.Insts.CoreCloneClone : core.clone.Clone avutil.AvRational
   := {
@@ -10728,28 +10953,181 @@ def avutil.AvRational.Insts.CoreCloneClone : core.clone.Clone avutil.AvRational
 }
 
 /-- Trait implementation: [rmpv_common::avutil::{impl core::marker::Copy for rmpv_common::avutil::AvRational}]
-    Source: 'crates/common/src/avutil.rs', lines 161:16-161:20 -/
+    Source: 'crates/common/src/avutil.rs', lines 163:16-163:20 -/
 @[reducible]
 def avutil.AvRational.Insts.CoreMarkerCopy : core.marker.Copy avutil.AvRational
   := {
   cloneInst := avutil.AvRational.Insts.CoreCloneClone
 }
 
+/-- [rmpv_common::avutil::rescale_wide]: loop 0:
+    Source: 'crates/common/src/avutil.rs', lines 321:4-329:5 -/
+@[rust_loop]
+def avutil.rescale_wide_loop
+  (c : Std.U64) (a0 : Std.U64) (a1 : Std.U64) (t1 : Std.U64) (i : Std.I32) :
+  Result Std.U64
+  := do
+  if i > 0#i32
+  then
+    let i1 ← i - 1#i32
+    let i2 ← lift (core.num.U64.wrapping_add a1 a1)
+    let i3 ← a0 >>> i1
+    let i4 ← lift (i3 &&& 1#u64)
+    let a11 ← lift (core.num.U64.wrapping_add i2 i4)
+    let t11 ← lift (core.num.U64.wrapping_add t1 t1)
+    if c <= a11
+    then
+      let a12 ← a11 - c
+      let t12 ← lift (core.num.U64.wrapping_add t11 1#u64)
+      avutil.rescale_wide_loop c a0 a12 t12 i1
+    else avutil.rescale_wide_loop c a0 a11 t11 i1
+  else ok t1
+partial_fixpoint
+
+/-- [rmpv_common::avutil::rescale_wide]:
+    Source: 'crates/common/src/avutil.rs', lines 315:0-334:1 -/
+def avutil.rescale_wide
+  (a : Std.U64) (b : Std.U64) (c : Std.U64) (r : Std.U64) :
+  Result Std.I64
+  := do
+  let i ← lift (UScalar.cast .U128 a)
+  let i1 ← lift (UScalar.cast .U128 b)
+  let i2 ← i * i1
+  let i3 ← lift (UScalar.cast .U128 r)
+  let sum ← lift (core.num.U128.wrapping_add i2 i3)
+  let a0 ← lift (UScalar.cast .U64 sum)
+  let i4 ← sum >>> 64#i32
+  let a1 ← lift (UScalar.cast .U64 i4)
+  let t1 ← avutil.rescale_wide_loop c a0 a1 0#u64 64#i32
+  let i5 ← lift (IScalar.hcast .U64 core.num.I64.MAX)
+  if t1 > i5
+  then ok core.num.I64.MIN
+  else ok (UScalar.hcast .I64 t1)
+
+/-- [rmpv_common::avutil::rescale_near]:
+    Source: 'crates/common/src/avutil.rs', lines 297:0-311:1 -/
+def avutil.rescale_near
+  (a : Std.I64) (b : Std.I64) (c : Std.I64) : Result Std.I64 := do
+  let r ← c / 2#i64
+  if b > clib.INT_MAX
+  then
+    let i ← lift (IScalar.hcast .U64 a)
+    let i1 ← lift (IScalar.hcast .U64 b)
+    let i2 ← lift (IScalar.hcast .U64 c)
+    let i3 ← lift (IScalar.hcast .U64 r)
+    avutil.rescale_wide i i1 i2 i3
+  else
+    if c > clib.INT_MAX
+    then
+      let i ← lift (IScalar.hcast .U64 a)
+      let i1 ← lift (IScalar.hcast .U64 b)
+      let i2 ← lift (IScalar.hcast .U64 c)
+      let i3 ← lift (IScalar.hcast .U64 r)
+      avutil.rescale_wide i i1 i2 i3
+    else
+      if a <= clib.INT_MAX
+      then let i ← a * b
+           let i1 ← i + r
+           i1 / c
+      else
+        let ad ← a / c
+        let i ← a % c
+        let i1 ← i * b
+        let i2 ← i1 + r
+        let a2 ← i2 / c
+        if ad >= clib.INT_MAX
+        then
+          if b != 0#i64
+          then
+            let i3 ← core.num.I64.MAX - a2
+            let i4 ← i3 / b
+            if ad > i4
+            then ok core.num.I64.MIN
+            else let i5 ← ad * b
+                 i5 + a2
+          else let i3 ← ad * b
+               i3 + a2
+        else let i3 ← ad * b
+             i3 + a2
+
+/-- [rmpv_common::avutil::av_rescale]:
+    Source: 'crates/common/src/avutil.rs', lines 339:0-349:1
+    Visibility: public -/
+def avutil.av_rescale
+  (a : Std.I64) (b : Std.I64) (c : Std.I64) : Result Std.I64 := do
+  if c <= 0#i64
+  then ok core.num.I64.MIN
+  else
+    if b < 0#i64
+    then ok core.num.I64.MIN
+    else
+      if a < 0#i64
+      then
+        let size ← if a = core.num.I64.MIN
+                     then ok core.num.I64.MAX
+                     else -. a
+        let near ← avutil.rescale_near size b c
+        let i ← lift (IScalar.hcast .U64 near)
+        let i1 ← lift (core.num.U64.wrapping_sub 0#u64 i)
+        ok (UScalar.hcast .I64 i1)
+      else avutil.rescale_near a b c
+
+/-- [rmpv_common::avutil::av_rescale_q]:
+    Source: 'crates/common/src/avutil.rs', lines 353:0-357:1
+    Visibility: public -/
+def avutil.av_rescale_q
+  (a : Std.I64) (bq : avutil.AvRational) (cq : avutil.AvRational) :
+  Result Std.I64
+  := do
+  let i ← lift (IScalar.cast .I64 bq.num)
+  let i1 ← lift (IScalar.cast .I64 cq.den)
+  let b ← i * i1
+  let i2 ← lift (IScalar.cast .I64 cq.num)
+  let i3 ← lift (IScalar.cast .I64 bq.den)
+  let c ← i2 * i3
+  avutil.av_rescale a b c
+
+/-- [rmpv_common::avutil::av_ts_make_time_string]:
+    Source: 'crates/common/src/avutil.rs', lines 362:0-371:1
+    Visibility: public -/
+def avutil.av_ts_make_time_string
+  (ts : Std.I64) (tb : avutil.AvRational) : Result (alloc.vec.Vec Std.U8) := do
+  if ts = core.num.I64.MIN
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 78#u8, 79#u8, 80#u8, 84#u8, 83#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  else
+    let i ← avutil.av_q2d tb
+    let i1 ← cdouble.double_from_i64 ts
+    let time ← cdouble.double_mul i i1
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 37#u8, 46#u8, 54#u8, 103#u8 ]))
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Double time ]))
+    let r ← rmpv_misc.cprintf.vsnprintf s s1
+    match r with
+    | core.result.Result.Ok text => ok text
+    | core.result.Result.Err _ => ok (alloc.vec.Vec.new Std.U8)
+
 /-- [rmpv_common::avutil::AV_CHANNEL_ORDER_CUSTOM]
-    Source: 'crates/common/src/avutil.rs', lines 300:0-300:43
+    Source: 'crates/common/src/avutil.rs', lines 378:0-378:43
     Visibility: public -/
 @[global_simps, irreducible]
 def avutil.AV_CHANNEL_ORDER_CUSTOM : Std.I32 := 2#i32
 
 /-- [rmpv_common::avutil::{impl core::clone::Clone for rmpv_common::avutil::AvChannelCustom}::clone]:
-    Source: 'crates/common/src/avutil.rs', lines 303:9-303:14
+    Source: 'crates/common/src/avutil.rs', lines 381:9-381:14
     Visibility: public -/
 def avutil.AvChannelCustom.Insts.CoreCloneClone.clone
   (self : avutil.AvChannelCustom) : Result avutil.AvChannelCustom := do
   ok self
 
 /-- Trait implementation: [rmpv_common::avutil::{impl core::clone::Clone for rmpv_common::avutil::AvChannelCustom}]
-    Source: 'crates/common/src/avutil.rs', lines 303:9-303:14 -/
+    Source: 'crates/common/src/avutil.rs', lines 381:9-381:14 -/
 @[reducible]
 def avutil.AvChannelCustom.Insts.CoreCloneClone : core.clone.Clone
   avutil.AvChannelCustom := {
@@ -10757,22 +11135,34 @@ def avutil.AvChannelCustom.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [rmpv_common::avutil::{impl core::marker::Copy for rmpv_common::avutil::AvChannelCustom}]
-    Source: 'crates/common/src/avutil.rs', lines 303:16-303:20 -/
+    Source: 'crates/common/src/avutil.rs', lines 381:16-381:20 -/
 @[reducible]
 def avutil.AvChannelCustom.Insts.CoreMarkerCopy : core.marker.Copy
   avutil.AvChannelCustom := {
   cloneInst := avutil.AvChannelCustom.Insts.CoreCloneClone
 }
 
+/-- [rmpv_common::cdouble::ONE]
+    Source: 'crates/common/src/cdouble.rs', lines 21:0-21:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def cdouble.ONE : Std.U64 := 4607182418800017408#u64
+
+/-- [rmpv_common::cdouble::MIB]
+    Source: 'crates/common/src/cdouble.rs', lines 23:0-23:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def cdouble.MIB : Std.U64 := 4697254411347427328#u64
+
 /-- [rmpv_common::cdouble::double_neg]:
-    Source: 'crates/common/src/cdouble.rs', lines 100:0-102:1
+    Source: 'crates/common/src/cdouble.rs', lines 105:0-107:1
     Visibility: public -/
 def cdouble.double_neg (a : Std.U64) : Result Std.U64 := do
   let i ← cdouble.SIGN_BIT
   ok (a ^^^ i)
 
 /-- [rmpv_common::cdouble::double_sub]:
-    Source: 'crates/common/src/cdouble.rs', lines 179:0-184:1
+    Source: 'crates/common/src/cdouble.rs', lines 184:0-189:1
     Visibility: public -/
 def cdouble.double_sub (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   let b1 ← cdouble.double_is_nan b
@@ -10780,6 +11170,81 @@ def cdouble.double_sub (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   then cdouble.double_add a b
   else let i ← cdouble.double_neg b
        cdouble.double_add a i
+
+/-- [rmpv_common::cdouble::float_to_double]:
+    Source: 'crates/common/src/cdouble.rs', lines 309:0-321:1
+    Visibility: public -/
+def cdouble.float_to_double (a : Std.U32) : Result Std.U64 := do
+  let i ← a >>> 31#i32
+  let i1 ← lift (UScalar.cast .U64 i)
+  let sign ← i1 <<< 63#i32
+  let i2 ← a >>> 23#i32
+  let field ← lift (i2 &&& 255#u32)
+  let i3 ← lift (a &&& 8388607#u32)
+  let fraction ← lift (UScalar.cast .U64 i3)
+  if field = 255#u32
+  then
+    let quiet ← if fraction != 0#u64
+                  then cdouble.QUIET_BIT
+                  else ok 0#u64
+    let i4 ← lift (sign ||| cdouble.INF_BITS)
+    let i5 ← lift (i4 ||| quiet)
+    let i6 ← fraction <<< 29#i32
+    ok (i5 ||| i6)
+  else
+    if field = 0#u32
+    then
+      let i4 ← lift (UScalar.cast .U128 fraction)
+      cdouble.pack sign i4 (-149)#i32
+    else
+      let i4 ← lift (fraction ||| 8388608#u64)
+      let i5 ← lift (UScalar.cast .U128 i4)
+      let i6 ← lift (UScalar.hcast .I32 field)
+      let i7 ← i6 - 150#i32
+      cdouble.pack sign i5 i7
+
+/-- [rmpv_common::cdouble::double_to_float]:
+    Source: 'crates/common/src/cdouble.rs', lines 325:0-349:1
+    Visibility: public -/
+def cdouble.double_to_float (a : Std.U64) : Result Std.U32 := do
+  let i ← a >>> 63#i32
+  let i1 ← lift (UScalar.cast .U32 i)
+  let sign ← i1 <<< 31#i32
+  let b ← cdouble.double_is_nan a
+  if b
+  then
+    let i2 ← lift (sign ||| 2143289344#u32)
+    let i3 ← a >>> 29#i32
+    let i4 ← lift (UScalar.cast .U32 i3)
+    let i5 ← lift (i4 &&& 4194303#u32)
+    ok (i2 ||| i5)
+  else
+    let b1 ← cdouble.is_inf a
+    if b1
+    then ok (sign ||| 2139095040#u32)
+    else
+      let i2 ← cdouble.exponent a
+      let q ← i2 + 29#i32
+      let q1 ← if q < (-149)#i32
+                 then ok (-149)#i32
+                 else ok q
+      let s ← q1 - i2
+      if q1 > 104#i32
+      then ok (sign ||| 2139095040#u32)
+      else
+        if s > 127#i32
+        then ok sign
+        else
+          let i3 ← cdouble.mantissa a
+          let i4 ← lift (UScalar.cast .U128 i3)
+          let i5 ← lift (IScalar.hcast .U32 s)
+          let i6 ← cdouble.shift_round i4 i5
+          let r ← lift (UScalar.cast .U32 i6)
+          let i7 ← q1 + 149#i32
+          let i8 ← lift (IScalar.hcast .U32 i7)
+          let i9 ← i8 <<< 23#i32
+          let i10 ← i9 + r
+          ok (sign ||| i10)
 
 /-- [rmpv_common::chmap::MP_NUM_CHANNELS]
     Source: 'crates/common/src/chmap.rs', lines 8:0-8:38
@@ -10808,7 +11273,7 @@ def chmap.MpChmap.Insts.CoreMarkerCopy : core.marker.Copy chmap.MpChmap := {
 }
 
 /-- [rmpv_common::clib::strnlen]: loop 0:
-    Source: 'crates/common/src/clib.rs', lines 11:4-13:5
+    Source: 'crates/common/src/clib.rs', lines 25:4-27:5
     Visibility: public -/
 @[rust_loop]
 def clib.strnlen_loop
@@ -10826,7 +11291,7 @@ def clib.strnlen_loop
 partial_fixpoint
 
 /-- [rmpv_common::clib::strnlen]:
-    Source: 'crates/common/src/clib.rs', lines 9:0-15:1
+    Source: 'crates/common/src/clib.rs', lines 23:0-29:1
     Visibility: public -/
 @[reducible]
 def clib.strnlen
@@ -10834,7 +11299,7 @@ def clib.strnlen
   clib.strnlen_loop s maxlen 0#usize
 
 /-- [rmpv_common::clib::copy_cut]: loop 0:
-    Source: 'crates/common/src/clib.rs', lines 45:4-48:5 -/
+    Source: 'crates/common/src/clib.rs', lines 59:4-62:5 -/
 @[rust_loop]
 def clib.copy_cut_loop
   (buf : Slice Std.U8) (size : Std.Usize) (text : Slice Std.U8) (n : Std.Usize)
@@ -10856,7 +11321,7 @@ def clib.copy_cut_loop
 partial_fixpoint
 
 /-- [rmpv_common::clib::copy_cut]:
-    Source: 'crates/common/src/clib.rs', lines 40:0-50:1 -/
+    Source: 'crates/common/src/clib.rs', lines 54:0-64:1 -/
 def clib.copy_cut
   (buf : Slice Std.U8) (size : Std.Usize) (text : Slice Std.U8) :
   Result (Slice Std.U8)
@@ -10868,7 +11333,7 @@ def clib.copy_cut
     Slice.update buf1 n 0#u8
 
 /-- [rmpv_common::clib::vsnprintf]:
-    Source: 'crates/common/src/clib.rs', lines 27:0-36:1
+    Source: 'crates/common/src/clib.rs', lines 41:0-50:1
     Visibility: public -/
 def clib.vsnprintf
   (buf : Slice Std.U8) (size : Std.Usize) (fmt : Slice Std.U8)
@@ -10893,13 +11358,13 @@ def clib.vsnprintf
     ok (r1, buf)
 
 /-- Trait declaration: [rmpv_common::clib::Compar]
-    Source: 'crates/common/src/clib.rs', lines 56:0-59:1
+    Source: 'crates/common/src/clib.rs', lines 70:0-73:1
     Visibility: public -/
 structure clib.Compar (Self : Type _) (T : Type _) where
   compar : Self → T → T → Result Std.I32
 
 /-- [rmpv_common::clib::copy_back]: loop 0:
-    Source: 'crates/common/src/clib.rs', lines 136:4-139:5 -/
+    Source: 'crates/common/src/clib.rs', lines 150:4-153:5 -/
 @[rust_loop]
 def clib.copy_back_loop
   {T : Type _} (tmp : Slice T) (b : Slice T) (start : Std.Usize)
@@ -10917,7 +11382,7 @@ def clib.copy_back_loop
 partial_fixpoint
 
 /-- [rmpv_common::clib::copy_back]:
-    Source: 'crates/common/src/clib.rs', lines 134:0-140:1 -/
+    Source: 'crates/common/src/clib.rs', lines 148:0-154:1 -/
 @[reducible]
 def clib.copy_back
   {T : Type _} (coremarkerCopyInst : core.marker.Copy T) (tmp : Slice T)
@@ -10927,7 +11392,7 @@ def clib.copy_back
   clib.copy_back_loop tmp b start n 0#usize
 
 /-- [rmpv_common::clib::merge]: loop 0:
-    Source: 'crates/common/src/clib.rs', lines 115:4-124:5 -/
+    Source: 'crates/common/src/clib.rs', lines 129:4-138:5 -/
 @[rust_loop]
 def clib.merge_loop0
   {T : Type _} {C : Type _} (ComparInst : clib.Compar C T) (compar : C)
@@ -10961,7 +11426,7 @@ def clib.merge_loop0
 partial_fixpoint
 
 /-- [rmpv_common::clib::merge]: loop 1:
-    Source: 'crates/common/src/clib.rs', lines 125:4-129:5 -/
+    Source: 'crates/common/src/clib.rs', lines 139:4-143:5 -/
 @[rust_loop]
 def clib.merge_loop1
   {T : Type _} (tmp : Slice T) (b : Slice T) (mid : Std.Usize) (b1 : Std.Usize)
@@ -10979,7 +11444,7 @@ def clib.merge_loop1
 partial_fixpoint
 
 /-- [rmpv_common::clib::merge]:
-    Source: 'crates/common/src/clib.rs', lines 104:0-131:1 -/
+    Source: 'crates/common/src/clib.rs', lines 118:0-145:1 -/
 def clib.merge
   {T : Type _} {C : Type _} (coremarkerCopyInst : core.marker.Copy T)
   (ComparInst : clib.Compar C T) (compar : C) (tmp : Slice T) (b : Slice T)
@@ -10991,7 +11456,7 @@ def clib.merge
   clib.merge_loop1 tmp1 b mid b11 out
 
 /-- [rmpv_common::clib::msort_with_tmp]:
-    Source: 'crates/common/src/clib.rs', lines 83:0-99:1 -/
+    Source: 'crates/common/src/clib.rs', lines 97:0-113:1 -/
 def clib.msort_with_tmp
   {T : Type _} {C : Type _} (coremarkerCopyInst : core.marker.Copy T)
   (ComparInst : clib.Compar C T) (compar : C) (tmp : Slice T) (b : Slice T)
@@ -11016,7 +11481,7 @@ def clib.msort_with_tmp
 partial_fixpoint
 
 /-- [rmpv_common::clib::qsort]: loop 0:
-    Source: 'crates/common/src/clib.rs', lines 76:4-78:5
+    Source: 'crates/common/src/clib.rs', lines 90:4-92:5
     Visibility: public -/
 @[rust_loop]
 def clib.qsort_loop
@@ -11034,7 +11499,7 @@ def clib.qsort_loop
 partial_fixpoint
 
 /-- [rmpv_common::clib::qsort]:
-    Source: 'crates/common/src/clib.rs', lines 70:0-80:1
+    Source: 'crates/common/src/clib.rs', lines 84:0-94:1
     Visibility: public -/
 def clib.qsort
   {T : Type _} {C : Type _} (coremarkerCopyInst : core.marker.Copy T)
@@ -11366,18 +11831,70 @@ def codecs.mp_print_decoders
     hostHostInst.mp_msg h2 log msgl s2 s3
   else ok h2
 
+/-- [rmpv_common::common::mp_pts_or_def]:
+    Source: 'crates/common/src/common.rs', lines 28:0-30:1 -/
+def common.mp_pts_or_def
+  (a : Std.U64) («def» : Std.U64) : Result Std.U64 := do
+  let b ← rmpv_misc.clib.double_eq a common.MP_NOPTS_VALUE
+  if b
+  then ok «def»
+  else ok a
+
+/-- [rmpv_common::common::mp_pts_min]:
+    Source: 'crates/common/src/common.rs', lines 34:0-37:1
+    Visibility: public -/
+def common.mp_pts_min (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let x ← common.mp_pts_or_def a b
+  let y ← common.mp_pts_or_def b a
+  let b1 ← cdouble.double_lt y x
+  if b1
+  then ok y
+  else ok x
+
+/-- [rmpv_common::common::mp_pts_max]:
+    Source: 'crates/common/src/common.rs', lines 41:0-44:1
+    Visibility: public -/
+def common.mp_pts_max (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let x ← common.mp_pts_or_def a b
+  let y ← common.mp_pts_or_def b a
+  let b1 ← cdouble.double_lt y x
+  if b1
+  then ok x
+  else ok y
+
+/-- [rmpv_common::common::mp_add_pts]:
+    Source: 'crates/common/src/common.rs', lines 48:0-54:1
+    Visibility: public -/
+def common.mp_add_pts (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
+  let b1 ← rmpv_misc.clib.double_eq a common.MP_NOPTS_VALUE
+  if b1
+  then ok a
+  else cdouble.double_add a b
+
+/-- [rmpv_common::common::MPV_VERSION]
+    Source: 'crates/common/src/common.rs', lines 58:0-58:61
+    Visibility: public -/
+@[global_simps, irreducible]
+def common.MPV_VERSION : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 26#usize [
+      109#u8, 112#u8, 118#u8, 32#u8, 118#u8, 48#u8, 46#u8, 52#u8, 50#u8, 46#u8,
+      48#u8, 45#u8, 100#u8, 101#u8, 118#u8, 45#u8, 103#u8, 100#u8, 49#u8,
+      49#u8, 102#u8, 102#u8, 98#u8, 97#u8, 50#u8, 53#u8
+      ])
+
 /-- [rmpv_common::common::TWO_POW_63]
-    Source: 'crates/common/src/common.rs', lines 27:0-27:46 -/
+    Source: 'crates/common/src/common.rs', lines 61:0-61:46 -/
 @[global_simps, irreducible]
 def common.TWO_POW_63 : Std.U64 := 4890909195324358656#u64
 
 /-- [rmpv_common::common::THOUSAND]
-    Source: 'crates/common/src/common.rs', lines 29:0-29:44 -/
+    Source: 'crates/common/src/common.rs', lines 63:0-63:44 -/
 @[global_simps, irreducible]
 def common.THOUSAND : Std.U64 := 4652007308841189376#u64
 
 /-- [rmpv_common::common::appendf]:
-    Source: 'crates/common/src/common.rs', lines 33:0-35:1 -/
+    Source: 'crates/common/src/common.rs', lines 67:0-69:1 -/
 def common.appendf
   (res : alloc.vec.Vec Std.U8) (fmt : Slice Std.U8)
   (args : Slice rmpv_misc.cprintf.CommonCArg) :
@@ -11387,7 +11904,7 @@ def common.appendf
   ok res1
 
 /-- [rmpv_common::common::TimeParts]
-    Source: 'crates/common/src/common.rs', lines 38:0-47:1 -/
+    Source: 'crates/common/src/common.rs', lines 72:0-81:1 -/
 structure common.TimeParts where
   sign : Slice Std.U8
   h : Std.I64
@@ -11399,7 +11916,7 @@ structure common.TimeParts where
   time : Std.U64
 
 /-- [rmpv_common::common::append_time_part]:
-    Source: 'crates/common/src/common.rs', lines 51:0-73:1 -/
+    Source: 'crates/common/src/common.rs', lines 85:0-107:1 -/
 def common.append_time_part
   (res : alloc.vec.Vec Std.U8) (c : Std.U8) (t : common.TimeParts) :
   Result (Bool × (alloc.vec.Vec Std.U8))
@@ -11500,7 +12017,7 @@ def common.append_time_part
   | _ => ok (false, res)
 
 /-- [rmpv_common::common::mp_format_time_fmt]: loop 0:
-    Source: 'crates/common/src/common.rs', lines 114:4-126:1
+    Source: 'crates/common/src/common.rs', lines 148:4-160:1
     Visibility: public -/
 @[rust_loop]
 def common.mp_format_time_fmt_loop
@@ -11537,7 +12054,7 @@ def common.mp_format_time_fmt_loop
 partial_fixpoint
 
 /-- [rmpv_common::common::mp_format_time_fmt]:
-    Source: 'crates/common/src/common.rs', lines 83:0-126:1
+    Source: 'crates/common/src/common.rs', lines 117:0-160:1
     Visibility: public -/
 def common.mp_format_time_fmt
   (fmt : Slice Std.U8) (time : Std.U64) :
@@ -11596,7 +12113,7 @@ def common.mp_format_time_fmt
       ok (some v)
 
 /-- [rmpv_common::common::mp_format_time]:
-    Source: 'crates/common/src/common.rs', lines 130:0-136:1
+    Source: 'crates/common/src/common.rs', lines 164:0-170:1
     Visibility: public -/
 def common.mp_format_time
   (time : Std.U64) (fractions : Bool) :
@@ -11620,7 +12137,7 @@ def common.mp_format_time
     common.mp_format_time_fmt s time
 
 /-- [rmpv_common::common::mp_format_double]: loop 0:
-    Source: 'crates/common/src/common.rs', lines 163:8-166:9
+    Source: 'crates/common/src/common.rs', lines 197:8-200:9
     Visibility: public -/
 @[rust_loop]
 def common.mp_format_double_loop
@@ -11641,7 +12158,7 @@ def common.mp_format_double_loop
 partial_fixpoint
 
 /-- [rmpv_common::common::mp_format_double]:
-    Source: 'crates/common/src/common.rs', lines 145:0-177:1
+    Source: 'crates/common/src/common.rs', lines 179:0-211:1
     Visibility: public -/
 def common.mp_format_double
   (val : Std.U64) (precision : Std.I32) (plus_sign : Bool)
@@ -11711,7 +12228,7 @@ def common.mp_format_double
     else ok str
 
 /-- [rmpv_common::common::MpRect]
-    Source: 'crates/common/src/common.rs', lines 182:0-191:1
+    Source: 'crates/common/src/common.rs', lines 216:0-225:1
     Visibility: public -/
 structure common.MpRect where
   x0 : Std.I32
@@ -11720,42 +12237,42 @@ structure common.MpRect where
   y1 : Std.I32
 
 /-- [rmpv_common::common::{impl core::clone::Clone for rmpv_common::common::MpRect}::clone]:
-    Source: 'crates/common/src/common.rs', lines 180:9-180:14
+    Source: 'crates/common/src/common.rs', lines 214:9-214:14
     Visibility: public -/
 def common.MpRect.Insts.CoreCloneClone.clone
   (self : common.MpRect) : Result common.MpRect := do
   ok self
 
 /-- Trait implementation: [rmpv_common::common::{impl core::clone::Clone for rmpv_common::common::MpRect}]
-    Source: 'crates/common/src/common.rs', lines 180:9-180:14 -/
+    Source: 'crates/common/src/common.rs', lines 214:9-214:14 -/
 @[reducible]
 def common.MpRect.Insts.CoreCloneClone : core.clone.Clone common.MpRect := {
   clone := common.MpRect.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [rmpv_common::common::{impl core::marker::Copy for rmpv_common::common::MpRect}]
-    Source: 'crates/common/src/common.rs', lines 180:16-180:20 -/
+    Source: 'crates/common/src/common.rs', lines 214:16-214:20 -/
 @[reducible]
 def common.MpRect.Insts.CoreMarkerCopy : core.marker.Copy common.MpRect := {
   cloneInst := common.MpRect.Insts.CoreCloneClone
 }
 
 /-- [rmpv_common::common::min]:
-    Source: 'crates/common/src/common.rs', lines 194:0-196:1 -/
+    Source: 'crates/common/src/common.rs', lines 228:0-230:1 -/
 def common.min (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if a > b
   then ok b
   else ok a
 
 /-- [rmpv_common::common::max]:
-    Source: 'crates/common/src/common.rs', lines 199:0-201:1 -/
+    Source: 'crates/common/src/common.rs', lines 233:0-235:1 -/
 def common.max (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if a > b
   then ok a
   else ok b
 
 /-- [rmpv_common::common::mp_rect_union]:
-    Source: 'crates/common/src/common.rs', lines 204:0-209:1
+    Source: 'crates/common/src/common.rs', lines 238:0-243:1
     Visibility: public -/
 def common.mp_rect_union
   (rc : common.MpRect) (rc2 : common.MpRect) : Result common.MpRect := do
@@ -11766,7 +12283,7 @@ def common.mp_rect_union
   ok { x0 := i, y0 := i1, x1 := i2, y1 := i3 }
 
 /-- [rmpv_common::common::mp_rect_contains]:
-    Source: 'crates/common/src/common.rs', lines 213:0-215:1
+    Source: 'crates/common/src/common.rs', lines 247:0-249:1
     Visibility: public -/
 def common.mp_rect_contains
   (rc : common.MpRect) (x : Std.I32) (y : Std.I32) : Result Bool := do
@@ -11780,7 +12297,7 @@ def common.mp_rect_contains
   else ok false
 
 /-- [rmpv_common::common::mp_rect_intersection]:
-    Source: 'crates/common/src/common.rs', lines 218:0-225:1
+    Source: 'crates/common/src/common.rs', lines 252:0-259:1
     Visibility: public -/
 def common.mp_rect_intersection
   (rc : common.MpRect) (rc2 : common.MpRect) :
@@ -11795,7 +12312,7 @@ def common.mp_rect_intersection
   else ok (false, { x0 := i, y0 := i1, x1 := i2, y1 := i3 })
 
 /-- [rmpv_common::common::mp_rect_equals]:
-    Source: 'crates/common/src/common.rs', lines 229:0-231:1
+    Source: 'crates/common/src/common.rs', lines 263:0-265:1
     Visibility: public -/
 def common.mp_rect_equals
   (rc1 : common.MpRect) (rc2 : common.MpRect) : Result Bool := do
@@ -11809,7 +12326,7 @@ def common.mp_rect_equals
   else ok false
 
 /-- [rmpv_common::common::mp_rect_rotate]:
-    Source: 'crates/common/src/common.rs', lines 234:0-265:1
+    Source: 'crates/common/src/common.rs', lines 268:0-299:1
     Visibility: public -/
 def common.mp_rect_rotate
   (rc : common.MpRect) (w : Std.I32) (h : Std.I32) (rotation : Std.I32) :
@@ -11845,7 +12362,7 @@ def common.mp_rect_rotate
   else ok { rc2 with x0 := i, x1 := i1 }
 
 /-- [rmpv_common::common::mp_rect_subtract]:
-    Source: 'crates/common/src/common.rs', lines 269:0-313:1
+    Source: 'crates/common/src/common.rs', lines 303:0-347:1
     Visibility: public -/
 def common.mp_rect_subtract
   (rc1 : common.MpRect) (rc2 : common.MpRect)
@@ -11894,14 +12411,14 @@ def common.mp_rect_subtract
   else ok (0#i32, res)
 
 /-- [rmpv_common::common::ends_inside]:
-    Source: 'crates/common/src/common.rs', lines 316:0-318:1 -/
+    Source: 'crates/common/src/common.rs', lines 350:0-352:1 -/
 def common.ends_inside (len : Std.Usize) (size : Std.Usize) : Result Bool := do
   if size = 0#usize
   then ok true
   else ok (len < size)
 
 /-- [rmpv_common::common::mp_snprintf_cat]:
-    Source: 'crates/common/src/common.rs', lines 329:0-338:1
+    Source: 'crates/common/src/common.rs', lines 363:0-372:1
     Visibility: public -/
 def common.mp_snprintf_cat
   (str : Slice Std.U8) (size : Std.Usize) (format : Slice Std.U8)
@@ -11922,7 +12439,7 @@ def common.mp_snprintf_cat
   ok (r, str1)
 
 /-- [rmpv_common::common::BstrDst]
-    Source: 'crates/common/src/common.rs', lines 343:0-350:1
+    Source: 'crates/common/src/common.rs', lines 377:0-384:1
     Visibility: public -/
 @[discriminant isize]
 inductive common.BstrDst where
@@ -11931,7 +12448,7 @@ inductive common.BstrDst where
 | Owned : alloc.vec.Vec Std.U8 → common.BstrDst
 
 /-- [rmpv_common::common::owned_or_null]:
-    Source: 'crates/common/src/common.rs', lines 412:0-418:1 -/
+    Source: 'crates/common/src/common.rs', lines 446:0-452:1 -/
 def common.owned_or_null
   (null : Bool) (buf : alloc.vec.Vec Std.U8) : Result common.BstrDst := do
   if null
@@ -11939,7 +12456,7 @@ def common.owned_or_null
   else ok (common.BstrDst.Owned buf)
 
 /-- [rmpv_common::common::append_to_escape]:
-    Source: 'crates/common/src/common.rs', lines 406:0-409:1 -/
+    Source: 'crates/common/src/common.rs', lines 440:0-443:1 -/
 def common.append_to_escape
   (buf : alloc.vec.Vec Std.U8) (t : Slice Std.U8) (cur : Std.I32) :
   Result ((Bool × (Slice Std.U8)) × (alloc.vec.Vec Std.U8))
@@ -11951,7 +12468,7 @@ def common.append_to_escape
   rmpv_misc.common.mp_parse_escape buf1 s1
 
 /-- [rmpv_common::common::mp_append_escaped_string_noalloc]: loop 0:
-    Source: 'crates/common/src/common.rs', lines 376:4-388:5
+    Source: 'crates/common/src/common.rs', lines 410:4-422:5
     Visibility: public -/
 @[rust_loop]
 def common.mp_append_escaped_string_noalloc_loop
@@ -11982,7 +12499,7 @@ def common.mp_append_escaped_string_noalloc_loop
 partial_fixpoint
 
 /-- [rmpv_common::common::mp_append_escaped_string_noalloc]:
-    Source: 'crates/common/src/common.rs', lines 362:0-401:1
+    Source: 'crates/common/src/common.rs', lines 396:0-435:1
     Visibility: public -/
 def common.mp_append_escaped_string_noalloc
   (dst : Option (alloc.vec.Vec Std.U8)) (src : Slice Std.U8) :
@@ -12012,7 +12529,7 @@ def common.mp_append_escaped_string_noalloc
        ok (false, bd, src)
 
 /-- [rmpv_common::common::mp_append_escaped_string]:
-    Source: 'crates/common/src/common.rs', lines 428:0-439:1
+    Source: 'crates/common/src/common.rs', lines 462:0-473:1
     Visibility: public -/
 def common.mp_append_escaped_string
   (dst : Option (alloc.vec.Vec Std.U8)) (src : Slice Std.U8) :
@@ -12032,7 +12549,7 @@ def common.mp_append_escaped_string
   else ok (false, dst1, rest)
 
 /-- [rmpv_common::common::mp_strerror_buf]:
-    Source: 'crates/common/src/common.rs', lines 442:0-445:1
+    Source: 'crates/common/src/common.rs', lines 476:0-479:1
     Visibility: public -/
 def common.mp_strerror_buf
   {H : Type _} (hostHostInst : host.Host H) (h : H) (buf : Slice Std.U8)
@@ -12044,7 +12561,7 @@ def common.mp_strerror_buf
   ok (h1, buf1)
 
 /-- [rmpv_common::common::mp_tag_str_buf]: loop 0:
-    Source: 'crates/common/src/common.rs', lines 454:4-463:5
+    Source: 'crates/common/src/common.rs', lines 488:4-497:5
     Visibility: public -/
 @[rust_loop]
 def common.mp_tag_str_buf_loop
@@ -12106,7 +12623,7 @@ def common.mp_tag_str_buf_loop
 partial_fixpoint
 
 /-- [rmpv_common::common::mp_tag_str_buf]:
-    Source: 'crates/common/src/common.rs', lines 448:0-464:1
+    Source: 'crates/common/src/common.rs', lines 482:0-498:1
     Visibility: public -/
 def common.mp_tag_str_buf
   (buf : Slice Std.U8) (buf_size : Std.Usize) (tag : Std.U32) :
@@ -12119,7 +12636,7 @@ def common.mp_tag_str_buf
     common.mp_tag_str_buf_loop s buf_size tag 0#i32
 
 /-- [rmpv_common::common::mp_tprintf_buf]:
-    Source: 'crates/common/src/common.rs', lines 472:0-480:1
+    Source: 'crates/common/src/common.rs', lines 506:0-514:1
     Visibility: public -/
 def common.mp_tprintf_buf
   (buf : Slice Std.U8) (buf_size : Std.Usize) (format : Slice Std.U8)
@@ -12140,7 +12657,7 @@ def common.mp_tprintf_buf
     ok (r1, buf1)
 
 /-- [rmpv_common::common::mp_dup_str_array]: loop 0:
-    Source: 'crates/common/src/common.rs', lines 488:4-491:5
+    Source: 'crates/common/src/common.rs', lines 522:4-525:5
     Visibility: public -/
 @[rust_loop]
 def common.mp_dup_str_array_loop
@@ -12162,7 +12679,7 @@ def common.mp_dup_str_array_loop
 partial_fixpoint
 
 /-- [rmpv_common::common::mp_dup_str_array]:
-    Source: 'crates/common/src/common.rs', lines 485:0-493:1
+    Source: 'crates/common/src/common.rs', lines 519:0-527:1
     Visibility: public -/
 @[reducible]
 def common.mp_dup_str_array
@@ -12173,7 +12690,7 @@ def common.mp_dup_str_array
     0#usize
 
 /-- [rmpv_common::common::mp_lcm]:
-    Source: 'crates/common/src/common.rs', lines 501:0-504:1
+    Source: 'crates/common/src/common.rs', lines 535:0-538:1
     Visibility: public -/
 def common.mp_lcm (x : Std.I32) (y : Std.I32) : Result Std.I32 := do
   massert (x != 0#i32)
@@ -12188,74 +12705,296 @@ def common.mp_lcm (x : Std.I32) (y : Std.I32) : Result Std.I32 := do
   ok (IScalar.cast .I32 i6)
 
 /-- [rmpv_common::common::mp_gcd]:
-    Source: 'crates/common/src/common.rs', lines 508:0-510:1
+    Source: 'crates/common/src/common.rs', lines 542:0-544:1
     Visibility: public -/
 def common.mp_gcd (x : Std.I64) (y : Std.I64) : Result Std.I64 := do
   avutil.av_gcd x y
 
 /-- [rmpv_common::demux::STREAM_VIDEO]
-    Source: 'crates/common/src/demux.rs', lines 10:0-10:32
+    Source: 'crates/common/src/demux.rs', lines 11:0-11:32
     Visibility: public -/
 @[global_simps, irreducible] def demux.STREAM_VIDEO : Std.I32 := 0#i32
 
 /-- [rmpv_common::demux::STREAM_AUDIO]
-    Source: 'crates/common/src/demux.rs', lines 12:0-12:32
+    Source: 'crates/common/src/demux.rs', lines 13:0-13:32
     Visibility: public -/
 @[global_simps, irreducible] def demux.STREAM_AUDIO : Std.I32 := 1#i32
 
 /-- [rmpv_common::demux::STREAM_SUB]
-    Source: 'crates/common/src/demux.rs', lines 14:0-14:30
+    Source: 'crates/common/src/demux.rs', lines 15:0-15:30
     Visibility: public -/
 @[global_simps, irreducible] def demux.STREAM_SUB : Std.I32 := 2#i32
 
-/-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvObject}::clone]:
-    Source: 'crates/common/src/ffmpeg.rs', lines 90:9-90:14
+/-- [rmpv_common::demux::{impl core::clone::Clone for rmpv_common::demux::DemuxPacketPool}::clone]:
+    Source: 'crates/common/src/demux.rs', lines 83:9-83:14
     Visibility: public -/
-def ffmpeg.AvObject.Insts.CoreCloneClone.clone
-  (self : ffmpeg.AvObject) : Result ffmpeg.AvObject := do
+def demux.DemuxPacketPool.Insts.CoreCloneClone.clone
+  (self : demux.DemuxPacketPool) : Result demux.DemuxPacketPool := do
   ok self
 
-/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvObject}]
-    Source: 'crates/common/src/ffmpeg.rs', lines 90:9-90:14 -/
+/-- Trait implementation: [rmpv_common::demux::{impl core::clone::Clone for rmpv_common::demux::DemuxPacketPool}]
+    Source: 'crates/common/src/demux.rs', lines 83:9-83:14 -/
 @[reducible]
-def ffmpeg.AvObject.Insts.CoreCloneClone : core.clone.Clone ffmpeg.AvObject
-  := {
-  clone := ffmpeg.AvObject.Insts.CoreCloneClone.clone
+def demux.DemuxPacketPool.Insts.CoreCloneClone : core.clone.Clone
+  demux.DemuxPacketPool := {
+  clone := demux.DemuxPacketPool.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvObject}]
-    Source: 'crates/common/src/ffmpeg.rs', lines 90:16-90:20 -/
+/-- Trait implementation: [rmpv_common::demux::{impl core::marker::Copy for rmpv_common::demux::DemuxPacketPool}]
+    Source: 'crates/common/src/demux.rs', lines 83:16-83:20 -/
 @[reducible]
-def ffmpeg.AvObject.Insts.CoreMarkerCopy : core.marker.Copy ffmpeg.AvObject
-  := {
-  cloneInst := ffmpeg.AvObject.Insts.CoreCloneClone
+def demux.DemuxPacketPool.Insts.CoreMarkerCopy : core.marker.Copy
+  demux.DemuxPacketPool := {
+  cloneInst := demux.DemuxPacketPool.Insts.CoreCloneClone
 }
 
-/-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvCodecContext}::clone]:
-    Source: 'crates/common/src/ffmpeg.rs', lines 99:9-99:14
+/-- [rmpv_common::demux::ShStream]
+    Source: 'crates/common/src/demux.rs', lines 93:0-100:1
     Visibility: public -/
-def ffmpeg.AvCodecContext.Insts.CoreCloneClone.clone
-  (self : ffmpeg.AvCodecContext) : Result ffmpeg.AvCodecContext := do
-  ok self
+structure demux.ShStream where
+  ptr : Std.U64
+  type : Std.I32
+  codec : demux.MpCodecParams
 
-/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvCodecContext}]
-    Source: 'crates/common/src/ffmpeg.rs', lines 99:9-99:14 -/
-@[reducible]
-def ffmpeg.AvCodecContext.Insts.CoreCloneClone : core.clone.Clone
-  ffmpeg.AvCodecContext := {
-  clone := ffmpeg.AvCodecContext.Insts.CoreCloneClone.clone
-}
+/-- [rmpv_common::demux::DemuxAttachment]
+    Source: 'crates/common/src/demux.rs', lines 104:0-111:1
+    Visibility: public -/
+structure demux.DemuxAttachment where
+  «name» : Option (alloc.vec.Vec Std.U8)
+  type : Option (alloc.vec.Vec Std.U8)
+  data : alloc.vec.Vec Std.U8
 
-/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvCodecContext}]
-    Source: 'crates/common/src/ffmpeg.rs', lines 99:16-99:20 -/
-@[reducible]
-def ffmpeg.AvCodecContext.Insts.CoreMarkerCopy : core.marker.Copy
-  ffmpeg.AvCodecContext := {
-  cloneInst := ffmpeg.AvCodecContext.Insts.CoreCloneClone
-}
+/-- [rmpv_common::demux::stream_type_name]:
+    Source: 'crates/common/src/demux.rs', lines 115:0-122:1
+    Visibility: public -/
+def demux.stream_type_name
+  (type : Std.I32) : Result (alloc.vec.Vec Std.U8) := do
+  match type with
+  | 0#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 118#u8, 105#u8, 100#u8, 101#u8, 111#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 1#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 97#u8, 117#u8, 100#u8, 105#u8, 111#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | 2#iscalar =>
+    let s ←
+      lift (Array.to_slice (Array.make 3#usize [ 115#u8, 117#u8, 98#u8 ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+  | _ =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 7#usize [
+          117#u8, 110#u8, 107#u8, 110#u8, 111#u8, 119#u8, 110#u8
+          ]))
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s
+
+/-- [rmpv_common::encode_lavc::encoder::MAX_PASS_LOG]
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 27:0-27:40 -/
+@[global_simps, irreducible]
+def encode_lavc.encoder.MAX_PASS_LOG : Std.I32 := 1000000000#i32
+
+/-- [rmpv_common::encode_lavc::encoder::EncoderStreamInfo]
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 31:0-36:1
+    Visibility: public -/
+structure encode_lavc.encoder.EncoderStreamInfo where
+  timebase : avutil.AvRational
+  codecpar : ffmpeg.AvCodecParameters
+
+/-- [rmpv_common::encode_lavc::encoder::EncoderContext]
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 42:0-57:1
+    Visibility: public -/
+structure encode_lavc.encoder.EncoderContext where
+  log : msg.MpLog
+  type : Std.I32
+  info : encode_lavc.encoder.EncoderStreamInfo
+  encoder : ffmpeg.AvCodecContext
+  mux_stream : Option encode_lavc.MuxStream
+  twopass_bytebuffer : encode_lavc.Stream
+  pkt : Option ffmpeg.AvPacket
+
+/-- [rmpv_common::encode_lavc::encoder::mp_encoder_get_mux_timebase_unlocked]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 64:0-70:1
+    Visibility: public -/
+def encode_lavc.encoder.mp_encoder_get_mux_timebase_unlocked
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext) :
+  Result (avutil.AvRational × H)
+  := do
+  let b := core.option.Option.is_some p.mux_stream
+  massert b
+  match p.mux_stream with
+  | none => ok ({ num := 0#i32, den := 0#i32 }, h)
+  | some s => hostHostInst.av_stream_time_base h s.st
+
+/-- [rmpv_common::encode_lavc::encoder::encoder_destroy]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 73:0-78:1
+    Visibility: public -/
+def encode_lavc.encoder.encoder_destroy
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ptr : encode_lavc.encoder.EncoderContext) :
+  Result H
+  := do
+  let (h1, _) ← hostHostInst.av_packet_free h ptr.pkt
+  let h2 ← hostHostInst.avcodec_free_context h1 ptr.encoder
+  hostHostInst.free_stream h2 ptr.twopass_bytebuffer
+
+/-- [rmpv_common::host::mp_msg_str]:
+    Source: 'crates/common/src/host.rs', lines 366:0-368:1
+    Visibility: public -/
+def host.mp_msg_str
+  {H : Type _} (HostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (lev : Std.I32) (format : Slice Std.U8) (s : Slice Std.U8) :
+  Result H
+  := do
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str (some s) ]))
+  HostInst.mp_msg h log lev format s1
+
+/-- [rmpv_common::encode_lavc::is_given]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 197:0-202:1 -/
+def encode_lavc.is_given
+  (s : Option (alloc.vec.Vec Std.U8)) : Result Bool := do
+  match s with
+  | none => ok false
+  | some s1 => let b ← alloc.vec.Vec.is_empty s1
+               ok (¬ b)
+
+/-- [rmpv_common::encode_lavc::EncodeLavcContext]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 116:0-127:1
+    Visibility: public -/
+structure encode_lavc.EncodeLavcContext where
+  global : global.MpvGlobal
+  options : encode_lavc.EncodeOpts
+  log : msg.MpLog
+  oformat : Option ffmpeg.AvOutputFormat
+  lock : encode_lavc.EncodeLock
+
+/-- [rmpv_common::encode_lavc::encoder::named_encoder]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 131:0-141:1 -/
+def encode_lavc.encoder.named_encoder
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  («name» : Option (Slice Std.U8)) :
+  Result ((Option ffmpeg.AvCodec) × H)
+  := do
+  match «name» with
+  | none => ok (none, h)
+  | some name1 =>
+    let (codec, h1) ← hostHostInst.avcodec_find_encoder_by_name h name1
+    let b := core.option.Option.is_none codec
+    if b
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 22#usize [
+            99#u8, 111#u8, 100#u8, 101#u8, 99#u8, 32#u8, 39#u8, 37#u8, 115#u8,
+            39#u8, 32#u8, 110#u8, 111#u8, 116#u8, 32#u8, 102#u8, 111#u8,
+            117#u8, 110#u8, 100#u8, 46#u8, 10#u8
+            ]))
+      let h2 ← host.mp_msg_str hostHostInst h1 log msg.MSGL_FATAL s name1
+      ok (codec, h2)
+    else ok (codec, h1)
+
+/-- [rmpv_common::encode_lavc::encoder::guess_encoder]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 119:0-128:1 -/
+def encode_lavc.encoder.guess_encoder
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (codec_type : Std.I32) :
+  Result ((Option ffmpeg.AvCodec) × H)
+  := do
+  let b := core.option.Option.is_some ctx.oformat
+  massert b
+  let b1 := core.option.Option.is_some ctx.options.file
+  massert b1
+  match ctx.oformat with
+  | none => ok (none, h)
+  | some oformat =>
+    match ctx.options.file with
+    | none => ok (none, h)
+    | some file =>
+      let s := alloc.vec.Vec.deref file
+      let (id, h1) ← hostHostInst.av_guess_codec h oformat s codec_type
+      hostHostInst.avcodec_find_encoder h1 id
+
+/-- [rmpv_common::encode_lavc::encoder::find_codec_for]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 86:0-116:1
+    Visibility: public -/
+def encode_lavc.encoder.find_codec_for
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (type : Std.I32) :
+  Result (((Option ffmpeg.AvCodec) × Bool) × H)
+  := do
+  let codec_name ←
+    if type = demux.STREAM_VIDEO
+    then ok ctx.options.vcodec
+    else ok ctx.options.acodec
+  let codec_type ← av_common.mp_to_av_stream_type type
+  let b ← encode_lavc.is_given codec_name
+  let (h1, codec) ←
+    if ¬ b
+    then
+      do
+      let (codec1, h2) ←
+        encode_lavc.encoder.guess_encoder hostHostInst h ctx codec_type
+      ok (h2, codec1)
+    else
+      do
+      let o ← clib.opt_bytes codec_name
+      let (codec1, h2) ←
+        encode_lavc.encoder.named_encoder hostHostInst h ctx.log o
+      ok (h2, codec1)
+  match codec with
+  | none => ok ((none, ¬ b), h1)
+  | some codec1 =>
+    if codec1.type = codec_type
+    then ok ((codec, ¬ b), h1)
+    else
+      let s ←
+        lift (Array.to_slice
+          (Array.make 34#usize [
+            99#u8, 111#u8, 100#u8, 101#u8, 99#u8, 32#u8, 102#u8, 111#u8,
+            114#u8, 32#u8, 37#u8, 115#u8, 32#u8, 104#u8, 97#u8, 115#u8, 32#u8,
+            119#u8, 114#u8, 111#u8, 110#u8, 103#u8, 32#u8, 109#u8, 101#u8,
+            100#u8, 105#u8, 97#u8, 32#u8, 116#u8, 121#u8, 112#u8, 101#u8, 10#u8
+            ]))
+      let v ← demux.stream_type_name type
+      let s1 := alloc.vec.Vec.deref v
+      let h2 ← host.mp_msg_str hostHostInst h1 ctx.log msg.MSGL_FATAL s s1
+      ok ((none, ¬ b), h2)
+
+/-- [rmpv_common::encode_lavc::encoder::encode_lavc_stream_type_ok]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 148:0-155:1
+    Visibility: public -/
+def encode_lavc.encoder.encode_lavc_stream_type_ok
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (type : Std.I32) :
+  Result (Bool × H)
+  := do
+  let ((codec, auto_codec), h1) ←
+    encode_lavc.encoder.find_codec_for hostHostInst h ctx type
+  let b := core.option.Option.is_some codec
+  if b
+  then ok (true, h1)
+  else ok (¬ auto_codec, h1)
+
+/-- [rmpv_common::host::mp_msg_text]:
+    Source: 'crates/common/src/host.rs', lines 361:0-363:1
+    Visibility: public -/
+def host.mp_msg_text
+  {H : Type _} (HostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (lev : Std.I32) (text : Slice Std.U8) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CommonCArg))
+  HostInst.mp_msg h log lev text s
 
 /-- [rmpv_common::ffmpeg::av_codec_parameters_new]:
-    Source: 'crates/common/src/ffmpeg.rs', lines 232:0-267:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 349:0-384:1
     Visibility: public -/
 def ffmpeg.av_codec_parameters_new : Result ffmpeg.AvCodecParameters := do
   let acl ← avutil.av_channel_layout_unspec 0#i32
@@ -12295,15 +13034,3160 @@ def ffmpeg.av_codec_parameters_new : Result ffmpeg.AvCodecParameters := do
       coded_side_data := (alloc.vec.Vec.new ffmpeg.AvPacketSideData)
     }
 
+/-- [rmpv_common::encode_lavc::encoder::mp_encoder_context_alloc]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 163:0-210:1
+    Visibility: public -/
+def encode_lavc.encoder.mp_encoder_context_alloc
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : Option encode_lavc.EncodeLavcContext) (type : Std.I32)
+  (log : msg.MpLog) :
+  Result ((Option encode_lavc.encoder.EncoderContext) × H)
+  := do
+  match ctx with
+  | none =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 47#usize [
+          116#u8, 104#u8, 101#u8, 32#u8, 111#u8, 112#u8, 116#u8, 105#u8,
+          111#u8, 110#u8, 32#u8, 45#u8, 45#u8, 111#u8, 32#u8, 40#u8, 111#u8,
+          117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8, 102#u8, 105#u8,
+          108#u8, 101#u8, 41#u8, 32#u8, 109#u8, 117#u8, 115#u8, 116#u8, 32#u8,
+          98#u8, 101#u8, 32#u8, 115#u8, 112#u8, 101#u8, 99#u8, 105#u8, 102#u8,
+          105#u8, 101#u8, 100#u8, 10#u8
+          ]))
+    let h1 ← host.mp_msg_text hostHostInst h log msg.MSGL_ERR s
+    ok (none, h1)
+  | some ctx1 =>
+    let acp ← ffmpeg.av_codec_parameters_new
+    let ((codec, auto_codec), h1) ←
+      encode_lavc.encoder.find_codec_for hostHostInst h ctx1 type
+    let b := core.option.Option.is_none codec
+    if b
+    then
+      let h2 ←
+        if auto_codec
+        then
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 23#usize [
+                99#u8, 111#u8, 100#u8, 101#u8, 99#u8, 32#u8, 102#u8, 111#u8,
+                114#u8, 32#u8, 37#u8, 115#u8, 32#u8, 110#u8, 111#u8, 116#u8,
+                32#u8, 102#u8, 111#u8, 117#u8, 110#u8, 100#u8, 10#u8
+                ]))
+          let v ← demux.stream_type_name type
+          let s1 := alloc.vec.Vec.deref v
+          host.mp_msg_str hostHostInst h1 log msg.MSGL_FATAL s s1
+        else ok h1
+      let h3 ←
+        encode_lavc.encoder.encoder_destroy hostHostInst h2
+          {
+            log,
+            type,
+            info :=
+              { timebase := { num := 0#i32, den := 0#i32 }, codecpar := acp },
+            encoder := { id := 0#u64 },
+            mux_stream := none,
+            twopass_bytebuffer := { id := 0#u64 },
+            pkt := none
+          }
+      ok (none, h3)
+    else
+      let (acc, h2) ← hostHostInst.avcodec_alloc_context3 h1 codec
+      massert (acc.id != 0#u64)
+      ok (some
+        {
+          log,
+          type,
+          info :=
+            { timebase := { num := 0#i32, den := 0#i32 }, codecpar := acp },
+          encoder := acc,
+          mux_stream := none,
+          twopass_bytebuffer := { id := 0#u64 },
+          pkt := none
+        }, h2)
+
+/-- [rmpv_common::encode_lavc::encoder::pass_log_name]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 213:0-219:1 -/
+def encode_lavc.encoder.pass_log_name
+  (file : Option (Slice Std.U8)) (type : Std.I32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let v ← demux.stream_type_name type
+  let s := alloc.vec.Vec.deref v
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 15#usize [
+        37#u8, 115#u8, 45#u8, 37#u8, 115#u8, 45#u8, 112#u8, 97#u8, 115#u8,
+        115#u8, 49#u8, 46#u8, 108#u8, 111#u8, 103#u8
+        ]))
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 2#usize [
+        rmpv_misc.cprintf.CommonCArg.Str file, rmpv_misc.cprintf.CommonCArg.Str
+        (some s)
+        ]))
+  let r ← rmpv_misc.cprintf.vsnprintf s1 s2
+  match r with
+  | core.result.Result.Ok «name» => ok «name»
+  | core.result.Result.Err _ => ok (alloc.vec.Vec.new Std.U8)
+
+/-- [rmpv_common::ffmpeg::AV_CODEC_FLAG_PASS2]
+    Source: 'crates/common/src/ffmpeg.rs', lines 34:0-34:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AV_CODEC_FLAG_PASS2 : Result Std.I32 := 1#i32 <<< 10#i32
+
+/-- [rmpv_common::ffmpeg::AV_CODEC_FLAG_PASS1]
+    Source: 'crates/common/src/ffmpeg.rs', lines 32:0-32:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AV_CODEC_FLAG_PASS1 : Result Std.I32 := 1#i32 <<< 9#i32
+
+/-- [rmpv_common::msg::MSGL_INFO]
+    Source: 'crates/common/src/msg/mod.rs', lines 41:0-41:29
+    Visibility: public -/
+@[global_simps, irreducible] def msg.MSGL_INFO : Std.I32 := 3#i32
+
+/-- [rmpv_common::encode_lavc::encoder::clear_flag]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 284:0-287:1 -/
+def encode_lavc.encoder.clear_flag
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (encoder : ffmpeg.AvCodecContext) (flag : Std.I32) :
+  Result H
+  := do
+  let (flags, h1) ← hostHostInst.avctx_flags h encoder
+  let i ← lift (~~~ flag)
+  let i1 ← lift (flags &&& i)
+  hostHostInst.avctx_set_flags h1 encoder i1
+
+/-- [rmpv_common::encode_lavc::encoder::open_pass_log]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 262:0-281:1 -/
+def encode_lavc.encoder.open_pass_log
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext) (global : global.MpvGlobal)
+  (filename : Slice Std.U8) :
+  Result (H × encode_lavc.encoder.EncoderContext)
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 26#usize [
+        87#u8, 114#u8, 105#u8, 116#u8, 105#u8, 110#u8, 103#u8, 32#u8, 116#u8,
+        111#u8, 32#u8, 50#u8, 45#u8, 112#u8, 97#u8, 115#u8, 115#u8, 32#u8,
+        108#u8, 111#u8, 103#u8, 58#u8, 32#u8, 37#u8, 115#u8, 10#u8
+        ]))
+  let h1 ← host.mp_msg_str hostHostInst h p.log msg.MSGL_INFO s filename
+  let (s1, h2) ← hostHostInst.open_output_stream h1 filename global
+  if s1.id = 0#u64
+  then
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 57#usize [
+          99#u8, 111#u8, 117#u8, 108#u8, 100#u8, 32#u8, 110#u8, 111#u8, 116#u8,
+          32#u8, 111#u8, 112#u8, 101#u8, 110#u8, 32#u8, 39#u8, 37#u8, 115#u8,
+          39#u8, 44#u8, 32#u8, 100#u8, 105#u8, 115#u8, 97#u8, 98#u8, 108#u8,
+          105#u8, 110#u8, 103#u8, 32#u8, 50#u8, 45#u8, 112#u8, 97#u8, 115#u8,
+          115#u8, 32#u8, 101#u8, 110#u8, 99#u8, 111#u8, 100#u8, 105#u8, 110#u8,
+          103#u8, 32#u8, 97#u8, 116#u8, 32#u8, 112#u8, 97#u8, 115#u8, 115#u8,
+          32#u8, 49#u8, 10#u8
+          ]))
+    let h3 ← host.mp_msg_str hostHostInst h2 p.log msg.MSGL_WARN s2 filename
+    let i ← ffmpeg.AV_CODEC_FLAG_PASS1
+    let h4 ← encode_lavc.encoder.clear_flag hostHostInst h3 p.encoder i
+    ok (h4, { p with twopass_bytebuffer := s1 })
+  else ok (h2, { p with twopass_bytebuffer := s1 })
+
+/-- [rmpv_common::playlist::STREAM_ORIGIN_DIRECT]
+    Source: 'crates/common/src/playlist.rs', lines 29:0-29:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def playlist.STREAM_ORIGIN_DIRECT : Result Std.I32 := 1#i32 <<< 2#i32
+
+/-- [rmpv_common::encode_lavc::encoder::read_pass_log]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 234:0-259:1 -/
+def encode_lavc.encoder.read_pass_log
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext) (global : global.MpvGlobal)
+  (filename : Slice Std.U8) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 23#usize [
+        82#u8, 101#u8, 97#u8, 100#u8, 105#u8, 110#u8, 103#u8, 32#u8, 50#u8,
+        45#u8, 112#u8, 97#u8, 115#u8, 115#u8, 32#u8, 108#u8, 111#u8, 103#u8,
+        58#u8, 32#u8, 37#u8, 115#u8, 10#u8
+        ]))
+  let h1 ← host.mp_msg_str hostHostInst h p.log msg.MSGL_INFO s filename
+  let i ← playlist.STREAM_ORIGIN_DIRECT
+  let (s1, h2) ← hostHostInst.stream_create h1 filename i global
+  if s1.id = 0#u64
+  then
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 57#usize [
+          99#u8, 111#u8, 117#u8, 108#u8, 100#u8, 32#u8, 110#u8, 111#u8, 116#u8,
+          32#u8, 111#u8, 112#u8, 101#u8, 110#u8, 32#u8, 39#u8, 37#u8, 115#u8,
+          39#u8, 44#u8, 32#u8, 100#u8, 105#u8, 115#u8, 97#u8, 98#u8, 108#u8,
+          105#u8, 110#u8, 103#u8, 32#u8, 50#u8, 45#u8, 112#u8, 97#u8, 115#u8,
+          115#u8, 32#u8, 101#u8, 110#u8, 99#u8, 111#u8, 100#u8, 105#u8, 110#u8,
+          103#u8, 32#u8, 97#u8, 116#u8, 32#u8, 112#u8, 97#u8, 115#u8, 115#u8,
+          32#u8, 50#u8, 10#u8
+          ]))
+    let h3 ← host.mp_msg_str hostHostInst h2 p.log msg.MSGL_WARN s2 filename
+    let i1 ← ffmpeg.AV_CODEC_FLAG_PASS2
+    encode_lavc.encoder.clear_flag hostHostInst h3 p.encoder i1
+  else
+    let (o, h3) ←
+      hostHostInst.stream_read_complete h2 s1 encode_lavc.encoder.MAX_PASS_LOG
+    let h4 ←
+      match o with
+      | none =>
+        do
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 57#usize [
+              99#u8, 111#u8, 117#u8, 108#u8, 100#u8, 32#u8, 110#u8, 111#u8,
+              116#u8, 32#u8, 114#u8, 101#u8, 97#u8, 100#u8, 32#u8, 39#u8,
+              37#u8, 115#u8, 39#u8, 44#u8, 32#u8, 100#u8, 105#u8, 115#u8,
+              97#u8, 98#u8, 108#u8, 105#u8, 110#u8, 103#u8, 32#u8, 50#u8,
+              45#u8, 112#u8, 97#u8, 115#u8, 115#u8, 32#u8, 101#u8, 110#u8,
+              99#u8, 111#u8, 100#u8, 105#u8, 110#u8, 103#u8, 32#u8, 97#u8,
+              116#u8, 32#u8, 112#u8, 97#u8, 115#u8, 115#u8, 32#u8, 49#u8, 10#u8
+              ]))
+        host.mp_msg_str hostHostInst h3 p.log msg.MSGL_WARN s2 filename
+      | some content => hostHostInst.avctx_set_stats_in h3 p.encoder content
+    hostHostInst.free_stream h4 s1
+
+/-- [rmpv_common::encode_lavc::encoder::encoder_2pass_prepare]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 223:0-231:1
+    Visibility: public -/
+def encode_lavc.encoder.encoder_2pass_prepare
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext)
+  (ctx : encode_lavc.EncodeLavcContext) :
+  Result (H × encode_lavc.encoder.EncoderContext)
+  := do
+  let o ← clib.opt_bytes ctx.options.file
+  let filename ← encode_lavc.encoder.pass_log_name o p.type
+  let (i, h1) ← hostHostInst.avctx_flags h p.encoder
+  let i1 ← ffmpeg.AV_CODEC_FLAG_PASS2
+  let i2 ← lift (i &&& i1)
+  let h2 ←
+    if i2 != 0#i32
+    then
+      let s := alloc.vec.Vec.deref filename
+      encode_lavc.encoder.read_pass_log hostHostInst h1 p ctx.global s
+    else ok h1
+  let (i3, h3) ← hostHostInst.avctx_flags h2 p.encoder
+  let i4 ← ffmpeg.AV_CODEC_FLAG_PASS1
+  let i5 ← lift (i3 &&& i4)
+  if i5 != 0#i32
+  then
+    let s := alloc.vec.Vec.deref filename
+    encode_lavc.encoder.open_pass_log hostHostInst h3 p ctx.global s
+  else ok (h3, p)
+
+/-- [rmpv_common::ffmpeg::AV_CODEC_FLAG_GLOBAL_HEADER]
+    Source: 'crates/common/src/ffmpeg.rs', lines 36:0-36:53
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER : Result Std.I32 := 1#i32 <<< 22#i32
+
+/-- [rmpv_common::ffmpeg::AVFMT_NOFILE]
+    Source: 'crates/common/src/ffmpeg.rs', lines 40:0-40:32
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AVFMT_NOFILE : Std.I32 := 1#i32
+
+/-- [rmpv_common::encode_lavc::write_header]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 460:0-476:1 -/
+def encode_lavc.write_header
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (muxer : ffmpeg.AvFormatContext) (opts : avutil.AvDictionary) :
+  Result (Bool × H)
+  := do
+  let (i, h1, options) ←
+    hostHostInst.avformat_write_header h muxer (some opts)
+  if i < 0#i32
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 28#usize [
+          70#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 32#u8, 116#u8, 111#u8,
+          32#u8, 105#u8, 110#u8, 105#u8, 116#u8, 105#u8, 97#u8, 108#u8, 105#u8,
+          122#u8, 101#u8, 32#u8, 109#u8, 117#u8, 120#u8, 101#u8, 114#u8, 46#u8,
+          10#u8
+          ]))
+    let h2 ← host.mp_msg_text hostHostInst h1 log msg.MSGL_FATAL s
+    ok (false, h2)
+  else
+    match options with
+    | none => ok (true, h1)
+    | some opts1 =>
+      let h2 ←
+        av_common.mp_avdict_print_unset hostHostInst h1 log msg.MSGL_WARN opts1
+      let _ ← avutil.av_dict_free opts1
+      ok (true, h2)
+
+/-- [rmpv_common::encode_lavc::copy_metadata]: loop 0:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 453:4-456:5 -/
+@[rust_loop]
+def encode_lavc.copy_metadata_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (muxer : ffmpeg.AvFormatContext) (t : tags.MpTags) (i : Std.Usize) :
+  Result H
+  := do
+  let i1 := alloc.vec.Vec.len t.keys
+  if i < i1
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) t.keys i
+    let s := alloc.vec.Vec.deref v
+    let v1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) t.values i
+    let s1 := alloc.vec.Vec.deref v1
+    let h1 ← hostHostInst.avformat_set_metadata h muxer s s1
+    let i2 ← i + 1#usize
+    encode_lavc.copy_metadata_loop hostHostInst h1 muxer t i2
+  else ok h
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::copy_metadata]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 451:0-457:1 -/
+@[reducible]
+def encode_lavc.copy_metadata
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (muxer : ffmpeg.AvFormatContext) (t : tags.MpTags) :
+  Result H
+  := do
+  encode_lavc.copy_metadata_loop hostHostInst h muxer t 0#usize
+
+/-- [rmpv_common::ffmpeg::AVIO_FLAG_WRITE]
+    Source: 'crates/common/src/ffmpeg.rs', lines 44:0-44:35
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AVIO_FLAG_WRITE : Std.I32 := 2#i32
+
+/-- [rmpv_common::encode_lavc::open_file]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 440:0-448:1 -/
+def encode_lavc.open_file
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (muxer : ffmpeg.AvFormatContext) :
+  Result (Bool × H)
+  := do
+  let (url, h1) ← hostHostInst.avformat_url h muxer
+  let s ←
+    lift (Array.to_slice
+      (Array.make 24#usize [
+        79#u8, 112#u8, 101#u8, 110#u8, 105#u8, 110#u8, 103#u8, 32#u8, 111#u8,
+        117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8, 102#u8, 105#u8, 108#u8,
+        101#u8, 58#u8, 32#u8, 37#u8, 115#u8, 10#u8
+        ]))
+  let s1 := alloc.vec.Vec.deref url
+  let h2 ← host.mp_msg_str hostHostInst h1 log msg.MSGL_INFO s s1
+  let s2 := alloc.vec.Vec.deref url
+  let (i, h3) ← hostHostInst.avio_open h2 muxer s2 ffmpeg.AVIO_FLAG_WRITE
+  if i < 0#i32
+  then
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 20#usize [
+          99#u8, 111#u8, 117#u8, 108#u8, 100#u8, 32#u8, 110#u8, 111#u8, 116#u8,
+          32#u8, 111#u8, 112#u8, 101#u8, 110#u8, 32#u8, 39#u8, 37#u8, 115#u8,
+          39#u8, 10#u8
+          ]))
+    let s4 := alloc.vec.Vec.deref url
+    let h4 ← host.mp_msg_str hostHostInst h3 log msg.MSGL_FATAL s3 s4
+    ok (false, h4)
+  else ok (true, h3)
+
+/-- [rmpv_common::encode_lavc::open_muxer]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 412:0-437:1 -/
+def encode_lavc.open_muxer
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (p : encode_lavc.EncodePriv)
+  (oformat : ffmpeg.AvOutputFormat) :
+  Result (Bool × H × encode_lavc.EncodePriv)
+  := do
+  let i ← lift (oformat.flags &&& ffmpeg.AVFMT_NOFILE)
+  if i = 0#i32
+  then
+    let (b, h1) ← encode_lavc.open_file hostHostInst h ctx.log p.muxer
+    if b
+    then
+      let (i1, h2) ← hostHostInst.mp_time_sec h1
+      let s ←
+        lift (Array.to_slice
+          (Array.make 23#usize [
+            79#u8, 112#u8, 101#u8, 110#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+            109#u8, 117#u8, 120#u8, 101#u8, 114#u8, 58#u8, 32#u8, 37#u8,
+            115#u8, 32#u8, 91#u8, 37#u8, 115#u8, 93#u8, 10#u8
+            ]))
+      let o ← clib.opt_bytes oformat.long_name
+      let s1 := alloc.vec.Vec.deref oformat.name
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 2#usize [
+            rmpv_misc.cprintf.CommonCArg.Str o,
+            rmpv_misc.cprintf.CommonCArg.Str (some s1)
+            ]))
+      let h3 ← hostHostInst.mp_msg h2 ctx.log msg.MSGL_INFO s s2
+      let (h4, o1) ←
+        match p.metadata with
+        | none => ok (h3, none)
+        | some t =>
+          do
+          let h5 ← encode_lavc.copy_metadata hostHostInst h3 p.muxer t
+          ok (h5, p.metadata)
+      let opts ← avutil.av_dict_new
+      let s3 := alloc.vec.Vec.deref ctx.options.fopts
+      let opts1 ← av_common.mp_set_avdict opts s3
+      let (b1, h5) ←
+        encode_lavc.write_header hostHostInst h4 ctx.log p.muxer opts1
+      ok (b1, h5, { p with metadata := o1, t0 := i1 })
+    else ok (false, h1, p)
+  else
+    let (i1, h1) ← hostHostInst.mp_time_sec h
+    let s ←
+      lift (Array.to_slice
+        (Array.make 23#usize [
+          79#u8, 112#u8, 101#u8, 110#u8, 105#u8, 110#u8, 103#u8, 32#u8, 109#u8,
+          117#u8, 120#u8, 101#u8, 114#u8, 58#u8, 32#u8, 37#u8, 115#u8, 32#u8,
+          91#u8, 37#u8, 115#u8, 93#u8, 10#u8
+          ]))
+    let o ← clib.opt_bytes oformat.long_name
+    let s1 := alloc.vec.Vec.deref oformat.name
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CommonCArg.Str o, rmpv_misc.cprintf.CommonCArg.Str
+          (some s1)
+          ]))
+    let h2 ← hostHostInst.mp_msg h1 ctx.log msg.MSGL_INFO s s2
+    let (h3, o1) ←
+      match p.metadata with
+      | none => ok (h2, none)
+      | some t =>
+        do
+        let h4 ← encode_lavc.copy_metadata hostHostInst h2 p.muxer t
+        ok (h4, p.metadata)
+    let opts ← avutil.av_dict_new
+    let s3 := alloc.vec.Vec.deref ctx.options.fopts
+    let opts1 ← av_common.mp_set_avdict opts s3
+    let (b, h4) ←
+      encode_lavc.write_header hostHostInst h3 ctx.log p.muxer opts1
+    ok (b, h4, { p with metadata := o1, t0 := i1 })
+
+/-- [rmpv_common::encode_lavc::maybe_init_muxer]: loop 0:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 393:4-408:1
+    Visibility: public -/
+@[rust_loop]
+def encode_lavc.maybe_init_muxer_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (b : Bool) (o : Option tags.MpTags)
+  (afc : ffmpeg.AvFormatContext) (b1 : Bool)
+  (v : alloc.vec.Vec encode_lavc.MuxStream) (i : Std.U64) (i1 : Std.I64)
+  (i2 : Std.I64) (i3 : Std.U32) (i4 : Std.U64) (i5 : Std.U64) (i6 : Std.U64)
+  (n : Std.Usize) :
+  Result (H × Bool × (Option tags.MpTags) × ffmpeg.AvFormatContext × Bool
+    × (alloc.vec.Vec encode_lavc.MuxStream) × Std.U64 × Std.I64 × Std.I64
+    × Std.U32 × Std.U64 × Std.U64 × Std.U64)
+  := do
+  let i7 := alloc.vec.Vec.len v
+  if n < i7
+  then
+    let ms ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        encode_lavc.MuxStream) v n
+    if ms.st.id = 0#u64
+    then ok (h, b, o, afc, b1, v, i, i1, i2, i3, i4, i5, i6)
+    else
+      let n1 ← n + 1#usize
+      encode_lavc.maybe_init_muxer_loop hostHostInst h ctx b o afc b1 v i i1 i2
+        i3 i4 i5 i6 n1
+  else
+    let (oformat, h1) ← hostHostInst.avformat_oformat h afc
+    let b2 := core.option.Option.is_some oformat
+    massert b2
+    match oformat with
+    | none => ok (h1, b, o, afc, b1, v, i, i1, i2, i3, i4, i5, i6)
+    | some oformat1 =>
+      let (b3, h2, p) ←
+        encode_lavc.open_muxer hostHostInst h1 ctx
+          {
+            failed := b,
+            metadata := o,
+            muxer := afc,
+            header_written := b1,
+            streams := v,
+            t0 := i,
+            abytes := i1,
+            vbytes := i2,
+            frames := i3,
+            audioseconds := i4,
+            next_in_pts := i5,
+            discontinuity_pts_offset := i6
+          } oformat1
+      if b3
+      then
+        ok (h2, p.failed, p.metadata, p.muxer, true, p.streams, p.t0, 
+          p.abytes, p.vbytes, p.frames, p.audioseconds, p.next_in_pts,
+          p.discontinuity_pts_offset)
+      else
+        ok (h2, true, p.metadata, p.muxer, p.header_written, p.streams, 
+          p.t0, p.abytes, p.vbytes, p.frames, p.audioseconds, p.next_in_pts,
+          p.discontinuity_pts_offset)
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::maybe_init_muxer]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 388:0-408:1
+    Visibility: public -/
+def encode_lavc.maybe_init_muxer
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (p : encode_lavc.EncodePriv) :
+  Result (H × encode_lavc.EncodePriv)
+  := do
+  if p.header_written
+  then ok (h, p)
+  else
+    if p.failed
+    then ok (h, p)
+    else
+      let (h1, b, o, afc, b1, v, i, i1, i2, i3, i4, i5, i6) ←
+        encode_lavc.maybe_init_muxer_loop hostHostInst h ctx p.failed
+          p.metadata p.muxer p.header_written p.streams p.t0 p.abytes 
+          p.vbytes p.frames p.audioseconds p.next_in_pts
+          p.discontinuity_pts_offset 0#usize
+      ok (h1,
+        {
+          failed := b,
+          metadata := o,
+          muxer := afc,
+          header_written := b1,
+          streams := v,
+          t0 := i,
+          abytes := i1,
+          vbytes := i2,
+          frames := i3,
+          audioseconds := i4,
+          next_in_pts := i5,
+          discontinuity_pts_offset := i6
+        })
+
+/-- [rmpv_common::encode_lavc::add_mux_stream]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 544:0-580:1 -/
+def encode_lavc.add_mux_stream
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (p : encode_lavc.EncodePriv)
+  (n : Std.Usize) (info : encode_lavc.encoder.EncoderStreamInfo) :
+  Result ((Option encode_lavc.MuxStream) × H × encode_lavc.EncodePriv)
+  := do
+  let ms ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      encode_lavc.MuxStream) p.streams n
+  if ms.st.id != 0#u64
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 48#usize [
+          69#u8, 110#u8, 99#u8, 111#u8, 100#u8, 101#u8, 114#u8, 32#u8, 119#u8,
+          97#u8, 115#u8, 32#u8, 114#u8, 101#u8, 105#u8, 110#u8, 105#u8, 116#u8,
+          105#u8, 97#u8, 108#u8, 105#u8, 122#u8, 101#u8, 100#u8, 59#u8, 32#u8,
+          116#u8, 104#u8, 105#u8, 115#u8, 32#u8, 105#u8, 115#u8, 32#u8, 110#u8,
+          111#u8, 116#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 119#u8, 101#u8,
+          100#u8, 46#u8, 10#u8
+          ]))
+    let h1 ← host.mp_msg_text hostHostInst h ctx.log msg.MSGL_ERR s
+    ok (none, h1, { p with failed := true })
+  else
+    let (st, h1) ← hostHostInst.avformat_new_stream h p.muxer
+    massert (st.id != 0#u64)
+    let (ms1, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        encode_lavc.MuxStream) p.streams n
+    let v := index_mut_back { ms1 with st }
+    let (ms2, index_mut_back1) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        encode_lavc.MuxStream) v n
+    let h2 ← hostHostInst.av_stream_set_time_base h1 st info.timebase
+    let (h3, v1) ←
+      if info.codecpar.codec_type = ffmpeg.AVMEDIA_TYPE_VIDEO
+      then
+        do
+        let h4 ←
+          hostHostInst.av_stream_set_sample_aspect_ratio h2 st
+            info.codecpar.sample_aspect_ratio
+        let v2 :=
+          index_mut_back1 { ms2 with encoder_timebase := info.timebase }
+        ok (h4, v2)
+      else
+        let v2 :=
+          index_mut_back1 { ms2 with encoder_timebase := info.timebase }
+        ok (h2, v2)
+    let (i, h4) ← hostHostInst.av_stream_codecpar_copy h3 st info.codecpar
+    massert (i >= 0#i32)
+    let ms3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        encode_lavc.MuxStream) v1 n
+    let s := alloc.vec.Vec.deref ms3.name
+    let v2 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+    let (h5, p1) ←
+      encode_lavc.maybe_init_muxer hostHostInst h4 ctx { p with streams := v1 }
+    ok (some
+      {
+        ms3
+          with
+          «name» := v2,
+          codec_type := ms3.codec_type,
+          encoder_timebase := info.timebase,
+          st
+      }, h5, p1)
+
+/-- [rmpv_common::encode_lavc::find_mux_stream]: loop 0:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 483:4-490:1
+    Visibility: public -/
+@[rust_loop]
+def encode_lavc.find_mux_stream_loop
+  (p : encode_lavc.EncodePriv) (codec_type : Std.I32) (n : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let i := alloc.vec.Vec.len p.streams
+  if n < i
+  then
+    let ms ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        encode_lavc.MuxStream) p.streams n
+    if ms.codec_type = codec_type
+    then ok (some n)
+    else
+      let n1 ← n + 1#usize
+      encode_lavc.find_mux_stream_loop p codec_type n1
+  else ok none
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::find_mux_stream]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 481:0-490:1
+    Visibility: public -/
+@[reducible]
+def encode_lavc.find_mux_stream
+  (p : encode_lavc.EncodePriv) (codec_type : Std.I32) :
+  Result (Option Std.Usize)
+  := do
+  encode_lavc.find_mux_stream_loop p codec_type 0#usize
+
+/-- [rmpv_common::encode_lavc::encode_lavc_add_stream]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 525:0-541:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_add_stream
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext)
+  (info : encode_lavc.encoder.EncoderStreamInfo) :
+  Result ((Option encode_lavc.MuxStream) × H)
+  := do
+  let (p, h1) ← hostHostInst.encode_lock h ctx.lock
+  let o ← encode_lavc.find_mux_stream p info.codecpar.codec_type
+  let (h2, p1, added) ←
+    match o with
+    | none =>
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 32#usize [
+            67#u8, 97#u8, 110#u8, 110#u8, 111#u8, 116#u8, 32#u8, 97#u8, 100#u8,
+            100#u8, 32#u8, 97#u8, 32#u8, 115#u8, 116#u8, 114#u8, 101#u8, 97#u8,
+            109#u8, 32#u8, 97#u8, 116#u8, 32#u8, 114#u8, 117#u8, 110#u8,
+            116#u8, 105#u8, 109#u8, 101#u8, 46#u8, 10#u8
+            ]))
+      let h3 ← host.mp_msg_text hostHostInst h1 ctx.log msg.MSGL_ERR s
+      ok (h3, { p with failed := true }, none)
+    | some n =>
+      do
+      let (added1, h3, p2) ←
+        encode_lavc.add_mux_stream hostHostInst h1 ctx p n info
+      ok (h3, p2, added1)
+  let h3 ← hostHostInst.encode_unlock h2 ctx.lock p1
+  ok (added, h3)
+
+/-- [rmpv_common::encode_lavc::encoder::start_stream]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 389:0-405:1 -/
+def encode_lavc.encoder.start_stream
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext)
+  (ctx : encode_lavc.EncodeLavcContext) :
+  Result (Bool × H × encode_lavc.encoder.EncoderContext)
+  := do
+  let (ar, h1) ← hostHostInst.avctx_time_base h p.encoder
+  let (codecpar, h2) ← hostHostInst.avcodec_parameters_alloc h1
+  let b := core.option.Option.is_some codecpar
+  massert b
+  let acp ←
+    match codecpar with
+    | none => ok p.info.codecpar
+    | some codecpar1 => ok codecpar1
+  let (i, h3, acp1) ←
+    hostHostInst.avcodec_parameters_from_context h2 acp p.encoder
+  if i < 0#i32
+  then ok (false, h3, { p with info := { timebase := ar, codecpar := acp1 } })
+  else
+    let (o, h4) ← hostHostInst.av_packet_alloc h3
+    let b1 := core.option.Option.is_some o
+    massert b1
+    let (o1, h5) ←
+      encode_lavc.encode_lavc_add_stream hostHostInst h4 ctx
+        { timebase := ar, codecpar := acp1 }
+    let o2 ← match o1 with
+               | none => ok p.mux_stream
+               | some _ => ok o1
+    let b2 := core.option.Option.is_some o2
+    ok (b2, h5,
+      {
+        p
+          with
+          info := { timebase := ar, codecpar := acp1 },
+          mux_stream := o2,
+          pkt := o
+      })
+
+/-- [rmpv_common::ffmpeg::FF_COMPLIANCE_EXPERIMENTAL]
+    Source: 'crates/common/src/ffmpeg.rs', lines 38:0-38:47
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.FF_COMPLIANCE_EXPERIMENTAL : Std.I32 := (-2)#i32
+
+/-- [rmpv_common::ffmpeg::AV_CODEC_CAP_EXPERIMENTAL]
+    Source: 'crates/common/src/ffmpeg.rs', lines 30:0-30:50
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AV_CODEC_CAP_EXPERIMENTAL : Result Std.I32 := 1#i32 <<< 9#i32
+
+/-- [rmpv_common::encode_lavc::encoder::warn_experimental]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 362:0-386:1 -/
+def encode_lavc.encoder.warn_experimental
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  («name» : Slice Std.U8) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 733#usize [
+        10#u8, 10#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8,
+        32#u8, 32#u8, 32#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 10#u8, 32#u8, 32#u8,
+        32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 32#u8, 32#u8, 32#u8, 32#u8, 69#u8, 120#u8, 112#u8,
+        101#u8, 114#u8, 105#u8, 109#u8, 101#u8, 110#u8, 116#u8, 97#u8, 108#u8,
+        32#u8, 99#u8, 111#u8, 100#u8, 101#u8, 99#u8, 32#u8, 115#u8, 101#u8,
+        108#u8, 101#u8, 99#u8, 116#u8, 101#u8, 100#u8, 33#u8, 32#u8, 32#u8,
+        32#u8, 32#u8, 32#u8, 42#u8, 42#u8, 42#u8, 42#u8, 10#u8, 32#u8, 32#u8,
+        32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8, 42#u8,
+        42#u8, 42#u8, 42#u8, 10#u8, 10#u8, 84#u8, 104#u8, 105#u8, 115#u8,
+        32#u8, 109#u8, 101#u8, 97#u8, 110#u8, 115#u8, 32#u8, 116#u8, 104#u8,
+        101#u8, 32#u8, 111#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8,
+        102#u8, 105#u8, 108#u8, 101#u8, 32#u8, 109#u8, 97#u8, 121#u8, 32#u8,
+        98#u8, 101#u8, 32#u8, 98#u8, 114#u8, 111#u8, 107#u8, 101#u8, 110#u8,
+        32#u8, 111#u8, 114#u8, 32#u8, 98#u8, 97#u8, 100#u8, 46#u8, 10#u8,
+        80#u8, 111#u8, 115#u8, 115#u8, 105#u8, 98#u8, 108#u8, 101#u8, 32#u8,
+        114#u8, 101#u8, 97#u8, 115#u8, 111#u8, 110#u8, 115#u8, 44#u8, 32#u8,
+        112#u8, 114#u8, 111#u8, 98#u8, 108#u8, 101#u8, 109#u8, 115#u8, 44#u8,
+        32#u8, 119#u8, 111#u8, 114#u8, 107#u8, 97#u8, 114#u8, 111#u8, 117#u8,
+        110#u8, 100#u8, 115#u8, 58#u8, 10#u8, 45#u8, 32#u8, 67#u8, 111#u8,
+        100#u8, 101#u8, 99#u8, 32#u8, 105#u8, 109#u8, 112#u8, 108#u8, 101#u8,
+        109#u8, 101#u8, 110#u8, 116#u8, 97#u8, 116#u8, 105#u8, 111#u8, 110#u8,
+        32#u8, 105#u8, 110#u8, 32#u8, 102#u8, 102#u8, 109#u8, 112#u8, 101#u8,
+        103#u8, 32#u8, 105#u8, 115#u8, 32#u8, 110#u8, 111#u8, 116#u8, 32#u8,
+        102#u8, 105#u8, 110#u8, 105#u8, 115#u8, 104#u8, 101#u8, 100#u8, 32#u8,
+        121#u8, 101#u8, 116#u8, 46#u8, 10#u8, 32#u8, 32#u8, 32#u8, 32#u8,
+        32#u8, 84#u8, 114#u8, 121#u8, 32#u8, 117#u8, 112#u8, 100#u8, 97#u8,
+        116#u8, 105#u8, 110#u8, 103#u8, 32#u8, 102#u8, 102#u8, 109#u8, 112#u8,
+        101#u8, 103#u8, 46#u8, 10#u8, 45#u8, 32#u8, 66#u8, 97#u8, 100#u8,
+        32#u8, 112#u8, 105#u8, 99#u8, 116#u8, 117#u8, 114#u8, 101#u8, 32#u8,
+        113#u8, 117#u8, 97#u8, 108#u8, 105#u8, 116#u8, 121#u8, 44#u8, 32#u8,
+        98#u8, 108#u8, 111#u8, 99#u8, 107#u8, 115#u8, 44#u8, 32#u8, 98#u8,
+        108#u8, 117#u8, 114#u8, 114#u8, 105#u8, 110#u8, 101#u8, 115#u8, 115#u8,
+        46#u8, 10#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 69#u8, 120#u8, 112#u8,
+        101#u8, 114#u8, 105#u8, 109#u8, 101#u8, 110#u8, 116#u8, 32#u8, 119#u8,
+        105#u8, 116#u8, 104#u8, 32#u8, 99#u8, 111#u8, 100#u8, 101#u8, 99#u8,
+        32#u8, 115#u8, 101#u8, 116#u8, 116#u8, 105#u8, 110#u8, 103#u8, 115#u8,
+        32#u8, 116#u8, 111#u8, 32#u8, 109#u8, 97#u8, 121#u8, 98#u8, 101#u8,
+        32#u8, 115#u8, 116#u8, 105#u8, 108#u8, 108#u8, 32#u8, 103#u8, 101#u8,
+        116#u8, 32#u8, 116#u8, 104#u8, 101#u8, 10#u8, 32#u8, 32#u8, 32#u8,
+        32#u8, 32#u8, 100#u8, 101#u8, 115#u8, 105#u8, 114#u8, 101#u8, 100#u8,
+        32#u8, 113#u8, 117#u8, 97#u8, 108#u8, 105#u8, 116#u8, 121#u8, 32#u8,
+        111#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8, 97#u8, 116#u8,
+        32#u8, 116#u8, 104#u8, 101#u8, 32#u8, 101#u8, 120#u8, 112#u8, 101#u8,
+        110#u8, 115#u8, 101#u8, 32#u8, 111#u8, 102#u8, 32#u8, 98#u8, 105#u8,
+        116#u8, 114#u8, 97#u8, 116#u8, 101#u8, 46#u8, 10#u8, 45#u8, 32#u8,
+        66#u8, 114#u8, 111#u8, 107#u8, 101#u8, 110#u8, 32#u8, 102#u8, 105#u8,
+        108#u8, 101#u8, 115#u8, 46#u8, 10#u8, 32#u8, 32#u8, 32#u8, 32#u8,
+        32#u8, 77#u8, 97#u8, 121#u8, 32#u8, 110#u8, 111#u8, 116#u8, 32#u8,
+        119#u8, 111#u8, 114#u8, 107#u8, 32#u8, 97#u8, 116#u8, 32#u8, 97#u8,
+        108#u8, 108#u8, 44#u8, 32#u8, 111#u8, 114#u8, 32#u8, 98#u8, 114#u8,
+        101#u8, 97#u8, 107#u8, 32#u8, 119#u8, 105#u8, 116#u8, 104#u8, 32#u8,
+        111#u8, 116#u8, 104#u8, 101#u8, 114#u8, 32#u8, 115#u8, 111#u8, 102#u8,
+        116#u8, 119#u8, 97#u8, 114#u8, 101#u8, 46#u8, 10#u8, 45#u8, 32#u8,
+        83#u8, 108#u8, 111#u8, 119#u8, 32#u8, 99#u8, 111#u8, 109#u8, 112#u8,
+        114#u8, 101#u8, 115#u8, 115#u8, 105#u8, 111#u8, 110#u8, 46#u8, 10#u8,
+        32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 66#u8, 101#u8, 97#u8, 114#u8, 32#u8,
+        119#u8, 105#u8, 116#u8, 104#u8, 32#u8, 105#u8, 116#u8, 46#u8, 10#u8,
+        45#u8, 32#u8, 67#u8, 114#u8, 97#u8, 115#u8, 104#u8, 101#u8, 115#u8,
+        46#u8, 10#u8, 32#u8, 32#u8, 32#u8, 32#u8, 32#u8, 72#u8, 97#u8, 112#u8,
+        112#u8, 101#u8, 110#u8, 115#u8, 46#u8, 32#u8, 84#u8, 114#u8, 121#u8,
+        32#u8, 118#u8, 97#u8, 114#u8, 121#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+        111#u8, 112#u8, 116#u8, 105#u8, 111#u8, 110#u8, 115#u8, 32#u8, 116#u8,
+        111#u8, 32#u8, 119#u8, 111#u8, 114#u8, 107#u8, 32#u8, 97#u8, 114#u8,
+        111#u8, 117#u8, 110#u8, 100#u8, 46#u8, 10#u8, 73#u8, 102#u8, 32#u8,
+        110#u8, 111#u8, 110#u8, 101#u8, 32#u8, 111#u8, 102#u8, 32#u8, 116#u8,
+        104#u8, 105#u8, 115#u8, 32#u8, 104#u8, 101#u8, 108#u8, 112#u8, 115#u8,
+        32#u8, 121#u8, 111#u8, 117#u8, 44#u8, 32#u8, 116#u8, 114#u8, 121#u8,
+        32#u8, 97#u8, 110#u8, 111#u8, 116#u8, 104#u8, 101#u8, 114#u8, 32#u8,
+        99#u8, 111#u8, 100#u8, 101#u8, 99#u8, 32#u8, 105#u8, 110#u8, 32#u8,
+        112#u8, 108#u8, 97#u8, 99#u8, 101#u8, 32#u8, 111#u8, 102#u8, 32#u8,
+        37#u8, 115#u8, 46#u8, 10#u8, 10#u8
+        ]))
+  host.mp_msg_str hostHostInst h log msg.MSGL_WARN s «name»
+
+/-- [rmpv_common::encode_lavc::encoder::open_encoder]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 334:0-359:1 -/
+def encode_lavc.encoder.open_encoder
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext) :
+  Result (Bool × H)
+  := do
+  let (codec, h1) ← hostHostInst.avctx_codec h p.encoder
+  let b := core.option.Option.is_some codec
+  massert b
+  match codec with
+  | none => ok (false, h1)
+  | some codec1 =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 25#usize [
+          79#u8, 112#u8, 101#u8, 110#u8, 105#u8, 110#u8, 103#u8, 32#u8, 101#u8,
+          110#u8, 99#u8, 111#u8, 100#u8, 101#u8, 114#u8, 58#u8, 32#u8, 37#u8,
+          115#u8, 32#u8, 91#u8, 37#u8, 115#u8, 93#u8, 10#u8
+          ]))
+    let o ← clib.opt_bytes codec1.long_name
+    let s1 := alloc.vec.Vec.deref codec1.name
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CommonCArg.Str o, rmpv_misc.cprintf.CommonCArg.Str
+          (some s1)
+          ]))
+    let h2 ← hostHostInst.mp_msg h1 p.log msg.MSGL_INFO s s2
+    let i ← ffmpeg.AV_CODEC_CAP_EXPERIMENTAL
+    let i1 ← lift (codec1.capabilities &&& i)
+    let h3 ←
+      if i1 != 0#i32
+      then
+        do
+        let h4 ←
+          hostHostInst.avctx_set_strict_std_compliance h2 p.encoder
+            ffmpeg.FF_COMPLIANCE_EXPERIMENTAL
+        let s3 := alloc.vec.Vec.deref codec1.name
+        encode_lavc.encoder.warn_experimental hostHostInst h4 p.log s3
+      else ok h2
+    let (i2, h4) ← hostHostInst.avcodec_open2 h3 p.encoder codec1
+    if i2 < 0#i32
+    then
+      let s3 ←
+        lift (Array.to_slice
+          (Array.make 30#usize [
+            67#u8, 111#u8, 117#u8, 108#u8, 100#u8, 32#u8, 110#u8, 111#u8,
+            116#u8, 32#u8, 105#u8, 110#u8, 105#u8, 116#u8, 105#u8, 97#u8,
+            108#u8, 105#u8, 122#u8, 101#u8, 32#u8, 101#u8, 110#u8, 99#u8,
+            111#u8, 100#u8, 101#u8, 114#u8, 46#u8, 10#u8
+            ]))
+      let h5 ← host.mp_msg_text hostHostInst h4 p.log msg.MSGL_FATAL s3
+      ok (false, h5)
+    else ok (true, h4)
+
+/-- [rmpv_common::ffmpeg::AVFMT_GLOBALHEADER]
+    Source: 'crates/common/src/ffmpeg.rs', lines 42:0-42:41
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AVFMT_GLOBALHEADER : Std.I32 := 64#i32
+
+/-- [rmpv_common::encode_lavc::encoder::global_header]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 325:0-331:1 -/
+def encode_lavc.encoder.global_header
+  (ctx : encode_lavc.EncodeLavcContext) : Result Bool := do
+  let b := core.option.Option.is_some ctx.oformat
+  massert b
+  match ctx.oformat with
+  | none => ok false
+  | some oformat =>
+    let i ← lift (oformat.flags &&& ffmpeg.AVFMT_GLOBALHEADER)
+    ok (i != 0#i32)
+
+/-- [rmpv_common::encode_lavc::encoder::mp_encoder_init_codec_and_muxer]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 296:0-322:1
+    Visibility: public -/
+def encode_lavc.encoder.mp_encoder_init_codec_and_muxer
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext)
+  (ctx : encode_lavc.EncodeLavcContext) :
+  Result (Bool × H × encode_lavc.encoder.EncoderContext)
+  := do
+  let («open», h1) ← hostHostInst.avcodec_is_open h p.encoder
+  massert (¬ «open»)
+  let copts ←
+    if p.type = demux.STREAM_VIDEO
+    then ok ctx.options.vopts
+    else ok ctx.options.aopts
+  let s := alloc.vec.Vec.deref copts
+  let (_, h2) ←
+    av_common.mp_set_avopts hostHostInst h1 p.log { id := p.encoder.id } s
+  let (h3, p1) ←
+    encode_lavc.encoder.encoder_2pass_prepare hostHostInst h2 p ctx
+  let b ← encode_lavc.encoder.global_header ctx
+  let (h4, p2) ←
+    if b
+    then
+      do
+      let (flags, h5) ← hostHostInst.avctx_flags h3 p1.encoder
+      let i ← ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER
+      let i1 ← lift (flags ||| i)
+      let h6 ← hostHostInst.avctx_set_flags h5 p1.encoder i1
+      ok (h6, p1)
+    else ok (h3, p1)
+  let (b1, h5) ← encode_lavc.encoder.open_encoder hostHostInst h4 p2
+  if b1
+  then
+    let (b2, h6, p3) ←
+      encode_lavc.encoder.start_stream hostHostInst h5 p2 ctx
+    if b2
+    then ok (true, h6, p3)
+    else
+      let h7 ← hostHostInst.avcodec_free_context h6 p3.encoder
+      ok (false, h7, { p3 with encoder := { id := 0#u64 } })
+  else
+    let h6 ← hostHostInst.avcodec_free_context h5 p2.encoder
+    ok (false, h6, { p2 with encoder := { id := 0#u64 } })
+
+/-- [rmpv_common::ffmpeg::AVERROR_EOF]
+    Source: 'crates/common/src/ffmpeg.rs', lines 85:0-85:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AVERROR_EOF : Std.I32 := (-541478725)#i32
+
+/-- [rmpv_common::ffmpeg::AVERROR_EAGAIN]
+    Source: 'crates/common/src/ffmpeg.rs', lines 83:0-83:36
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AVERROR_EAGAIN : Std.I32 := (-11)#i32
+
+/-- [rmpv_common::encode_lavc::encoder::report_failure]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 479:0-488:1 -/
+def encode_lavc.encoder.report_failure
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext) (frame : Option ffmpeg.AvFrame) :
+  Result H
+  := do
+  let (h1, p1, «at») ←
+    match frame with
+    | none =>
+      do
+      let s ←
+        lift (Array.to_slice (Array.make 3#usize [ 69#u8, 79#u8, 70#u8 ]))
+      let at1 ← alloc.slice.Slice.to_vec core.clone.CloneU8 s
+      ok (h, p, at1)
+    | some frame1 =>
+      do
+      let (time_base, h2) ← hostHostInst.avctx_time_base h p.encoder
+      let at1 ← avutil.av_ts_make_time_string frame1.pts time_base
+      ok (h2, p, at1)
+  let s ←
+    lift (Array.to_slice
+      (Array.make 21#usize [
+        101#u8, 114#u8, 114#u8, 111#u8, 114#u8, 32#u8, 101#u8, 110#u8, 99#u8,
+        111#u8, 100#u8, 105#u8, 110#u8, 103#u8, 32#u8, 97#u8, 116#u8, 32#u8,
+        37#u8, 115#u8, 10#u8
+        ]))
+  let s1 := alloc.vec.Vec.deref «at»
+  host.mp_msg_str hostHostInst h1 p1.log msg.MSGL_ERR s s1
+
+/-- [rmpv_common::ffmpeg::av_packet_rescale_ts]:
+    Source: 'crates/common/src/ffmpeg.rs', lines 445:0-455:1
+    Visibility: public -/
+def ffmpeg.av_packet_rescale_ts
+  (pkt : ffmpeg.AvPacket) (tb_src : avutil.AvRational)
+  (tb_dst : avutil.AvRational) :
+  Result ffmpeg.AvPacket
+  := do
+  let i ←
+    if pkt.pts != ffmpeg.AV_NOPTS_VALUE
+    then avutil.av_rescale_q pkt.pts tb_src tb_dst
+    else ok pkt.pts
+  let i1 ←
+    if pkt.dts != ffmpeg.AV_NOPTS_VALUE
+    then avutil.av_rescale_q pkt.dts tb_src tb_dst
+    else ok pkt.dts
+  if pkt.duration > 0#i64
+  then
+    let i2 ← avutil.av_rescale_q pkt.duration tb_src tb_dst
+    ok { pkt with pts := i, dts := i1, duration := i2 }
+  else ok { pkt with pts := i, dts := i1 }
+
+/-- [rmpv_common::encode_lavc::count_packet]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 641:0-656:1 -/
+def encode_lavc.count_packet
+  (p : encode_lavc.EncodePriv) (codec_type : Std.I32) (pkt : ffmpeg.AvPacket)
+  (time_base : avutil.AvRational) :
+  Result encode_lavc.EncodePriv
+  := do
+  match codec_type with
+  | 0#iscalar =>
+    let i ← lift (IScalar.cast .I64 pkt.size)
+    let i1 ← p.vbytes + i
+    let i2 ← lift (core.num.U32.wrapping_add p.frames 1#u32)
+    ok { p with vbytes := i1, frames := i2 }
+  | 1#iscalar =>
+    let i ← lift (IScalar.cast .I64 pkt.size)
+    let i1 ← p.abytes + i
+    let i2 ← lift (IScalar.cast .I64 time_base.num)
+    let num ← cdouble.double_from_i64 i2
+    let i3 ← lift (IScalar.cast .I64 time_base.den)
+    let den ← cdouble.double_from_i64 i3
+    let i4 ← cdouble.double_from_i64 pkt.duration
+    let units ← cdouble.double_mul i4 num
+    let i5 ← cdouble.double_div units den
+    let i6 ← cdouble.double_add p.audioseconds i5
+    ok { p with abytes := i1, audioseconds := i6 }
+  | _ => ok p
+
+/-- [rmpv_common::encode_lavc::write_packet]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 604:0-638:1 -/
+def encode_lavc.write_packet
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (p : encode_lavc.EncodePriv)
+  (dst : encode_lavc.MuxStream) (pkt : ffmpeg.AvPacket) :
+  Result (Bool × H × encode_lavc.EncodePriv × ffmpeg.AvPacket)
+  := do
+  if p.failed
+  then ok (false, h, p, pkt)
+  else
+    if p.header_written
+    then
+      let (i, h1) ← hostHostInst.av_stream_index h dst.st
+      let (st, h2) ← hostHostInst.avformat_stream h1 p.muxer i
+      massert (st.id = dst.st.id)
+      let (time_base, h3) ← hostHostInst.av_stream_time_base h2 dst.st
+      let pkt1 ←
+        ffmpeg.av_packet_rescale_ts { pkt with stream_index := i }
+          dst.encoder_timebase time_base
+      let (codec_type, h4) ← hostHostInst.av_stream_codec_type h3 dst.st
+      let p1 ← encode_lavc.count_packet p codec_type pkt1 time_base
+      let (i1, h5, pkt2) ←
+        hostHostInst.av_interleaved_write_frame h4 p1.muxer pkt1
+      if i1 < 0#i32
+      then
+        let s ←
+          lift (Array.to_slice
+            (Array.make 23#usize [
+              87#u8, 114#u8, 105#u8, 116#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+              112#u8, 97#u8, 99#u8, 107#u8, 101#u8, 116#u8, 32#u8, 102#u8,
+              97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 46#u8, 10#u8
+              ]))
+        let h6 ← host.mp_msg_text hostHostInst h5 ctx.log msg.MSGL_ERR s
+        ok (true, h6, { p1 with failed := true }, pkt2)
+      else ok (true, h5, p1, pkt2)
+    else
+      let s ←
+        lift (Array.to_slice
+          (Array.make 61#usize [
+            69#u8, 110#u8, 99#u8, 111#u8, 100#u8, 101#u8, 114#u8, 32#u8,
+            116#u8, 114#u8, 121#u8, 105#u8, 110#u8, 103#u8, 32#u8, 116#u8,
+            111#u8, 32#u8, 119#u8, 114#u8, 105#u8, 116#u8, 101#u8, 32#u8,
+            112#u8, 97#u8, 99#u8, 107#u8, 101#u8, 116#u8, 32#u8, 98#u8, 101#u8,
+            102#u8, 111#u8, 114#u8, 101#u8, 32#u8, 109#u8, 117#u8, 120#u8,
+            101#u8, 114#u8, 32#u8, 119#u8, 97#u8, 115#u8, 32#u8, 105#u8,
+            110#u8, 105#u8, 116#u8, 105#u8, 97#u8, 108#u8, 105#u8, 122#u8,
+            101#u8, 100#u8, 46#u8, 10#u8
+            ]))
+      let h1 ← host.mp_msg_text hostHostInst h ctx.log msg.MSGL_ERR s
+      ok (false, h1, { p with failed := true }, pkt)
+
+/-- [rmpv_common::encode_lavc::encode_lavc_add_packet]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 587:0-600:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_add_packet
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (dst : encode_lavc.MuxStream)
+  (pkt : ffmpeg.AvPacket) :
+  Result (H × ffmpeg.AvPacket)
+  := do
+  massert (dst.st.id != 0#u64)
+  let (p, h1) ← hostHostInst.encode_lock h ctx.lock
+  let (written, h2, p1, pkt1) ←
+    encode_lavc.write_packet hostHostInst h1 ctx p dst pkt
+  let h3 ← hostHostInst.encode_unlock h2 ctx.lock p1
+  if written
+  then ok (h3, pkt1)
+  else hostHostInst.av_packet_unref h3 pkt1
+
+/-- [rmpv_common::encode_lavc::encoder::add_received_packet]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 469:0-476:1 -/
+def encode_lavc.encoder.add_received_packet
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext)
+  (ctx : encode_lavc.EncodeLavcContext) :
+  Result (H × encode_lavc.encoder.EncoderContext)
+  := do
+  let b := core.option.Option.is_some p.mux_stream
+  massert b
+  match p.mux_stream with
+  | none => ok (h, p)
+  | some dst =>
+    match p.pkt with
+    | none => ok (h, p)
+    | some packet =>
+      let (h1, packet1) ←
+        encode_lavc.encode_lavc_add_packet hostHostInst h ctx dst packet
+      ok (h1, { p with pkt := (some packet1) })
+
+/-- [rmpv_common::encode_lavc::encoder::write_stats]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 459:0-466:1 -/
+def encode_lavc.encoder.write_stats
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext) :
+  Result H
+  := do
+  if p.twopass_bytebuffer.id = 0#u64
+  then ok h
+  else
+    let (o, h1) ← hostHostInst.avctx_stats_out h p.encoder
+    match o with
+    | none => ok h1
+    | some stats_out =>
+      let s := alloc.vec.Vec.deref stats_out
+      let (_, h2) ←
+        hostHostInst.stream_write_buffer h1 p.twopass_bytebuffer s
+      ok h2
+
+/-- [rmpv_common::encode_lavc::encoder::receive_packet]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 450:0-456:1 -/
+def encode_lavc.encoder.receive_packet
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext) :
+  Result (Std.I32 × H × encode_lavc.encoder.EncoderContext)
+  := do
+  let b := core.option.Option.is_some p.pkt
+  massert b
+  match p.pkt with
+  | none => ok (ffmpeg.AVERROR_EAGAIN, h, p)
+  | some packet =>
+    let (i, h1, packet1) ←
+      hostHostInst.avcodec_receive_packet h p.encoder packet
+    ok (i, h1, { p with pkt := (some packet1) })
+
+/-- [rmpv_common::encode_lavc::encoder::mp_encoder_encode]: loop 0:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 433:4-437:5
+    Visibility: public -/
+@[rust_loop]
+def encode_lavc.encoder.mp_encoder_encode_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext)
+  (ctx : encode_lavc.EncodeLavcContext) (status : Std.I32) :
+  Result (H × encode_lavc.encoder.EncoderContext × Std.I32)
+  := do
+  if status >= 0#i32
+  then
+    let h1 ← encode_lavc.encoder.write_stats hostHostInst h p
+    let (h2, p1) ←
+      encode_lavc.encoder.add_received_packet hostHostInst h1 p ctx
+    let (status1, h3, p2) ←
+      encode_lavc.encoder.receive_packet hostHostInst h2 p1
+    encode_lavc.encoder.mp_encoder_encode_loop hostHostInst h3 p2 ctx status1
+  else ok (h, p, status)
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::encoder::mp_encoder_encode]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 413:0-447:1
+    Visibility: public -/
+def encode_lavc.encoder.mp_encoder_encode
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.encoder.EncoderContext)
+  (ctx : encode_lavc.EncodeLavcContext) (frame : Option ffmpeg.AvFrame) :
+  Result (Bool × H × encode_lavc.encoder.EncoderContext)
+  := do
+  let (status, h1) ← hostHostInst.avcodec_send_frame h p.encoder frame
+  if status < 0#i32
+  then
+    let b := core.option.Option.is_some frame
+    let h2 ←
+      if b
+      then
+        if status = ffmpeg.AVERROR_EOF
+        then
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 38#usize [
+                110#u8, 101#u8, 119#u8, 32#u8, 100#u8, 97#u8, 116#u8, 97#u8,
+                32#u8, 97#u8, 102#u8, 116#u8, 101#u8, 114#u8, 32#u8, 115#u8,
+                101#u8, 110#u8, 100#u8, 105#u8, 110#u8, 103#u8, 32#u8, 69#u8,
+                79#u8, 70#u8, 32#u8, 116#u8, 111#u8, 32#u8, 101#u8, 110#u8,
+                99#u8, 111#u8, 100#u8, 101#u8, 114#u8, 10#u8
+                ]))
+          host.mp_msg_text hostHostInst h1 p.log msg.MSGL_ERR s
+        else ok h1
+      else ok h1
+    let h3 ← encode_lavc.encoder.report_failure hostHostInst h2 p frame
+    ok (false, h3, p)
+  else
+    let (status1, h2, p1) ←
+      encode_lavc.encoder.receive_packet hostHostInst h1 p
+    let (h3, p2, status2) ←
+      encode_lavc.encoder.mp_encoder_encode_loop hostHostInst h2 p1 ctx status1
+    if status2 = ffmpeg.AVERROR_EAGAIN
+    then ok (true, h3, p2)
+    else
+      if status2 = ffmpeg.AVERROR_EOF
+      then
+        let h4 ← encode_lavc.encoder.write_stats hostHostInst h3 p2
+        ok (true, h4, p2)
+      else
+        let h4 ← encode_lavc.encoder.report_failure hostHostInst h3 p2 frame
+        ok (false, h4, p2)
+
+/-- [rmpv_common::encode_lavc::encoder::writes_to_stdout]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 491:0-501:1 -/
+def encode_lavc.encoder.writes_to_stdout
+  (options : encode_lavc.EncodeOpts) : Result Bool := do
+  match options.file with
+  | none => ok false
+  | some file =>
+    let s := alloc.vec.Vec.deref file
+    let s1 ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
+    let i ← rmpv_misc.clib.strcmp s s1
+    if i = 0#i32
+    then ok true
+    else
+      let s2 := alloc.vec.Vec.deref file
+      let s3 ←
+        lift (Array.to_slice
+          (Array.make 11#usize [
+            47#u8, 100#u8, 101#u8, 118#u8, 47#u8, 115#u8, 116#u8, 100#u8,
+            111#u8, 117#u8, 116#u8
+            ]))
+      let i1 ← rmpv_misc.clib.strcmp s2 s3
+      if i1 = 0#i32
+      then ok true
+      else
+        let s4 := alloc.vec.Vec.deref file
+        let s5 ←
+          lift (Array.to_slice
+            (Array.make 5#usize [ 112#u8, 105#u8, 112#u8, 101#u8, 58#u8 ]))
+        let i2 ← rmpv_misc.clib.strcmp s4 s5
+        if i2 = 0#i32
+        then ok true
+        else
+          let s6 := alloc.vec.Vec.deref file
+          let s7 ←
+            lift (Array.to_slice
+              (Array.make 6#usize [
+                112#u8, 105#u8, 112#u8, 101#u8, 58#u8, 49#u8
+                ]))
+          let i3 ← rmpv_misc.clib.strcmp s6 s7
+          ok (i3 = 0#i32)
+
+/-- [rmpv_common::encode_lavc::encoder::mp_encoder_update_log]:
+    Source: 'crates/common/src/encode_lavc/encoder.rs', lines 504:0-509:1
+    Visibility: public -/
+def encode_lavc.encoder.mp_encoder_update_log
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (global : global.MpvGlobal)
+  :
+  Result H
+  := do
+  let (options, h1) ← hostHostInst.mp_get_encode_opts h global
+  let b ← encode_lavc.encoder.writes_to_stdout options
+  if b
+  then hostHostInst.mp_msg_force_stderr h1 global true
+  else ok h1
+
+/-- [rmpv_common::encode_lavc::help::OPTBUF_SIZE]
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 20:0-20:30 -/
+@[global_simps, irreducible]
+def encode_lavc.help.OPTBUF_SIZE : Std.Usize := 32#usize
+
+/-- [rmpv_common::encode_lavc::help::info]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 23:0-25:1 -/
+def encode_lavc.help.info
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (text : Slice Std.U8) :
+  Result H
+  := do
+  host.mp_msg_text hostHostInst h log msg.MSGL_INFO text
+
+/-- [rmpv_common::encode_lavc::help::info_str]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 28:0-30:1 -/
+def encode_lavc.help.info_str
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (fmt : Slice Std.U8) (s : Slice Std.U8) :
+  Result H
+  := do
+  host.mp_msg_str hostHostInst h log msg.MSGL_INFO fmt s
+
+/-- [rmpv_common::encode_lavc::help::or_empty]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 191:0-196:1 -/
+def encode_lavc.help.or_empty
+  (s : Option (alloc.vec.Vec Std.U8)) : Result (alloc.vec.Vec Std.U8) := do
+  match s with
+  | none => ok (alloc.vec.Vec.new Std.U8)
+  | some s1 =>
+    let s2 := alloc.vec.Vec.deref s1
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+
+/-- [rmpv_common::encode_lavc::help::info_entry]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 33:0-47:1 -/
+def encode_lavc.help.info_entry
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (fmt : Slice Std.U8) («name» : Slice Std.U8)
+  (long_name : Option (alloc.vec.Vec Std.U8)) :
+  Result H
+  := do
+  let long_name1 ← encode_lavc.help.or_empty long_name
+  let s := alloc.vec.Vec.deref long_name1
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 2#usize [
+        rmpv_misc.cprintf.CommonCArg.Str (some «name»),
+        rmpv_misc.cprintf.CommonCArg.Str (some s)
+        ]))
+  hostHostInst.mp_msg h log msg.MSGL_INFO fmt s1
+
+/-- [rmpv_common::encode_lavc::help::is_listed]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 55:0-72:1 -/
+def encode_lavc.help.is_listed
+  (opt : ffmpeg.AvOption) (unit : Option (Slice Std.U8)) (filter_and : Std.I32)
+  (filter_eq : Std.I32) :
+  Result Bool
+  := do
+  if opt.flags != 0#i32
+  then
+    let i ← lift (opt.flags &&& filter_and)
+    if i != filter_eq
+    then ok false
+    else
+      match unit with
+      | none => ok (¬ (opt.type = ffmpeg.AV_OPT_TYPE_CONST))
+      | some unit1 =>
+        let b := core.option.Option.is_some opt.unit
+        massert ((¬ (opt.type = ffmpeg.AV_OPT_TYPE_CONST)) || b)
+        if opt.type = ffmpeg.AV_OPT_TYPE_CONST
+        then
+          match opt.unit with
+          | none => ok false
+          | some opt_unit =>
+            let s := alloc.vec.Vec.deref opt_unit
+            let i1 ← rmpv_misc.clib.strcmp unit1 s
+            ok (i1 = 0#i32)
+        else ok false
+  else
+    match unit with
+    | none => ok (¬ (opt.type = ffmpeg.AV_OPT_TYPE_CONST))
+    | some unit1 =>
+      let b := core.option.Option.is_some opt.unit
+      massert ((¬ (opt.type = ffmpeg.AV_OPT_TYPE_CONST)) || b)
+      if opt.type = ffmpeg.AV_OPT_TYPE_CONST
+      then
+        match opt.unit with
+        | none => ok false
+        | some opt_unit =>
+          let s := alloc.vec.Vec.deref opt_unit
+          let i ← rmpv_misc.clib.strcmp unit1 s
+          ok (i = 0#i32)
+      else ok false
+
+/-- [rmpv_common::encode_lavc::help::in_optbuf]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 92:0-96:1 -/
+def encode_lavc.help.in_optbuf
+  (fmt : Slice Std.U8) («name» : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let optbuf := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut optbuf)
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Str (some «name») ]))
+  let (_, s2) ← clib.vsnprintf s encode_lavc.help.OPTBUF_SIZE fmt s1
+  let optbuf1 := to_slice_mut_back s2
+  let s3 ← lift (Array.to_slice optbuf1)
+  alloc.slice.Slice.to_vec core.clone.CloneU8 s3
+
+/-- [rmpv_common::encode_lavc::help::shown_name]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 76:0-89:1 -/
+def encode_lavc.help.shown_name
+  (opt : ffmpeg.AvOption) : Result (alloc.vec.Vec Std.U8) := do
+  match opt.type with
+  | 0#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 10#usize [
+          37#u8, 115#u8, 61#u8, 60#u8, 102#u8, 108#u8, 97#u8, 103#u8, 115#u8,
+          62#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | 1#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 8#usize [
+          37#u8, 115#u8, 61#u8, 60#u8, 105#u8, 110#u8, 116#u8, 62#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | 2#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 10#usize [
+          37#u8, 115#u8, 61#u8, 60#u8, 105#u8, 110#u8, 116#u8, 54#u8, 52#u8,
+          62#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | 3#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 11#usize [
+          37#u8, 115#u8, 61#u8, 60#u8, 100#u8, 111#u8, 117#u8, 98#u8, 108#u8,
+          101#u8, 62#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | 4#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 10#usize [
+          37#u8, 115#u8, 61#u8, 60#u8, 102#u8, 108#u8, 111#u8, 97#u8, 116#u8,
+          62#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | 5#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 11#usize [
+          37#u8, 115#u8, 61#u8, 60#u8, 115#u8, 116#u8, 114#u8, 105#u8, 110#u8,
+          103#u8, 62#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | 6#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 13#usize [
+          37#u8, 115#u8, 61#u8, 60#u8, 114#u8, 97#u8, 116#u8, 105#u8, 111#u8,
+          110#u8, 97#u8, 108#u8, 62#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | 7#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 11#usize [
+          37#u8, 115#u8, 61#u8, 60#u8, 98#u8, 105#u8, 110#u8, 97#u8, 114#u8,
+          121#u8, 62#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | 10#iscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 8#usize [
+          32#u8, 32#u8, 91#u8, 43#u8, 45#u8, 93#u8, 37#u8, 115#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+  | _ =>
+    let s ← lift (Array.to_slice (Array.make 2#usize [ 37#u8, 115#u8 ]))
+    let s1 := alloc.vec.Vec.deref opt.name
+    encode_lavc.help.in_optbuf s s1
+
+/-- [rmpv_common::encode_lavc::help::print_option]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 99:0-106:1 -/
+def encode_lavc.help.print_option
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (opt : ffmpeg.AvOption) (indent : Slice Std.U8) :
+  Result H
+  := do
+  let s ← lift (Array.to_slice (Array.make 2#usize [ 37#u8, 115#u8 ]))
+  let h1 ← encode_lavc.help.info_str hostHostInst h log s indent
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 37#u8, 45#u8, 51#u8, 50#u8, 115#u8, 32#u8 ]))
+  let v ← encode_lavc.help.shown_name opt
+  let s2 := alloc.vec.Vec.deref v
+  let h2 ← encode_lavc.help.info_str hostHostInst h1 log s1 s2
+  let h3 ←
+    match opt.help with
+    | none => ok h2
+    | some help =>
+      do
+      let s3 ←
+        lift (Array.to_slice (Array.make 3#usize [ 32#u8, 37#u8, 115#u8 ]))
+      let s4 := alloc.vec.Vec.deref help
+      encode_lavc.help.info_str hostHostInst h2 log s3 s4
+  let s3 ← lift (Array.to_slice (Array.make 1#usize [ 10#u8 ]))
+  encode_lavc.help.info hostHostInst h3 log s3
+
+mutual
+
+/-- [rmpv_common::encode_lavc::help::encode_lavc_printoptions]: loop 0:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 128:4-144:5
+    Visibility: public -/
+@[rust_loop]
+def encode_lavc.help.encode_lavc_printoptions_loop
+  {H : Type _} (hostHostInst : host.Host H) (prev : Std.U64) (h : H)
+  (log : msg.MpLog) (obj : ffmpeg.AvObject) (indent : Slice Std.U8)
+  (subindent : Slice Std.U8) (unit : Option (Slice Std.U8))
+  (filter_and : Std.I32) (filter_eq : Std.I32) :
+  Result H
+  := do
+  let (o, h1) ← hostHostInst.av_opt_next h obj prev
+  match o with
+  | none => ok h1
+  | some opt =>
+    let b ← encode_lavc.help.is_listed opt unit filter_and filter_eq
+    if b
+    then
+      let b1 := core.option.Option.is_some unit
+      if b1
+      then
+        let h2 ←
+          encode_lavc.help.print_option hostHostInst h1 log opt subindent
+        let b2 := core.option.Option.is_some opt.unit
+        if b2
+        then
+          if opt.type != ffmpeg.AV_OPT_TYPE_CONST
+          then
+            let unit1 ← clib.opt_bytes opt.unit
+            let h3 ←
+              encode_lavc.help.encode_lavc_printoptions hostHostInst h2 log obj
+                indent subindent unit1 filter_and filter_eq
+            encode_lavc.help.encode_lavc_printoptions_loop hostHostInst 
+              opt.ptr h3 log obj indent subindent unit filter_and filter_eq
+          else
+            encode_lavc.help.encode_lavc_printoptions_loop hostHostInst 
+              opt.ptr h2 log obj indent subindent unit filter_and filter_eq
+        else
+          encode_lavc.help.encode_lavc_printoptions_loop hostHostInst 
+            opt.ptr h2 log obj indent subindent unit filter_and filter_eq
+      else
+        let h2 ← encode_lavc.help.print_option hostHostInst h1 log opt indent
+        let b2 := core.option.Option.is_some opt.unit
+        if b2
+        then
+          if opt.type != ffmpeg.AV_OPT_TYPE_CONST
+          then
+            let unit1 ← clib.opt_bytes opt.unit
+            let h3 ←
+              encode_lavc.help.encode_lavc_printoptions hostHostInst h2 log obj
+                indent subindent unit1 filter_and filter_eq
+            encode_lavc.help.encode_lavc_printoptions_loop hostHostInst 
+              opt.ptr h3 log obj indent subindent unit filter_and filter_eq
+          else
+            encode_lavc.help.encode_lavc_printoptions_loop hostHostInst 
+              opt.ptr h2 log obj indent subindent unit filter_and filter_eq
+        else
+          encode_lavc.help.encode_lavc_printoptions_loop hostHostInst 
+            opt.ptr h2 log obj indent subindent unit filter_and filter_eq
+    else
+      encode_lavc.help.encode_lavc_printoptions_loop hostHostInst opt.ptr h1
+        log obj indent subindent unit filter_and filter_eq
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::help::encode_lavc_printoptions]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 117:0-145:1
+    Visibility: public -/
+@[reducible]
+def encode_lavc.help.encode_lavc_printoptions
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (obj : ffmpeg.AvObject) (indent : Slice Std.U8) (subindent : Slice Std.U8)
+  (unit : Option (Slice Std.U8)) (filter_and : Std.I32) (filter_eq : Std.I32) :
+  Result H
+  := do
+  encode_lavc.help.encode_lavc_printoptions_loop hostHostInst 0#u64 h log obj
+    indent subindent unit filter_and filter_eq
+partial_fixpoint
+
+end
+
+/-- [rmpv_common::encode_lavc::help::asks_help]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 148:0-153:1 -/
+def encode_lavc.help.asks_help
+  (s : Option (alloc.vec.Vec Std.U8)) : Result Bool := do
+  match s with
+  | none => ok false
+  | some s1 =>
+    let s2 := alloc.vec.Vec.deref s1
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 104#u8, 101#u8, 108#u8, 112#u8 ]))
+    let i ← rmpv_misc.clib.strcmp s2 s3
+    ok (i = 0#i32)
+
+/-- [rmpv_common::encode_lavc::help::list_asks_help]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 156:0-158:1 -/
+def encode_lavc.help.list_asks_help
+  (strv : Slice (alloc.vec.Vec Std.U8)) : Result Bool := do
+  let b ← core.slice.Slice.is_empty strv
+  if b
+  then ok false
+  else
+    let v ← Slice.index_usize strv 0#usize
+    let s := alloc.vec.Vec.deref v
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 104#u8, 101#u8, 108#u8, 112#u8 ]))
+    let i ← rmpv_misc.clib.strcmp s s1
+    ok (i = 0#i32)
+
+/-- [rmpv_common::encode_lavc::help::show_codec]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 325:0-331:1 -/
+def encode_lavc.help.show_codec
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (video : Bool) (c : ffmpeg.AvCodec) :
+  Result H
+  := do
+  if video
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 17#usize [
+          32#u8, 32#u8, 45#u8, 45#u8, 111#u8, 118#u8, 99#u8, 61#u8, 37#u8,
+          45#u8, 49#u8, 50#u8, 115#u8, 32#u8, 37#u8, 115#u8, 10#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref c.name
+    encode_lavc.help.info_entry hostHostInst h log s s1 c.long_name
+  else
+    let s ←
+      lift (Array.to_slice
+        (Array.make 17#usize [
+          32#u8, 32#u8, 45#u8, 45#u8, 111#u8, 97#u8, 99#u8, 61#u8, 37#u8,
+          45#u8, 49#u8, 50#u8, 115#u8, 32#u8, 37#u8, 115#u8, 10#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref c.name
+    encode_lavc.help.info_entry hostHostInst h log s s1 c.long_name
+
+/-- [rmpv_common::encode_lavc::help::is_encoder_of]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 262:0-268:1 -/
+def encode_lavc.help.is_encoder_of
+  (codec : ffmpeg.AvCodec) (video : Bool) : Result Bool := do
+  if video
+  then
+    if codec.is_encoder
+    then ok (codec.type = ffmpeg.AVMEDIA_TYPE_VIDEO)
+    else ok false
+  else
+    if codec.is_encoder
+    then ok (codec.type = ffmpeg.AVMEDIA_TYPE_AUDIO)
+    else ok false
+
+/-- [rmpv_common::encode_lavc::help::show_codecs]: loop 0:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 317:4-321:5 -/
+@[rust_loop]
+def encode_lavc.help.show_codecs_loop
+  {H : Type _} (hostHostInst : host.Host H) (iter : Std.U64) (h : H)
+  (log : msg.MpLog) (video : Bool) :
+  Result H
+  := do
+  let (o, h1, iter1) ← hostHostInst.av_codec_iterate h iter
+  match o with
+  | none => ok h1
+  | some c =>
+    let b ← encode_lavc.help.is_encoder_of c video
+    if b
+    then
+      let h2 ← encode_lavc.help.show_codec hostHostInst h1 log video c
+      encode_lavc.help.show_codecs_loop hostHostInst iter1 h2 log video
+    else encode_lavc.help.show_codecs_loop hostHostInst iter1 h1 log video
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::help::show_codecs]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 310:0-322:1 -/
+def encode_lavc.help.show_codecs
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (video : Bool) :
+  Result H
+  := do
+  let h1 ←
+    if video
+    then
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 31#usize [
+            65#u8, 118#u8, 97#u8, 105#u8, 108#u8, 97#u8, 98#u8, 108#u8, 101#u8,
+            32#u8, 111#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8,
+            118#u8, 105#u8, 100#u8, 101#u8, 111#u8, 32#u8, 99#u8, 111#u8,
+            100#u8, 101#u8, 99#u8, 115#u8, 58#u8, 10#u8
+            ]))
+      encode_lavc.help.info hostHostInst h log s
+    else
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 31#usize [
+            65#u8, 118#u8, 97#u8, 105#u8, 108#u8, 97#u8, 98#u8, 108#u8, 101#u8,
+            32#u8, 111#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8,
+            97#u8, 117#u8, 100#u8, 105#u8, 111#u8, 32#u8, 99#u8, 111#u8,
+            100#u8, 101#u8, 99#u8, 115#u8, 58#u8, 10#u8
+            ]))
+      encode_lavc.help.info hostHostInst h log s
+  encode_lavc.help.show_codecs_loop hostHostInst 0#u64 h1 log video
+
+/-- [rmpv_common::ffmpeg::AV_OPT_FLAG_VIDEO_PARAM]
+    Source: 'crates/common/src/ffmpeg.rs', lines 81:0-81:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AV_OPT_FLAG_VIDEO_PARAM : Std.I32 := 16#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_FLAG_AUDIO_PARAM]
+    Source: 'crates/common/src/ffmpeg.rs', lines 79:0-79:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AV_OPT_FLAG_AUDIO_PARAM : Std.I32 := 8#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_FLAG_ENCODING_PARAM]
+    Source: 'crates/common/src/ffmpeg.rs', lines 77:0-77:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AV_OPT_FLAG_ENCODING_PARAM : Std.I32 := 1#i32
+
+/-- [rmpv_common::encode_lavc::help::print_codec_options]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 293:0-307:1 -/
+def encode_lavc.help.print_codec_options
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (video : Bool) (obj : ffmpeg.AvObject) (subindent : Slice Std.U8) :
+  Result H
+  := do
+  if video
+  then
+    let flags ←
+      lift (ffmpeg.AV_OPT_FLAG_ENCODING_PARAM |||
+        ffmpeg.AV_OPT_FLAG_VIDEO_PARAM)
+    let s ←
+      lift (Array.to_slice
+        (Array.make 12#usize [
+          32#u8, 32#u8, 45#u8, 45#u8, 111#u8, 118#u8, 99#u8, 111#u8, 112#u8,
+          116#u8, 115#u8, 61#u8
+          ]))
+    encode_lavc.help.encode_lavc_printoptions hostHostInst h log obj s
+      subindent none flags flags
+  else
+    let flags ←
+      lift (ffmpeg.AV_OPT_FLAG_ENCODING_PARAM |||
+        ffmpeg.AV_OPT_FLAG_AUDIO_PARAM)
+    let s ←
+      lift (Array.to_slice
+        (Array.make 12#usize [
+          32#u8, 32#u8, 45#u8, 45#u8, 111#u8, 97#u8, 99#u8, 111#u8, 112#u8,
+          116#u8, 115#u8, 61#u8
+          ]))
+    encode_lavc.help.encode_lavc_printoptions hostHostInst h log obj s
+      subindent none flags flags
+
+/-- [rmpv_common::encode_lavc::help::show_options_of_codec]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 280:0-290:1 -/
+def encode_lavc.help.show_options_of_codec
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (video : Bool) (codec : ffmpeg.AvCodec) :
+  Result H
+  := do
+  match codec.priv_class with
+  | none => ok h
+  | some priv_class =>
+    if video
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 28#usize [
+            65#u8, 100#u8, 100#u8, 105#u8, 116#u8, 105#u8, 111#u8, 110#u8,
+            97#u8, 108#u8, 108#u8, 121#u8, 44#u8, 32#u8, 102#u8, 111#u8,
+            114#u8, 32#u8, 45#u8, 45#u8, 111#u8, 118#u8, 99#u8, 61#u8, 37#u8,
+            115#u8, 58#u8, 10#u8
+            ]))
+      let s1 := alloc.vec.Vec.deref codec.name
+      let h1 ← encode_lavc.help.info_str hostHostInst h log s s1
+      let a := Array.repeat 12#usize 32#u8
+      let s2 ← lift (Array.to_slice a)
+      encode_lavc.help.print_codec_options hostHostInst h1 log video priv_class
+        s2
+    else
+      let s ←
+        lift (Array.to_slice
+          (Array.make 28#usize [
+            65#u8, 100#u8, 100#u8, 105#u8, 116#u8, 105#u8, 111#u8, 110#u8,
+            97#u8, 108#u8, 108#u8, 121#u8, 44#u8, 32#u8, 102#u8, 111#u8,
+            114#u8, 32#u8, 45#u8, 45#u8, 111#u8, 97#u8, 99#u8, 61#u8, 37#u8,
+            115#u8, 58#u8, 10#u8
+            ]))
+      let s1 := alloc.vec.Vec.deref codec.name
+      let h1 ← encode_lavc.help.info_str hostHostInst h log s s1
+      let a := Array.repeat 11#usize 32#u8
+      let s2 ← lift (Array.to_slice a)
+      encode_lavc.help.print_codec_options hostHostInst h1 log video priv_class
+        s2
+
+/-- [rmpv_common::encode_lavc::help::is_wanted]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 271:0-276:1 -/
+def encode_lavc.help.is_wanted
+  (codec : ffmpeg.AvCodec) (wanted : Option (alloc.vec.Vec Std.U8)) :
+  Result Bool
+  := do
+  match wanted with
+  | none => ok true
+  | some wanted1 =>
+    let b ← alloc.vec.Vec.is_empty wanted1
+    if b
+    then ok true
+    else
+      let s := alloc.vec.Vec.deref wanted1
+      let s1 := alloc.vec.Vec.deref codec.name
+      let i ← rmpv_misc.clib.strcmp s s1
+      ok (i = 0#i32)
+
+/-- [rmpv_common::encode_lavc::help::show_codec_options]: loop 0:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 254:4-258:5 -/
+@[rust_loop]
+def encode_lavc.help.show_codec_options_loop
+  {H : Type _} (hostHostInst : host.Host H) (iter : Std.U64) (h : H)
+  (log : msg.MpLog) (video : Bool) (wanted : Option (alloc.vec.Vec Std.U8)) :
+  Result H
+  := do
+  let (o, h1, iter1) ← hostHostInst.av_codec_iterate h iter
+  match o with
+  | none => ok h1
+  | some codec =>
+    let b ← encode_lavc.help.is_encoder_of codec video
+    if b
+    then
+      let b1 ← encode_lavc.help.is_wanted codec wanted
+      if b1
+      then
+        let h2 ←
+          encode_lavc.help.show_options_of_codec hostHostInst h1 log video
+            codec
+        encode_lavc.help.show_codec_options_loop hostHostInst iter1 h2 log
+          video wanted
+      else
+        encode_lavc.help.show_codec_options_loop hostHostInst iter1 h1 log
+          video wanted
+    else
+      encode_lavc.help.show_codec_options_loop hostHostInst iter1 h1 log video
+        wanted
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::help::show_codec_options]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 244:0-259:1 -/
+def encode_lavc.help.show_codec_options
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (video : Bool) (wanted : Option (alloc.vec.Vec Std.U8)) :
+  Result H
+  := do
+  let (c, h1) ← hostHostInst.avcodec_alloc_context3 h none
+  let h2 ←
+    if video
+    then
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 43#usize [
+            65#u8, 118#u8, 97#u8, 105#u8, 108#u8, 97#u8, 98#u8, 108#u8, 101#u8,
+            32#u8, 111#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8,
+            118#u8, 105#u8, 100#u8, 101#u8, 111#u8, 32#u8, 99#u8, 111#u8,
+            100#u8, 101#u8, 99#u8, 32#u8, 99#u8, 116#u8, 120#u8, 45#u8, 62#u8,
+            111#u8, 112#u8, 116#u8, 105#u8, 111#u8, 110#u8, 115#u8, 58#u8,
+            10#u8
+            ]))
+      encode_lavc.help.info hostHostInst h1 log s
+    else
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 43#usize [
+            65#u8, 118#u8, 97#u8, 105#u8, 108#u8, 97#u8, 98#u8, 108#u8, 101#u8,
+            32#u8, 111#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8,
+            97#u8, 117#u8, 100#u8, 105#u8, 111#u8, 32#u8, 99#u8, 111#u8,
+            100#u8, 101#u8, 99#u8, 32#u8, 99#u8, 116#u8, 120#u8, 45#u8, 62#u8,
+            111#u8, 112#u8, 116#u8, 105#u8, 111#u8, 110#u8, 115#u8, 58#u8,
+            10#u8
+            ]))
+      encode_lavc.help.info hostHostInst h1 log s
+  let a := Array.repeat 12#usize 32#u8
+  let s ← lift (Array.to_slice a)
+  let h3 ←
+    encode_lavc.help.print_codec_options hostHostInst h2 log video
+      { id := c.id } s
+  let h4 ← hostHostInst.av_free_avctx h3 c
+  encode_lavc.help.show_codec_options_loop hostHostInst 0#u64 h4 log video
+    wanted
+
+/-- [rmpv_common::encode_lavc::help::print_format_options]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 228:0-239:1 -/
+def encode_lavc.help.print_format_options
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (obj : ffmpeg.AvObject) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 11#usize [
+        32#u8, 32#u8, 45#u8, 45#u8, 111#u8, 102#u8, 111#u8, 112#u8, 116#u8,
+        115#u8, 61#u8
+        ]))
+  let a := Array.repeat 11#usize 32#u8
+  let s1 ← lift (Array.to_slice a)
+  encode_lavc.help.encode_lavc_printoptions hostHostInst h log obj s s1 none
+    ffmpeg.AV_OPT_FLAG_ENCODING_PARAM ffmpeg.AV_OPT_FLAG_ENCODING_PARAM
+
+/-- [rmpv_common::encode_lavc::help::show_options_of_format]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 220:0-225:1 -/
+def encode_lavc.help.show_options_of_format
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (format : ffmpeg.AvOutputFormat) :
+  Result H
+  := do
+  match format.priv_class with
+  | none => ok h
+  | some priv_class =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 27#usize [
+          65#u8, 100#u8, 100#u8, 105#u8, 116#u8, 105#u8, 111#u8, 110#u8, 97#u8,
+          108#u8, 108#u8, 121#u8, 44#u8, 32#u8, 102#u8, 111#u8, 114#u8, 32#u8,
+          45#u8, 45#u8, 111#u8, 102#u8, 61#u8, 37#u8, 115#u8, 58#u8, 10#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref format.name
+    let h1 ← encode_lavc.help.info_str hostHostInst h log s s1
+    encode_lavc.help.print_format_options hostHostInst h1 log priv_class
+
+/-- [rmpv_common::encode_lavc::help::show_format_options]: loop 0:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 214:4-216:5 -/
+@[rust_loop]
+def encode_lavc.help.show_format_options_loop
+  {H : Type _} (hostHostInst : host.Host H) (iter : Std.U64) (h : H)
+  (log : msg.MpLog) :
+  Result H
+  := do
+  let (o, h1, iter1) ← hostHostInst.av_muxer_iterate h iter
+  match o with
+  | none => ok h1
+  | some format =>
+    let h2 ←
+      encode_lavc.help.show_options_of_format hostHostInst h1 log format
+    encode_lavc.help.show_format_options_loop hostHostInst iter1 h2 log
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::help::show_format_options]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 208:0-217:1 -/
+def encode_lavc.help.show_format_options
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog) :
+  Result H
+  := do
+  let (c, h1) ← hostHostInst.avformat_alloc_context h
+  let s ←
+    lift (Array.to_slice
+      (Array.make 38#usize [
+        65#u8, 118#u8, 97#u8, 105#u8, 108#u8, 97#u8, 98#u8, 108#u8, 101#u8,
+        32#u8, 111#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8, 102#u8,
+        111#u8, 114#u8, 109#u8, 97#u8, 116#u8, 32#u8, 99#u8, 116#u8, 120#u8,
+        45#u8, 62#u8, 111#u8, 112#u8, 116#u8, 105#u8, 111#u8, 110#u8, 115#u8,
+        58#u8, 10#u8
+        ]))
+  let h2 ← encode_lavc.help.info hostHostInst h1 log s
+  let h3 ←
+    encode_lavc.help.print_format_options hostHostInst h2 log { id := c.id }
+  let h4 ← hostHostInst.avformat_free_context h3 c
+  encode_lavc.help.show_format_options_loop hostHostInst 0#u64 h4 log
+
+/-- [rmpv_common::encode_lavc::help::show_formats]: loop 0:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 202:4-204:5 -/
+@[rust_loop]
+def encode_lavc.help.show_formats_loop
+  {H : Type _} (hostHostInst : host.Host H) (iter : Std.U64) (h : H)
+  (log : msg.MpLog) :
+  Result H
+  := do
+  let (o, h1, iter1) ← hostHostInst.av_muxer_iterate h iter
+  match o with
+  | none => ok h1
+  | some c =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 16#usize [
+          32#u8, 32#u8, 45#u8, 45#u8, 111#u8, 102#u8, 61#u8, 37#u8, 45#u8,
+          49#u8, 51#u8, 115#u8, 32#u8, 37#u8, 115#u8, 10#u8
+          ]))
+    let s1 := alloc.vec.Vec.deref c.name
+    let h2 ← encode_lavc.help.info_entry hostHostInst h1 log s s1 c.long_name
+    encode_lavc.help.show_formats_loop hostHostInst iter1 h2 log
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::help::show_formats]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 199:0-205:1 -/
+def encode_lavc.help.show_formats
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 26#usize [
+        65#u8, 118#u8, 97#u8, 105#u8, 108#u8, 97#u8, 98#u8, 108#u8, 101#u8,
+        32#u8, 111#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8, 102#u8,
+        111#u8, 114#u8, 109#u8, 97#u8, 116#u8, 115#u8, 58#u8, 10#u8
+        ]))
+  let h1 ← encode_lavc.help.info hostHostInst h log s
+  encode_lavc.help.show_formats_loop hostHostInst 0#u64 h1 log
+
+/-- [rmpv_common::encode_lavc::help::encode_lavc_showhelp]:
+    Source: 'crates/common/src/encode_lavc/help.rs', lines 161:0-188:1
+    Visibility: public -/
+def encode_lavc.help.encode_lavc_showhelp
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (opts : encode_lavc.EncodeOpts) :
+  Result (Bool × H)
+  := do
+  let b ← encode_lavc.help.asks_help opts.format
+  let h1 ←
+    if b
+    then encode_lavc.help.show_formats hostHostInst h log
+    else ok h
+  let s := alloc.vec.Vec.deref opts.fopts
+  let b1 ← encode_lavc.help.list_asks_help s
+  let (h2, help_output) ←
+    if b1
+    then
+      do
+      let h3 ← encode_lavc.help.show_format_options hostHostInst h1 log
+      ok (h3, true)
+    else ok (h1, b)
+  let s1 := alloc.vec.Vec.deref opts.vopts
+  let b2 ← encode_lavc.help.list_asks_help s1
+  let (h3, help_output1) ←
+    if b2
+    then
+      do
+      let h4 ←
+        encode_lavc.help.show_codec_options hostHostInst h2 log true
+          opts.vcodec
+      ok (h4, true)
+    else ok (h2, help_output)
+  let s2 := alloc.vec.Vec.deref opts.aopts
+  let b3 ← encode_lavc.help.list_asks_help s2
+  let (h4, help_output2) ←
+    if b3
+    then
+      do
+      let h5 ←
+        encode_lavc.help.show_codec_options hostHostInst h3 log false
+          opts.acodec
+      ok (h5, true)
+    else ok (h3, help_output1)
+  let b4 ← encode_lavc.help.asks_help opts.vcodec
+  let (h5, help_output3) ←
+    if b4
+    then
+      do
+      let h6 ← encode_lavc.help.show_codecs hostHostInst h4 log true
+      ok (h6, true)
+    else ok (h4, help_output2)
+  let b5 ← encode_lavc.help.asks_help opts.acodec
+  if b5
+  then
+    let h6 ← encode_lavc.help.show_codecs hostHostInst h5 log false
+    ok (true, h6)
+  else ok (help_output3, h5)
+
+/-- [rmpv_common::encode_lavc::SIXTY]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 46:0-46:41 -/
+@[global_simps, irreducible]
+def encode_lavc.SIXTY : Std.U64 := 4633641066610819072#u64
+
+/-- [rmpv_common::encode_lavc::MIN_POSITION]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 48:0-48:48 -/
+@[global_simps, irreducible]
+def encode_lavc.MIN_POSITION : Std.U64 := 4547007122018943789#u64
+
+/-- [rmpv_common::encode_lavc::encode_opts_new]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 80:0-94:1
+    Visibility: public -/
+def encode_lavc.encode_opts_new : Result encode_lavc.EncodeOpts := do
+  ok
+    {
+      file := none,
+      format := none,
+      fopts := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      vcodec := none,
+      vopts := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      acodec := none,
+      aopts := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      rawts := false,
+      copy_metadata := true,
+      set_metadata := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      remove_metadata := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
+    }
+
+/-- [rmpv_common::encode_lavc::{impl core::clone::Clone for rmpv_common::encode_lavc::EncodeLock}::clone]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 97:9-97:14
+    Visibility: public -/
+def encode_lavc.EncodeLock.Insts.CoreCloneClone.clone
+  (self : encode_lavc.EncodeLock) : Result encode_lavc.EncodeLock := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::encode_lavc::{impl core::clone::Clone for rmpv_common::encode_lavc::EncodeLock}]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 97:9-97:14 -/
+@[reducible]
+def encode_lavc.EncodeLock.Insts.CoreCloneClone : core.clone.Clone
+  encode_lavc.EncodeLock := {
+  clone := encode_lavc.EncodeLock.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::encode_lavc::{impl core::marker::Copy for rmpv_common::encode_lavc::EncodeLock}]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 97:16-97:20 -/
+@[reducible]
+def encode_lavc.EncodeLock.Insts.CoreMarkerCopy : core.marker.Copy
+  encode_lavc.EncodeLock := {
+  cloneInst := encode_lavc.EncodeLock.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::encode_lavc::{impl core::clone::Clone for rmpv_common::encode_lavc::Stream}::clone]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 106:9-106:14
+    Visibility: public -/
+def encode_lavc.Stream.Insts.CoreCloneClone.clone
+  (self : encode_lavc.Stream) : Result encode_lavc.Stream := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::encode_lavc::{impl core::clone::Clone for rmpv_common::encode_lavc::Stream}]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 106:9-106:14 -/
+@[reducible]
+def encode_lavc.Stream.Insts.CoreCloneClone : core.clone.Clone
+  encode_lavc.Stream := {
+  clone := encode_lavc.Stream.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::encode_lavc::{impl core::marker::Copy for rmpv_common::encode_lavc::Stream}]
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 106:16-106:20 -/
+@[reducible]
+def encode_lavc.Stream.Insts.CoreMarkerCopy : core.marker.Copy
+  encode_lavc.Stream := {
+  cloneInst := encode_lavc.Stream.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::encode_lavc::encode_priv_new]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 179:0-194:1
+    Visibility: public -/
+def encode_lavc.encode_priv_new : Result encode_lavc.EncodePriv := do
+  ok
+    {
+      failed := false,
+      metadata := none,
+      muxer := { id := 0#u64 },
+      header_written := false,
+      streams := (alloc.vec.Vec.new encode_lavc.MuxStream),
+      t0 := 0#u64,
+      abytes := 0#i64,
+      vbytes := 0#i64,
+      frames := 0#u32,
+      audioseconds := 0#u64,
+      next_in_pts := 0#u64,
+      discontinuity_pts_offset := 0#u64
+    }
+
+/-- [rmpv_common::encode_lavc::output_name]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 205:0-217:1 -/
+def encode_lavc.output_name
+  (options : encode_lavc.EncodeOpts) : Result (alloc.vec.Vec Std.U8) := do
+  let b := core.option.Option.is_some options.file
+  massert b
+  match options.file with
+  | none => ok (alloc.vec.Vec.new Std.U8)
+  | some file =>
+    let s := alloc.vec.Vec.deref file
+    let s1 ← lift (Array.to_slice (Array.make 1#usize [ 45#u8 ]))
+    let i ← rmpv_misc.clib.strcmp s s1
+    if i = 0#i32
+    then
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 6#usize [ 112#u8, 105#u8, 112#u8, 101#u8, 58#u8, 49#u8 ]))
+      alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+    else
+      let s2 := alloc.vec.Vec.deref file
+      alloc.slice.Slice.to_vec core.clone.CloneU8 s2
+
+/-- [rmpv_common::encode_lavc::encode_lavc_discontinuity]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 659:0-665:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_discontinuity
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : Option encode_lavc.EncodeLavcContext) :
+  Result H
+  := do
+  match ctx with
+  | none => ok h
+  | some ctx1 =>
+    let (p, h1) ← hostHostInst.encode_lock h ctx1.lock
+    hostHostInst.encode_unlock h1 ctx1.lock
+      { p with discontinuity_pts_offset := common.MP_NOPTS_VALUE }
+
+/-- [rmpv_common::encode_lavc::finish_file]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 357:0-381:1 -/
+def encode_lavc.finish_file
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (p : encode_lavc.EncodePriv) :
+  Result H
+  := do
+  let (i, h1) ← hostHostInst.av_write_trailer h p.muxer
+  let h2 ←
+    if i < 0#i32
+    then
+      do
+      let s ←
+        lift (Array.to_slice
+          (Array.make 22#usize [
+            101#u8, 114#u8, 114#u8, 111#u8, 114#u8, 32#u8, 119#u8, 114#u8,
+            105#u8, 116#u8, 105#u8, 110#u8, 103#u8, 32#u8, 116#u8, 114#u8,
+            97#u8, 105#u8, 108#u8, 101#u8, 114#u8, 10#u8
+            ]))
+      host.mp_msg_text hostHostInst h1 log msg.MSGL_ERR s
+    else ok h1
+  let s ←
+    lift (Array.to_slice
+      (Array.make 26#usize [
+        118#u8, 105#u8, 100#u8, 101#u8, 111#u8, 58#u8, 32#u8, 101#u8, 110#u8,
+        99#u8, 111#u8, 100#u8, 101#u8, 100#u8, 32#u8, 37#u8, 108#u8, 108#u8,
+        100#u8, 32#u8, 98#u8, 121#u8, 116#u8, 101#u8, 115#u8, 10#u8
+        ]))
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Long p.vbytes ]))
+  let h3 ← hostHostInst.mp_msg h2 log msg.MSGL_INFO s s1
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 26#usize [
+        97#u8, 117#u8, 100#u8, 105#u8, 111#u8, 58#u8, 32#u8, 101#u8, 110#u8,
+        99#u8, 111#u8, 100#u8, 101#u8, 100#u8, 32#u8, 37#u8, 108#u8, 108#u8,
+        100#u8, 32#u8, 98#u8, 121#u8, 116#u8, 101#u8, 115#u8, 10#u8
+        ]))
+  let s3 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Long p.abytes ]))
+  let h4 ← hostHostInst.mp_msg h3 log msg.MSGL_INFO s2 s3
+  let (pb, h5) ← hostHostInst.avformat_pb h4 p.muxer
+  let (size, h6) ← hostHostInst.avio_size h5 pb
+  let s4 ←
+    lift (Array.to_slice
+      (Array.make 27#usize [
+        109#u8, 117#u8, 120#u8, 105#u8, 110#u8, 103#u8, 32#u8, 111#u8, 118#u8,
+        101#u8, 114#u8, 104#u8, 101#u8, 97#u8, 100#u8, 32#u8, 37#u8, 108#u8,
+        108#u8, 100#u8, 32#u8, 98#u8, 121#u8, 116#u8, 101#u8, 115#u8, 10#u8
+        ]))
+  let i1 ← size - p.vbytes
+  let i2 ← i1 - p.abytes
+  let s5 ←
+    lift (Array.to_slice
+      (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Long i2 ]))
+  hostHostInst.mp_msg h6 log msg.MSGL_INFO s4 s5
+
+/-- [rmpv_common::encode_lavc::encode_lavc_free]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 330:0-354:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_free
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : Option encode_lavc.EncodeLavcContext) :
+  Result (Bool × H)
+  := do
+  match ctx with
+  | none => ok (true, h)
+  | some ctx1 =>
+    let (p, h1) ← hostHostInst.encode_take h ctx1.lock
+    let (h2, b) ←
+      if p.failed
+      then ok (h1, p.failed)
+      else
+        if p.header_written
+        then ok (h1, p.failed)
+        else
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 31#usize [
+                110#u8, 111#u8, 32#u8, 100#u8, 97#u8, 116#u8, 97#u8, 32#u8,
+                119#u8, 114#u8, 105#u8, 116#u8, 116#u8, 101#u8, 110#u8, 32#u8,
+                116#u8, 111#u8, 32#u8, 116#u8, 97#u8, 114#u8, 103#u8, 101#u8,
+                116#u8, 32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 10#u8
+                ]))
+          let h3 ← host.mp_msg_text hostHostInst h1 ctx1.log msg.MSGL_FATAL s
+          ok (h3, true)
+    let h3 ←
+      if b
+      then ok h2
+      else
+        if p.header_written
+        then
+          encode_lavc.finish_file hostHostInst h2 ctx1.log
+            { p with failed := b }
+        else ok h2
+    let (i, h4) ← hostHostInst.avio_closep h3 p.muxer
+    let (h5, b1) ←
+      if i >= 0#i32
+      then ok (h4, b)
+      else
+        if b
+        then ok (h4, b)
+        else
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 20#usize [
+                67#u8, 108#u8, 111#u8, 115#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+                102#u8, 105#u8, 108#u8, 101#u8, 32#u8, 102#u8, 97#u8, 105#u8,
+                108#u8, 101#u8, 100#u8, 10#u8
+                ]))
+          let h6 ← host.mp_msg_text hostHostInst h4 ctx1.log msg.MSGL_ERR s
+          ok (h6, true)
+    let h6 ← hostHostInst.avformat_free_context h5 p.muxer
+    let h7 ←
+      hostHostInst.encode_lock_destroy h6 ctx1.lock { p with failed := b1 }
+    let h8 ← hostHostInst.talloc_free_log h7 ctx1.log
+    ok (¬ b1, h8)
+
+/-- [rmpv_common::encode_lavc::set_up_muxer]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 264:0-286:1 -/
+def encode_lavc.set_up_muxer
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (global : global.MpvGlobal)
+  (log : msg.MpLog) (muxer : ffmpeg.AvFormatContext)
+  (oformat : Option ffmpeg.AvOutputFormat) (filename : Slice Std.U8) :
+  Result (Bool × H)
+  := do
+  match oformat with
+  | none =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 17#usize [
+          102#u8, 111#u8, 114#u8, 109#u8, 97#u8, 116#u8, 32#u8, 110#u8, 111#u8,
+          116#u8, 32#u8, 102#u8, 111#u8, 117#u8, 110#u8, 100#u8, 10#u8
+          ]))
+    let h1 ← host.mp_msg_text hostHostInst h log msg.MSGL_FATAL s
+    ok (false, h1)
+  | some oformat1 =>
+    let h1 ← hostHostInst.avformat_set_oformat h muxer oformat1
+    let (path, h2) ← hostHostInst.mp_get_user_path h1 global filename
+    let s := alloc.vec.Vec.deref path
+    let (url, h3) ← hostHostInst.av_strdup h2 s
+    let b := core.option.Option.is_some url
+    massert b
+    match url with
+    | none => ok (true, h3)
+    | some url1 =>
+      let h4 ← hostHostInst.avformat_set_url h3 muxer url1
+      ok (true, h4)
+
+/-- [rmpv_common::encode_lavc::encode_lavc_init]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 225:0-260:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_init
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (global : global.MpvGlobal)
+  :
+  Result ((Option encode_lavc.EncodeLavcContext) × H)
+  := do
+  let (options, h1) ← hostHostInst.mp_get_encode_opts h global
+  let (parent, h2) ← hostHostInst.global_log h1 global
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 101#u8, 110#u8, 99#u8, 111#u8, 100#u8, 101#u8 ]))
+  let (log, h3) ← hostHostInst.mp_log_new h2 parent s
+  let ep ← encode_lavc.encode_priv_new
+  let (lock, h4) ← hostHostInst.encode_lock_init h3 ep
+  let filename ← encode_lavc.output_name options
+  let h5 ←
+    encode_lavc.encode_lavc_discontinuity hostHostInst h4 (some
+      { global, options, log, oformat := none, lock })
+  let (muxer, h6) ← hostHostInst.avformat_alloc_context h5
+  massert (muxer.id != 0#u64)
+  let b ← encode_lavc.is_given options.format
+  let short_name ← if b
+                     then clib.opt_bytes options.format
+                     else ok none
+  let s1 := alloc.vec.Vec.deref filename
+  let (oformat, h7) ← hostHostInst.av_guess_format h6 short_name s1
+  let s2 := alloc.vec.Vec.deref filename
+  let (found, h8) ←
+    encode_lavc.set_up_muxer hostHostInst h7 global log muxer oformat s2
+  let (p, h9) ← hostHostInst.encode_take h8 lock
+  let h10 ←
+    hostHostInst.encode_put h9 lock { p with failed := (¬ found), muxer }
+  if found
+  then ok (some { global, options, log, oformat, lock }, h10)
+  else
+    let (_, h11) ←
+      encode_lavc.encode_lavc_free hostHostInst h10 (some
+        { global, options, log, oformat, lock })
+    ok (none, h11)
+
+/-- [rmpv_common::tags::mp_tags_clear]:
+    Source: 'crates/common/src/tags.rs', lines 108:0-111:1
+    Visibility: public -/
+def tags.mp_tags_clear (t : tags.MpTags) : Result tags.MpTags := do
+  ok
+    {
+      keys := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      values := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
+    }
+
+/-- [rmpv_common::tags::mp_tags_replace]: loop 0:
+    Source: 'crates/common/src/tags.rs', lines 126:4-130:5
+    Visibility: public -/
+@[rust_loop]
+def tags.mp_tags_replace_loop
+  (dst : tags.MpTags) (src : tags.MpTags) (n : Std.Usize) :
+  Result tags.MpTags
+  := do
+  let i := alloc.vec.Vec.len src.keys
+  if n < i
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) src.keys n
+    let s := alloc.vec.Vec.deref v
+    let s1 ← rmpv_misc.bstr.bstr0 s
+    let v1 ← rmpv_misc.bstr.bstrdup0 s1
+    let v2 ← alloc.vec.Vec.push dst.keys v1
+    let v3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) src.values n
+    let s2 := alloc.vec.Vec.deref v3
+    let s3 ← rmpv_misc.bstr.bstr0 s2
+    let v4 ← rmpv_misc.bstr.bstrdup0 s3
+    let v5 ← alloc.vec.Vec.push dst.values v4
+    let n1 ← n + 1#usize
+    tags.mp_tags_replace_loop { keys := v2, values := v5 } src n1
+  else ok dst
+partial_fixpoint
+
+/-- [rmpv_common::tags::mp_tags_replace]:
+    Source: 'crates/common/src/tags.rs', lines 123:0-131:1
+    Visibility: public -/
+def tags.mp_tags_replace
+  (dst : tags.MpTags) (src : tags.MpTags) : Result tags.MpTags := do
+  let dst1 ← tags.mp_tags_clear dst
+  tags.mp_tags_replace_loop dst1 src 0#usize
+
+/-- [rmpv_common::tags::mp_tags_new]:
+    Source: 'crates/common/src/tags.rs', lines 28:0-33:1
+    Visibility: public -/
+def tags.mp_tags_new : Result tags.MpTags := do
+  ok
+    {
+      keys := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
+      values := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
+    }
+
+/-- [rmpv_common::tags::mp_tags_dup]:
+    Source: 'crates/common/src/tags.rs', lines 115:0-119:1
+    Visibility: public -/
+def tags.mp_tags_dup (t : tags.MpTags) : Result tags.MpTags := do
+  let new ← tags.mp_tags_new
+  tags.mp_tags_replace new t
+
+/-- [rmpv_common::tags::remove_at]: loop 0:
+    Source: 'crates/common/src/tags.rs', lines 78:4-83:5 -/
+@[rust_loop]
+def tags.remove_at_loop
+  (list : Slice (alloc.vec.Vec Std.U8)) («at» : Std.Usize)
+  (out : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let i1 := Slice.len list
+  if i < i1
+  then
+    let out1 ←
+      if i != «at»
+      then
+        do
+        let v ← Slice.index_usize list i
+        let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU8 v
+        alloc.vec.Vec.push out v1
+      else ok out
+    let i2 ← i + 1#usize
+    tags.remove_at_loop list «at» out1 i2
+  else ok out
+partial_fixpoint
+
+/-- [rmpv_common::tags::remove_at]:
+    Source: 'crates/common/src/tags.rs', lines 75:0-85:1 -/
+@[reducible]
+def tags.remove_at
+  (list : Slice (alloc.vec.Vec Std.U8)) («at» : Std.Usize) :
+  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  tags.remove_at_loop list «at» (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
+    0#usize
+
+/-- [rmpv_common::tags::mp_tags_remove_bstr]: loop 0:
+    Source: 'crates/common/src/tags.rs', lines 65:4-71:5
+    Visibility: public -/
+@[rust_loop]
+def tags.mp_tags_remove_bstr_loop
+  (t : tags.MpTags) (key : Slice Std.U8) (n : Std.Usize) :
+  Result ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec
+    (alloc.vec.Vec Std.U8)))
+  := do
+  let i := alloc.vec.Vec.len t.keys
+  if n < i
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) t.keys n
+    let s := alloc.vec.Vec.deref v
+    let i1 ← rmpv_misc.bstr.bstrcasecmp0 key s
+    let (v1, v2) ←
+      if i1 = 0#i32
+      then
+        do
+        let s1 := alloc.vec.Vec.deref t.keys
+        let v3 ← tags.remove_at s1 n
+        let s2 := alloc.vec.Vec.deref t.values
+        let v4 ← tags.remove_at s2 n
+        ok (v3, v4)
+      else ok (t.keys, t.values)
+    let n1 ← n + 1#usize
+    tags.mp_tags_remove_bstr_loop { keys := v1, values := v2 } key n1
+  else ok (t.keys, t.values)
+partial_fixpoint
+
+/-- [rmpv_common::tags::mp_tags_remove_bstr]:
+    Source: 'crates/common/src/tags.rs', lines 63:0-72:1
+    Visibility: public -/
+def tags.mp_tags_remove_bstr
+  (t : tags.MpTags) (key : Slice Std.U8) : Result tags.MpTags := do
+  let (v, v1) ← tags.mp_tags_remove_bstr_loop t key 0#usize
+  ok { keys := v, values := v1 }
+
+/-- [rmpv_common::tags::mp_tags_remove_str]:
+    Source: 'crates/common/src/tags.rs', lines 57:0-59:1
+    Visibility: public -/
+def tags.mp_tags_remove_str
+  (t : tags.MpTags) (key : Slice Std.U8) : Result tags.MpTags := do
+  let s ← rmpv_misc.bstr.bstr0 key
+  tags.mp_tags_remove_bstr t s
+
+/-- [rmpv_common::encode_lavc::remove_user_metadata]: loop 0:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 322:4-326:5 -/
+@[rust_loop]
+def encode_lavc.remove_user_metadata_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (ml : msg.MpLog)
+  (t : tags.MpTags) (k : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (n : Std.Usize)
+  :
+  Result (H × tags.MpTags)
+  := do
+  let i := alloc.vec.Vec.len k
+  if n < i
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 27#usize [
+          114#u8, 101#u8, 109#u8, 111#u8, 118#u8, 105#u8, 110#u8, 103#u8,
+          32#u8, 109#u8, 101#u8, 116#u8, 97#u8, 100#u8, 97#u8, 116#u8, 97#u8,
+          32#u8, 107#u8, 101#u8, 121#u8, 32#u8, 39#u8, 37#u8, 115#u8, 39#u8,
+          10#u8
+          ]))
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) k n
+    let s1 := alloc.vec.Vec.deref v
+    let h1 ← host.mp_msg_str hostHostInst h ml msg.MSGL_V s s1
+    let s2 := alloc.vec.Vec.deref v
+    let t1 ← tags.mp_tags_remove_str t s2
+    let n1 ← n + 1#usize
+    encode_lavc.remove_user_metadata_loop hostHostInst h1 ml t1 k n1
+  else ok (h, t)
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::remove_user_metadata]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 319:0-327:1 -/
+@[reducible]
+def encode_lavc.remove_user_metadata
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (t : tags.MpTags) :
+  Result (H × tags.MpTags)
+  := do
+  encode_lavc.remove_user_metadata_loop hostHostInst h ctx.log t
+    ctx.options.remove_metadata 0#usize
+
+/-- [rmpv_common::tags::mp_tags_set_bstr]: loop 0:
+    Source: 'crates/common/src/tags.rs', lines 45:4-54:1
+    Visibility: public -/
+@[rust_loop]
+def tags.mp_tags_set_bstr_loop
+  (t : tags.MpTags) (key : Slice Std.U8) (value : Slice Std.U8) (n : Std.Usize)
+  :
+  Result ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec
+    (alloc.vec.Vec Std.U8)))
+  := do
+  let i := alloc.vec.Vec.len t.keys
+  if n < i
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) t.keys n
+    let s := alloc.vec.Vec.deref v
+    let i1 ← rmpv_misc.bstr.bstrcasecmp0 key s
+    if i1 = 0#i32
+    then
+      let v1 ← rmpv_misc.bstr.bstrto0 value
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          (alloc.vec.Vec Std.U8)) t.values n
+      let v2 := index_mut_back v1
+      ok (t.keys, v2)
+    else let n1 ← n + 1#usize
+         tags.mp_tags_set_bstr_loop t key value n1
+  else
+    let v ← rmpv_misc.bstr.bstrto0 key
+    let v1 ← alloc.vec.Vec.push t.keys v
+    let v2 ← rmpv_misc.bstr.bstrto0 value
+    let v3 ← alloc.vec.Vec.push t.values v2
+    ok (v1, v3)
+partial_fixpoint
+
+/-- [rmpv_common::tags::mp_tags_set_bstr]:
+    Source: 'crates/common/src/tags.rs', lines 43:0-54:1
+    Visibility: public -/
+def tags.mp_tags_set_bstr
+  (t : tags.MpTags) (key : Slice Std.U8) (value : Slice Std.U8) :
+  Result tags.MpTags
+  := do
+  let (v, v1) ← tags.mp_tags_set_bstr_loop t key value 0#usize
+  ok { keys := v, values := v1 }
+
+/-- [rmpv_common::tags::mp_tags_set_str]:
+    Source: 'crates/common/src/tags.rs', lines 36:0-38:1
+    Visibility: public -/
+def tags.mp_tags_set_str
+  (t : tags.MpTags) (key : Slice Std.U8) (value : Slice Std.U8) :
+  Result tags.MpTags
+  := do
+  let s ← rmpv_misc.bstr.bstr0 key
+  let s1 ← rmpv_misc.bstr.bstr0 value
+  tags.mp_tags_set_bstr t s s1
+
+/-- [rmpv_common::encode_lavc::set_user_metadata]: loop 0:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 306:4-315:5 -/
+@[rust_loop]
+def encode_lavc.set_user_metadata_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (ml : msg.MpLog)
+  (t : tags.MpTags) (kv : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (n : Std.Usize)
+  :
+  Result (H × tags.MpTags)
+  := do
+  let i ← n * 2#usize
+  let i1 ← i + 1#usize
+  let i2 := alloc.vec.Vec.len kv
+  if i1 < i2
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 41#usize [
+          115#u8, 101#u8, 116#u8, 116#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+          109#u8, 101#u8, 116#u8, 97#u8, 100#u8, 97#u8, 116#u8, 97#u8, 32#u8,
+          118#u8, 97#u8, 108#u8, 117#u8, 101#u8, 32#u8, 39#u8, 37#u8, 115#u8,
+          39#u8, 32#u8, 102#u8, 111#u8, 114#u8, 32#u8, 107#u8, 101#u8, 121#u8,
+          32#u8, 39#u8, 37#u8, 115#u8, 39#u8, 10#u8
+          ]))
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) kv i
+    let s1 := alloc.vec.Vec.deref v
+    let i3 ← i + 1#usize
+    let v1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) kv i3
+    let s2 := alloc.vec.Vec.deref v1
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 2#usize [
+          rmpv_misc.cprintf.CommonCArg.Str (some s1),
+          rmpv_misc.cprintf.CommonCArg.Str (some s2)
+          ]))
+    let h1 ← hostHostInst.mp_msg h ml msg.MSGL_V s s3
+    let v2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) kv i
+    let s4 := alloc.vec.Vec.deref v2
+    let i4 ← i + 1#usize
+    let v3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U8)) kv i4
+    let s5 := alloc.vec.Vec.deref v3
+    let t1 ← tags.mp_tags_set_str t s4 s5
+    let n1 ← n + 1#usize
+    encode_lavc.set_user_metadata_loop hostHostInst h1 ml t1 kv n1
+  else ok (h, t)
+partial_fixpoint
+
+/-- [rmpv_common::encode_lavc::set_user_metadata]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 303:0-316:1 -/
+@[reducible]
+def encode_lavc.set_user_metadata
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (t : tags.MpTags) :
+  Result (H × tags.MpTags)
+  := do
+  encode_lavc.set_user_metadata_loop hostHostInst h ctx.log t
+    ctx.options.set_metadata 0#usize
+
+/-- [rmpv_common::encode_lavc::encode_lavc_set_metadata]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 289:0-300:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_set_metadata
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (metadata : tags.MpTags) :
+  Result H
+  := do
+  let (p, h1) ← hostHostInst.encode_lock h ctx.lock
+  let tags ←
+    if ctx.options.copy_metadata
+    then tags.mp_tags_dup metadata
+    else tags.mp_tags_new
+  let (h2, tags1) ← encode_lavc.set_user_metadata hostHostInst h1 ctx tags
+  let (h3, tags2) ←
+    encode_lavc.remove_user_metadata hostHostInst h2 ctx tags1
+  hostHostInst.encode_unlock h3 ctx.lock { p with metadata := (some tags2) }
+
+/-- [rmpv_common::encode_lavc::encode_lavc_expect_stream]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 493:0-517:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_expect_stream
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : encode_lavc.EncodeLavcContext) (type : Std.I32) :
+  Result H
+  := do
+  let (p, h1) ← hostHostInst.encode_lock h ctx.lock
+  let codec_type ← av_common.mp_to_av_stream_type type
+  let o ← encode_lavc.find_mux_stream p codec_type
+  let b := core.option.Option.is_none o
+  let (h2, p1) ←
+    if b
+    then
+      do
+      let (t, b1, v) ←
+        if p.header_written
+        then
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 37#usize [
+                67#u8, 97#u8, 110#u8, 110#u8, 111#u8, 116#u8, 32#u8, 97#u8,
+                100#u8, 100#u8, 32#u8, 97#u8, 32#u8, 115#u8, 116#u8, 114#u8,
+                101#u8, 97#u8, 109#u8, 32#u8, 100#u8, 117#u8, 114#u8, 105#u8,
+                110#u8, 103#u8, 32#u8, 101#u8, 110#u8, 99#u8, 111#u8, 100#u8,
+                105#u8, 110#u8, 103#u8, 46#u8, 10#u8
+                ]))
+          let h3 ← host.mp_msg_text hostHostInst h1 ctx.log msg.MSGL_ERR s
+          ok (h3, true, p.streams)
+        else
+          do
+          let i := alloc.vec.Vec.len p.streams
+          let index ← lift (UScalar.hcast .I32 i)
+          let v1 ← demux.stream_type_name type
+          let v2 ←
+            alloc.vec.Vec.push p.streams
+              ({
+                 index,
+                 «name» := v1,
+                 codec_type,
+                 encoder_timebase := { num := 0#i32, den := 0#i32 },
+                 st := { id := 0#u64 }
+               } : encode_lavc.MuxStream)
+          ok (h1, p.failed, v2)
+      ok (t, { p with failed := b1, streams := v })
+    else ok (h1, p)
+  hostHostInst.encode_unlock h2 ctx.lock p1
+
+/-- [rmpv_common::encode_lavc::file_megabytes]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 753:0-760:1 -/
+def encode_lavc.file_megabytes
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (muxer : ffmpeg.AvFormatContext) (f : Std.U64) :
+  Result (Std.U64 × H)
+  := do
+  let (pb, h1) ← hostHostInst.avformat_pb h muxer
+  if pb.id = 0#u64
+  then ok (0#u64, h1)
+  else
+    let (size, h2) ← hostHostInst.avio_size h1 pb
+    let i ← cdouble.double_from_i64 size
+    let i1 ← cdouble.double_div i cdouble.MIB
+    let i2 ← cdouble.double_div i1 f
+    ok (i2, h2)
+
+/-- [rmpv_common::encode_lavc::as_float]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 714:0-716:1 -/
+def encode_lavc.as_float
+  (v : Std.U64) : Result rmpv_misc.cprintf.CommonCArg := do
+  let i ← cdouble.double_to_float v
+  let i1 ← cdouble.float_to_double i
+  ok (rmpv_misc.cprintf.CommonCArg.Double i1)
+
+/-- [rmpv_common::encode_lavc::print_into]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 704:0-706:1 -/
+def encode_lavc.print_into
+  (buf : Slice Std.U8) (bufsize : Std.I32) (fmt : Slice Std.U8)
+  (args : Slice rmpv_misc.cprintf.CommonCArg) :
+  Result (Slice Std.U8)
+  := do
+  let i ← lift (IScalar.hcast .Usize bufsize)
+  let (_, buf1) ← clib.vsnprintf buf i fmt args
+  ok buf1
+
+/-- [rmpv_common::encode_lavc::print_status]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 720:0-750:1 -/
+def encode_lavc.print_status
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (p : encode_lavc.EncodePriv) (buf : Slice Std.U8) (bufsize : Std.I32)
+  (elapsed : Std.U64) (f : Std.U64) :
+  Result (H × (Slice Std.U8))
+  := do
+  let i ← cdouble.double_sub cdouble.ONE f
+  let i1 ← cdouble.double_to_float i
+  let rest ← cdouble.float_to_double i1
+  let i2 ← cdouble.double_div elapsed encode_lavc.SIXTY
+  let i3 ← cdouble.double_mul i2 rest
+  let i4 ← cdouble.double_div i3 f
+  let minutes ← encode_lavc.as_float i4
+  let (i5, h1) ← encode_lavc.file_megabytes hostHostInst h p.muxer f
+  let megabytes ← encode_lavc.as_float i5
+  let i6 ← lift (UScalar.hcast .I64 p.frames)
+  let i7 ← cdouble.double_from_i64 i6
+  let i8 ← cdouble.double_div i7 elapsed
+  let fps ← encode_lavc.as_float i8
+  let i9 ← cdouble.double_div p.audioseconds elapsed
+  let x ← encode_lavc.as_float i9
+  if p.frames != 0#u32
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 24#usize [
+          123#u8, 37#u8, 46#u8, 49#u8, 102#u8, 109#u8, 105#u8, 110#u8, 32#u8,
+          37#u8, 46#u8, 49#u8, 102#u8, 102#u8, 112#u8, 115#u8, 32#u8, 37#u8,
+          46#u8, 49#u8, 102#u8, 77#u8, 66#u8, 125#u8
+          ]))
+    let s1 ←
+      lift (Array.to_slice (Array.make 3#usize [ minutes, fps, megabytes ]))
+    let buf1 ← encode_lavc.print_into buf bufsize s s1
+    ok (h1, buf1)
+  else
+    let b ← rmpv_misc.clib.double_eq p.audioseconds 0#u64
+    if b
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 16#usize [
+            123#u8, 37#u8, 46#u8, 49#u8, 102#u8, 109#u8, 105#u8, 110#u8, 32#u8,
+            37#u8, 46#u8, 49#u8, 102#u8, 77#u8, 66#u8, 125#u8
+            ]))
+      let s1 ←
+        lift (Array.to_slice (Array.make 2#usize [ minutes, megabytes ]))
+      let buf1 ← encode_lavc.print_into buf bufsize s s1
+      ok (h1, buf1)
+    else
+      let s ←
+        lift (Array.to_slice
+          (Array.make 22#usize [
+            123#u8, 37#u8, 46#u8, 49#u8, 102#u8, 109#u8, 105#u8, 110#u8, 32#u8,
+            37#u8, 46#u8, 50#u8, 102#u8, 120#u8, 32#u8, 37#u8, 46#u8, 49#u8,
+            102#u8, 77#u8, 66#u8, 125#u8
+            ]))
+      let s1 ←
+        lift (Array.to_slice (Array.make 3#usize [ minutes, x, megabytes ]))
+      let buf1 ← encode_lavc.print_into buf bufsize s s1
+      ok (h1, buf1)
+
+/-- [rmpv_common::encode_lavc::print_failed]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 709:0-711:1 -/
+def encode_lavc.print_failed
+  (buf : Slice Std.U8) (bufsize : Std.I32) : Result (Slice Std.U8) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        40#u8, 102#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 41#u8, 10#u8
+        ]))
+  let s1 ←
+    lift (Array.to_slice (Std.Array.empty rmpv_misc.cprintf.CommonCArg))
+  encode_lavc.print_into buf bufsize s s1
+
+/-- [rmpv_common::encode_lavc::encode_lavc_getstatus]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 673:0-701:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_getstatus
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : Option encode_lavc.EncodeLavcContext) (buf : Slice Std.U8)
+  (bufsize : Std.I32) (relative_position : Std.U32) :
+  Result (Std.I32 × H × (Slice Std.U8))
+  := do
+  match ctx with
+  | none => ok ((-1)#i32, h, buf)
+  | some ctx1 =>
+    let (now, h1) ← hostHostInst.mp_time_sec h
+    let position ← cdouble.float_to_double relative_position
+    let b ← cdouble.double_lt position encode_lavc.MIN_POSITION
+    let position1 ← if b
+                      then ok encode_lavc.MIN_POSITION
+                      else ok position
+    let i ← cdouble.double_to_float position1
+    let f ← cdouble.float_to_double i
+    let (p, h2) ← hostHostInst.encode_lock h1 ctx1.lock
+    let (h3, buf1) ←
+      if p.failed
+      then do
+           let buf2 ← encode_lavc.print_failed buf bufsize
+           ok (h2, buf2)
+      else
+        do
+        let i1 ← cdouble.double_sub now p.t0
+        let (h4, buf2) ←
+          encode_lavc.print_status hostHostInst h2 p buf bufsize i1 f
+        let i2 ← lift (IScalar.hcast .Usize bufsize)
+        let i3 ← i2 - 1#usize
+        let s ← Slice.update buf2 i3 0#u8
+        ok (h4, s)
+    let h4 ← hostHostInst.encode_unlock h3 ctx1.lock p
+    ok (0#i32, h4, buf1)
+
+/-- [rmpv_common::encode_lavc::encode_lavc_didfail]:
+    Source: 'crates/common/src/encode_lavc/mod.rs', lines 763:0-772:1
+    Visibility: public -/
+def encode_lavc.encode_lavc_didfail
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (ctx : Option encode_lavc.EncodeLavcContext) :
+  Result (Bool × H)
+  := do
+  match ctx with
+  | none => ok (false, h)
+  | some ctx1 =>
+    let (p, h1) ← hostHostInst.encode_lock h ctx1.lock
+    let h2 ← hostHostInst.encode_unlock h1 ctx1.lock p
+    ok (p.failed, h2)
+
+/-- [rmpv_common::ffmpeg::AVMEDIA_TYPE_ATTACHMENT]
+    Source: 'crates/common/src/ffmpeg.rs', lines 22:0-22:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AVMEDIA_TYPE_ATTACHMENT : Std.I32 := 4#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_TYPE_FLAGS]
+    Source: 'crates/common/src/ffmpeg.rs', lines 57:0-57:37
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_FLAGS : Std.I32 := 0#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_TYPE_INT]
+    Source: 'crates/common/src/ffmpeg.rs', lines 59:0-59:35
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_INT : Std.I32 := 1#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_TYPE_INT64]
+    Source: 'crates/common/src/ffmpeg.rs', lines 61:0-61:37
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_INT64 : Std.I32 := 2#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_TYPE_DOUBLE]
+    Source: 'crates/common/src/ffmpeg.rs', lines 63:0-63:38
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_DOUBLE : Std.I32 := 3#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_TYPE_FLOAT]
+    Source: 'crates/common/src/ffmpeg.rs', lines 65:0-65:37
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_FLOAT : Std.I32 := 4#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_TYPE_STRING]
+    Source: 'crates/common/src/ffmpeg.rs', lines 67:0-67:38
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_STRING : Std.I32 := 5#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_TYPE_RATIONAL]
+    Source: 'crates/common/src/ffmpeg.rs', lines 69:0-69:40
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_RATIONAL : Std.I32 := 6#i32
+
+/-- [rmpv_common::ffmpeg::AV_OPT_TYPE_BINARY]
+    Source: 'crates/common/src/ffmpeg.rs', lines 71:0-71:38
+    Visibility: public -/
+@[global_simps, irreducible] def ffmpeg.AV_OPT_TYPE_BINARY : Std.I32 := 7#i32
+
+/-- [rmpv_common::ffmpeg::AVERROR_ENCODER_NOT_FOUND]
+    Source: 'crates/common/src/ffmpeg.rs', lines 87:0-87:56
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AVERROR_ENCODER_NOT_FOUND : Std.I32 := (-1129203192)#i32
+
+/-- [rmpv_common::ffmpeg::AVERROR_MUXER_NOT_FOUND]
+    Source: 'crates/common/src/ffmpeg.rs', lines 89:0-89:54
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AVERROR_MUXER_NOT_FOUND : Std.I32 := (-1481985528)#i32
+
+/-- [rmpv_common::ffmpeg::AVERROR_PROTOCOL_NOT_FOUND]
+    Source: 'crates/common/src/ffmpeg.rs', lines 91:0-91:57
+    Visibility: public -/
+@[global_simps, irreducible]
+def ffmpeg.AVERROR_PROTOCOL_NOT_FOUND : Std.I32 := (-1330794744)#i32
+
+/-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvObject}::clone]:
+    Source: 'crates/common/src/ffmpeg.rs', lines 140:9-140:14
+    Visibility: public -/
+def ffmpeg.AvObject.Insts.CoreCloneClone.clone
+  (self : ffmpeg.AvObject) : Result ffmpeg.AvObject := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvObject}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 140:9-140:14 -/
+@[reducible]
+def ffmpeg.AvObject.Insts.CoreCloneClone : core.clone.Clone ffmpeg.AvObject
+  := {
+  clone := ffmpeg.AvObject.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvObject}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 140:16-140:20 -/
+@[reducible]
+def ffmpeg.AvObject.Insts.CoreMarkerCopy : core.marker.Copy ffmpeg.AvObject
+  := {
+  cloneInst := ffmpeg.AvObject.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvCodecContext}::clone]:
+    Source: 'crates/common/src/ffmpeg.rs', lines 149:9-149:14
+    Visibility: public -/
+def ffmpeg.AvCodecContext.Insts.CoreCloneClone.clone
+  (self : ffmpeg.AvCodecContext) : Result ffmpeg.AvCodecContext := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvCodecContext}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 149:9-149:14 -/
+@[reducible]
+def ffmpeg.AvCodecContext.Insts.CoreCloneClone : core.clone.Clone
+  ffmpeg.AvCodecContext := {
+  clone := ffmpeg.AvCodecContext.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvCodecContext}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 149:16-149:20 -/
+@[reducible]
+def ffmpeg.AvCodecContext.Insts.CoreMarkerCopy : core.marker.Copy
+  ffmpeg.AvCodecContext := {
+  cloneInst := ffmpeg.AvCodecContext.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvFormatContext}::clone]:
+    Source: 'crates/common/src/ffmpeg.rs', lines 158:9-158:14
+    Visibility: public -/
+def ffmpeg.AvFormatContext.Insts.CoreCloneClone.clone
+  (self : ffmpeg.AvFormatContext) : Result ffmpeg.AvFormatContext := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvFormatContext}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 158:9-158:14 -/
+@[reducible]
+def ffmpeg.AvFormatContext.Insts.CoreCloneClone : core.clone.Clone
+  ffmpeg.AvFormatContext := {
+  clone := ffmpeg.AvFormatContext.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvFormatContext}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 158:16-158:20 -/
+@[reducible]
+def ffmpeg.AvFormatContext.Insts.CoreMarkerCopy : core.marker.Copy
+  ffmpeg.AvFormatContext := {
+  cloneInst := ffmpeg.AvFormatContext.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvStream}::clone]:
+    Source: 'crates/common/src/ffmpeg.rs', lines 166:9-166:14
+    Visibility: public -/
+def ffmpeg.AvStream.Insts.CoreCloneClone.clone
+  (self : ffmpeg.AvStream) : Result ffmpeg.AvStream := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvStream}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 166:9-166:14 -/
+@[reducible]
+def ffmpeg.AvStream.Insts.CoreCloneClone : core.clone.Clone ffmpeg.AvStream
+  := {
+  clone := ffmpeg.AvStream.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvStream}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 166:16-166:20 -/
+@[reducible]
+def ffmpeg.AvStream.Insts.CoreMarkerCopy : core.marker.Copy ffmpeg.AvStream
+  := {
+  cloneInst := ffmpeg.AvStream.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvIoContext}::clone]:
+    Source: 'crates/common/src/ffmpeg.rs', lines 174:9-174:14
+    Visibility: public -/
+def ffmpeg.AvIoContext.Insts.CoreCloneClone.clone
+  (self : ffmpeg.AvIoContext) : Result ffmpeg.AvIoContext := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvIoContext}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 174:9-174:14 -/
+@[reducible]
+def ffmpeg.AvIoContext.Insts.CoreCloneClone : core.clone.Clone
+  ffmpeg.AvIoContext := {
+  clone := ffmpeg.AvIoContext.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvIoContext}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 174:16-174:20 -/
+@[reducible]
+def ffmpeg.AvIoContext.Insts.CoreMarkerCopy : core.marker.Copy
+  ffmpeg.AvIoContext := {
+  cloneInst := ffmpeg.AvIoContext.Insts.CoreCloneClone
+}
+
+/-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvFrame}::clone]:
+    Source: 'crates/common/src/ffmpeg.rs', lines 202:9-202:14
+    Visibility: public -/
+def ffmpeg.AvFrame.Insts.CoreCloneClone.clone
+  (self : ffmpeg.AvFrame) : Result ffmpeg.AvFrame := do
+  ok self
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvFrame}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 202:9-202:14 -/
+@[reducible]
+def ffmpeg.AvFrame.Insts.CoreCloneClone : core.clone.Clone ffmpeg.AvFrame := {
+  clone := ffmpeg.AvFrame.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvFrame}]
+    Source: 'crates/common/src/ffmpeg.rs', lines 202:16-202:20 -/
+@[reducible]
+def ffmpeg.AvFrame.Insts.CoreMarkerCopy : core.marker.Copy ffmpeg.AvFrame := {
+  cloneInst := ffmpeg.AvFrame.Insts.CoreCloneClone
+}
+
 /-- [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvPacket}::clone]:
-    Source: 'crates/common/src/ffmpeg.rs', lines 272:9-272:14
+    Source: 'crates/common/src/ffmpeg.rs', lines 389:9-389:14
     Visibility: public -/
 def ffmpeg.AvPacket.Insts.CoreCloneClone.clone
   (self : ffmpeg.AvPacket) : Result ffmpeg.AvPacket := do
   ok self
 
 /-- Trait implementation: [rmpv_common::ffmpeg::{impl core::clone::Clone for rmpv_common::ffmpeg::AvPacket}]
-    Source: 'crates/common/src/ffmpeg.rs', lines 272:9-272:14 -/
+    Source: 'crates/common/src/ffmpeg.rs', lines 389:9-389:14 -/
 @[reducible]
 def ffmpeg.AvPacket.Insts.CoreCloneClone : core.clone.Clone ffmpeg.AvPacket
   := {
@@ -12311,7 +16195,7 @@ def ffmpeg.AvPacket.Insts.CoreCloneClone : core.clone.Clone ffmpeg.AvPacket
 }
 
 /-- Trait implementation: [rmpv_common::ffmpeg::{impl core::marker::Copy for rmpv_common::ffmpeg::AvPacket}]
-    Source: 'crates/common/src/ffmpeg.rs', lines 272:16-272:20 -/
+    Source: 'crates/common/src/ffmpeg.rs', lines 389:16-389:20 -/
 @[reducible]
 def ffmpeg.AvPacket.Insts.CoreMarkerCopy : core.marker.Copy ffmpeg.AvPacket
   := {
@@ -12319,7 +16203,7 @@ def ffmpeg.AvPacket.Insts.CoreMarkerCopy : core.marker.Copy ffmpeg.AvPacket
 }
 
 /-- [rmpv_common::ffmpeg::av_packet_new]:
-    Source: 'crates/common/src/ffmpeg.rs', lines 308:0-325:1
+    Source: 'crates/common/src/ffmpeg.rs', lines 425:0-442:1
     Visibility: public -/
 def ffmpeg.av_packet_new : Result ffmpeg.AvPacket := do
   ok
@@ -12641,7 +16525,7 @@ structure msg.MpLogBufferState where
   silent : Bool
 
 /-- Trait declaration: [rmpv_common::host::MsgHost]
-    Source: 'crates/common/src/host.rs', lines 199:0-314:1
+    Source: 'crates/common/src/host.rs', lines 379:0-494:1
     Visibility: public -/
 structure host.MsgHost (Self : Type _) where
   root_lock_init : Self → msg.MpLogRoot → Result Self
@@ -12705,23 +16589,18 @@ structure host.MsgHost (Self : Type _) where
 @[global_simps, irreducible]
 def m_option.KIB : Std.U64 := 4652218415073722368#u64
 
-/-- [rmpv_common::m_option::MIB]
-    Source: 'crates/common/src/m_option.rs', lines 11:0-11:39 -/
-@[global_simps, irreducible]
-def m_option.MIB : Std.U64 := 4697254411347427328#u64
-
 /-- [rmpv_common::m_option::GIB]
-    Source: 'crates/common/src/m_option.rs', lines 13:0-13:39 -/
+    Source: 'crates/common/src/m_option.rs', lines 11:0-11:39 -/
 @[global_simps, irreducible]
 def m_option.GIB : Std.U64 := 4742290407621132288#u64
 
 /-- [rmpv_common::m_option::TIB]
-    Source: 'crates/common/src/m_option.rs', lines 15:0-15:39 -/
+    Source: 'crates/common/src/m_option.rs', lines 13:0-13:39 -/
 @[global_simps, irreducible]
 def m_option.TIB : Std.U64 := 4787326403894837248#u64
 
 /-- [rmpv_common::m_option::asprintf_double]:
-    Source: 'crates/common/src/m_option.rs', lines 18:0-22:1 -/
+    Source: 'crates/common/src/m_option.rs', lines 16:0-20:1 -/
 def m_option.asprintf_double
   (fmt : Slice Std.U8) (d : Std.U64) : Result (alloc.vec.Vec Std.U8) := do
   let s ←
@@ -12732,7 +16611,7 @@ def m_option.asprintf_double
   ok s1
 
 /-- [rmpv_common::m_option::format_file_size]:
-    Source: 'crates/common/src/m_option.rs', lines 26:0-41:1
+    Source: 'crates/common/src/m_option.rs', lines 24:0-39:1
     Visibility: public -/
 def m_option.format_file_size
   (size : Std.I64) : Result (alloc.vec.Vec Std.U8) := do
@@ -12763,7 +16642,7 @@ def m_option.format_file_size
             (Array.make 8#usize [
               37#u8, 46#u8, 51#u8, 102#u8, 32#u8, 77#u8, 105#u8, 66#u8
               ]))
-        let i2 ← cdouble.double_div s m_option.MIB
+        let i2 ← cdouble.double_div s cdouble.MIB
         m_option.asprintf_double s1 i2
       else
         let i2 ← i * 1024#i64
@@ -16003,11 +19882,6 @@ def msg.control.mp_msg_set_early_logging
   msg.control.mp_msg_set_early_logging_raw hostMsgHostInst h1 enable
     msg.control.EarlyBuffer.File msg.control.EARLY_FILE_BUF i1
 
-/-- [rmpv_common::msg::MSGL_INFO]
-    Source: 'crates/common/src/msg/mod.rs', lines 41:0-41:29
-    Visibility: public -/
-@[global_simps, irreducible] def msg.MSGL_INFO : Std.I32 := 3#i32
-
 /-- [rmpv_common::msg::{impl core::clone::Clone for rmpv_common::msg::MpLog}::clone]:
     Source: 'crates/common/src/msg/mod.rs', lines 59:9-59:14
     Visibility: public -/
@@ -16208,12 +20082,6 @@ def msg.terminal.mp_msg_has_status_line
   let (root, h1) ← hostMsgHostInst.root_lock h
   let h2 ← hostMsgHostInst.root_unlock h1 root
   ok (root.status_lines > 0#i32, h2)
-
-/-- [rmpv_common::playlist::STREAM_ORIGIN_DIRECT]
-    Source: 'crates/common/src/playlist.rs', lines 29:0-29:45
-    Visibility: public -/
-@[global_simps, irreducible]
-def playlist.STREAM_ORIGIN_DIRECT : Result Std.I32 := 1#i32 <<< 2#i32
 
 /-- [rmpv_common::playlist::{impl core::clone::Clone for rmpv_common::playlist::EntryPtr}::clone]:
     Source: 'crates/common/src/playlist.rs', lines 42:9-42:14
@@ -17785,67 +21653,1258 @@ def playlist.playlist_set_current
       ok (list_mut_back { p2 with current := (some e) })
     else ok w
 
+/-- [rmpv_common::recorder::QUEUE_MAX_PACKETS]
+    Source: 'crates/common/src/recorder.rs', lines 30:0-30:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def recorder.QUEUE_MAX_PACKETS : Std.Usize := 256#usize
+
+/-- [rmpv_common::recorder::QUEUE_MIN_PACKETS]
+    Source: 'crates/common/src/recorder.rs', lines 32:0-32:40
+    Visibility: public -/
+@[global_simps, irreducible]
+def recorder.QUEUE_MIN_PACKETS : Std.Usize := 16#usize
+
+/-- [rmpv_common::recorder::MpRecorderSink]
+    Source: 'crates/common/src/recorder.rs', lines 65:0-82:1
+    Visibility: public -/
+structure recorder.MpRecorderSink where
+  sh : Std.U64
+  sh_type : Std.I32
+  av_stream : ffmpeg.AvStream
+  avpkt : Option ffmpeg.AvPacket
+  max_out_pts : Std.U64
+  discont : Bool
+  proper_eof : Bool
+  packets : alloc.vec.Vec demux.DemuxPacket
+
+/-- [rmpv_common::recorder::MpRecorder]
+    Source: 'crates/common/src/recorder.rs', lines 40:0-61:1
+    Visibility: public -/
+structure recorder.MpRecorder where
+  log : msg.MpLog
+  packet_pool : demux.DemuxPacketPool
+  streams : alloc.vec.Vec recorder.MpRecorderSink
+  opened : Bool
+  muxing : Bool
+  muxing_from_start : Bool
+  dts_warning : Bool
+  base_ts : Std.U64
+  rebase_ts : Std.U64
+  mux : ffmpeg.AvFormatContext
+
+/-- [rmpv_common::recorder::set_up_stream]:
+    Source: 'crates/common/src/recorder.rs', lines 121:0-142:1 -/
+def recorder.set_up_stream
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (mux : ffmpeg.AvFormatContext) (st : ffmpeg.AvStream) (sh : demux.ShStream) :
+  Result (Bool × H)
+  := do
+  let (o, h1) ← av_common.mp_codec_params_to_av hostHostInst h sh.codec
+  match o with
+  | none => ok (false, h1)
+  | some avp =>
+    let (oformat, h2) ← hostHostInst.avformat_oformat h1 mux
+    let b := core.option.Option.is_some oformat
+    massert b
+    let codec_tag ←
+      match oformat with
+      | none => ok 0#u64
+      | some oformat1 => ok oformat1.codec_tag
+    let (i, h3) ← hostHostInst.av_codec_get_id h2 codec_tag avp.codec_tag
+    let i1 ← if i != avp.codec_id
+               then ok 0#u32
+               else ok avp.codec_tag
+    let b1 := core.option.Option.is_none sh.codec.lav_codecpar
+    let i2 ← if b1
+               then ok 16#i32
+               else ok avp.video_delay
+    if avp.codec_id = ffmpeg.AV_CODEC_ID_NONE
+    then ok (false, h3)
+    else
+      let (i3, h4) ←
+        hostHostInst.av_stream_codecpar_copy h3 st
+          { avp with codec_tag := i1, video_delay := i2 }
+      ok (i3 >= 0#i32, h4)
+
+/-- [rmpv_common::recorder::add_stream]:
+    Source: 'crates/common/src/recorder.rs', lines 93:0-117:1
+    Visibility: public -/
+def recorder.add_stream
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (sh : demux.ShStream) :
+  Result (Std.I32 × H × recorder.MpRecorder)
+  := do
+  let i ← av_common.mp_to_av_stream_type sh.type
+  if i = ffmpeg.AVMEDIA_TYPE_UNKNOWN
+  then ok ((-1)#i32, h, rec)
+  else
+    let (av_stream, h1) ← hostHostInst.avformat_new_stream h rec.mux
+    let (avpkt, h2) ← hostHostInst.av_packet_alloc h1
+    if av_stream.id = 0#u64
+    then ok ((-1)#i32, h2, rec)
+    else
+      let b := core.option.Option.is_none avpkt
+      if b
+      then ok ((-1)#i32, h2, rec)
+      else
+        let (b1, h3) ←
+          recorder.set_up_stream hostHostInst h2 rec.mux av_stream sh
+        if b1
+        then
+          let ar ← av_common.mp_get_codec_timebase sh.codec
+          let h4 ← hostHostInst.av_stream_set_time_base h3 av_stream ar
+          let v ←
+            alloc.vec.Vec.push rec.streams
+              ({
+                 sh := sh.ptr,
+                 sh_type := sh.type,
+                 av_stream,
+                 avpkt,
+                 max_out_pts := common.MP_NOPTS_VALUE,
+                 discont := false,
+                 proper_eof := false,
+                 packets := (alloc.vec.Vec.new demux.DemuxPacket)
+               } : recorder.MpRecorderSink)
+          ok (0#i32, h4, { rec with streams := v })
+        else ok ((-1)#i32, h3, rec)
+
+/-- [rmpv_common::recorder::write_packet]:
+    Source: 'crates/common/src/recorder.rs', lines 361:0-373:1 -/
+def recorder.write_packet
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog)
+  (mux : ffmpeg.AvFormatContext) (avpkt : ffmpeg.AvPacket) :
+  Result H
+  := do
+  let (o, h1) ← hostHostInst.av_packet_clone h avpkt
+  match o with
+  | none =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 27#usize [
+          70#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 32#u8, 116#u8, 111#u8,
+          32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8, 116#u8, 101#u8,
+          32#u8, 112#u8, 97#u8, 99#u8, 107#u8, 101#u8, 116#u8, 46#u8, 10#u8
+          ]))
+    host.mp_msg_text hostHostInst h1 log msg.MSGL_ERR s
+  | some new_packet =>
+    let (i, h2, new_packet1) ←
+      hostHostInst.av_interleaved_write_frame h1 mux new_packet
+    let h3 ←
+      if i < 0#i32
+      then
+        do
+        let s ←
+          lift (Array.to_slice
+            (Array.make 23#usize [
+              70#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 32#u8, 119#u8,
+              114#u8, 105#u8, 116#u8, 105#u8, 110#u8, 103#u8, 32#u8, 112#u8,
+              97#u8, 99#u8, 107#u8, 101#u8, 116#u8, 46#u8, 10#u8
+              ]))
+        host.mp_msg_text hostHostInst h2 log msg.MSGL_ERR s
+      else ok h2
+    let (h4, _) ← hostHostInst.av_packet_free h3 (some new_packet1)
+    ok h4
+
+/-- [rmpv_common::recorder::shifted_packet]:
+    Source: 'crates/common/src/recorder.rs', lines 324:0-334:1 -/
+def recorder.shifted_packet
+  (pkt : demux.DemuxPacket) (diff : Std.U64) : Result demux.DemuxPacket := do
+  let i ← common.mp_add_pts pkt.pts diff
+  let i1 ← common.mp_add_pts pkt.dts diff
+  ok { pkt with pts := i, dts := i1 }
+
+/-- [rmpv_common::recorder::mux_packet]:
+    Source: 'crates/common/src/recorder.rs', lines 342:0-358:1
+    Visibility: public -/
+def recorder.mux_packet
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (rst : Std.Usize) (pkt : demux.DemuxPacket) :
+  Result (H × recorder.MpRecorder)
+  := do
+  let diff ← cdouble.double_sub rec.rebase_ts rec.base_ts
+  let mpkt ← recorder.shifted_packet pkt diff
+  let (sink, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      recorder.MpRecorderSink) rec.streams rst
+  let i ← common.mp_pts_max sink.max_out_pts pkt.pts
+  let (time_base, h1) ← hostHostInst.av_stream_time_base h sink.av_stream
+  let b := core.option.Option.is_some sink.avpkt
+  massert b
+  match sink.avpkt with
+  | none =>
+    let v := index_mut_back { sink with max_out_pts := i }
+    ok (h1, { rec with streams := v })
+  | some avpkt =>
+    let (h2, avpkt1) ←
+      av_common.mp_set_av_packet hostHostInst h1 avpkt (some mpkt) (some
+        time_base)
+    let (i1, h3) ← hostHostInst.av_stream_index h2 sink.av_stream
+    let (h4, i2) ←
+      if avpkt1.duration < 0#i64
+      then
+        do
+        let i3 ←
+          if sink.sh_type != demux.STREAM_SUB
+          then ok 0#i64
+          else ok avpkt1.duration
+        ok (h3, i3)
+      else ok (h3, avpkt1.duration)
+    let h5 ←
+      recorder.write_packet hostHostInst h4 rec.log rec.mux
+        { avpkt1 with stream_index := i1, duration := i2 }
+    let v :=
+      index_mut_back
+        {
+          sink
+            with
+            avpkt := (some { avpkt1 with stream_index := i1, duration := i2 }),
+            max_out_pts := i
+        }
+    ok (h5, { rec with streams := v })
+
+/-- [rmpv_common::recorder::take_packets]:
+    Source: 'crates/common/src/recorder.rs', lines 310:0-312:1 -/
+def recorder.take_packets
+  (rec : recorder.MpRecorder) (rst : Std.Usize) :
+  Result ((alloc.vec.Vec demux.DemuxPacket) × recorder.MpRecorder)
+  := do
+  let (mrs, index_mut_back) ←
+    alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+      recorder.MpRecorderSink) rec.streams rst
+  let (v, v1) :=
+    core.mem.replace mrs.packets (alloc.vec.Vec.new demux.DemuxPacket)
+  let v2 := index_mut_back { mrs with packets := v1 }
+  ok (v, { rec with streams := v2 })
+
+/-- [rmpv_common::recorder::mux_packets]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 386:4-390:5
+    Visibility: public -/
+@[rust_loop]
+def recorder.mux_packets_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (rst : Std.Usize) (packets : alloc.vec.Vec demux.DemuxPacket) (n : Std.Usize)
+  :
+  Result (H × recorder.MpRecorder)
+  := do
+  let i := alloc.vec.Vec.len packets
+  if n < i
+  then
+    let dp ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        demux.DemuxPacket) packets n
+    let (h1, rec1) ← recorder.mux_packet hostHostInst h rec rst dp
+    let h2 ← hostHostInst.talloc_free_packet h1 dp
+    let n1 ← n + 1#usize
+    recorder.mux_packets_loop hostHostInst h2 rec1 rst packets n1
+  else ok (h, rec)
+partial_fixpoint
+
+/-- [rmpv_common::recorder::mux_packets]:
+    Source: 'crates/common/src/recorder.rs', lines 380:0-391:1
+    Visibility: public -/
+def recorder.mux_packets
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (rst : Std.Usize) :
+  Result (H × recorder.MpRecorder)
+  := do
+  if rec.muxing
+  then
+    let mrs ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) rec.streams rst
+    let b ← alloc.vec.Vec.is_empty mrs.packets
+    if b
+    then ok (h, rec)
+    else
+      let (packets, rec1) ← recorder.take_packets rec rst
+      recorder.mux_packets_loop hostHostInst h rec1 rst packets 0#usize
+  else ok (h, rec)
+
+/-- [rmpv_common::recorder::finish_streams]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 485:4-489:5 -/
+@[rust_loop]
+def recorder.finish_streams_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (n : Std.Usize) :
+  Result (H × msg.MpLog × demux.DemuxPacketPool × (alloc.vec.Vec
+    recorder.MpRecorderSink) × Bool × Bool × Bool × Bool × Std.U64 ×
+    Std.U64 × ffmpeg.AvFormatContext)
+  := do
+  let i := alloc.vec.Vec.len rec.streams
+  if n < i
+  then
+    let (h1, rec1) ← recorder.mux_packets hostHostInst h rec n
+    let (mrs, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) rec1.streams n
+    let (h2, o) ← av_common.mp_free_av_packet hostHostInst h1 mrs.avpkt
+    let n1 ← n + 1#usize
+    let v := index_mut_back { mrs with avpkt := o }
+    recorder.finish_streams_loop hostHostInst h2 { rec1 with streams := v } n1
+  else
+    ok (h, rec.log, rec.packet_pool, rec.streams, rec.opened, rec.muxing,
+      rec.muxing_from_start, rec.dts_warning, rec.base_ts, rec.rebase_ts,
+      rec.mux)
+partial_fixpoint
+
+/-- [rmpv_common::recorder::finish_streams]:
+    Source: 'crates/common/src/recorder.rs', lines 483:0-490:1 -/
+def recorder.finish_streams
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  :
+  Result (H × recorder.MpRecorder)
+  := do
+  let (h1, ml, dpp, v, b, b1, b2, b3, i, i1, afc) ←
+    recorder.finish_streams_loop hostHostInst h rec 0#usize
+  ok (h1,
+    {
+      log := ml,
+      packet_pool := dpp,
+      streams := v,
+      opened := b,
+      muxing := b1,
+      muxing_from_start := b2,
+      dts_warning := b3,
+      base_ts := i,
+      rebase_ts := i1,
+      mux := afc
+    })
+
+/-- [rmpv_common::recorder::free_packets]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 317:4-320:5 -/
+@[rust_loop]
+def recorder.free_packets_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (packets : Slice demux.DemuxPacket) (i : Std.Usize) :
+  Result H
+  := do
+  let i1 := Slice.len packets
+  if i < i1
+  then
+    let dp ← Slice.index_usize packets i
+    let h1 ← hostHostInst.talloc_free_packet h dp
+    let i2 ← i + 1#usize
+    recorder.free_packets_loop hostHostInst h1 packets i2
+  else ok h
+partial_fixpoint
+
+/-- [rmpv_common::recorder::free_packets]:
+    Source: 'crates/common/src/recorder.rs', lines 315:0-321:1 -/
+@[reducible]
+def recorder.free_packets
+  {H : Type _} (hostHostInst : host.Host H) (h : H)
+  (packets : Slice demux.DemuxPacket) :
+  Result H
+  := do
+  recorder.free_packets_loop hostHostInst h packets 0#usize
+
+/-- [rmpv_common::recorder::flush_packets]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 302:4-306:5
+    Visibility: public -/
+@[rust_loop]
+def recorder.flush_packets_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (n : Std.Usize) :
+  Result (H × msg.MpLog × demux.DemuxPacketPool × (alloc.vec.Vec
+    recorder.MpRecorderSink) × Bool × Bool × Bool × Bool × Std.U64 ×
+    Std.U64 × ffmpeg.AvFormatContext)
+  := do
+  let i := alloc.vec.Vec.len rec.streams
+  if n < i
+  then
+    let (packets, rec1) ← recorder.take_packets rec n
+    let s := alloc.vec.Vec.deref packets
+    let h1 ← recorder.free_packets hostHostInst h s
+    let n1 ← n + 1#usize
+    recorder.flush_packets_loop hostHostInst h1 rec1 n1
+  else
+    ok (h, rec.log, rec.packet_pool, rec.streams, rec.opened, rec.muxing,
+      rec.muxing_from_start, rec.dts_warning, rec.base_ts, rec.rebase_ts,
+      rec.mux)
+partial_fixpoint
+
+/-- [rmpv_common::recorder::flush_packets]:
+    Source: 'crates/common/src/recorder.rs', lines 300:0-307:1
+    Visibility: public -/
+def recorder.flush_packets
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  :
+  Result (H × recorder.MpRecorder)
+  := do
+  let (h1, ml, dpp, v, b, b1, b2, b3, i, i1, afc) ←
+    recorder.flush_packets_loop hostHostInst h rec 0#usize
+  ok (h1,
+    {
+      log := ml,
+      packet_pool := dpp,
+      streams := v,
+      opened := b,
+      muxing := b1,
+      muxing_from_start := b2,
+      dts_warning := b3,
+      base_ts := i,
+      rebase_ts := i1,
+      mux := afc
+    })
+
+/-- [rmpv_common::recorder::mp_recorder_destroy]:
+    Source: 'crates/common/src/recorder.rs', lines 464:0-480:1
+    Visibility: public -/
+def recorder.mp_recorder_destroy
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  :
+  Result H
+  := do
+  let (h1, ml, dpp, v, b, b1, b2, b3, i, i1, afc) ←
+    if rec.opened
+    then
+      do
+      let (h2, rec1) ← recorder.finish_streams hostHostInst h rec
+      let (i2, h3) ← hostHostInst.av_write_trailer h2 rec1.mux
+      let t ←
+        if i2 < 0#i32
+        then
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 24#usize [
+                87#u8, 114#u8, 105#u8, 116#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+                116#u8, 114#u8, 97#u8, 105#u8, 108#u8, 101#u8, 114#u8, 32#u8,
+                102#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 46#u8, 10#u8
+                ]))
+          host.mp_msg_text hostHostInst h3 rec1.log msg.MSGL_ERR s
+        else ok h3
+      ok (t, rec1.log, rec1.packet_pool, rec1.streams, rec1.opened,
+        rec1.muxing, rec1.muxing_from_start, rec1.dts_warning, rec1.base_ts,
+        rec1.rebase_ts, rec1.mux)
+    else
+      ok (h, rec.log, rec.packet_pool, rec.streams, rec.opened, rec.muxing,
+        rec.muxing_from_start, rec.dts_warning, rec.base_ts, rec.rebase_ts,
+        rec.mux)
+  let h2 ←
+    if afc.id != 0#u64
+    then
+      do
+      let (i2, h3) ← hostHostInst.avio_closep h1 afc
+      let h4 ←
+        if i2 < 0#i32
+        then
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 20#usize [
+                67#u8, 108#u8, 111#u8, 115#u8, 105#u8, 110#u8, 103#u8, 32#u8,
+                102#u8, 105#u8, 108#u8, 101#u8, 32#u8, 102#u8, 97#u8, 105#u8,
+                108#u8, 101#u8, 100#u8, 10#u8
+                ]))
+          host.mp_msg_text hostHostInst h3 ml msg.MSGL_ERR s
+        else ok h3
+      hostHostInst.avformat_free_context h4 afc
+    else ok h1
+  let (h3, rec1) ←
+    recorder.flush_packets hostHostInst h2
+      {
+        log := ml,
+        packet_pool := dpp,
+        streams := v,
+        opened := b,
+        muxing := b1,
+        muxing_from_start := b2,
+        dts_warning := b3,
+        base_ts := i,
+        rebase_ts := i1,
+        mux := afc
+      }
+  hostHostInst.talloc_free_log h3 rec1.log
+
+/-- [rmpv_common::recorder::write_header]:
+    Source: 'crates/common/src/recorder.rs', lines 285:0-297:1 -/
+def recorder.write_header
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  :
+  Result (Bool × H)
+  := do
+  let version ←
+    alloc.slice.Slice.to_vec core.clone.CloneU8 common.MPV_VERSION
+  let s ←
+    lift (Array.to_slice
+      (Array.make 87#usize [
+        32#u8, 101#u8, 120#u8, 112#u8, 101#u8, 114#u8, 105#u8, 109#u8, 101#u8,
+        110#u8, 116#u8, 97#u8, 108#u8, 32#u8, 115#u8, 116#u8, 114#u8, 101#u8,
+        97#u8, 109#u8, 32#u8, 114#u8, 101#u8, 99#u8, 111#u8, 114#u8, 100#u8,
+        105#u8, 110#u8, 103#u8, 32#u8, 102#u8, 101#u8, 97#u8, 116#u8, 117#u8,
+        114#u8, 101#u8, 32#u8, 40#u8, 99#u8, 97#u8, 110#u8, 32#u8, 103#u8,
+        101#u8, 110#u8, 101#u8, 114#u8, 97#u8, 116#u8, 101#u8, 32#u8, 98#u8,
+        114#u8, 111#u8, 107#u8, 101#u8, 110#u8, 32#u8, 102#u8, 105#u8, 108#u8,
+        101#u8, 115#u8, 32#u8, 45#u8, 32#u8, 112#u8, 108#u8, 101#u8, 97#u8,
+        115#u8, 101#u8, 32#u8, 114#u8, 101#u8, 112#u8, 111#u8, 114#u8, 116#u8,
+        32#u8, 98#u8, 117#u8, 103#u8, 115#u8, 41#u8
+        ]))
+  let version1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 version s
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 13#usize [
+        101#u8, 110#u8, 99#u8, 111#u8, 100#u8, 105#u8, 110#u8, 103#u8, 95#u8,
+        116#u8, 111#u8, 111#u8, 108#u8
+        ]))
+  let s2 := alloc.vec.Vec.deref version1
+  let h1 ← hostHostInst.avformat_set_metadata h rec.mux s1 s2
+  let (i, h2, _) ← hostHostInst.avformat_write_header h1 rec.mux none
+  if i < 0#i32
+  then
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 23#usize [
+          87#u8, 114#u8, 105#u8, 116#u8, 105#u8, 110#u8, 103#u8, 32#u8, 104#u8,
+          101#u8, 97#u8, 100#u8, 101#u8, 114#u8, 32#u8, 102#u8, 97#u8, 105#u8,
+          108#u8, 101#u8, 100#u8, 46#u8, 10#u8
+          ]))
+    let h3 ← host.mp_msg_text hostHostInst h2 rec.log msg.MSGL_ERR s3
+    ok (false, h3)
+  else ok (true, h2)
+
+/-- [rmpv_common::recorder::add_attachment]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 273:4-276:5 -/
+@[rust_loop]
+def recorder.add_attachment_loop
+  (v : alloc.vec.Vec Std.U8) (size : Std.Usize)
+  (extradata : alloc.vec.Vec Std.U8) (n : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  if n < size
+  then
+    let i ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8) v n
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        extradata n
+    let n1 ← n + 1#usize
+    let extradata1 := index_mut_back i
+    recorder.add_attachment_loop v size extradata1 n1
+  else ok extradata
+partial_fixpoint
+
+/-- [rmpv_common::recorder::add_attachment]:
+    Source: 'crates/common/src/recorder.rs', lines 260:0-281:1 -/
+def recorder.add_attachment
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (attachment : demux.DemuxAttachment) :
+  Result (Bool × H)
+  := do
+  let (a_stream, h1) ← hostHostInst.avformat_new_stream h rec.mux
+  if a_stream.id = 0#u64
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 34#usize [
+          67#u8, 97#u8, 110#u8, 39#u8, 116#u8, 32#u8, 109#u8, 117#u8, 120#u8,
+          32#u8, 111#u8, 110#u8, 101#u8, 32#u8, 111#u8, 102#u8, 32#u8, 116#u8,
+          104#u8, 101#u8, 32#u8, 97#u8, 116#u8, 116#u8, 97#u8, 99#u8, 104#u8,
+          109#u8, 101#u8, 110#u8, 116#u8, 115#u8, 46#u8, 10#u8
+          ]))
+    let h2 ← host.mp_msg_text hostHostInst h1 rec.log msg.MSGL_ERR s
+    ok (false, h2)
+  else
+    let h2 ←
+      hostHostInst.av_stream_set_codec_type h1 a_stream
+        ffmpeg.AVMEDIA_TYPE_ATTACHMENT
+    let size := alloc.vec.Vec.len attachment.data
+    let i ← lift (IScalar.hcast .Usize ffmpeg.AV_INPUT_BUFFER_PADDING_SIZE)
+    let i1 ← size + i
+    let (o, h3) ← hostHostInst.av_mallocz h2 i1
+    match o with
+    | none => ok (false, h3)
+    | some extradata =>
+      let extradata1 ←
+        recorder.add_attachment_loop attachment.data size extradata 0#usize
+      let i2 ← lift (UScalar.hcast .I32 size)
+      let h4 ← hostHostInst.av_stream_set_extradata h3 a_stream extradata1 i2
+      let s ←
+        lift (Array.to_slice
+          (Array.make 8#usize [
+            102#u8, 105#u8, 108#u8, 101#u8, 110#u8, 97#u8, 109#u8, 101#u8
+            ]))
+      let o1 ← clib.opt_bytes attachment.name
+      let h5 ← hostHostInst.av_stream_set_metadata h4 a_stream s o1
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 8#usize [
+            109#u8, 105#u8, 109#u8, 101#u8, 116#u8, 121#u8, 112#u8, 101#u8
+            ]))
+      let o2 ← clib.opt_bytes attachment.type
+      let h6 ← hostHostInst.av_stream_set_metadata h5 a_stream s1 o2
+      ok (true, h6)
+
+/-- [rmpv_common::recorder::add_attachments]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 250:4-257:1 -/
+@[rust_loop]
+def recorder.add_attachments_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (attachments : Slice demux.DemuxAttachment) (i : Std.Usize) :
+  Result (Bool × H)
+  := do
+  let i1 := Slice.len attachments
+  if i < i1
+  then
+    let da ← Slice.index_usize attachments i
+    let (b, h1) ← recorder.add_attachment hostHostInst h rec da
+    if b
+    then
+      let i2 ← i + 1#usize
+      recorder.add_attachments_loop hostHostInst h1 rec attachments i2
+    else ok (false, h1)
+  else ok (true, h)
+partial_fixpoint
+
+/-- [rmpv_common::recorder::add_attachments]:
+    Source: 'crates/common/src/recorder.rs', lines 248:0-257:1 -/
+@[reducible]
+def recorder.add_attachments
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (attachments : Slice demux.DemuxAttachment) :
+  Result (Bool × H)
+  := do
+  recorder.add_attachments_loop hostHostInst h rec attachments 0#usize
+
+/-- [rmpv_common::recorder::add_streams]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 232:4-245:1 -/
+@[rust_loop]
+def recorder.add_streams_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (streams : Slice demux.ShStream) (n : Std.Usize) :
+  Result (Bool × H × recorder.MpRecorder)
+  := do
+  let i := Slice.len streams
+  if n < i
+  then
+    let ss ← Slice.index_usize streams n
+    let (i1, h1, rec1) ← recorder.add_stream hostHostInst h rec ss
+    if i1 < 0#i32
+    then
+      let s ←
+        lift (Array.to_slice
+          (Array.make 36#usize [
+            67#u8, 97#u8, 110#u8, 39#u8, 116#u8, 32#u8, 109#u8, 117#u8, 120#u8,
+            32#u8, 111#u8, 110#u8, 101#u8, 32#u8, 111#u8, 102#u8, 32#u8,
+            116#u8, 104#u8, 101#u8, 32#u8, 105#u8, 110#u8, 112#u8, 117#u8,
+            116#u8, 32#u8, 115#u8, 116#u8, 114#u8, 101#u8, 97#u8, 109#u8,
+            115#u8, 46#u8, 10#u8
+            ]))
+      let h2 ← host.mp_msg_text hostHostInst h1 rec1.log msg.MSGL_ERR s
+      ok (false, h2, rec1)
+    else
+      let n1 ← n + 1#usize
+      recorder.add_streams_loop hostHostInst h1 rec1 streams n1
+  else ok (true, h, rec)
+partial_fixpoint
+
+/-- [rmpv_common::recorder::add_streams]:
+    Source: 'crates/common/src/recorder.rs', lines 230:0-245:1 -/
+@[reducible]
+def recorder.add_streams
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (streams : Slice demux.ShStream) :
+  Result (Bool × H × recorder.MpRecorder)
+  := do
+  recorder.add_streams_loop hostHostInst h rec streams 0#usize
+
+/-- [rmpv_common::recorder::open_muxer]:
+    Source: 'crates/common/src/recorder.rs', lines 193:0-227:1 -/
+def recorder.open_muxer
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (target_file : Slice Std.U8) (streams : Slice demux.ShStream)
+  (attachments : Slice demux.DemuxAttachment) :
+  Result (Bool × H × recorder.MpRecorder)
+  := do
+  let b ← core.slice.Slice.is_empty streams
+  if b
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 12#usize [
+          78#u8, 111#u8, 32#u8, 115#u8, 116#u8, 114#u8, 101#u8, 97#u8, 109#u8,
+          115#u8, 46#u8, 10#u8
+          ]))
+    let h1 ← host.mp_msg_text hostHostInst h rec.log msg.MSGL_ERR s
+    ok (false, h1, rec)
+  else
+    let (afc, h1) ← hostHostInst.avformat_alloc_context h
+    if afc.id = 0#u64
+    then ok (false, h1, { rec with mux := afc })
+    else
+      let (o, h2) ← hostHostInst.av_guess_format h1 none target_file
+      match o with
+      | none =>
+        let s ←
+          lift (Array.to_slice
+            (Array.make 25#usize [
+              79#u8, 117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8, 102#u8,
+              111#u8, 114#u8, 109#u8, 97#u8, 116#u8, 32#u8, 110#u8, 111#u8,
+              116#u8, 32#u8, 102#u8, 111#u8, 117#u8, 110#u8, 100#u8, 46#u8,
+              10#u8
+              ]))
+        let h3 ← host.mp_msg_text hostHostInst h2 rec.log msg.MSGL_ERR s
+        ok (false, h3, { rec with mux := afc })
+      | some oformat =>
+        let h3 ← hostHostInst.avformat_set_oformat h2 afc oformat
+        let (i, h4) ←
+          hostHostInst.avio_open2 h3 afc target_file ffmpeg.AVIO_FLAG_WRITE
+        if i < 0#i32
+        then
+          let s ←
+            lift (Array.to_slice
+              (Array.make 28#usize [
+                70#u8, 97#u8, 105#u8, 108#u8, 101#u8, 100#u8, 32#u8, 111#u8,
+                112#u8, 101#u8, 110#u8, 105#u8, 110#u8, 103#u8, 32#u8, 111#u8,
+                117#u8, 116#u8, 112#u8, 117#u8, 116#u8, 32#u8, 102#u8, 105#u8,
+                108#u8, 101#u8, 46#u8, 10#u8
+                ]))
+          let h5 ← host.mp_msg_text hostHostInst h4 rec.log msg.MSGL_ERR s
+          ok (false, h5, { rec with mux := afc })
+        else
+          let (b1, h5, rec1) ←
+            recorder.add_streams hostHostInst h4 { rec with mux := afc }
+              streams
+          if b1
+          then
+            let s := alloc.vec.Vec.deref oformat.name
+            let s1 ←
+              lift (Array.to_slice
+                (Array.make 8#usize [
+                  109#u8, 97#u8, 116#u8, 114#u8, 111#u8, 115#u8, 107#u8, 97#u8
+                  ]))
+            let i1 ← rmpv_misc.clib.strcmp s s1
+            if i1 = 0#i32
+            then
+              let (b2, h6) ←
+                recorder.add_attachments hostHostInst h5 rec1 attachments
+              if b2
+              then
+                let (b3, h7) ← recorder.write_header hostHostInst h6 rec1
+                ok (b3, h7, rec1)
+              else ok (false, h6, rec1)
+            else
+              let (b2, h6) ← recorder.write_header hostHostInst h5 rec1
+              ok (b2, h6, rec1)
+          else ok (false, h5, rec1)
+
+/-- [rmpv_common::recorder::mp_recorder_create]:
+    Source: 'crates/common/src/recorder.rs', lines 149:0-189:1
+    Visibility: public -/
+def recorder.mp_recorder_create
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (global : global.MpvGlobal)
+  (target_file : Slice Std.U8) (streams : Slice demux.ShStream)
+  (attachments : Slice demux.DemuxAttachment) :
+  Result ((Option recorder.MpRecorder) × H)
+  := do
+  let (parent, h1) ← hostHostInst.global_log h global
+  let s ←
+    lift (Array.to_slice
+      (Array.make 8#usize [
+        114#u8, 101#u8, 99#u8, 111#u8, 114#u8, 100#u8, 101#u8, 114#u8
+        ]))
+  let (log, h2) ← hostHostInst.mp_log_new h1 parent s
+  let (packet_pool, h3) ← hostHostInst.demux_packet_pool_get h2 global
+  let (b, h4, rec) ←
+    recorder.open_muxer hostHostInst h3
+      {
+        log,
+        packet_pool,
+        streams := (alloc.vec.Vec.new recorder.MpRecorderSink),
+        opened := false,
+        muxing := false,
+        muxing_from_start := false,
+        dts_warning := false,
+        base_ts := 0#u64,
+        rebase_ts := 0#u64,
+        mux := { id := 0#u64 }
+      } target_file streams attachments
+  if b
+  then
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 129#usize [
+          84#u8, 104#u8, 105#u8, 115#u8, 32#u8, 105#u8, 115#u8, 32#u8, 97#u8,
+          110#u8, 32#u8, 101#u8, 120#u8, 112#u8, 101#u8, 114#u8, 105#u8,
+          109#u8, 101#u8, 110#u8, 116#u8, 97#u8, 108#u8, 32#u8, 102#u8, 101#u8,
+          97#u8, 116#u8, 117#u8, 114#u8, 101#u8, 46#u8, 32#u8, 79#u8, 117#u8,
+          116#u8, 112#u8, 117#u8, 116#u8, 32#u8, 102#u8, 105#u8, 108#u8,
+          101#u8, 115#u8, 32#u8, 109#u8, 105#u8, 103#u8, 104#u8, 116#u8, 32#u8,
+          98#u8, 101#u8, 32#u8, 98#u8, 114#u8, 111#u8, 107#u8, 101#u8, 110#u8,
+          32#u8, 111#u8, 114#u8, 32#u8, 110#u8, 111#u8, 116#u8, 32#u8, 112#u8,
+          108#u8, 97#u8, 121#u8, 32#u8, 99#u8, 111#u8, 114#u8, 114#u8, 101#u8,
+          99#u8, 116#u8, 108#u8, 121#u8, 32#u8, 119#u8, 105#u8, 116#u8, 104#u8,
+          32#u8, 118#u8, 97#u8, 114#u8, 105#u8, 111#u8, 117#u8, 115#u8, 32#u8,
+          112#u8, 108#u8, 97#u8, 121#u8, 101#u8, 114#u8, 115#u8, 32#u8, 40#u8,
+          105#u8, 110#u8, 99#u8, 108#u8, 117#u8, 100#u8, 105#u8, 110#u8,
+          103#u8, 32#u8, 109#u8, 112#u8, 118#u8, 32#u8, 105#u8, 116#u8, 115#u8,
+          101#u8, 108#u8, 102#u8, 41#u8, 46#u8, 10#u8
+          ]))
+    let h5 ← host.mp_msg_text hostHostInst h4 rec.log msg.MSGL_WARN s1
+    ok (some
+      {
+        rec
+          with
+          opened := true,
+          muxing_from_start := true,
+          base_ts := common.MP_NOPTS_VALUE,
+          rebase_ts := 0#u64
+      }, h5)
+  else
+    let h5 ← recorder.mp_recorder_destroy hostHostInst h4 rec
+    ok (none, h5)
+
+/-- [rmpv_common::recorder::first_pts]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 421:4-424:5 -/
+@[rust_loop]
+def recorder.first_pts_loop
+  (packets : Slice demux.DemuxPacket) (min_packets : Std.Usize)
+  (min_ts : Std.U64) (i : Std.Usize) :
+  Result Std.U64
+  := do
+  if i < min_packets
+  then
+    let dp ← Slice.index_usize packets i
+    let min_ts1 ← common.mp_pts_min min_ts dp.pts
+    let i1 ← i + 1#usize
+    recorder.first_pts_loop packets min_packets min_ts1 i1
+  else ok min_ts
+partial_fixpoint
+
+/-- [rmpv_common::recorder::first_pts]:
+    Source: 'crates/common/src/recorder.rs', lines 418:0-426:1 -/
+@[reducible]
+def recorder.first_pts
+  (packets : Slice demux.DemuxPacket) (min_packets : Std.Usize)
+  (min_ts : Std.U64) :
+  Result Std.U64
+  := do
+  recorder.first_pts_loop packets min_packets min_ts 0#usize
+
+/-- [rmpv_common::recorder::restart_times]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 399:4-415:1 -/
+@[rust_loop]
+def recorder.restart_times_loop
+  (rec : recorder.MpRecorder) (min_ts : Std.U64) (rebase_ts : Std.U64)
+  (n : Std.Usize) :
+  Result (Option (Std.U64 × Std.U64))
+  := do
+  let i := alloc.vec.Vec.len rec.streams
+  if n < i
+  then
+    let rst ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) rec.streams n
+    let min_packets ←
+      if rst.sh_type = demux.STREAM_VIDEO
+      then ok recorder.QUEUE_MIN_PACKETS
+      else ok 1#usize
+    let rebase_ts1 ← common.mp_pts_max rebase_ts rst.max_out_pts
+    let i1 := alloc.vec.Vec.len rst.packets
+    if i1 >= min_packets
+    then
+      let s := alloc.vec.Vec.deref rst.packets
+      let min_ts1 ← recorder.first_pts s min_packets min_ts
+      let n1 ← n + 1#usize
+      recorder.restart_times_loop rec min_ts1 rebase_ts1 n1
+    else
+      if rst.proper_eof
+      then
+        let n1 ← n + 1#usize
+        recorder.restart_times_loop rec min_ts rebase_ts1 n1
+      else
+        if rst.sh_type != demux.STREAM_SUB
+        then ok none
+        else
+          let n1 ← n + 1#usize
+          recorder.restart_times_loop rec min_ts rebase_ts1 n1
+  else ok (some (min_ts, rebase_ts))
+partial_fixpoint
+
+/-- [rmpv_common::recorder::restart_times]:
+    Source: 'crates/common/src/recorder.rs', lines 395:0-415:1 -/
+@[reducible]
+def recorder.restart_times
+  (rec : recorder.MpRecorder) : Result (Option (Std.U64 × Std.U64)) := do
+  recorder.restart_times_loop rec common.MP_NOPTS_VALUE 0#u64 0#usize
+
+/-- [rmpv_common::recorder::check_restart]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 443:4-446:5
+    Visibility: public -/
+@[rust_loop]
+def recorder.check_restart_loop
+  (v : alloc.vec.Vec recorder.MpRecorderSink) (min_ts : Std.U64)
+  (n : Std.Usize) :
+  Result (alloc.vec.Vec recorder.MpRecorderSink)
+  := do
+  let i := alloc.vec.Vec.len v
+  if n < i
+  then
+    let (mrs, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) v n
+    let n1 ← n + 1#usize
+    let v1 := index_mut_back { mrs with max_out_pts := min_ts }
+    recorder.check_restart_loop v1 min_ts n1
+  else ok v
+partial_fixpoint
+
+/-- [rmpv_common::recorder::check_restart]:
+    Source: 'crates/common/src/recorder.rs', lines 429:0-456:1
+    Visibility: public -/
+def recorder.check_restart
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  :
+  Result (H × recorder.MpRecorder)
+  := do
+  if rec.muxing
+  then ok (h, rec)
+  else
+    let o ← recorder.restart_times rec
+    match o with
+    | none => ok (h, rec)
+    | some times =>
+      let (min_ts, rebase_ts) := times
+      let b ← rmpv_misc.clib.double_eq min_ts common.MP_NOPTS_VALUE
+      if b
+      then ok (h, rec)
+      else
+        let v ← recorder.check_restart_loop rec.streams min_ts 0#usize
+        if rec.muxing_from_start
+        then
+          ok (h,
+            {
+              rec
+                with
+                streams := v, muxing := true, base_ts := min_ts, rebase_ts
+            })
+        else
+          let s ←
+            lift (Array.to_slice
+              (Array.make 31#usize [
+                68#u8, 105#u8, 115#u8, 99#u8, 111#u8, 110#u8, 116#u8, 105#u8,
+                110#u8, 117#u8, 105#u8, 116#u8, 121#u8, 32#u8, 97#u8, 116#u8,
+                32#u8, 116#u8, 105#u8, 109#u8, 101#u8, 115#u8, 116#u8, 97#u8,
+                109#u8, 112#u8, 32#u8, 37#u8, 102#u8, 46#u8, 10#u8
+                ]))
+          let s1 ←
+            lift (Array.to_slice
+              (Array.make 1#usize [
+                rmpv_misc.cprintf.CommonCArg.Double rebase_ts
+                ]))
+          let h1 ← hostHostInst.mp_msg h rec.log msg.MSGL_WARN s s1
+          ok (h1,
+            {
+              rec
+                with
+                streams := v, muxing := true, base_ts := min_ts, rebase_ts
+            })
+
+/-- [rmpv_common::recorder::mp_recorder_mark_discontinuity]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 499:4-504:5
+    Visibility: public -/
+@[rust_loop]
+def recorder.mp_recorder_mark_discontinuity_loop
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (n : Std.Usize) :
+  Result (H × msg.MpLog × demux.DemuxPacketPool × (alloc.vec.Vec
+    recorder.MpRecorderSink) × Bool × Bool × Bool × Bool × Std.U64 ×
+    Std.U64 × ffmpeg.AvFormatContext)
+  := do
+  let i := alloc.vec.Vec.len rec.streams
+  if n < i
+  then
+    let (h1, rec1) ← recorder.mux_packets hostHostInst h rec n
+    let (mrs, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) rec1.streams n
+    let v := index_mut_back { mrs with discont := true }
+    let (mrs1, index_mut_back1) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) v n
+    let n1 ← n + 1#usize
+    let v1 := index_mut_back1 { mrs1 with proper_eof := false }
+    recorder.mp_recorder_mark_discontinuity_loop hostHostInst h1
+      { rec1 with streams := v1 } n1
+  else
+    ok (h, rec.log, rec.packet_pool, rec.streams, rec.opened, rec.muxing,
+      rec.muxing_from_start, rec.dts_warning, rec.base_ts, rec.rebase_ts,
+      rec.mux)
+partial_fixpoint
+
+/-- [rmpv_common::recorder::mp_recorder_mark_discontinuity]:
+    Source: 'crates/common/src/recorder.rs', lines 497:0-508:1
+    Visibility: public -/
+def recorder.mp_recorder_mark_discontinuity
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  :
+  Result (H × recorder.MpRecorder)
+  := do
+  let (h1, ml, dpp, v, b, b1, b2, b3, i, i1, afc) ←
+    recorder.mp_recorder_mark_discontinuity_loop hostHostInst h rec 0#usize
+  let (h2, rec1) ←
+    recorder.flush_packets hostHostInst h1
+      {
+        log := ml,
+        packet_pool := dpp,
+        streams := v,
+        opened := b,
+        muxing := b1,
+        muxing_from_start := b2,
+        dts_warning := b3,
+        base_ts := i,
+        rebase_ts := i1,
+        mux := afc
+      }
+  ok (h2, { rec1 with muxing := false, muxing_from_start := false })
+
+/-- [rmpv_common::recorder::mp_recorder_get_sink]: loop 0:
+    Source: 'crates/common/src/recorder.rs', lines 515:4-522:1
+    Visibility: public -/
+@[rust_loop]
+def recorder.mp_recorder_get_sink_loop
+  (rec : recorder.MpRecorder) (stream : Std.U64) (n : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  let i := alloc.vec.Vec.len rec.streams
+  if n < i
+  then
+    let mrs ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) rec.streams n
+    if mrs.sh = stream
+    then ok (some n)
+    else
+      let n1 ← n + 1#usize
+      recorder.mp_recorder_get_sink_loop rec stream n1
+  else ok none
+partial_fixpoint
+
+/-- [rmpv_common::recorder::mp_recorder_get_sink]:
+    Source: 'crates/common/src/recorder.rs', lines 513:0-522:1
+    Visibility: public -/
+@[reducible]
+def recorder.mp_recorder_get_sink
+  (rec : recorder.MpRecorder) (stream : Std.U64) :
+  Result (Option Std.Usize)
+  := do
+  recorder.mp_recorder_get_sink_loop rec stream 0#usize
+
+/-- [rmpv_common::recorder::warn_no_dts]:
+    Source: 'crates/common/src/recorder.rs', lines 578:0-587:1 -/
+def recorder.warn_no_dts
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (log : msg.MpLog) :
+  Result H
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 125#usize [
+        83#u8, 111#u8, 117#u8, 114#u8, 99#u8, 101#u8, 32#u8, 115#u8, 116#u8,
+        114#u8, 101#u8, 97#u8, 109#u8, 32#u8, 109#u8, 105#u8, 115#u8, 115#u8,
+        101#u8, 115#u8, 32#u8, 68#u8, 84#u8, 83#u8, 32#u8, 111#u8, 110#u8,
+        32#u8, 97#u8, 116#u8, 32#u8, 108#u8, 101#u8, 97#u8, 115#u8, 116#u8,
+        32#u8, 115#u8, 111#u8, 109#u8, 101#u8, 32#u8, 112#u8, 97#u8, 99#u8,
+        107#u8, 101#u8, 116#u8, 115#u8, 33#u8, 10#u8, 73#u8, 102#u8, 32#u8,
+        116#u8, 104#u8, 101#u8, 32#u8, 116#u8, 97#u8, 114#u8, 103#u8, 101#u8,
+        116#u8, 32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 32#u8, 102#u8, 111#u8,
+        114#u8, 109#u8, 97#u8, 116#u8, 32#u8, 114#u8, 101#u8, 113#u8, 117#u8,
+        105#u8, 114#u8, 101#u8, 115#u8, 32#u8, 68#u8, 84#u8, 83#u8, 44#u8,
+        32#u8, 116#u8, 104#u8, 101#u8, 32#u8, 119#u8, 114#u8, 105#u8, 116#u8,
+        116#u8, 101#u8, 110#u8, 32#u8, 102#u8, 105#u8, 108#u8, 101#u8, 32#u8,
+        119#u8, 105#u8, 108#u8, 108#u8, 32#u8, 98#u8, 101#u8, 32#u8, 105#u8,
+        110#u8, 118#u8, 97#u8, 108#u8, 105#u8, 100#u8, 46#u8, 10#u8
+        ]))
+  host.mp_msg_text hostHostInst h log msg.MSGL_WARN s
+
+/-- [rmpv_common::recorder::queue_packet]:
+    Source: 'crates/common/src/recorder.rs', lines 549:0-575:1 -/
+def recorder.queue_packet
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (rst : Std.Usize) (pkt : demux.DemuxPacket) :
+  Result (Bool × H × recorder.MpRecorder)
+  := do
+  let b ← rmpv_misc.clib.double_eq pkt.dts common.MP_NOPTS_VALUE
+  let (h1, rec1) ←
+    if b
+    then
+      do
+      let (t, b1) ←
+        if rec.dts_warning
+        then ok (h, rec.dts_warning)
+        else
+          do
+          let h2 ← recorder.warn_no_dts hostHostInst h rec.log
+          ok (h2, true)
+      ok (t, { rec with dts_warning := b1 })
+    else ok (h, rec)
+  let mrs ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      recorder.MpRecorderSink) rec1.streams rst
+  if mrs.discont
+  then
+    if pkt.keyframe
+    then
+      let (mrs1, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          recorder.MpRecorderSink) rec1.streams rst
+      let v := index_mut_back { mrs1 with discont := false }
+      let mrs2 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          recorder.MpRecorderSink) v rst
+      let i := alloc.vec.Vec.len mrs2.packets
+      if i >= recorder.QUEUE_MAX_PACKETS
+      then
+        let (index, h2) ← hostHostInst.av_stream_index h1 mrs2.av_stream
+        let s ←
+          lift (Array.to_slice
+            (Array.make 49#usize [
+              83#u8, 116#u8, 114#u8, 101#u8, 97#u8, 109#u8, 32#u8, 37#u8,
+              100#u8, 32#u8, 104#u8, 97#u8, 115#u8, 32#u8, 116#u8, 111#u8,
+              111#u8, 32#u8, 109#u8, 97#u8, 110#u8, 121#u8, 32#u8, 113#u8,
+              117#u8, 101#u8, 117#u8, 101#u8, 100#u8, 32#u8, 112#u8, 97#u8,
+              99#u8, 107#u8, 101#u8, 116#u8, 115#u8, 59#u8, 32#u8, 100#u8,
+              114#u8, 111#u8, 112#u8, 112#u8, 105#u8, 110#u8, 103#u8, 46#u8,
+              10#u8
+              ]))
+        let s1 ←
+          lift (Array.to_slice
+            (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Int index ]))
+        let h3 ← hostHostInst.mp_msg h2 rec1.log msg.MSGL_ERR s s1
+        ok (false, h3, { rec1 with streams := v })
+      else
+        let (o, h2) ← hostHostInst.demux_copy_packet h1 rec1.packet_pool pkt
+        match o with
+        | none => ok (false, h2, { rec1 with streams := v })
+        | some pkt1 =>
+          let (mrs3, index_mut_back1) ←
+            alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+              recorder.MpRecorderSink) v rst
+          let v1 ← alloc.vec.Vec.push mrs3.packets pkt1
+          let v2 := index_mut_back1 { mrs3 with packets := v1 }
+          ok (true, h2, { rec1 with streams := v2 })
+    else ok (false, h1, rec1)
+  else
+    let (mrs1, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) rec1.streams rst
+    let v := index_mut_back { mrs1 with discont := false }
+    let mrs2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) v rst
+    let i := alloc.vec.Vec.len mrs2.packets
+    if i >= recorder.QUEUE_MAX_PACKETS
+    then
+      let (index, h2) ← hostHostInst.av_stream_index h1 mrs2.av_stream
+      let s ←
+        lift (Array.to_slice
+          (Array.make 49#usize [
+            83#u8, 116#u8, 114#u8, 101#u8, 97#u8, 109#u8, 32#u8, 37#u8, 100#u8,
+            32#u8, 104#u8, 97#u8, 115#u8, 32#u8, 116#u8, 111#u8, 111#u8, 32#u8,
+            109#u8, 97#u8, 110#u8, 121#u8, 32#u8, 113#u8, 117#u8, 101#u8,
+            117#u8, 101#u8, 100#u8, 32#u8, 112#u8, 97#u8, 99#u8, 107#u8,
+            101#u8, 116#u8, 115#u8, 59#u8, 32#u8, 100#u8, 114#u8, 111#u8,
+            112#u8, 112#u8, 105#u8, 110#u8, 103#u8, 46#u8, 10#u8
+            ]))
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 1#usize [ rmpv_misc.cprintf.CommonCArg.Int index ]))
+      let h3 ← hostHostInst.mp_msg h2 rec1.log msg.MSGL_ERR s s1
+      ok (false, h3, { rec1 with streams := v })
+    else
+      let (o, h2) ← hostHostInst.demux_copy_packet h1 rec1.packet_pool pkt
+      match o with
+      | none => ok (false, h2, { rec1 with streams := v })
+      | some pkt1 =>
+        let (mrs3, index_mut_back1) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+            recorder.MpRecorderSink) v rst
+        let v1 ← alloc.vec.Vec.push mrs3.packets pkt1
+        let v2 := index_mut_back1 { mrs3 with packets := v1 }
+        ok (true, h2, { rec1 with streams := v2 })
+
+/-- [rmpv_common::recorder::mp_recorder_feed_packet]:
+    Source: 'crates/common/src/recorder.rs', lines 529:0-545:1
+    Visibility: public -/
+def recorder.mp_recorder_feed_packet
+  {H : Type _} (hostHostInst : host.Host H) (h : H) (rec : recorder.MpRecorder)
+  (rst : Std.Usize) (pkt : Option demux.DemuxPacket) :
+  Result (H × recorder.MpRecorder)
+  := do
+  match pkt with
+  | none =>
+    let (mrs, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        recorder.MpRecorderSink) rec.streams rst
+    let v := index_mut_back { mrs with proper_eof := true }
+    let (h1, rec1) ←
+      recorder.check_restart hostHostInst h { rec with streams := v }
+    recorder.mux_packets hostHostInst h1 rec1 rst
+  | some pkt1 =>
+    let (b, h1, rec1) ← recorder.queue_packet hostHostInst h rec rst pkt1
+    if b
+    then
+      let (h2, rec2) ← recorder.check_restart hostHostInst h1 rec1
+      recorder.mux_packets hostHostInst h2 rec2 rst
+    else ok (h1, rec1)
+
 /-- [rmpv_common::stats::ZERO]
     Source: 'crates/common/src/stats.rs', lines 32:0-32:20 -/
 @[global_simps, irreducible] def stats.ZERO : Std.U64 := 0#u64
 
-/-- [rmpv_common::stats::ONE]
-    Source: 'crates/common/src/stats.rs', lines 34:0-34:39 -/
-@[global_simps, irreducible] def stats.ONE : Std.U64 := 4607182418800017408#u64
-
 /-- [rmpv_common::stats::HUNDRED]
-    Source: 'crates/common/src/stats.rs', lines 36:0-36:43 -/
+    Source: 'crates/common/src/stats.rs', lines 34:0-34:43 -/
 @[global_simps, irreducible]
 def stats.HUNDRED : Std.U64 := 4636737291354636288#u64
 
 /-- [rmpv_common::stats::TWO_THOUSAND]
-    Source: 'crates/common/src/stats.rs', lines 38:0-38:48 -/
+    Source: 'crates/common/src/stats.rs', lines 36:0-36:48 -/
 @[global_simps, irreducible]
 def stats.TWO_THOUSAND : Std.U64 := 4656510908468559872#u64
 
 /-- [rmpv_common::stats::MILLION]
-    Source: 'crates/common/src/stats.rs', lines 40:0-40:43 -/
+    Source: 'crates/common/src/stats.rs', lines 38:0-38:43 -/
 @[global_simps, irreducible]
 def stats.MILLION : Std.U64 := 4696837146684686336#u64
 
 /-- [rmpv_common::stats::NAME_SIZE]
-    Source: 'crates/common/src/stats.rs', lines 43:0-43:28 -/
+    Source: 'crates/common/src/stats.rs', lines 41:0-41:28 -/
 @[global_simps, irreducible] def stats.NAME_SIZE : Std.Usize := 32#usize
 
 /-- [rmpv_common::stats::TEXT_SIZE]
-    Source: 'crates/common/src/stats.rs', lines 45:0-45:28 -/
+    Source: 'crates/common/src/stats.rs', lines 43:0-43:28 -/
 @[global_simps, irreducible] def stats.TEXT_SIZE : Std.Usize := 80#usize
 
 /-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::MpMutex}::clone]:
-    Source: 'crates/common/src/stats.rs', lines 48:9-48:14
+    Source: 'crates/common/src/stats.rs', lines 46:9-46:14
     Visibility: public -/
 def stats.MpMutex.Insts.CoreCloneClone.clone
   (self : stats.MpMutex) : Result stats.MpMutex := do
   ok self
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::MpMutex}]
-    Source: 'crates/common/src/stats.rs', lines 48:9-48:14 -/
+    Source: 'crates/common/src/stats.rs', lines 46:9-46:14 -/
 @[reducible]
 def stats.MpMutex.Insts.CoreCloneClone : core.clone.Clone stats.MpMutex := {
   clone := stats.MpMutex.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::MpMutex}]
-    Source: 'crates/common/src/stats.rs', lines 48:16-48:20 -/
+    Source: 'crates/common/src/stats.rs', lines 46:16-46:20 -/
 @[reducible]
 def stats.MpMutex.Insts.CoreMarkerCopy : core.marker.Copy stats.MpMutex := {
   cloneInst := stats.MpMutex.Insts.CoreCloneClone
 }
 
 /-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::MpThreadId}::clone]:
-    Source: 'crates/common/src/stats.rs', lines 56:9-56:14
+    Source: 'crates/common/src/stats.rs', lines 54:9-54:14
     Visibility: public -/
 def stats.MpThreadId.Insts.CoreCloneClone.clone
   (self : stats.MpThreadId) : Result stats.MpThreadId := do
   ok self
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::MpThreadId}]
-    Source: 'crates/common/src/stats.rs', lines 56:9-56:14 -/
+    Source: 'crates/common/src/stats.rs', lines 54:9-54:14 -/
 @[reducible]
 def stats.MpThreadId.Insts.CoreCloneClone : core.clone.Clone stats.MpThreadId
   := {
@@ -17853,7 +22912,7 @@ def stats.MpThreadId.Insts.CoreCloneClone : core.clone.Clone stats.MpThreadId
 }
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::MpThreadId}]
-    Source: 'crates/common/src/stats.rs', lines 56:16-56:20 -/
+    Source: 'crates/common/src/stats.rs', lines 54:16-54:20 -/
 @[reducible]
 def stats.MpThreadId.Insts.CoreMarkerCopy : core.marker.Copy stats.MpThreadId
   := {
@@ -17861,20 +22920,20 @@ def stats.MpThreadId.Insts.CoreMarkerCopy : core.marker.Copy stats.MpThreadId
 }
 
 /-- [rmpv_common::stats::StatsCtxPtr]
-    Source: 'crates/common/src/stats.rs', lines 67:0-70:1
+    Source: 'crates/common/src/stats.rs', lines 65:0-68:1
     Visibility: public -/
 structure stats.StatsCtxPtr where
   id : Std.Usize
 
 /-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatsCtxPtr}::clone]:
-    Source: 'crates/common/src/stats.rs', lines 65:9-65:14
+    Source: 'crates/common/src/stats.rs', lines 63:9-63:14
     Visibility: public -/
 def stats.StatsCtxPtr.Insts.CoreCloneClone.clone
   (self : stats.StatsCtxPtr) : Result stats.StatsCtxPtr := do
   ok self
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatsCtxPtr}]
-    Source: 'crates/common/src/stats.rs', lines 65:9-65:14 -/
+    Source: 'crates/common/src/stats.rs', lines 63:9-63:14 -/
 @[reducible]
 def stats.StatsCtxPtr.Insts.CoreCloneClone : core.clone.Clone stats.StatsCtxPtr
   := {
@@ -17882,7 +22941,7 @@ def stats.StatsCtxPtr.Insts.CoreCloneClone : core.clone.Clone stats.StatsCtxPtr
 }
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::StatsCtxPtr}]
-    Source: 'crates/common/src/stats.rs', lines 65:16-65:20 -/
+    Source: 'crates/common/src/stats.rs', lines 63:16-63:20 -/
 @[reducible]
 def stats.StatsCtxPtr.Insts.CoreMarkerCopy : core.marker.Copy stats.StatsCtxPtr
   := {
@@ -17890,21 +22949,21 @@ def stats.StatsCtxPtr.Insts.CoreMarkerCopy : core.marker.Copy stats.StatsCtxPtr
 }
 
 /-- [rmpv_common::stats::StatEntryPtr]
-    Source: 'crates/common/src/stats.rs', lines 76:0-81:1
+    Source: 'crates/common/src/stats.rs', lines 74:0-79:1
     Visibility: public -/
 structure stats.StatEntryPtr where
   ctx : stats.StatsCtxPtr
   index : Std.Usize
 
 /-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatEntryPtr}::clone]:
-    Source: 'crates/common/src/stats.rs', lines 74:9-74:14
+    Source: 'crates/common/src/stats.rs', lines 72:9-72:14
     Visibility: public -/
 def stats.StatEntryPtr.Insts.CoreCloneClone.clone
   (self : stats.StatEntryPtr) : Result stats.StatEntryPtr := do
   ok self
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatEntryPtr}]
-    Source: 'crates/common/src/stats.rs', lines 74:9-74:14 -/
+    Source: 'crates/common/src/stats.rs', lines 72:9-72:14 -/
 @[reducible]
 def stats.StatEntryPtr.Insts.CoreCloneClone : core.clone.Clone
   stats.StatEntryPtr := {
@@ -17912,7 +22971,7 @@ def stats.StatEntryPtr.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::StatEntryPtr}]
-    Source: 'crates/common/src/stats.rs', lines 74:16-74:20 -/
+    Source: 'crates/common/src/stats.rs', lines 72:16-72:20 -/
 @[reducible]
 def stats.StatEntryPtr.Insts.CoreMarkerCopy : core.marker.Copy
   stats.StatEntryPtr := {
@@ -17920,7 +22979,7 @@ def stats.StatEntryPtr.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [rmpv_common::stats::StatValType]
-    Source: 'crates/common/src/stats.rs', lines 116:0-129:1
+    Source: 'crates/common/src/stats.rs', lines 114:0-127:1
     Visibility: public -/
 @[discriminant isize]
 inductive stats.StatValType where
@@ -17932,7 +22991,7 @@ inductive stats.StatValType where
 | ThreadCpuTime : stats.StatValType
 
 /-- [rmpv_common::stats::StatEntry]
-    Source: 'crates/common/src/stats.rs', lines 133:0-152:1
+    Source: 'crates/common/src/stats.rs', lines 131:0-150:1
     Visibility: public -/
 structure stats.StatEntry where
   «name» : alloc.vec.Vec Std.U8
@@ -17946,14 +23005,14 @@ structure stats.StatEntry where
   thread_id : stats.MpThreadId
 
 /-- [rmpv_common::stats::StatsCtx]
-    Source: 'crates/common/src/stats.rs', lines 106:0-111:1
+    Source: 'crates/common/src/stats.rs', lines 104:0-109:1
     Visibility: public -/
 structure stats.StatsCtx where
   «prefix» : alloc.vec.Vec Std.U8
   entries : alloc.vec.Vec stats.StatEntry
 
 /-- [rmpv_common::stats::StatsBase]
-    Source: 'crates/common/src/stats.rs', lines 85:0-102:1
+    Source: 'crates/common/src/stats.rs', lines 83:0-100:1
     Visibility: public -/
 structure stats.StatsBase where
   global : global.MpvGlobal
@@ -17965,14 +23024,14 @@ structure stats.StatsBase where
   ctxs : alloc.vec.Vec (Option stats.StatsCtx)
 
 /-- [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatValType}::clone]:
-    Source: 'crates/common/src/stats.rs', lines 114:9-114:14
+    Source: 'crates/common/src/stats.rs', lines 112:9-112:14
     Visibility: public -/
 def stats.StatValType.Insts.CoreCloneClone.clone
   (self : stats.StatValType) : Result stats.StatValType := do
   ok self
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::clone::Clone for rmpv_common::stats::StatValType}]
-    Source: 'crates/common/src/stats.rs', lines 114:9-114:14 -/
+    Source: 'crates/common/src/stats.rs', lines 112:9-112:14 -/
 @[reducible]
 def stats.StatValType.Insts.CoreCloneClone : core.clone.Clone stats.StatValType
   := {
@@ -17980,7 +23039,7 @@ def stats.StatValType.Insts.CoreCloneClone : core.clone.Clone stats.StatValType
 }
 
 /-- Trait implementation: [rmpv_common::stats::{impl core::marker::Copy for rmpv_common::stats::StatValType}]
-    Source: 'crates/common/src/stats.rs', lines 114:16-114:20 -/
+    Source: 'crates/common/src/stats.rs', lines 112:16-112:20 -/
 @[reducible]
 def stats.StatValType.Insts.CoreMarkerCopy : core.marker.Copy stats.StatValType
   := {
@@ -17988,7 +23047,7 @@ def stats.StatValType.Insts.CoreMarkerCopy : core.marker.Copy stats.StatValType
 }
 
 /-- [rmpv_common::stats::ctx_ref]:
-    Source: 'crates/common/src/stats.rs', lines 155:0-160:1 -/
+    Source: 'crates/common/src/stats.rs', lines 153:0-158:1 -/
 def stats.ctx_ref
   (base : stats.StatsBase) (ctx : stats.StatsCtxPtr) :
   Result stats.StatsCtx
@@ -18001,7 +23060,7 @@ def stats.ctx_ref
   | some c => ok c
 
 /-- [rmpv_common::stats::ctx_mut]:
-    Source: 'crates/common/src/stats.rs', lines 163:0-168:1 -/
+    Source: 'crates/common/src/stats.rs', lines 161:0-166:1 -/
 def stats.ctx_mut
   (base : stats.StatsBase) (ctx : stats.StatsCtxPtr) :
   Result (stats.StatsCtx × (stats.StatsCtx → stats.StatsBase))
@@ -18018,7 +23077,7 @@ def stats.ctx_mut
     ok (c, back)
 
 /-- [rmpv_common::stats::entry_ref]:
-    Source: 'crates/common/src/stats.rs', lines 171:0-173:1 -/
+    Source: 'crates/common/src/stats.rs', lines 169:0-171:1 -/
 def stats.entry_ref
   (base : stats.StatsBase) (e : stats.StatEntryPtr) :
   Result stats.StatEntry
@@ -18028,7 +23087,7 @@ def stats.entry_ref
     sc.entries e.index
 
 /-- [rmpv_common::stats::entry_mut]:
-    Source: 'crates/common/src/stats.rs', lines 176:0-178:1 -/
+    Source: 'crates/common/src/stats.rs', lines 174:0-176:1 -/
 def stats.entry_mut
   (base : stats.StatsBase) (e : stats.StatEntryPtr) :
   Result (stats.StatEntry × (stats.StatEntry → stats.StatsBase))
@@ -18044,7 +23103,7 @@ def stats.entry_mut
   ok (se, back)
 
 /-- [rmpv_common::stats::base_mut]:
-    Source: 'crates/common/src/stats.rs', lines 181:0-186:1 -/
+    Source: 'crates/common/src/stats.rs', lines 179:0-184:1 -/
 def stats.base_mut
   (slot : Option stats.StatsBase) :
   Result (stats.StatsBase × (stats.StatsBase → Option stats.StatsBase))
@@ -18054,13 +23113,13 @@ def stats.base_mut
   | some base => ok (base, some)
 
 /-- [rmpv_common::stats::ns_to_ms]:
-    Source: 'crates/common/src/stats.rs', lines 189:0-191:1 -/
+    Source: 'crates/common/src/stats.rs', lines 187:0-189:1 -/
 def stats.ns_to_ms (ns : Std.I64) : Result Std.U64 := do
   let i ← cdouble.double_from_i64 ns
   cdouble.double_div i stats.MILLION
 
 /-- [rmpv_common::stats::stats_destroy]:
-    Source: 'crates/common/src/stats.rs', lines 198:0-202:1
+    Source: 'crates/common/src/stats.rs', lines 196:0-200:1
     Visibility: public -/
 def stats.stats_destroy
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase) :
@@ -18071,7 +23130,7 @@ def stats.stats_destroy
   hostHostInst.mp_mutex_destroy h base.lock
 
 /-- [rmpv_common::stats::stats_global_free]:
-    Source: 'crates/common/src/stats.rs', lines 210:0-215:1
+    Source: 'crates/common/src/stats.rs', lines 208:0-213:1
     Visibility: public -/
 def stats.stats_global_free
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -18085,7 +23144,7 @@ def stats.stats_global_free
     ok (h1, none)
 
 /-- [rmpv_common::stats::stats_global_init]:
-    Source: 'crates/common/src/stats.rs', lines 222:0-234:1
+    Source: 'crates/common/src/stats.rs', lines 220:0-232:1
     Visibility: public -/
 def stats.stats_global_init
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -18107,7 +23166,7 @@ def stats.stats_global_init
     })
 
 /-- [rmpv_common::stats::tprintf_80]:
-    Source: 'crates/common/src/stats.rs', lines 237:0-241:1 -/
+    Source: 'crates/common/src/stats.rs', lines 235:0-239:1 -/
 def stats.tprintf_80
   (format : Slice Std.U8) (args : Slice rmpv_misc.cprintf.CommonCArg) :
   Result (alloc.vec.Vec Std.U8)
@@ -18120,7 +23179,7 @@ def stats.tprintf_80
   rmpv_misc.bstr.bstrdup0 s2
 
 /-- [rmpv_common::stats::array_entry]:
-    Source: 'crates/common/src/stats.rs', lines 244:0-249:1 -/
+    Source: 'crates/common/src/stats.rs', lines 242:0-247:1 -/
 def stats.array_entry
   (list : rmpv_misc.node.CommonMpvNode) (index : Std.Usize) :
   Result (rmpv_misc.node.CommonMpvNode × (rmpv_misc.node.CommonMpvNode →
@@ -18146,7 +23205,7 @@ def stats.array_entry
   | rmpv_misc.node.CommonMpvNode.ByteArray _ => fail panic
 
 /-- [rmpv_common::stats::add_stat]:
-    Source: 'crates/common/src/stats.rs', lines 256:0-278:1
+    Source: 'crates/common/src/stats.rs', lines 254:0-276:1
     Visibility: public -/
 def stats.add_stat
   (list : rmpv_misc.node.CommonMpvNode) (e : stats.StatEntry)
@@ -18198,7 +23257,7 @@ def stats.add_stat
     ok (array_entry_back ne3)
 
 /-- [rmpv_common::stats::cmp_entry]:
-    Source: 'crates/common/src/stats.rs', lines 282:0-287:1
+    Source: 'crates/common/src/stats.rs', lines 280:0-285:1
     Visibility: public -/
 def stats.cmp_entry
   (base : stats.StatsBase) (e1 : stats.StatEntryPtr) (e2 : stats.StatEntryPtr)
@@ -18212,7 +23271,7 @@ def stats.cmp_entry
   rmpv_misc.clib.strcmp s s1
 
 /-- [rmpv_common::stats::{impl rmpv_common::clib::Compar<rmpv_common::stats::StatEntryPtr> for rmpv_common::stats::StatsBase}::compar]:
-    Source: 'crates/common/src/stats.rs', lines 290:4-292:5
+    Source: 'crates/common/src/stats.rs', lines 288:4-290:5
     Visibility: public -/
 def stats.StatsBase.Insts.Rmpv_commonClibComparStatEntryPtr.compar
   (self : stats.StatsBase) (a : stats.StatEntryPtr) (b : stats.StatEntryPtr) :
@@ -18221,7 +23280,7 @@ def stats.StatsBase.Insts.Rmpv_commonClibComparStatEntryPtr.compar
   stats.cmp_entry self a b
 
 /-- Trait implementation: [rmpv_common::stats::{impl rmpv_common::clib::Compar<rmpv_common::stats::StatEntryPtr> for rmpv_common::stats::StatsBase}]
-    Source: 'crates/common/src/stats.rs', lines 289:0-293:1 -/
+    Source: 'crates/common/src/stats.rs', lines 287:0-291:1 -/
 @[reducible]
 def stats.StatsBase.Insts.Rmpv_commonClibComparStatEntryPtr : clib.Compar
   stats.StatsBase stats.StatEntryPtr := {
@@ -18229,7 +23288,7 @@ def stats.StatsBase.Insts.Rmpv_commonClibComparStatEntryPtr : clib.Compar
 }
 
 /-- [rmpv_common::stats::collect_entries]: loop 1:
-    Source: 'crates/common/src/stats.rs', lines 305:8-308:9 -/
+    Source: 'crates/common/src/stats.rs', lines 303:8-306:9 -/
 @[rust_loop]
 def stats.collect_entries_loop0_loop0
   (entries : alloc.vec.Vec stats.StatEntryPtr) (ctx : stats.StatsCtxPtr)
@@ -18246,7 +23305,7 @@ def stats.collect_entries_loop0_loop0
 partial_fixpoint
 
 /-- [rmpv_common::stats::collect_entries]: loop 0:
-    Source: 'crates/common/src/stats.rs', lines 301:4-310:5 -/
+    Source: 'crates/common/src/stats.rs', lines 299:4-308:5 -/
 @[rust_loop]
 def stats.collect_entries_loop0
   (base : stats.StatsBase) (entries : alloc.vec.Vec stats.StatEntryPtr)
@@ -18274,7 +23333,7 @@ def stats.collect_entries_loop0
 partial_fixpoint
 
 /-- [rmpv_common::stats::collect_entries]:
-    Source: 'crates/common/src/stats.rs', lines 298:0-313:1 -/
+    Source: 'crates/common/src/stats.rs', lines 296:0-311:1 -/
 def stats.collect_entries
   (base : stats.StatsBase) : Result stats.StatsBase := do
   let (mg, b, mm, v, v1, i, v2, entries) ←
@@ -18306,7 +23365,7 @@ def stats.collect_entries
     }
 
 /-- [rmpv_common::stats::fmt_t]:
-    Source: 'crates/common/src/stats.rs', lines 316:0-326:1 -/
+    Source: 'crates/common/src/stats.rs', lines 314:0-324:1 -/
 def stats.fmt_t
   (e : Std.U64) (t : Std.U64) : Result (alloc.vec.Vec Std.U8) := do
   let b ← cdouble.double_lt stats.ZERO t
@@ -18339,7 +23398,7 @@ def stats.fmt_t
     stats.tprintf_80 s s1
 
 /-- [rmpv_common::stats::reset_entries]: loop 0:
-    Source: 'crates/common/src/stats.rs', lines 332:4-344:5 -/
+    Source: 'crates/common/src/stats.rs', lines 330:4-342:5 -/
 @[rust_loop]
 def stats.reset_entries_loop
   (base : stats.StatsBase) (n : Std.Usize) :
@@ -18381,7 +23440,7 @@ def stats.reset_entries_loop
 partial_fixpoint
 
 /-- [rmpv_common::stats::reset_entries]:
-    Source: 'crates/common/src/stats.rs', lines 330:0-345:1 -/
+    Source: 'crates/common/src/stats.rs', lines 328:0-343:1 -/
 def stats.reset_entries (base : stats.StatsBase) : Result stats.StatsBase := do
   let (mg, b, mm, v, v1, i, v2) ← stats.reset_entries_loop base 0#usize
   ok
@@ -18396,7 +23455,7 @@ def stats.reset_entries (base : stats.StatsBase) : Result stats.StatsBase := do
     }
 
 /-- [rmpv_common::stats::poll_time]:
-    Source: 'crates/common/src/stats.rs', lines 349:0-365:1 -/
+    Source: 'crates/common/src/stats.rs', lines 347:0-363:1 -/
 def stats.poll_time
   (base : stats.StatsBase) (out : rmpv_misc.node.CommonMpvNode) (now : Std.I64)
   :
@@ -18439,7 +23498,7 @@ def stats.poll_time
          ok (t_ms, base, out2)
 
 /-- [rmpv_common::stats::query_time]:
-    Source: 'crates/common/src/stats.rs', lines 368:0-386:1 -/
+    Source: 'crates/common/src/stats.rs', lines 366:0-384:1 -/
 def stats.query_time
   {H : Type _} (hostHostInst : host.Host H) (h : H) (e : stats.StatEntry)
   (out : rmpv_misc.node.CommonMpvNode) (now : Std.I64) (t_ms : Std.U64) :
@@ -18496,7 +23555,7 @@ def stats.query_time
     }, out2)
 
 /-- [rmpv_common::stats::query_thread]:
-    Source: 'crates/common/src/stats.rs', lines 389:0-400:1 -/
+    Source: 'crates/common/src/stats.rs', lines 387:0-398:1 -/
 def stats.query_thread
   {H : Type _} (hostHostInst : host.Host H) (h : H) (e : stats.StatEntry)
   (out : rmpv_misc.node.CommonMpvNode) (t_ms : Std.U64) :
@@ -18518,7 +23577,7 @@ def stats.query_thread
   else ok (h1, { e with cpu_start_ns := t }, out)
 
 /-- [rmpv_common::stats::query_entry]:
-    Source: 'crates/common/src/stats.rs', lines 403:0-418:1 -/
+    Source: 'crates/common/src/stats.rs', lines 401:0-416:1 -/
 def stats.query_entry
   {H : Type _} (hostHostInst : host.Host H) (h : H) (e : stats.StatEntry)
   (out : rmpv_misc.node.CommonMpvNode) (now : Std.I64) (t_ms : Std.U64) :
@@ -18543,7 +23602,7 @@ def stats.query_entry
     stats.query_thread hostHostInst h e out t_ms
 
 /-- [rmpv_common::stats::stats_global_query]: loop 0:
-    Source: 'crates/common/src/stats.rs', lines 443:4-447:5
+    Source: 'crates/common/src/stats.rs', lines 441:4-445:5
     Visibility: public -/
 @[rust_loop]
 def stats.stats_global_query_loop
@@ -18571,7 +23630,7 @@ def stats.stats_global_query_loop
 partial_fixpoint
 
 /-- [rmpv_common::stats::stats_global_query]:
-    Source: 'crates/common/src/stats.rs', lines 425:0-450:1
+    Source: 'crates/common/src/stats.rs', lines 423:0-448:1
     Visibility: public -/
 def stats.stats_global_query
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -18607,7 +23666,7 @@ def stats.stats_global_query
   ok (h4, slot1, out3)
 
 /-- [rmpv_common::stats::list_remove]: loop 0:
-    Source: 'crates/common/src/stats.rs', lines 456:4-462:5 -/
+    Source: 'crates/common/src/stats.rs', lines 454:4-460:5 -/
 @[rust_loop]
 def stats.list_remove_loop
   (base : stats.StatsBase) (ctx : stats.StatsCtxPtr)
@@ -18634,7 +23693,7 @@ def stats.list_remove_loop
 partial_fixpoint
 
 /-- [rmpv_common::stats::list_remove]:
-    Source: 'crates/common/src/stats.rs', lines 453:0-464:1 -/
+    Source: 'crates/common/src/stats.rs', lines 451:0-462:1 -/
 def stats.list_remove
   (base : stats.StatsBase) (ctx : stats.StatsCtxPtr) :
   Result stats.StatsBase
@@ -18654,7 +23713,7 @@ def stats.list_remove
     }
 
 /-- [rmpv_common::stats::stats_ctx_destroy]:
-    Source: 'crates/common/src/stats.rs', lines 467:0-472:1
+    Source: 'crates/common/src/stats.rs', lines 465:0-470:1
     Visibility: public -/
 def stats.stats_ctx_destroy
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18667,7 +23726,7 @@ def stats.stats_ctx_destroy
   ok (h2, { base1 with entries := (alloc.vec.Vec.new stats.StatEntryPtr) })
 
 /-- [rmpv_common::stats::stats_ctx_free]:
-    Source: 'crates/common/src/stats.rs', lines 476:0-479:1
+    Source: 'crates/common/src/stats.rs', lines 474:0-477:1
     Visibility: public -/
 def stats.stats_ctx_free
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18682,7 +23741,7 @@ def stats.stats_ctx_free
   ok (h1, { base1 with ctxs := v })
 
 /-- [rmpv_common::stats::stats_ctx_create]:
-    Source: 'crates/common/src/stats.rs', lines 487:0-508:1
+    Source: 'crates/common/src/stats.rs', lines 485:0-506:1
     Visibility: public -/
 def stats.stats_ctx_create
   {H : Type _} (hostHostInst : host.Host H) (h : H)
@@ -18711,7 +23770,7 @@ def stats.stats_ctx_create
   ok ({ id := i }, h2, slot1)
 
 /-- [rmpv_common::stats::entry_index]: loop 0:
-    Source: 'crates/common/src/stats.rs', lines 513:4-520:1 -/
+    Source: 'crates/common/src/stats.rs', lines 511:4-518:1 -/
 @[rust_loop]
 def stats.entry_index_loop
   (ctx : stats.StatsCtx) («name» : Slice Std.U8) (n : Std.Usize) :
@@ -18733,7 +23792,7 @@ def stats.entry_index_loop
 partial_fixpoint
 
 /-- [rmpv_common::stats::entry_index]:
-    Source: 'crates/common/src/stats.rs', lines 511:0-520:1 -/
+    Source: 'crates/common/src/stats.rs', lines 509:0-518:1 -/
 @[reducible]
 def stats.entry_index
   (ctx : stats.StatsCtx) («name» : Slice Std.U8) :
@@ -18742,7 +23801,7 @@ def stats.entry_index
   stats.entry_index_loop ctx «name» 0#usize
 
 /-- [rmpv_common::stats::find_entry]:
-    Source: 'crates/common/src/stats.rs', lines 529:0-557:1
+    Source: 'crates/common/src/stats.rs', lines 527:0-555:1
     Visibility: public -/
 def stats.find_entry
   (base : stats.StatsBase) (ctx : stats.StatsCtxPtr) («name» : Slice Std.U8)
@@ -18790,7 +23849,7 @@ def stats.find_entry
   | some index => ok ({ ctx, index }, base)
 
 /-- [rmpv_common::stats::static_value]:
-    Source: 'crates/common/src/stats.rs', lines 564:0-581:1
+    Source: 'crates/common/src/stats.rs', lines 562:0-579:1
     Visibility: public -/
 def stats.static_value
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18809,7 +23868,7 @@ def stats.static_value
   else ok (h, base)
 
 /-- [rmpv_common::stats::stats_value]:
-    Source: 'crates/common/src/stats.rs', lines 588:0-596:1
+    Source: 'crates/common/src/stats.rs', lines 586:0-594:1
     Visibility: public -/
 def stats.stats_value
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18820,7 +23879,7 @@ def stats.stats_value
     stats.StatValType.Static
 
 /-- [rmpv_common::stats::stats_size_value]:
-    Source: 'crates/common/src/stats.rs', lines 607:0-615:1
+    Source: 'crates/common/src/stats.rs', lines 605:0-613:1
     Visibility: public -/
 def stats.stats_size_value
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18831,7 +23890,7 @@ def stats.stats_size_value
     stats.StatValType.StaticSize
 
 /-- [rmpv_common::stats::stats_time_start]:
-    Source: 'crates/common/src/stats.rs', lines 622:0-639:1
+    Source: 'crates/common/src/stats.rs', lines 620:0-637:1
     Visibility: public -/
 def stats.stats_time_start
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18871,7 +23930,7 @@ def stats.stats_time_start
   else ok (h2, base)
 
 /-- [rmpv_common::stats::end_time]:
-    Source: 'crates/common/src/stats.rs', lines 642:0-648:1 -/
+    Source: 'crates/common/src/stats.rs', lines 640:0-646:1 -/
 def stats.end_time
   {H : Type _} (hostHostInst : host.Host H) (h : H) (e : stats.StatEntry) :
   Result (H × stats.StatEntry)
@@ -18885,7 +23944,7 @@ def stats.end_time
   ok (h2, { e with val_rt := i3, val_th := i1, time_start_ns := 0#i64 })
 
 /-- [rmpv_common::stats::stats_time_end]:
-    Source: 'crates/common/src/stats.rs', lines 655:0-669:1
+    Source: 'crates/common/src/stats.rs', lines 653:0-667:1
     Visibility: public -/
 def stats.stats_time_end
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18922,7 +23981,7 @@ def stats.stats_time_end
   else ok (h2, base)
 
 /-- [rmpv_common::stats::stats_event]:
-    Source: 'crates/common/src/stats.rs', lines 676:0-686:1
+    Source: 'crates/common/src/stats.rs', lines 674:0-684:1
     Visibility: public -/
 def stats.stats_event
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18934,7 +23993,7 @@ def stats.stats_event
     let h1 ← hostHostInst.mp_mutex_lock h base.lock
     let (p, base1) ← stats.find_entry base ctx «name»
     let (e, entry_mut_back) ← stats.entry_mut base1 p
-    let i ← cdouble.double_add e.val_d stats.ONE
+    let i ← cdouble.double_add e.val_d cdouble.ONE
     let base2 :=
       entry_mut_back { e with val_type := stats.StatValType.Inc, val_d := i }
     let h2 ← hostHostInst.mp_mutex_unlock h1 base2.lock
@@ -18942,7 +24001,7 @@ def stats.stats_event
   else ok (h, base)
 
 /-- [rmpv_common::stats::register_thread]:
-    Source: 'crates/common/src/stats.rs', lines 693:0-707:1
+    Source: 'crates/common/src/stats.rs', lines 691:0-705:1
     Visibility: public -/
 def stats.register_thread
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18959,7 +24018,7 @@ def stats.register_thread
   ok (h3, base2)
 
 /-- [rmpv_common::stats::stats_register_thread_cputime]:
-    Source: 'crates/common/src/stats.rs', lines 714:0-721:1
+    Source: 'crates/common/src/stats.rs', lines 712:0-719:1
     Visibility: public -/
 def stats.stats_register_thread_cputime
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18970,7 +24029,7 @@ def stats.stats_register_thread_cputime
     stats.StatValType.ThreadCpuTime
 
 /-- [rmpv_common::stats::stats_unregister_thread]:
-    Source: 'crates/common/src/stats.rs', lines 728:0-735:1
+    Source: 'crates/common/src/stats.rs', lines 726:0-733:1
     Visibility: public -/
 def stats.stats_unregister_thread
   {H : Type _} (hostHostInst : host.Host H) (h : H) (base : stats.StatsBase)
@@ -18979,162 +24038,6 @@ def stats.stats_unregister_thread
   := do
   stats.register_thread hostHostInst h base ctx «name»
     stats.StatValType.Unset
-
-/-- [rmpv_common::tags::MpTags]
-    Source: 'crates/common/src/tags.rs', lines 19:0-24:1
-    Visibility: public -/
-structure tags.MpTags where
-  keys : alloc.vec.Vec (alloc.vec.Vec Std.U8)
-  values : alloc.vec.Vec (alloc.vec.Vec Std.U8)
-
-/-- [rmpv_common::tags::mp_tags_new]:
-    Source: 'crates/common/src/tags.rs', lines 28:0-33:1
-    Visibility: public -/
-def tags.mp_tags_new : Result tags.MpTags := do
-  ok
-    {
-      keys := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
-      values := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
-    }
-
-/-- [rmpv_common::tags::mp_tags_set_bstr]: loop 0:
-    Source: 'crates/common/src/tags.rs', lines 45:4-54:1
-    Visibility: public -/
-@[rust_loop]
-def tags.mp_tags_set_bstr_loop
-  (t : tags.MpTags) (key : Slice Std.U8) (value : Slice Std.U8) (n : Std.Usize)
-  :
-  Result ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec
-    (alloc.vec.Vec Std.U8)))
-  := do
-  let i := alloc.vec.Vec.len t.keys
-  if n < i
-  then
-    let v ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
-        Std.U8)) t.keys n
-    let s := alloc.vec.Vec.deref v
-    let i1 ← rmpv_misc.bstr.bstrcasecmp0 key s
-    if i1 = 0#i32
-    then
-      let v1 ← rmpv_misc.bstr.bstrto0 value
-      let (_, index_mut_back) ←
-        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-          (alloc.vec.Vec Std.U8)) t.values n
-      let v2 := index_mut_back v1
-      ok (t.keys, v2)
-    else let n1 ← n + 1#usize
-         tags.mp_tags_set_bstr_loop t key value n1
-  else
-    let v ← rmpv_misc.bstr.bstrto0 key
-    let v1 ← alloc.vec.Vec.push t.keys v
-    let v2 ← rmpv_misc.bstr.bstrto0 value
-    let v3 ← alloc.vec.Vec.push t.values v2
-    ok (v1, v3)
-partial_fixpoint
-
-/-- [rmpv_common::tags::mp_tags_set_bstr]:
-    Source: 'crates/common/src/tags.rs', lines 43:0-54:1
-    Visibility: public -/
-def tags.mp_tags_set_bstr
-  (t : tags.MpTags) (key : Slice Std.U8) (value : Slice Std.U8) :
-  Result tags.MpTags
-  := do
-  let (v, v1) ← tags.mp_tags_set_bstr_loop t key value 0#usize
-  ok { keys := v, values := v1 }
-
-/-- [rmpv_common::tags::mp_tags_set_str]:
-    Source: 'crates/common/src/tags.rs', lines 36:0-38:1
-    Visibility: public -/
-def tags.mp_tags_set_str
-  (t : tags.MpTags) (key : Slice Std.U8) (value : Slice Std.U8) :
-  Result tags.MpTags
-  := do
-  let s ← rmpv_misc.bstr.bstr0 key
-  let s1 ← rmpv_misc.bstr.bstr0 value
-  tags.mp_tags_set_bstr t s s1
-
-/-- [rmpv_common::tags::remove_at]: loop 0:
-    Source: 'crates/common/src/tags.rs', lines 78:4-83:5 -/
-@[rust_loop]
-def tags.remove_at_loop
-  (list : Slice (alloc.vec.Vec Std.U8)) («at» : Std.Usize)
-  (out : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (i : Std.Usize) :
-  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  := do
-  let i1 := Slice.len list
-  if i < i1
-  then
-    let out1 ←
-      if i != «at»
-      then
-        do
-        let v ← Slice.index_usize list i
-        let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU8 v
-        alloc.vec.Vec.push out v1
-      else ok out
-    let i2 ← i + 1#usize
-    tags.remove_at_loop list «at» out1 i2
-  else ok out
-partial_fixpoint
-
-/-- [rmpv_common::tags::remove_at]:
-    Source: 'crates/common/src/tags.rs', lines 75:0-85:1 -/
-@[reducible]
-def tags.remove_at
-  (list : Slice (alloc.vec.Vec Std.U8)) («at» : Std.Usize) :
-  Result (alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  := do
-  tags.remove_at_loop list «at» (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
-    0#usize
-
-/-- [rmpv_common::tags::mp_tags_remove_bstr]: loop 0:
-    Source: 'crates/common/src/tags.rs', lines 65:4-71:5
-    Visibility: public -/
-@[rust_loop]
-def tags.mp_tags_remove_bstr_loop
-  (t : tags.MpTags) (key : Slice Std.U8) (n : Std.Usize) :
-  Result ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec
-    (alloc.vec.Vec Std.U8)))
-  := do
-  let i := alloc.vec.Vec.len t.keys
-  if n < i
-  then
-    let v ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
-        Std.U8)) t.keys n
-    let s := alloc.vec.Vec.deref v
-    let i1 ← rmpv_misc.bstr.bstrcasecmp0 key s
-    let (v1, v2) ←
-      if i1 = 0#i32
-      then
-        do
-        let s1 := alloc.vec.Vec.deref t.keys
-        let v3 ← tags.remove_at s1 n
-        let s2 := alloc.vec.Vec.deref t.values
-        let v4 ← tags.remove_at s2 n
-        ok (v3, v4)
-      else ok (t.keys, t.values)
-    let n1 ← n + 1#usize
-    tags.mp_tags_remove_bstr_loop { keys := v1, values := v2 } key n1
-  else ok (t.keys, t.values)
-partial_fixpoint
-
-/-- [rmpv_common::tags::mp_tags_remove_bstr]:
-    Source: 'crates/common/src/tags.rs', lines 63:0-72:1
-    Visibility: public -/
-def tags.mp_tags_remove_bstr
-  (t : tags.MpTags) (key : Slice Std.U8) : Result tags.MpTags := do
-  let (v, v1) ← tags.mp_tags_remove_bstr_loop t key 0#usize
-  ok { keys := v, values := v1 }
-
-/-- [rmpv_common::tags::mp_tags_remove_str]:
-    Source: 'crates/common/src/tags.rs', lines 57:0-59:1
-    Visibility: public -/
-def tags.mp_tags_remove_str
-  (t : tags.MpTags) (key : Slice Std.U8) : Result tags.MpTags := do
-  let s ← rmpv_misc.bstr.bstr0 key
-  tags.mp_tags_remove_bstr t s
 
 /-- [rmpv_common::tags::mp_tags_get_bstr]: loop 0:
     Source: 'crates/common/src/tags.rs', lines 97:4-99:5
@@ -19183,61 +24086,6 @@ def tags.mp_tags_get_str
   (t : tags.MpTags) (key : Slice Std.U8) : Result (Option (Slice Std.U8)) := do
   let s ← rmpv_misc.bstr.bstr0 key
   tags.mp_tags_get_bstr t s
-
-/-- [rmpv_common::tags::mp_tags_clear]:
-    Source: 'crates/common/src/tags.rs', lines 108:0-111:1
-    Visibility: public -/
-def tags.mp_tags_clear (t : tags.MpTags) : Result tags.MpTags := do
-  ok
-    {
-      keys := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8)),
-      values := (alloc.vec.Vec.new (alloc.vec.Vec Std.U8))
-    }
-
-/-- [rmpv_common::tags::mp_tags_replace]: loop 0:
-    Source: 'crates/common/src/tags.rs', lines 126:4-130:5
-    Visibility: public -/
-@[rust_loop]
-def tags.mp_tags_replace_loop
-  (dst : tags.MpTags) (src : tags.MpTags) (n : Std.Usize) :
-  Result tags.MpTags
-  := do
-  let i := alloc.vec.Vec.len src.keys
-  if n < i
-  then
-    let v ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
-        Std.U8)) src.keys n
-    let s := alloc.vec.Vec.deref v
-    let s1 ← rmpv_misc.bstr.bstr0 s
-    let v1 ← rmpv_misc.bstr.bstrdup0 s1
-    let v2 ← alloc.vec.Vec.push dst.keys v1
-    let v3 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
-        Std.U8)) src.values n
-    let s2 := alloc.vec.Vec.deref v3
-    let s3 ← rmpv_misc.bstr.bstr0 s2
-    let v4 ← rmpv_misc.bstr.bstrdup0 s3
-    let v5 ← alloc.vec.Vec.push dst.values v4
-    let n1 ← n + 1#usize
-    tags.mp_tags_replace_loop { keys := v2, values := v5 } src n1
-  else ok dst
-partial_fixpoint
-
-/-- [rmpv_common::tags::mp_tags_replace]:
-    Source: 'crates/common/src/tags.rs', lines 123:0-131:1
-    Visibility: public -/
-def tags.mp_tags_replace
-  (dst : tags.MpTags) (src : tags.MpTags) : Result tags.MpTags := do
-  let dst1 ← tags.mp_tags_clear dst
-  tags.mp_tags_replace_loop dst1 src 0#usize
-
-/-- [rmpv_common::tags::mp_tags_dup]:
-    Source: 'crates/common/src/tags.rs', lines 115:0-119:1
-    Visibility: public -/
-def tags.mp_tags_dup (t : tags.MpTags) : Result tags.MpTags := do
-  let new ← tags.mp_tags_new
-  tags.mp_tags_replace new t
 
 /-- [rmpv_common::tags::SKEY_SIZE]
     Source: 'crates/common/src/tags.rs', lines 134:0-134:29 -/
