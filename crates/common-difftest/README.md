@@ -37,9 +37,9 @@ shims.
   no lock is taken twice. What needs two real threads is in
   `tests/difftest/msg/files.rs` and in `crates/common/tests/loom.rs`.
 - **Calls into FFmpeg.** The tests are linked with `--wrap` for each function
-  of FFmpeg that `av_common.c` and `av_log.c` call. `shim/av_shim.c` and
-  `shim/av_log_shim.c` write the call and its arguments to a text and pass it
-  on. `src/av.rs` is the FFmpeg of the port and calls the same functions, so
+  of FFmpeg that the C calls. `shim/av_shim.c`, `shim/av_log_shim.c` and
+  `shim/mux_shim.c` write the call and its arguments to a text and pass it on.
+  `src/av.rs` is the FFmpeg of the port and calls the same functions, so
   `av::recorded` returns the calls of either side in one form, and a test
   compares them in their order. A `Script` lets chosen calls fail, as they do
   without memory. Calls and messages are two lists; their order among each
@@ -49,6 +49,12 @@ shims.
   equal after the call.
 - **The lock of `av_log.c`.** Each recorded call says whether the lock was
   held.
+- **Recording and encoding.** `src/mux.rs` runs `recorder.c` and
+  `encode_lavc.c` on both sides, each with a folder of its own and the same
+  random options, streams and calls. Messages, calls into FFmpeg and calls into
+  `stream/` and `demux/` are one record there, in their order. The tests compare
+  that record, every field of the context after each call, and the bytes of the
+  files that were written.
 - **Views.** Where the C returns a part of its input, the test compares where
   the part starts and ends, not only its bytes.
 - **The calls of `playlist_parse_file`** outside `common/` go to
@@ -80,8 +86,10 @@ Each line `difftest <function>: <n> inputs agree` names the C function.
 | `tests/difftest/playlist.rs` | `playlist.c`, on two lists with runs of entries of one path, and entries that only partly have an `original_index`; `mp_file_url_to_filename`. |
 | `tests/difftest/stats.rs` | `stats.c`, on contexts whose entries have any state and partly the same full name, one call at a time and in sequences; `format_file_size`. Also the lock and the thread clock of `RealHost`, the clock against the C's. |
 | `tests/difftest/clib.rs` | `qsort` of the C library against `clib::qsort`: the result and the pairs it compares, in their order, with comparison functions that contradict themselves. |
-| `tests/difftest/cdouble.rs` | Each operation on a `double`: subnormals, overflow, NaNs, and sums and products halfway between two values. |
-| `tests/difftest/avutil.rs` | The dictionary, `av_strerror`, the fractions and `av_channel_layout_from_mask`. `av_gcd` runs under `mp_gcd`. |
+| `tests/difftest/recorder.rs` | `recorder.c`: random sequences of packets, discontinuities and ends of streams into the muxers of FFmpeg, and the version text. |
+| `tests/difftest/encode_lavc.rs` | `encode_lavc.c`: whole sessions from `encode_lavc_init` to `encode_lavc_free` with the encoders of FFmpeg, both passes, the help texts, and each static function. |
+| `tests/difftest/cdouble.rs` | Each operation on a `double`, and the conversions from and to a `float`: subnormals, overflow, NaNs, and sums and products halfway between two values. |
+| `tests/difftest/avutil.rs` | The dictionary, `av_strerror`, the fractions, the rescaling of times and packets, `av_ts_make_time_string` and `av_channel_layout_from_mask`. `av_gcd` runs under `mp_gcd`. |
 | `tests/difftest/av_common.rs` | `av_common.c`: every codec, format and protocol of the library, its calls and what they leave in a context. `codec_lists` also shows that each codec has a name, which the port relies on. |
 | `tests/difftest/av_log.rs` | `av_log.c`: messages, `init_libav` and `uninit_libav` in random order on one state, and libraries of other versions. |
 | `tests/difftest/chmap.rs` | The functions of `audio/` that `av_common.c` needs. |
@@ -132,6 +140,12 @@ crates/common-difftest/tools/mutate.py tags.rs    # only those in tags.rs
 - `uninit_libav` is called with NULL only before the first `init_libav`; later
   the C would free a log twice. `mp_codec_info_from_av` gets a context with a
   codec and a descriptor, which the C reads without a test.
+- Some encoders and muxers of FFmpeg are left out, each with its reason at the
+  test: one aborts on timestamps far apart, one is not deterministic, one gives
+  empty packets for ever once it is flushed, and one writes its log to the
+  current folder. No test gives a frame to an encoder of subtitles, where
+  libavcodec crashes, or an empty log to the second pass, which libavcodec reads
+  past its end.
 - FFmpeg is the version the build links with. Its tables are compared whole,
   so another version would be compared whole too, but the numbers in
   `rmpv_common::ffmpeg` are those of this one.
