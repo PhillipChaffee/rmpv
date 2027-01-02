@@ -10,11 +10,13 @@ pub mod av_log;
 pub mod avlib;
 pub mod avutil;
 pub mod encode;
+pub mod global;
 pub mod logger;
 pub mod msg;
 pub mod playlist;
 pub mod recorder;
 pub mod stats;
+mod sync;
 
 use rmpv_misc::cprintf::CArg;
 
@@ -48,15 +50,15 @@ impl Host for RealHost {
     }
 
     fn global_log(&mut self, global: MpvGlobal) -> MpLog {
-        av_log::outside().global_log(global)
+        global::global_log(global)
     }
 
     fn mp_log_new(&mut self, parent: MpLog, name: &[u8]) -> MpLog {
-        av_log::outside().mp_log_new(parent, name)
+        global::mp_log_new(parent, name)
     }
 
     fn talloc_free_log(&mut self, log: MpLog) {
-        av_log::outside().talloc_free_log(log);
+        global::talloc_free_log(log);
     }
 
     // The muxer of libavformat.
@@ -164,11 +166,11 @@ impl Host for RealHost {
     }
 
     fn mp_get_encode_opts(&mut self, global: MpvGlobal) -> EncodeOpts {
-        encode::mp_get_encode_opts(global)
+        global::mp_get_encode_opts(global)
     }
 
     fn mp_msg_force_stderr(&mut self, global: MpvGlobal, force_stderr: bool) {
-        encode::mp_msg_force_stderr(global, force_stderr);
+        global::mp_msg_force_stderr(global, force_stderr);
     }
 
     fn mp_time_sec(&mut self) -> u64 {
@@ -474,7 +476,7 @@ impl Host for RealHost {
     }
 
     fn mp_msg_test(&mut self, log: MpLog, lev: i32) -> bool {
-        av_log::outside().mp_msg_test(log, lev)
+        global::mp_msg_test(log, lev)
     }
 
     fn av_log_set_callback(&mut self, mpv: bool) {
@@ -502,7 +504,7 @@ impl Host for RealHost {
     }
 
     fn exit(&mut self, status: i32) {
-        av_log::outside().exit(status);
+        std::process::exit(status);
     }
 
     fn avcodec_version(&mut self) -> u32 {

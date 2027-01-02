@@ -1,7 +1,7 @@
-//! What a program sees that has installed neither `FFmpeg` nor a logger:
-//! no codec, format or option, and no crash.
+//! What a program sees that has not installed `FFmpeg`: no codec, format or
+//! option, and no crash.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::process::Command;
 
 use nix as _;
 use rmpv_common::av_common::{
@@ -16,14 +16,19 @@ use rmpv_common::av_log::{
 use rmpv_common::chmap::MpChmap;
 use rmpv_common::codecs::mp_decoder_list_new;
 use rmpv_common::demux::{MpCodecParams, STREAM_AUDIO};
+use rmpv_common::encode_lavc::{encode_opts_new, encode_priv_new};
 use rmpv_common::ffmpeg::{
     AV_NOPTS_VALUE, AVMEDIA_TYPE_AUDIO, AvCodecContext, AvObject, av_codec_parameters_new,
     av_packet_new,
 };
-use rmpv_common::global::MpvGlobal;
 use rmpv_common::host::Host;
-use rmpv_common::msg::{MSGL_ERR, MSGL_INFO, MpLog};
-use rmpv_common::real::av_log::{Outside, install, is_locked};
+use rmpv_common::msg::{
+    MP_GLOBAL_LOG, MSGL_ERR, MSGL_INFO, MpLog, WakeupCb, mp_msg_init, mp_msg_log_buffer_destroy,
+    mp_msg_log_buffer_new, mp_msg_log_buffer_read, mp_msg_uninit, new_owner,
+};
+use rmpv_common::real::av_log::is_locked;
+use rmpv_common::real::global::{Global, mpv_global_free, mpv_global_new};
+use rmpv_common::real::logger::{LogHost, Outside};
 use rmpv_common::real::{RealHost, msg};
 use rmpv_misc::cprintf::CArg;
 
@@ -146,35 +151,55 @@ fn versions_are_those_of_the_build() {
     assert!(!text.contains("runtime"), "{text}");
 }
 
-/// Remembers what reached the standard error stream.
-#[derive(Debug, Default)]
-struct Stderr(Mutex<Vec<u8>>);
+/// The name of the variable that is set in the process where
+/// [`messages_go_to_stderr_until_init_libav`] runs again.
+const CHILD: &str = "RMPV_COMMON_TEST_CHILD";
 
-impl Outside for Stderr {
-    fn write_stderr(&self, text: &[u8]) {
-        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        all.extend_from_slice(text);
+/// Before `init_libav` the messages go to the standard error stream, then to
+/// the logger of the global, and after `uninit_libav` to the stream again.
+#[test]
+#[expect(clippy::unwrap_used, reason = "the test fails without a process")]
+fn messages_go_to_stderr_until_init_libav() {
+    if std::env::var_os(CHILD).is_some() {
+        send_messages();
+        return;
     }
+    let program = std::env::current_exe().unwrap();
+    let run = Command::new(program)
+        .args(["--exact", "messages_go_to_stderr_until_init_libav"])
+        .env(CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(run.status.success());
+    assert_eq!(run.stderr, b"before 1\nafter\n");
 }
 
-#[test]
-fn messages_go_to_stderr_until_init_libav() {
-    let h = &mut RealHost;
-    let global = MpvGlobal { id: 1 };
-    // Nothing is installed yet, so this reaches the real stream.
-    mp_msg_av_log_callback(h, Some(OBJECT), 16, b"%s", &[CArg::Str(Some(b""))]);
+fn send_messages() {
+    let mut host = LogHost::new(Outside::default());
+    let mut owner = new_owner();
+    mp_msg_init(&mut host, &mut owner);
+    let buffer = mp_msg_log_buffer_new(&mut host, 10, MSGL_INFO, WakeupCb::Unset);
+    let global = mpv_global_new(Global {
+        log: host.handle(MP_GLOBAL_LOG),
+        encode_opts: encode_opts_new(),
+    });
 
-    let stderr = Arc::new(Stderr::default());
-    install(Some(Arc::<Stderr>::clone(&stderr)));
+    let h = &mut RealHost;
     mp_msg_av_log_callback(h, None, 16, b"before %d\n", &[CArg::Int(1)]);
     init_libav(h, global);
-    // The stand-in for the logger wants no message.
-    mp_msg_av_log_callback(h, Some(OBJECT), 16, b"during\n", &[]);
+    mp_msg_av_log_callback(h, None, 16, b"during\n", &[]);
+    // 48 is `AV_LOG_DEBUG`, which the client did not ask for.
+    mp_msg_av_log_callback(h, None, 48, b"too much\n", &[]);
     uninit_libav(h, Some(global));
     mp_msg_av_log_callback(h, None, 16, b"after\n", &[]);
-    install(None);
-    let text = stderr.0.lock().unwrap_or_else(PoisonError::into_inner);
-    assert_eq!(*text, b"before 1\nafter\n");
+    mpv_global_free(global);
+
+    let entry = mp_msg_log_buffer_read(&mut host, buffer);
+    let entry = entry.map(|entry| (entry.prefix, entry.text));
+    assert_eq!(entry, Some((b"ffmpeg".to_vec(), b"during\n".to_vec())));
+    assert!(mp_msg_log_buffer_read(&mut host, buffer).is_none());
+    mp_msg_log_buffer_destroy(&mut host, Some(buffer));
+    mp_msg_uninit(&mut host, &mut owner);
 }
 
 /// While one thread holds the lock another waits for it.
@@ -190,4 +215,34 @@ fn the_lock_is_exclusive() {
     assert!(!other.is_finished());
     RealHost.av_log_unlock(state);
     assert!(other.join().is_ok());
+}
+
+/// Two threads that count under the lock of the encoder lose no step.
+#[test]
+fn the_lock_of_the_encoder_is_exclusive() {
+    let lock = RealHost.encode_lock_init(encode_priv_new());
+    let count = move || {
+        for _ in 0..1000 {
+            let mut state = RealHost.encode_lock(lock);
+            let frames = state.frames;
+            std::thread::yield_now();
+            state.frames = frames + 1;
+            RealHost.encode_unlock(lock, state);
+        }
+    };
+    let (done, finished) = std::sync::mpsc::channel();
+    for _ in 0..2 {
+        let done = done.clone();
+        std::thread::spawn(move || {
+            count();
+            let _ = done.send(());
+        });
+    }
+    for _ in 0..2 {
+        let limit = std::time::Duration::from_secs(10);
+        assert!(finished.recv_timeout(limit).is_ok());
+    }
+    let state = RealHost.encode_take(lock);
+    assert_eq!(state.frames, 2000);
+    RealHost.encode_lock_destroy(lock, state);
 }

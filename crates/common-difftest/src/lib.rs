@@ -1,10 +1,11 @@
 //! Support for the differential tests of `rmpv-common` against mpv's C.
 //!
 //! `av` is `FFmpeg` for both sides, with a record of the calls into it, and
-//! `av_log` the logger and the process for `common/av_log.c`. `log`
-//! records what both sides log. `mux` has the host of the tests of
-//! `common/recorder.c` and `common/encode_lavc.c`, and their record. `slots` passes `printf` arguments to
-//! a C variadic function. The declarations of the C are in the crate
+//! `av_log` the host of the tests of `common/av_log.c`. `log` records what
+//! both sides log. `mux` has the host of the tests of `common/recorder.c`
+//! and `common/encode_lavc.c`, and their record. `host` has the host of the
+//! other files, whose answers a test scripts. `slots` passes `printf`
+//! arguments to a C variadic function. The declarations of the C are in the crate
 //! `rmpv-mpv-sys`, and the input generator is that of `rmpv-misc-difftest`.
 //!
 //! The crate is empty unless the build script found mpv's static build.
@@ -25,7 +26,6 @@
     reason = "the numbers fit: pointers, and lengths that the C keeps in an int"
 )]
 pub mod av;
-#[expect(clippy::cast_possible_truncation, reason = "the numbers are pointers")]
 pub mod av_log;
 #[expect(
     clippy::unwrap_used,
@@ -69,7 +69,8 @@ pub mod mux;
 )]
 pub mod slots;
 
-use std::ffi::c_char;
+use std::ffi::{c_char, c_void};
+use std::ptr::with_exposed_provenance_mut;
 
 use rmpv_misc_difftest::copy_cstr;
 use rmpv_misc_difftest::input::Rng;
@@ -96,6 +97,17 @@ pub fn run(name: &str, seed: u64, count: usize, mut case: impl FnMut(&mut Rng)) 
 #[must_use]
 pub fn opt_cstr(s: *const c_char) -> Option<Vec<u8>> {
     (!s.is_null()).then(|| copy_cstr(s))
+}
+
+/// The pointer that the port has as the number `id`.
+#[expect(clippy::cast_possible_truncation, reason = "the number is a pointer")]
+pub(crate) const fn pointer(id: u64) -> *mut c_void {
+    with_exposed_provenance_mut(id as usize)
+}
+
+/// The pointer as the number that the port has for it.
+pub(crate) fn number<T>(ptr: *const T) -> u64 {
+    ptr.expose_provenance() as u64
 }
 
 /// `bytes` as text, for the message of a failed assertion.

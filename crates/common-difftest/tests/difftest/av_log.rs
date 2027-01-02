@@ -7,11 +7,12 @@ use rmpv_common::av_log::{self as port, AvLogState};
 use rmpv_common::ffmpeg::AvObject;
 use rmpv_common::global::MpvGlobal;
 use rmpv_common::host::Host;
-use rmpv_common::real::RealHost;
 use rmpv_common::real::avlib::library;
 use rmpv_common::real::msg::Message;
 use rmpv_common_difftest::av::{Script, recorded};
-use rmpv_common_difftest::av_log::{c_locked, log_name, port_locked, setup, take_at_exit};
+use rmpv_common_difftest::av_log::{
+    AvLogHost, c_locked, log_name, port_locked, setup, take_at_exit,
+};
 use rmpv_common_difftest::log::{c_messages, log_pair, port_messages};
 use rmpv_common_difftest::slots::Slots;
 use rmpv_common_difftest::{N, opt_cstr, run, show};
@@ -139,8 +140,8 @@ fn step(level: i32, c_side: impl FnOnce(), port_side: impl FnOnce()) {
 }
 
 fn port_state() -> AvLogState {
-    let state = RealHost.av_log_lock();
-    RealHost.av_log_unlock(state.clone());
+    let state = AvLogHost.av_log_lock();
+    AvLogHost.av_log_unlock(state.clone());
     state
 }
 
@@ -178,7 +179,7 @@ fn callbacks() {
     step(
         0,
         || c!(dt_uninit_libav(null_mut())),
-        || port::uninit_libav(&mut RealHost, None),
+        || port::uninit_libav(&mut AvLogHost, None),
     );
     compare_states();
     run(
@@ -194,7 +195,7 @@ fn callbacks() {
                     step(
                         level,
                         || c!(dt_init_libav(g)),
-                        || port::init_libav(&mut RealHost, number),
+                        || port::init_libav(&mut AvLogHost, number),
                     );
                 }
                 2 => {
@@ -202,7 +203,7 @@ fn callbacks() {
                     step(
                         level,
                         || c!(dt_uninit_libav(g)),
-                        || port::uninit_libav(&mut RealHost, global(g)),
+                        || port::uninit_libav(&mut AvLogHost, global(g)),
                     );
                 }
                 _ => {
@@ -224,7 +225,7 @@ fn callbacks() {
                             },
                             || {
                                 port::mp_msg_av_log_callback(
-                                    &mut RealHost,
+                                    &mut AvLogHost,
                                     object(ptr),
                                     av_level,
                                     fmt,
@@ -243,7 +244,7 @@ fn callbacks() {
         step(
             0,
             || c!(dt_uninit_libav(g)),
-            || port::uninit_libav(&mut RealHost, global(g)),
+            || port::uninit_libav(&mut AvLogHost, global(g)),
         );
         c!(ta_free(g));
     }
@@ -261,7 +262,7 @@ fn compare_parts(objects: &Objects, rng: &mut Rng, state: &AvLogState) {
         });
         let mut got = Vec::new();
         let port_side = port_messages(|| {
-            got = log_name(port::get_av_log(&mut RealHost, state, object(ptr)).id);
+            got = log_name(port::get_av_log(&mut AvLogHost, state, object(ptr)).id);
         });
         assert_eq!(want, got);
         assert_eq!(named(c_side), named(port_side));
@@ -271,7 +272,7 @@ fn compare_parts(objects: &Objects, rng: &mut Rng, state: &AvLogState) {
     {
         assert_eq!(
             opt_cstr(c!(dt_avclass_item_name(ptr))),
-            port::avclass_item_name(&mut RealHost, obj, avc)
+            port::avclass_item_name(&mut AvLogHost, obj, avc)
         );
     }
 }
@@ -306,7 +307,7 @@ fn check_library_versions() {
             c_messages(|| c!(dt_check_library_versions(c_log, v)))
         });
         let (got, got_calls) = recorded(Script::default(), || {
-            port_messages(|| port::check_library_versions(&mut RealHost, r_log, v))
+            port_messages(|| port::check_library_versions(&mut AvLogHost, r_log, v))
         });
         // Where the program ends, the port sends nothing more.
         let got = match take_at_exit() {

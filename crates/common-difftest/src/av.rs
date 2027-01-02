@@ -20,7 +20,7 @@ use rmpv_misc_difftest::ffi::{self, borrow};
 use rmpv_misc_difftest::input::cstring;
 use rmpv_misc_difftest::{c, copy_cstr, copy_out};
 
-use crate::opt_cstr;
+use crate::{number, opt_cstr, pointer};
 
 /// Which calls into `FFmpeg` fail, and what `av_cpu_count` returns.
 #[derive(Debug, Clone, Copy, Default)]
@@ -293,16 +293,6 @@ fn class_at(priv_class: *const *const c_void) -> Option<AvObject> {
     (!borrow::<*const c_void>(priv_class.cast()).is_null()).then(|| AvObject {
         id: number(priv_class),
     })
-}
-
-/// The pointer as the number that the port has for it.
-fn number<T>(ptr: *const T) -> u64 {
-    ptr.expose_provenance() as u64
-}
-
-/// The pointer that the port has as the number `id`.
-const fn pointer(id: u64) -> *mut c_void {
-    with_exposed_provenance_mut(id as usize)
 }
 
 fn from_c_oformat(format: *const ffi::AvOutputFormat) -> Option<AvOutputFormat> {

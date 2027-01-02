@@ -79,14 +79,11 @@ macro_rules! real_av_log {
         $crate::host::real_host! {
             fn av_log_lock() -> AvLogState;
             fn av_log_unlock(state: AvLogState);
-            fn mp_msg_test(log: MpLog, lev: i32) -> bool;
             fn av_log_set_callback(mpv: bool);
             fn avformat_network_init() -> i32;
             fn av_class(obj: AvObject) -> Option<AvClass>;
             fn av_class_item_name(obj: AvObject) -> Option<Vec<u8>>;
             fn avformat_has_iformat(s: AvObject) -> bool;
-            fn vfprintf_stderr(fmt: &[u8], vl: &[CArg<'_>]);
-            fn exit(status: i32);
             fn avcodec_version() -> u32;
             fn avfilter_version() -> u32;
             fn avformat_version() -> u32;
@@ -98,6 +95,18 @@ macro_rules! real_av_log {
     };
 }
 pub(crate) use real_av_log;
+
+/// The calls of `common/av_log.c` that are not for `FFmpeg`.
+macro_rules! real_av_log_outside {
+    () => {
+        $crate::host::real_host! {
+            fn mp_msg_test(log: MpLog, lev: i32) -> bool;
+            fn vfprintf_stderr(fmt: &[u8], vl: &[CArg<'_>]);
+            fn exit(status: i32);
+        }
+    };
+}
+pub(crate) use real_av_log_outside;
 
 /// The calls of `common/encode_lavc.c` and `common/recorder.c` into `FFmpeg`.
 macro_rules! real_muxer {
@@ -181,6 +190,7 @@ macro_rules! real_muxer_outside {
         }
     };
 }
+pub(crate) use real_muxer_outside;
 
 /// The calls of `common/playlist.c` into `demux/`.
 macro_rules! real_demuxer {
@@ -249,6 +259,7 @@ impl Host for ScriptHost {
 
     real_av_common!();
     real_av_log!();
+    real_av_log_outside!();
     real_muxer!();
     real_muxer_outside!();
 

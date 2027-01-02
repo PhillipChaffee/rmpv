@@ -12,7 +12,7 @@ use std::ffi::{c_char, c_void};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::ptr::{null, null_mut, with_exposed_provenance_mut};
+use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use rmpv_common::real::RealHost;
@@ -25,7 +25,10 @@ use rmpv_misc_difftest::{c, copy_cstr, copy_out};
 
 use crate::av::{self, from_c_packet, take_text, to_c_packet};
 use crate::host::prelude::*;
-use crate::host::{real_av_common, real_av_log, real_demuxer, real_muxer, real_stats};
+use crate::host::{
+    real_av_common, real_av_log, real_av_log_outside, real_demuxer, real_muxer, real_stats,
+};
+use crate::{number, pointer};
 
 /// The name of a side's folder in a path, before [`Side::path`] fills it in.
 pub const DIR: &str = "DIR";
@@ -212,14 +215,6 @@ pub struct MuxHost {
     /// The packets of `demux_copy_packet`: the number of their buffer, which
     /// no other packet has, and the `struct demux_packet *`.
     packets: Vec<(u64, *mut c_void)>,
-}
-
-const fn pointer(id: u64) -> *mut c_void {
-    with_exposed_provenance_mut(id as usize)
-}
-
-fn number(ptr: *mut c_void) -> u64 {
-    ptr.expose_provenance() as u64
 }
 
 fn note(text: &str) {
@@ -411,6 +406,7 @@ impl Host for MuxHost {
 
     real_av_common!();
     real_av_log!();
+    real_av_log_outside!();
     real_muxer!();
     real_demuxer!();
     real_stats!();

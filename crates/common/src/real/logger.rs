@@ -9,7 +9,6 @@
 //! Two files that the logger calls are not ported yet. `osdep/terminal.c`
 //! and `options/path.c` are functions in [`Outside`], with a stand-in each.
 
-use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fmt;
 use std::fs::File;
@@ -18,130 +17,29 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard as StdMutexGuard, PoisonError, Weak};
 
 #[cfg(loom)]
-use loom::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+use loom::sync::Condvar;
 #[cfg(loom)]
-use loom::sync::{Condvar, Mutex, MutexGuard};
+use loom::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 #[cfg(loom)]
 use loom::thread;
 #[cfg(not(loom))]
-use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+use std::sync::Condvar;
 #[cfg(not(loom))]
-use std::sync::{Condvar, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 #[cfg(not(loom))]
 use std::thread;
 
 use rmpv_misc::cprintf::{CArg, vsnprintf};
 use rmpv_misc::threads::{NS_PER_S, mp_time_ns};
 
+use crate::global::MpvGlobal;
 use crate::host::MsgHost;
 use crate::msg::{
     self, MP_NULL_LOG, MpFile, MpLog, MpLogBuffer, MpLogBufferState, MpLogRoot, NO_FILE, STDERR,
     STDOUT, WakeupCb,
 };
-
-/// A lock that hands out what it guards: [`Lock::lock`] takes the value, and
-/// [`Lock::unlock`] puts it back. A thread that finds no value waits.
-///
-/// Before the first `unlock` there is no value, as a `mp_mutex` is unusable
-/// before `mp_mutex_init`.
-#[derive(Debug)]
-struct Lock<T> {
-    value: Mutex<Option<T>>,
-    unlocked: Condvar,
-}
-
-/// `m.lock()`. Nothing panics while one of these mutexes is held.
-fn guard<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-impl<T> Lock<T> {
-    #[cfg_attr(
-        not(loom),
-        expect(
-            clippy::missing_const_for_fn,
-            reason = "loom's Mutex::new is not const"
-        )
-    )]
-    fn new() -> Self {
-        Self {
-            value: Mutex::new(None),
-            unlocked: Condvar::new(),
-        }
-    }
-
-    fn lock(&self) -> T {
-        self.take(guard(&self.value))
-    }
-
-    fn take(&self, mut value: MutexGuard<'_, Option<T>>) -> T {
-        loop {
-            if let Some(v) = value.take() {
-                return v;
-            }
-            value = self
-                .unlocked
-                .wait(value)
-                .unwrap_or_else(PoisonError::into_inner);
-        }
-    }
-
-    fn unlock(&self, v: T) {
-        *guard(&self.value) = Some(v);
-        self.unlocked.notify_one();
-    }
-
-    /// Unlocks, waits for `cond` and locks again. A broadcast by a thread
-    /// that took the lock after this one gave it back is not missed: that
-    /// thread needs the mutex, which this one holds until it waits.
-    #[expect(
-        clippy::significant_drop_tightening,
-        reason = "the mutex is held until the wait begins, or a wakeup is lost"
-    )]
-    fn wait(&self, cond: &Condvar, v: T) -> T {
-        let mut value = guard(&self.value);
-        *value = Some(v);
-        self.unlocked.notify_one();
-        let value = cond.wait(value).unwrap_or_else(PoisonError::into_inner);
-        self.take(value)
-    }
-}
-
-/// A map from the numbers that stand for pointers to what they point to. Its
-/// mutex is the standard library's also under loom, because it is held only
-/// to look a number up.
-#[derive(Debug)]
-struct Table<T>(StdMutex<(u64, BTreeMap<u64, T>)>);
-
-impl<T> Table<T> {
-    /// A table that gives out the numbers from `first` on.
-    const fn new(first: u64) -> Self {
-        Self(StdMutex::new((first, BTreeMap::new())))
-    }
-
-    fn with<R>(&self, f: impl FnOnce(&mut (u64, BTreeMap<u64, T>)) -> R) -> R {
-        f(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
-    }
-
-    fn add(&self, value: T) -> u64 {
-        self.with(|(next, map)| {
-            let id = *next;
-            *next += 1;
-            map.insert(id, value);
-            id
-        })
-    }
-
-    fn remove(&self, id: u64) -> Option<T> {
-        self.with(|(_, map)| map.remove(&id))
-    }
-}
-
-impl<T: Clone> Table<T> {
-    fn get(&self, id: u64) -> Option<T> {
-        self.with(|(_, map)| map.get(&id).cloned())
-    }
-}
+use crate::real::playlist::mp_get_user_path;
+use crate::real::sync::{Lock, Table};
 
 /// The two atomic fields of `struct mp_log`.
 #[derive(Debug)]
@@ -163,6 +61,9 @@ impl LogAtomics {
     }
 }
 
+/// The global of a path that does not depend on one.
+const NO_GLOBAL: MpvGlobal = MpvGlobal { id: 0 };
+
 /// The functions of mpv that the logger calls and that are not ported yet.
 #[derive(Debug, Clone, Copy)]
 pub struct Outside {
@@ -171,7 +72,7 @@ pub struct Outside {
     /// `terminal_get_size`. The stand-in returns 0 twice, which is an unknown
     /// size.
     pub terminal_get_size: fn() -> (i32, i32),
-    /// `mp_get_user_path`. The stand-in returns the path as it is.
+    /// `mp_get_user_path`. The stand-in is that of [`playlist`](super::playlist).
     pub mp_get_user_path: fn(Option<&[u8]>) -> Option<Vec<u8>>,
 }
 
@@ -180,7 +81,7 @@ impl Default for Outside {
         Self {
             terminal_in_background: || false,
             terminal_get_size: || (0, 0),
-            mp_get_user_path: |path| path.map(<[u8]>::to_vec),
+            mp_get_user_path: |path| path.map(|path| mp_get_user_path(NO_GLOBAL, path)),
         }
     }
 }
@@ -264,7 +165,8 @@ impl LogHost {
     ///
     /// The C takes no lock, because it writes only to the new log. Here the
     /// logs are in one table, so this takes the lock of the root: no caller
-    /// may hold it, and none in mpv does. The log lives as long as the root.
+    /// may hold it, and none in mpv does. The log lives until
+    /// [`LogHost::talloc_free`], or as long as the root.
     #[must_use]
     pub fn mp_log_new(&self, parent: MpLog, name: Option<&[u8]>) -> MpLog {
         if parent.id == 0 {
@@ -282,6 +184,24 @@ impl LogHost {
         }
         self.shared.root.unlock(root);
         MpLog { id }
+    }
+
+    /// `talloc_free(log)`. Its number names no log from here on, and is not
+    /// given out again: an empty entry stays in the root.
+    pub fn talloc_free(&self, log: MpLog) {
+        if log.id == 0 {
+            return;
+        }
+        self.shared.logs.remove(log.id);
+        let mut root = self.shared.root.lock();
+        if let Some(fields) = usize::try_from(log.id)
+            .ok()
+            .and_then(|n| root.logs.get_mut(n))
+        {
+            msg::destroy_log(fields);
+            *fields = msg::null_log();
+        }
+        self.shared.root.unlock(root);
     }
 
     /// The number of `log` in the whole process, for the files that log

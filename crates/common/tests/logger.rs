@@ -10,12 +10,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use nix as _;
-use rmpv_common::host::Host as _;
+use rmpv_common::encode_lavc::{EncodeOpts, encode_opts_new};
+use rmpv_common::host::{Host as _, MsgHost as _};
 use rmpv_common::msg::{
     self, MP_GLOBAL_LOG, MP_NULL_LOG, MSGL_ERR, MSGL_INFO, MSGL_STATUS, MpLogOwner, MsgOpts,
     WakeupCb,
 };
 use rmpv_common::real::RealHost;
+use rmpv_common::real::global::{Global, mpv_global_free, mpv_global_new};
 use rmpv_common::real::logger::{LogHost, Outside};
 use rmpv_misc as _;
 use rmpv_misc::cprintf::CArg;
@@ -108,6 +110,67 @@ fn no_such_folder() {
     assert!(!msg::mp_msg_has_log_file(&mut h));
     let entry = msg::mp_msg_log_buffer_read(&mut h, buffer).unwrap();
     assert_eq!(entry.text, b"Failed to open log file '/dev/null/log'\n");
+
+    // `~/` is the home folder, where this name is taken by no folder.
+    let opts = options(Some("~/rmpv-no-such-folder/log"));
+    msg::mp_msg_update_msglevels(&mut h, &mut owner, &opts);
+    let entry = msg::mp_msg_log_buffer_read(&mut h, buffer).unwrap();
+    let home = std::env::var("HOME").unwrap_or_default();
+    let path = std::path::Path::new(&home).join("rmpv-no-such-folder/log");
+    let text = format!("Failed to open log file '{}'\n", path.display());
+    assert_eq!(String::from_utf8_lossy(&entry.text), text);
+    msg::mp_msg_log_buffer_destroy(&mut h, Some(buffer));
+    msg::mp_msg_uninit(&mut h, &mut owner);
+}
+
+/// The files of `common/` get their logs from a global, and a log that is
+/// freed sends nothing.
+#[test]
+fn logs_of_a_global() {
+    let (mut h, mut owner) = logger();
+    let buffer = msg::mp_msg_log_buffer_new(&mut h, 10, MSGL_INFO, WakeupCb::Unset);
+    let opts = EncodeOpts {
+        file: Some(b"out.mkv".to_vec()),
+        ..encode_opts_new()
+    };
+    let global = mpv_global_new(Global {
+        log: h.handle(MP_GLOBAL_LOG),
+        encode_opts: opts.clone(),
+    });
+    assert_eq!(RealHost.mp_get_encode_opts(global), opts);
+
+    let parent = RealHost.global_log(global);
+    let log = RealHost.mp_log_new(parent, b"recorder");
+    assert!(RealHost.mp_msg_test(log, MSGL_STATUS));
+    assert!(!RealHost.mp_msg_test(log, MSGL_STATUS + 1));
+    RealHost.mp_msg(log, MSGL_ERR, b"first\n", &[]);
+    RealHost.talloc_free_log(log);
+    RealHost.mp_msg(log, MSGL_ERR, b"second\n", &[]);
+    assert!(!RealHost.mp_msg_test(log, MSGL_ERR));
+    let root = h.root_take();
+    assert!(root.logs.iter().all(|l| l.verbose_prefix != b"recorder"));
+    h.root_put(root);
+    // The next log has a number of its own.
+    let next = RealHost.mp_log_new(parent, b"encode");
+    RealHost.mp_msg(next, MSGL_ERR, b"third\n", &[]);
+    for wanted in [(&b"recorder"[..], &b"first\n"[..]), (b"encode", b"third\n")] {
+        let entry = msg::mp_msg_log_buffer_read(&mut h, buffer).unwrap();
+        assert_eq!((&entry.prefix[..], &entry.text[..]), wanted);
+    }
+    assert!(msg::mp_msg_log_buffer_read(&mut h, buffer).is_none());
+
+    RealHost.mp_msg_force_stderr(global, true);
+    let root = h.root_take();
+    assert!(root.force_stderr);
+    h.root_put(root);
+
+    // Without a global there is no log and no option.
+    mpv_global_free(global);
+    assert_eq!(RealHost.global_log(global), MP_NULL_LOG);
+    assert_eq!(RealHost.mp_log_new(MP_NULL_LOG, b"x"), MP_NULL_LOG);
+    assert!(!RealHost.mp_msg_test(MP_NULL_LOG, MSGL_ERR));
+    assert_eq!(RealHost.mp_get_encode_opts(global), encode_opts_new());
+    RealHost.mp_msg_force_stderr(global, true);
     msg::mp_msg_log_buffer_destroy(&mut h, Some(buffer));
     msg::mp_msg_uninit(&mut h, &mut owner);
 }
