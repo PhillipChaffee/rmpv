@@ -14,3 +14,4 @@
 /pilot/stream-lean/out
 /pilot/stream-lean/probe/target
 /pilot/stream-lean/probe/Cargo.lock
+__pycache__/

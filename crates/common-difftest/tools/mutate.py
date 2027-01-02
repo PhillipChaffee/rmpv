@@ -6,25 +6,15 @@ Usage (from the repository root):
 
 Each entry plants one bug in crates/common, runs the test named with it, and
 expects that test to fail. With FILE arguments (`tags.rs`), only the bugs in
-those files are planted. The source file is restored afterwards. Exits
-non-zero if a bug went unnoticed or the text to replace is no longer there.
-
-A bug counts as caught only if its test ran and failed. So the tests must
-build, and pass, without a bug: this is checked first.
+those files are planted. `tools/planted_bugs.py` says what counts as caught.
+The source file is restored afterwards. Exits non-zero if a bug went unnoticed
+or the text to replace is no longer there.
 """
-import os
-import subprocess
 import sys
 from pathlib import Path
 
-# The release profile optimizes the whole program, which takes longer than most
-# of the tests. This one builds again in seconds.
-QUICK = os.environ | {
-    "CARGO_INCREMENTAL": "1",
-    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "64",
-    "CARGO_PROFILE_RELEASE_LTO": "off",
-    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "1",
-}
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from planted_bugs import Bug, run  # noqa: E402
 
 ESCAPED = "common::mp_append_escaped_string"
 MSG_SEQUENCES = "msg::sequences::sequences"
@@ -520,46 +510,7 @@ MUTATIONS = [
     ("cdouble.rs", "    if q > 104 {", "    if q > 105 {", "cdouble::float_and_double"),
 ]
 
-
-def cargo_test(*args: str) -> subprocess.CompletedProcess:
-    """Run `cargo test` for the differential tests."""
-    return subprocess.run(
-        ["cargo", "test", "-q", "-j2", "-p", "rmpv-common-difftest", "--release", *args],
-        capture_output=True, text=True, check=False, env=QUICK)
-
-
-def outcome(test: str) -> str:
-    """`ok` or `FAILED` for a test that ran, else `did not run`."""
-    run = cargo_test("--test", "difftest", "--", "--exact", test)
-    for line in run.stdout.splitlines():
-        if line.startswith("test result: ") and ("1 passed; 0 failed" in line or "0 passed; 1 failed" in line):
-            return line.split()[2].rstrip(".")
-    # A test that ends the process, by a signal or an abort, prints no result.
-    started = "running 1 test" in run.stdout
-    return "FAILED" if started and "signal:" in run.stderr else "did not run"
-
-
-def caught(path: Path, old: str, new: str, test: str) -> bool:
-    """Plant one bug and say whether `test` fails with it."""
-    source = path.read_text(encoding="utf-8")
-    if old not in source:
-        print("MISSING   ", path.name, old[:50].replace("\n", " "))
-        return False
-    path.write_text(source.replace(old, new, 1), encoding="utf-8")
-    try:
-        result = outcome(test)
-    finally:
-        path.write_text(source, encoding="utf-8")
-    verdict = {"FAILED": "caught    ", "ok": "NOT CAUGHT"}.get(result, "NOT RUN   ")
-    print(verdict, path.name, test, "|", (new or "(removed) " + old)[:60].replace("\n", " "))
-    return result == "FAILED"
-
-
-FILES = sys.argv[1:]
-planted = [m for m in MUTATIONS if not FILES or m[0] in FILES]
-for test in sorted({m[3] for m in planted}):
-    if (result := outcome(test)) != "ok":
-        sys.exit(f"{test} without a bug: {result}")
-results = [caught(Path("crates/common/src") / name, old, new, test) for name, old, new, test in planted]
-print(f"{sum(results)} of {len(results)} planted bugs caught")
-sys.exit(0 if all(results) else 1)
+if __name__ == "__main__":
+    files = sys.argv[1:]
+    run("rmpv-common-difftest", "crates/common/src",
+        [Bug(*m) for m in MUTATIONS if not files or m[0] in files])

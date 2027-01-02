@@ -113,8 +113,8 @@ For `common/foo.c`:
 ## Planted bugs
 
 `tools/mutate.py` changes one line of the port at a time and expects the test
-named with it to fail. It first runs each test without a bug, which must pass, and
-a bug that does not compile is not caught:
+named with it to fail. `tools/planted_bugs.py` in the root of the repository says
+what counts as caught, for the three difftest crates:
 
 ```bash
 crates/common-difftest/tools/mutate.py            # every planted bug

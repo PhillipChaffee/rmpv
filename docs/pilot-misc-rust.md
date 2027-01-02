@@ -33,7 +33,7 @@ Where the work is:
 | Path | Contents |
 | --- | --- |
 | `crates/misc` | The port (`rmpv-misc`), `#![forbid(unsafe_code)]`. Its `README.md` holds the C-to-Rust conventions. `tests/loom.rs` holds the loom models of the threaded ports. |
-| `crates/misc-difftest` | FFI to `libmpv.a`, shims that reach static C functions and call variadic ones, and the differential tests. `tools/mutate.py` plants 34 bugs in the port and checks that the tests catch each. |
+| `crates/misc-difftest` | FFI to `libmpv.a`, shims that reach static C functions and call variadic ones, and the differential tests. `tools/mutate.py` plants 43 bugs in the port and checks that the tests catch each. |
 | `pilot/misc-lean` | `translate.sh` (Charon and Aeneas), both generated Lean files, the Lake project, and `status.py`, which prints the table below. |
 
 ## How to rerun
@@ -432,12 +432,12 @@ tests), `printf("%f")`, `printf("%" PRId64)`, `memcmp`/`strcmp`/
 the `common/` helpers `mp_log2`, `mp_round_next_power_of_2` and
 `mp_append_utf8_bstr`. Each runs against glibc or mpv's own object code.
 
-`tools/mutate.py` plants 34 bugs in the port, one at a time (wrong bounds,
+`tools/mutate.py` plants 43 bugs in the port, one at a time (wrong bounds,
 dropped `0b` prefix, `ERANGE` dropped, NUL handling changed, a skipped
 comparison, and for the ports added last the octal marker, `%a` rounding,
 the `%#g` carry, the scanf sign and `0b` prefix, `strtof`'s sticky bits,
 notify merging, the interrupt rule, the pool's thread limit, the retrigger
-on reparenting and the pipe write); the differential tests catch all 34.
+on reparenting and the pipe write); the differential tests catch all 43.
 The first run missed the `strtof` one, and four inputs at halfway points
 were added.
 

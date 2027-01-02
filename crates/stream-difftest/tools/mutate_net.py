@@ -6,14 +6,17 @@ Usage (from the repository root): crates/stream-difftest/tools/mutate_net.py [TE
 With arguments, only the entries whose text to replace contains one of them run.
 
 Each entry plants one bug in crates/stream, runs the test named with it, and
-expects that test to fail. The source file is restored afterwards. Exits
-non-zero if a bug went unnoticed or the text to replace is no longer there.
+expects that test to fail (`tools/planted_bugs.py` says what counts). The
+source file is restored afterwards. Exits non-zero if a bug went unnoticed or
+the text to replace is no longer there.
 """
-import subprocess
 import sys
+from pathlib import Path
 
-# (file, text to replace, replacement, test binary, test filter)
-ONLY = sys.argv[1:]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from planted_bugs import Bug, run  # noqa: E402
+
+# (file, text to replace, replacement, test binary, test)
 MUTATIONS = [
     ("network.rs", "if mi > 0 {", "if mi >= 0 {", "network", "mp_icy_add_header"),
     ("network.rs", "    let val = bstr_strip(val);\n\n    if bstrcasecmp0(name, b\"Icy-MetaInt\")",
@@ -37,15 +40,15 @@ MUTATIONS = [
      "mp_parse_icy_metadata"),
     ("network.rs", "let end = bstr_find(packet, bstr0(b\"';\"));", "let end = bstr_find(packet, bstr0(b\"'\"));",
      "network", "mp_parse_icy_metadata"),
-    ("network.rs", "    let charset = mp_charset_guess(text, cp, 0);\n    mp_iconv_to_utf8(text, charset, 0)",
-     "    mp_iconv_to_utf8(text, cp, 8)", "network", "header_to_utf8"),
-    ("network.rs", "if url[i as usize] != b'%' || i > len - 3 {", "if url[i as usize] != b'%' || i > len - 2 {",
-     "network", "mp_parse_content_disposition"),
-    ("network.rs", "        return 10 + (c - b'a') as i32;", "        return (c - b'a') as i32;", "network",
+    ("network.rs", "    let charset = charset_guess(h, &s.log, text, cp, 0);\n    mp_iconv_to_utf8(text, charset, 0)",
+     "    let _ = charset_guess(h, &s.log, text, cp, 0);\n    mp_iconv_to_utf8(text, cp, 8)", "network", "header_to_utf8"),
+    ("stream.rs", "if cstr_at(url, i as usize) != b'%' || i > len - 3 {",
+     "if cstr_at(url, i as usize) != b'%' || i > len - 4 {", "network", "mp_parse_content_disposition"),
+    ("stream.rs", "        return 10 + (c - b'a') as i32;", "        return (c - b'a') as i32;", "network",
      "mp_parse_content_disposition"),
     ("network.rs", "        semi = bstrchr(rest, b';' as i32);", "        semi = bstrchr(value, b';' as i32);",
      "network", "mp_parse_content_disposition"),
-    ("network.rs", "    let decoded = bstr0(&unescaped);", "    let decoded = unescaped.as_slice();", "network",
+    ("network.rs", "let unescaped = mp_url_unescape(&bstrto0(rest));", "let unescaped = bstrto0(rest);", "network",
      "mp_parse_content_disposition"),
     ("network.rs", "    if name.is_empty() && !plain.is_empty() {", "    if !plain.is_empty() {", "network",
      "mp_parse_content_disposition"),
@@ -70,28 +73,13 @@ MUTATIONS = [
     ("cookies.rs", "    while n > 0 {\n        n -= 1;\n        let cookie = &list[n];",
      "    while n > 0 {\n        n -= 1;\n        let cookie = &list[list.len() - 1 - n];", "cookies", "cookies_lavf_list"),
     ("cookies.rs", "put(&mut t, b\"; path=\");", "put(&mut t, b\";path=\");", "cookies", "cookies_lavf_list"),
-    ("cookies.rs", "    if data.len() > MAX_FILE_SIZE {", "    if data.len() >= MAX_FILE_SIZE {", "cookies", "cookies_lavf"),
-    ("cookies.rs", "    match read_cookie_file(cstr(filename)) {", "    match read_cookie_file(filename) {", "cookies",
-     "cookies_lavf"),
+    ("cookies.rs", "const MAX_FILE_SIZE: i32 = 1_000_000;", "const MAX_FILE_SIZE: i32 = 999_999;", "cookies", "cookies_lavf"),
+    ("cookies.rs", "        filename,\n        STREAM_READ_FILE_FLAGS_DEFAULT", "        b\"\",\n        STREAM_READ_FILE_FLAGS_DEFAULT",
+     "cookies", "cookies_lavf"),
 ]
 
-ok = True
-for name, old, new, binary, test in MUTATIONS:
-    if ONLY and not any(o in old for o in ONLY):
-        continue
-    path = "crates/stream/src/" + name
-    source = open(path).read()
-    if old not in source:
-        print("MISSING   ", name, old[:50].replace("\n", " "))
-        ok = False
-        continue
-    open(path, "w").write(source.replace(old, new, 1))
-    try:
-        run = subprocess.run(["cargo", "test", "-q", "-j2", "-p", "rmpv-stream-difftest", "--release", "--test", binary,
-                              "--", "--exact", test], capture_output=True, text=True)
-    finally:
-        open(path, "w").write(source)
-    caught = run.returncode != 0 and "panicked" in run.stdout + run.stderr
-    print("caught    " if caught else "NOT CAUGHT", name, test, "|", new[:50].replace("\n", " "))
-    ok &= caught
-sys.exit(0 if ok else 1)
+if __name__ == "__main__":
+    wanted = sys.argv[1:]
+    run("rmpv-stream-difftest", "crates/stream/src",
+        [Bug(file, old, new, test, binary) for file, old, new, binary, test in MUTATIONS
+         if not wanted or any(text in old for text in wanted)])
