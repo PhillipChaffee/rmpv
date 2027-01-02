@@ -111,7 +111,8 @@ char *dt_enc_show_encoder(struct encoder_context *p)
     char *text = NULL;
     size_t len = 0;
     FILE *f = open_memstream(&text, &len);
-    AVCodecParameters none = {.codec_type = -1};
+    // The port has no NULL here, only parameters that no one set.
+    AVCodecParameters none = {.codec_type = -1, .format = -1};
     AVCodecParameters *par = p->info.codecpar ? p->info.codecpar : &none;
     fprintf(f, "type %d timebase %d/%d codecpar %d %d %d %dx%d %d encoder %d mux_stream %d "
             "twopass %d",

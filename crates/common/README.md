@@ -352,9 +352,9 @@ mpv-cover -- diff common` lists them. It also finds one in `msg.h`,
 | `stats.c` | 17 | Ported |
 | `av_common.c` | 25 | Ported |
 | `av_log.c` | 7 | Ported |
-| `encode_lavc.c` | 22 | Open |
+| `encode_lavc.c` | 22 | Ported |
 | `recorder.c` | 10 | Ported |
-| **Sum** | **197** | 175 ported |
+| **Sum** | **197** | 197 ported |
 
 What each open file needs from outside, and the shape proposed for it. The
 proposals come from reading the C; no code stands behind them yet.

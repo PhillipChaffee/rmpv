@@ -562,8 +562,7 @@ pub fn show_encoder(p: &EncoderContext) -> String {
         p.info.timebase.den,
         par.codec_type,
         par.codec_id,
-        // NULL has no field.
-        if par.codec_type == -1 { 0 } else { par.format },
+        par.format,
         par.width,
         par.height,
         par.sample_rate,
