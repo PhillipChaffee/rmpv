@@ -13,6 +13,7 @@ use crate::av_common::{
     mp_to_av_stream_type,
 };
 use crate::cdouble::double_sub;
+use crate::clib::opt_bytes;
 use crate::common::{MP_NOPTS_VALUE, MPV_VERSION, mp_add_pts, mp_pts_max, mp_pts_min};
 use crate::demux::{
     DemuxAttachment, DemuxPacket, DemuxPacketPool, STREAM_SUB, STREAM_VIDEO, ShStream,
@@ -277,14 +278,6 @@ fn add_attachment<H: Host>(h: &mut H, rec: &MpRecorder, attachment: &DemuxAttach
     h.av_stream_set_metadata(a_stream, b"filename", opt_bytes(&attachment.name));
     h.av_stream_set_metadata(a_stream, b"mimetype", opt_bytes(&attachment.r#type));
     true
-}
-
-/// The string as a view.
-fn opt_bytes(s: &Option<Vec<u8>>) -> Option<&[u8]> {
-    match s {
-        Some(s) => Some(&s[..]),
-        None => None,
-    }
 }
 
 /// The part of [`mp_recorder_create`] that writes the header. The text fits

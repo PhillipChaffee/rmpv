@@ -6,10 +6,11 @@ use rmpv_misc::cprintf::{CArg, vsnprintf};
 
 use super::{
     EncodeLavcContext, EncodeOpts, MuxStream, Stream, encode_lavc_add_packet,
-    encode_lavc_add_stream, is_given, opt_bytes,
+    encode_lavc_add_stream, is_given,
 };
 use crate::av_common::{mp_set_avopts, mp_to_av_stream_type};
 use crate::avutil::{AvRational, av_ts_make_time_string};
+use crate::clib::opt_bytes;
 use crate::demux::{STREAM_VIDEO, stream_type_name};
 use crate::ffmpeg::{
     AV_CODEC_CAP_EXPERIMENTAL, AV_CODEC_FLAG_GLOBAL_HEADER, AV_CODEC_FLAG_PASS1,
@@ -20,9 +21,8 @@ use crate::ffmpeg::{
 use crate::global::MpvGlobal;
 use crate::host::{Host, mp_msg_str, mp_msg_text};
 use crate::msg::{MSGL_ERR, MSGL_FATAL, MSGL_INFO, MSGL_WARN, MpLog};
+use crate::playlist::STREAM_ORIGIN_DIRECT;
 
-/// `STREAM_ORIGIN_DIRECT | STREAM_READ` of `stream/stream.h`.
-const STREAM_ORIGIN_DIRECT: i32 = 1 << 2;
 /// The `max_size` of the log of the first pass.
 const MAX_PASS_LOG: i32 = 1_000_000_000;
 

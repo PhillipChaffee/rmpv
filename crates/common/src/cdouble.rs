@@ -17,6 +17,10 @@ const INF_BITS: u64 = 0x7ff0_0000_0000_0000;
 const QUIET_BIT: u64 = 1 << 51;
 const DEFAULT_NAN: u64 = 0xfff8_0000_0000_0000;
 const IMPLICIT_BIT: u64 = 1 << 52;
+/// The `double` 1.
+pub const ONE: u64 = 0x3ff0_0000_0000_0000;
+/// The `double` 1048576.
+pub const MIB: u64 = 0x4130_0000_0000_0000;
 
 /// Whether the `double` is a NaN.
 #[must_use]

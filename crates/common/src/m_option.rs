@@ -3,12 +3,10 @@
 use rmpv_misc::bstr::bstr_xappend_asprintf;
 use rmpv_misc::cprintf::CArg;
 
-use crate::cdouble::{double_div, double_from_i64};
+use crate::cdouble::{MIB, double_div, double_from_i64};
 
 /// `1024.0`.
 const KIB: u64 = 0x4090_0000_0000_0000;
-/// `1024.0 * 1024.0`.
-const MIB: u64 = 0x4130_0000_0000_0000;
 /// `1024.0 * 1024.0 * 1024.0`.
 const GIB: u64 = 0x41d0_0000_0000_0000;
 /// `1024.0 * 1024.0 * 1024.0 * 1024.0`.

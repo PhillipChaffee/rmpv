@@ -19,7 +19,7 @@ use rmpv_misc::node::{
 };
 
 use crate::cdouble::{
-    double_add, double_div, double_from_i64, double_lt, double_mul, double_to_i64,
+    ONE, double_add, double_div, double_from_i64, double_lt, double_mul, double_to_i64,
 };
 use crate::clib::{Compar, qsort};
 use crate::common::mp_tprintf_buf;
@@ -30,8 +30,6 @@ use crate::msg::MSGL_STATS;
 
 /// `0.0`.
 const ZERO: u64 = 0;
-/// `1.0`.
-const ONE: u64 = 0x3ff0_0000_0000_0000;
 /// `100.0`.
 const HUNDRED: u64 = 0x4059_0000_0000_0000;
 /// `2000.0`.

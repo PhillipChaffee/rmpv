@@ -12,6 +12,7 @@ use crate::cdouble::{
     double_div, double_from_i64, double_lrint, double_lt, double_mul, double_to_i64,
 };
 use crate::chmap::mp_chmap_to_av_layout;
+use crate::clib::{INT_MAX, opt_bytes};
 use crate::codecs::{MpDecoderList, mp_add_decoder};
 use crate::common::MP_NOPTS_VALUE;
 use crate::demux::{DemuxPacket, MpCodecParams, STREAM_AUDIO, STREAM_SUB, STREAM_VIDEO};
@@ -26,8 +27,6 @@ use crate::msg::{MSGL_ERR, MSGL_V, MSGL_WARN, MpLog};
 
 /// `FLAC_STREAMINFO_SIZE` of `FFmpeg`, as the C's comment calls its 34.
 const FLAC_STREAMINFO_SIZE: i32 = 34;
-/// `INT_MAX`.
-const INT_MAX: i64 = 0x7fff_ffff;
 /// The `double` 0.001.
 const MILLI: u64 = 0x3f50_624d_d2f1_a9fc;
 
@@ -102,14 +101,6 @@ fn set_extradata<H: Host>(h: &mut H, avp: &mut AvCodecParameters, extradata: &[u
 /// Whether the extradata starts as a FLAC file does.
 fn is_flac_header(extradata: &[u8]) -> bool {
     extradata.len() >= 8 && memcmp(extradata, b"fLaC", 4) == 0
-}
-
-/// The string as a view.
-fn opt_bytes(s: &Option<Vec<u8>>) -> Option<&[u8]> {
-    match s {
-        Some(s) => Some(&s[..]),
-        None => None,
-    }
 }
 
 /// `mp_set_avctx_codec_headers`.

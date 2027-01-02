@@ -4,8 +4,8 @@
 use rmpv_misc::clib::strcmp;
 use rmpv_misc::cprintf::CArg;
 
-use super::{EncodeOpts, opt_bytes};
-use crate::clib::vsnprintf;
+use super::EncodeOpts;
+use crate::clib::{opt_bytes, vsnprintf};
 use crate::ffmpeg::{
     AV_OPT_FLAG_AUDIO_PARAM, AV_OPT_FLAG_ENCODING_PARAM, AV_OPT_FLAG_VIDEO_PARAM,
     AV_OPT_TYPE_BINARY, AV_OPT_TYPE_CONST, AV_OPT_TYPE_DOUBLE, AV_OPT_TYPE_FLAGS,

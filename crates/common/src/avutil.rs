@@ -13,6 +13,7 @@ use crate::cdouble::{
     double_abs, double_add, double_div, double_floor, double_from_i64, double_is_nan, double_lt,
     double_mul, double_to_i64,
 };
+use crate::clib::INT_MAX;
 
 /// `AVDictionaryEntry`: a key and its value, both C strings.
 #[cfg_attr(not(aeneas), derive(Debug, Clone, PartialEq, Eq))]
@@ -168,8 +169,6 @@ pub struct AvRational {
     pub den: i32,
 }
 
-/// `INT_MAX`.
-const INT_MAX: i64 = 0x7fff_ffff;
 /// `0.5`.
 const HALF: u64 = 0x3fe0_0000_0000_0000;
 

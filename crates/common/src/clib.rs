@@ -1,8 +1,22 @@
 //! Stand-ins for the C library calls of `common/` that `rmpv_misc::clib`
 //! does not have: the `printf` calls that write into a caller's buffer, and
 //! `qsort`.
+//!
+//! [`opt_bytes`] stands for no call: it reads a `char *` that may be NULL.
 
 use rmpv_misc::cprintf::{self, CArg, PrintfError};
+
+/// `INT_MAX`.
+pub const INT_MAX: i64 = 0x7fff_ffff;
+
+/// The string as a view.
+#[must_use]
+pub fn opt_bytes(s: &Option<Vec<u8>>) -> Option<&[u8]> {
+    match s {
+        Some(s) => Some(&s[..]),
+        None => None,
+    }
+}
 
 /// `strnlen(s, maxlen)`. `s` has room for `maxlen` bytes.
 #[must_use]

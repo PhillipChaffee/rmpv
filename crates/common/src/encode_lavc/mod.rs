@@ -27,10 +27,10 @@ use rmpv_misc::cprintf::CArg;
 use crate::av_common::{mp_avdict_print_unset, mp_set_avdict, mp_to_av_stream_type};
 use crate::avutil::{AvDictionary, AvRational, av_dict_free, av_dict_new};
 use crate::cdouble::{
-    double_add, double_div, double_from_i64, double_lt, double_mul, double_sub, double_to_float,
-    float_to_double,
+    MIB, ONE, double_add, double_div, double_from_i64, double_lt, double_mul, double_sub,
+    double_to_float, float_to_double,
 };
-use crate::clib::vsnprintf;
+use crate::clib::{opt_bytes, vsnprintf};
 use crate::common::MP_NOPTS_VALUE;
 use crate::demux::stream_type_name;
 use crate::ffmpeg::{
@@ -42,12 +42,8 @@ use crate::host::{Host, mp_msg_str, mp_msg_text};
 use crate::msg::{MSGL_ERR, MSGL_FATAL, MSGL_INFO, MSGL_V, MSGL_WARN, MpLog};
 use crate::tags::{MpTags, mp_tags_dup, mp_tags_new, mp_tags_remove_str, mp_tags_set_str};
 
-/// The `double` 1.
-const ONE: u64 = 0x3ff0_0000_0000_0000;
 /// The `double` 60.
 const SIXTY: u64 = 0x404e_0000_0000_0000;
-/// The `double` 1048576.
-const MEGA: u64 = 0x4130_0000_0000_0000;
 /// The `double` 0.0001.
 const MIN_POSITION: u64 = 0x3f1a_36e2_eb1c_432d;
 
@@ -194,14 +190,6 @@ pub fn encode_priv_new() -> EncodePriv {
         audioseconds: 0,
         next_in_pts: 0,
         discontinuity_pts_offset: 0,
-    }
-}
-
-/// The string as a view.
-fn opt_bytes(s: &Option<Vec<u8>>) -> Option<&[u8]> {
-    match s {
-        Some(s) => Some(&s[..]),
-        None => None,
     }
 }
 
@@ -768,7 +756,7 @@ fn file_megabytes<H: Host>(h: &mut H, muxer: AvFormatContext, f: u64) -> u64 {
         return 0;
     }
     let size = h.avio_size(pb);
-    double_div(double_div(double_from_i64(size), MEGA), f)
+    double_div(double_div(double_from_i64(size), MIB), f)
 }
 
 /// `encode_lavc_didfail`. `None` stands for NULL.

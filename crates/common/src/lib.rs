@@ -19,7 +19,6 @@
     clippy::missing_const_for_fn,
     clippy::option_if_let_else,
     clippy::question_mark,
-    clippy::ref_option,
     clippy::single_match_else,
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
@@ -75,6 +74,7 @@ pub mod chmap;
     clippy::cast_possible_wrap,
     clippy::indexing_slicing,
     clippy::missing_const_for_fn,
+    clippy::option_if_let_else,
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
 pub mod clib;
@@ -187,8 +187,6 @@ pub mod real;
     clippy::indexing_slicing,
     clippy::manual_let_else,
     clippy::mem_replace_with_default,
-    clippy::option_if_let_else,
-    clippy::ref_option,
     clippy::single_match_else,
     reason = "README.md, \"Lints\", gives the reason for each"
 )]
