@@ -470,7 +470,7 @@ MUTATIONS = [
     ("encode_lavc/mod.rs", "    let fail = p.failed;", "    let fail = !p.header_written;", "encode_lavc::encode_lavc"),
     ("encode_lavc/encoder.rs", "        Some(s) => h.av_stream_time_base(s.st),", "        Some(s) => s.encoder_timebase,", "encode_lavc::encode_lavc"),
     ("encode_lavc/encoder.rs", "    h.free_stream(p.twopass_bytebuffer);\n", "", "encode_lavc::encode_lavc"),
-    ("encode_lavc/encoder.rs", "    let codec_name = if r#type == STREAM_VIDEO {", "    let codec_name = if r#type != STREAM_AUDIO {", "encode_lavc::find_codec_for"),
+    ("encode_lavc/encoder.rs", "    let codec_name = if r#type == STREAM_VIDEO {", "    let codec_name = if r#type != 1 {", "encode_lavc::find_codec_for"),
     ("encode_lavc/encoder.rs", "    let used_auto = !is_given(codec_name);", "    let used_auto = codec_name.is_none();", "encode_lavc::find_codec_for"),
     ("encode_lavc/encoder.rs", "        if codec.r#type == codec_type {", "        {", "encode_lavc::find_codec_for"),
     ("encode_lavc/encoder.rs", "    codec.is_some() || !auto_codec", "    codec.is_some()", "encode_lavc::find_codec_for"),

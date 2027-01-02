@@ -938,8 +938,15 @@ fn same_calls<T: PartialEq + std::fmt::Debug>(
 #[test]
 fn encode_lavc_showhelp() {
     let mut all = String::new();
-    run("encode_lavc_showhelp", 135, 40, |rng| {
+    // First each option alone asks for help, then random ones do.
+    let mut case = 0;
+    run("encode_lavc_showhelp", 135, 46, |rng| {
+        let mut option = 0;
         let mut help = |others: &[&str]| {
+            option += 1;
+            if case < 6 {
+                return (option == case + 1).then(|| b"help".to_vec());
+            }
             let n = rng.below(others.len() + 3);
             others.get(n).map_or_else(
                 || (n > others.len()).then(|| b"help".to_vec()),
@@ -955,6 +962,7 @@ fn encode_lavc_showhelp() {
             aopts: help(&["b"]).into_iter().collect(),
             ..encode_opts_new()
         };
+        case += 1;
         let c_opts = COpts::new(&opts);
         let log = player_log();
         all += &same_calls(
