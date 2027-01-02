@@ -113,7 +113,8 @@ For `common/foo.c`:
 ## Planted bugs
 
 `tools/mutate.py` changes one line of the port at a time and expects the test
-named with it to fail:
+named with it to fail. It first runs each test without a bug, which must pass, and
+a bug that does not compile is not caught:
 
 ```bash
 crates/common-difftest/tools/mutate.py            # every planted bug
