@@ -562,6 +562,31 @@ impl<'a> Session<'a> {
         assert_eq!(show(&c_buf), show(&r_buf));
     }
 
+    /// What the players do between the start and the end, in random order.
+    fn use_all(&mut self, rng: &mut Rng) {
+        if rng.chance(2) {
+            self.set_metadata(rng);
+        }
+        let types = rng.pick(&[
+            &[STREAM_VIDEO][..],
+            &[STREAM_AUDIO],
+            &[STREAM_VIDEO, STREAM_AUDIO],
+            &[STREAM_AUDIO, STREAM_VIDEO, STREAM_VIDEO],
+            &[STREAM_VIDEO, STREAM_SUB],
+            &[],
+        ]);
+        for r#type in types {
+            self.expect_stream(*r#type);
+        }
+        for r#type in types {
+            let fail = any_fail(rng);
+            self.alloc(rng, *r#type, fail);
+        }
+        for _ in 0..rng.pick(&[0, 10, 30, 60]) {
+            self.step(rng);
+        }
+    }
+
     /// Frees the encoders, as the players do, and then the context. Whether
     /// the encoding succeeded.
     fn free(mut self, fail: u64) -> bool {
@@ -581,6 +606,11 @@ impl<'a> Session<'a> {
         assert_eq!(c, r);
         r
     }
+}
+
+/// Now and then a call that fails.
+const fn any_fail(rng: &mut Rng) -> u64 {
+    if rng.chance(6) { script(rng).fail } else { 0 }
 }
 
 /// The parameters of a stream that has no encoder here.
@@ -676,31 +706,10 @@ fn encode_lavc() {
         if rng.chance(2) {
             write_pass1_log(rng, &sides, &opts);
         }
-        let any_fail = |rng: &mut Rng| if rng.chance(6) { script(rng).fail } else { 0 };
         let fail = any_fail(rng);
         let mut session = Session::new(&opts, global, &sides, fail, &mut seen);
         if session.r.is_some() {
-            if rng.chance(2) {
-                session.set_metadata(rng);
-            }
-            let types = rng.pick(&[
-                &[STREAM_VIDEO][..],
-                &[STREAM_AUDIO],
-                &[STREAM_VIDEO, STREAM_AUDIO],
-                &[STREAM_AUDIO, STREAM_VIDEO, STREAM_VIDEO],
-                &[STREAM_VIDEO, STREAM_SUB],
-                &[],
-            ]);
-            for r#type in types {
-                session.expect_stream(*r#type);
-            }
-            for r#type in types {
-                let fail = any_fail(rng);
-                session.alloc(rng, *r#type, fail);
-            }
-            for _ in 0..rng.pick(&[0, 10, 30, 60]) {
-                session.step(rng);
-            }
+            session.use_all(rng);
         }
         let fail = if rng.chance(3) { script(rng).fail } else { 0 };
         succeeded += usize::from(session.free(fail));

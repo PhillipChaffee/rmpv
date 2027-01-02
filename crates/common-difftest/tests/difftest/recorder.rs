@@ -243,15 +243,15 @@ impl Recorders {
             now: 0.0,
         };
 
-        let shs: Vec<_> = streams.iter().map(|s| s.sh).collect();
+        let headers: Vec<_> = streams.iter().map(|s| s.sh).collect();
         let c_attachments: Vec<_> = attachments.c.iter().map(std::ptr::from_ref).collect();
         let file = cstring(&sides[0].path(name));
         let (c, c_calls) = setup.recorded(&sides[0], || {
             c!(mp_recorder_create(
                 global,
                 file.as_ptr().cast(),
-                shs.as_ptr(),
-                shs.len() as i32,
+                headers.as_ptr(),
+                headers.len() as i32,
                 c_attachments.as_ptr(),
                 c_attachments.len() as i32
             ))

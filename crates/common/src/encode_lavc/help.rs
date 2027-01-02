@@ -109,7 +109,7 @@ fn print_option<H: Host>(h: &mut H, log: MpLog, opt: &AvOption, indent: &[u8]) {
 ///
 /// # Panics
 ///
-/// As [`is_listed`]. No option of the pinned `FFmpeg` is such a constant.
+/// As `is_listed`. No option of the pinned `FFmpeg` is such a constant.
 #[expect(
     clippy::too_many_arguments,
     reason = "the host and the seven parameters of the C"
